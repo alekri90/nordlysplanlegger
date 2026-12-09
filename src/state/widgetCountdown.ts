@@ -13,12 +13,15 @@ type State = {
   /** False until the saved choice is read, so the widget isn't written twice at start. */
   ready: boolean;
   setHours: (hours: number) => void;
+  /** What happened the last time the widget was written («37 av 37 lagret», or the error). For finding faults. */
+  status: string | null;
 };
 
 /** Profil → Nedtelling i widgeten. Remembered on this phone, like the widget itself. */
 export const useWidgetCountdown = create<State>((set) => ({
   hours: DEFAULT_COUNTDOWN_HOURS,
   ready: false,
+  status: null,
   setHours: (hours) => {
     set({ hours });
     AsyncStorage.setItem(KEY, String(hours)).catch(() => {});

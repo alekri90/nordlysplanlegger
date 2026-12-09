@@ -39,6 +39,22 @@ import type { WidgetProps } from '@/lib/widget';
  */
 const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
   'widget';
+  // A release build shows nothing when the widget fails; this shows what went wrong instead.
+  try {
+    return drawWidget();
+  } catch (e) {
+    return (
+      <Text modifiers={[font({ size: 11, weight: 'medium' }), foregroundStyle('#FFFFFF'), padding({ all: 10 }), containerBackground('#18130F', 'widget')]}>
+        {`Widget-feil: ${String(e)}`}
+      </Text>
+    );
+  }
+
+  function drawWidget() {
+  // With no timeline yet (the widget gallery), the props are empty.
+  p = { ...p, homeUrl: p.homeUrl || 'nordlysplanlegger://', planUrl: p.planUrl || 'nordlysplanlegger://ny', ideasUrl: p.ideasUrl || 'nordlysplanlegger://ny?ideer=1' };
+  const ideas = p.ideas || [];
+  const laterList = p.later || [];
   const INK = '#18130F';
   const WHITE = '#FFFFFF';
   const MUTED = '#A39B96';
@@ -216,7 +232,7 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
         <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 16, top: 10, bottom: 14 }), fill('topLeading')]}>
           {label('HVA FRISTER?', 11, 'bold', MUTED)}
           <HStack spacing={8}>
-            {p.ideas.map((idea) => (
+            {ideas.map((idea) => (
               <Link key={idea.title} destination={idea.url}>
                 <ZStack alignment="bottomLeading" modifiers={[frame({ minWidth: 0, maxWidth: 10000, minHeight: 0, maxHeight: 10000 }), clipShape('roundedRectangle', 14)]}>
                   {photo(idea.image)}
@@ -293,8 +309,8 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
         </VStack>
       </ZStack>
       <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 16, top: 12, bottom: 14 }), fill('topLeading')]}>
-        {label(p.later.length ? 'DERETTER' : 'INGENTING MER PLANLAGT', 11, 'bold', MUTED)}
-        {p.later.map((l) => (
+        {label(laterList.length ? 'DERETTER' : 'INGENTING MER PLANLAGT', 11, 'bold', MUTED)}
+        {laterList.map((l) => (
           <Link key={l.id} destination={l.url}>
             <HStack spacing={12}>
               {thumbnail(l.image, 38)}
@@ -306,7 +322,7 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
             </HStack>
           </Link>
         ))}
-        {p.later.length ? null : <Link destination={p.planUrl}>{label('Planlegg noe nytt', 15, 'bold', CORAL)}</Link>}
+        {laterList.length ? null : <Link destination={p.planUrl}>{label('Planlegg noe nytt', 15, 'bold', CORAL)}</Link>}
         <Spacer />
         {p.invitations ? (
           <Link destination={p.homeUrl}>
@@ -320,6 +336,7 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
       </VStack>
     </VStack>
   );
+  }
 };
 
 export default createWidget('NextEvent', NextEventWidget);

@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-import { Chip, ListRow } from '@/components/ui';
+import { Chip, ListRow, Text } from '@/components/ui';
 import { COUNTDOWN_CHOICES, useWidgetCountdown } from '@/state/widgetCountdown';
 import { spacing } from '@/theme';
 
@@ -13,6 +13,7 @@ const hoursText = (h: number) => `${h} ${h === 1 ? 'time' : 'timer'}`;
 export function WidgetCountdownSetting() {
   const hours = useWidgetCountdown((s) => s.hours);
   const setHours = useWidgetCountdown((s) => s.setHours);
+  const status = useWidgetCountdown((s) => s.status);
   return (
     <View style={{ paddingBottom: spacing.md }}>
       <ListRow
@@ -25,6 +26,12 @@ export function WidgetCountdownSetting() {
           <Chip key={h} label={h ? `${h} t` : 'Av'} selected={hours === h} onPress={() => setHours(h)} />
         ))}
       </View>
+      {/* While the widget is new: whether the phone took what the app wrote. */}
+      {status ? (
+        <Text variant="caption" color="textSecondary" style={{ marginTop: spacing.sm }}>
+          {`Widget: ${status}`}
+        </Text>
+      ) : null}
     </View>
   );
 }

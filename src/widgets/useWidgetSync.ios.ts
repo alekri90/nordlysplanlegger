@@ -47,8 +47,20 @@ async function publish(entries: WidgetEntry[]) {
   const key = JSON.stringify(entries.map((e, i) => (i === 0 ? e.props : e)));
   if (key === published) return;
   // Without pictures (no shared folder, no network) the widget still gets the texts.
-  const local = await savePictures(widgetImages(entries)).catch(() => ({}));
-  NextEventWidget.updateTimeline(withLocalImages(entries, local).map(({ at, props }) => ({ date: new Date(at), props: withoutNulls(props) })));
+  let pictureError = '';
+  const local = await savePictures(widgetImages(entries)).catch((e: unknown) => {
+    pictureError = ` · bilder: ${String(e)}`;
+    return {} as Record<string, string>;
+  });
+  const status = (text: string) => useWidgetCountdown.setState({ status: text });
+  try {
+    NextEventWidget.updateTimeline(withLocalImages(entries, local).map(({ at, props }) => ({ date: new Date(at), props: withoutNulls(props) })));
+    const saved = await NextEventWidget.getTimeline();
+    status(`${saved.length} av ${entries.length} lagret · ${Object.keys(local).length} bilder${pictureError}`);
+  } catch (e) {
+    status(`feil: ${String(e)}`);
+    return;
+  }
   published = key;
 }
 
