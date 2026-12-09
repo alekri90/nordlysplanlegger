@@ -38,6 +38,44 @@ for (const f of readdirSync(MIG).filter((x) => x.endsWith('.sql')).sort()) {
   }
 }
 
+// ---------- the API's relationships ----------
+// PostgREST reads a table whose primary key holds foreign keys to two tables as a link
+// between them. If one links two tables the app embeds (events → event_members), the embed gets more than
+// one way and every query with it fails (PGRST201), on every app version. 20261210000002 fixed one.
+// (Unique keys don't count: event_rides has unique (event_id, driver_id) and the embed works.)
+{
+  const embeds = [
+    ['events', 'event_members'],
+    ['event_members', 'profiles'],
+    ['event_members', 'event_availability'],
+    ['events', 'event_locations'],
+    ['events', 'event_invites'],
+    ['events', 'event_images'],
+    ['events', 'event_series'],
+    ['groups', 'group_members'],
+    ['group_members', 'profiles'],
+  ];
+  const links = (
+    await db.query(`
+      with fks as (
+        select c.conrelid, c.confrelid, c.conkey from pg_constraint c
+        where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+      ), keys as (
+        select conrelid, conkey from pg_constraint where contype = 'p' and connamespace = 'public'::regnamespace
+      )
+      select distinct f1.conrelid::regclass::text as link, f1.confrelid::regclass::text as a, f2.confrelid::regclass::text as b
+      from fks f1 join fks f2 on f1.conrelid = f2.conrelid and f1.confrelid <> f2.confrelid
+      join keys k on k.conrelid = f1.conrelid
+      where f1.conkey <@ k.conkey and f2.conkey <@ k.conkey`)
+  ).rows;
+  const bad = links.filter((l) => embeds.some(([a, b]) => (l.a === a && l.b === b) || (l.a === b && l.b === a)));
+  if (bad.length) {
+    console.error('✖ these tables make an embed the app uses ambiguous:', bad);
+    process.exit(1);
+  }
+  console.log('✔ no table makes an embed the app uses ambiguous');
+}
+
 // ---------- helpers ----------
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 const as = async (uid) => db.exec(`set request.jwt.claim.sub = '${uid ?? ''}'`);

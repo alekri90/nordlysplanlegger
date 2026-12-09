@@ -118,6 +118,8 @@ type EventRow = {
   } | null;
 };
 
+// Embeds name their foreign key where a link table could make them ambiguous (PGRST201; see the
+// relationship check in supabase/tests/db.test.mjs).
 const EVENT_SELECT = `
   id, title, category, cover_image_url, status, date_mode, group_id, period_label, time_hint,
   start_time, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, guests_can_invite, spontaneous,
@@ -126,7 +128,7 @@ const EVENT_SELECT = `
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
   location:event_locations(name, address, details_pending),
   options:event_date_options!event_date_options_event_id_fkey(id, date, start_time, end_date),
-  members:event_members(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by,
+  members:event_members!event_members_event_id_fkey(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by,
     profile:profiles(id, display_name, avatar_url, username),
     availability:event_availability(date_option_id, status)),
   invites:event_invites(token, revoked_at),
