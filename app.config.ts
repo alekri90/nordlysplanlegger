@@ -15,7 +15,12 @@ const config: ExpoConfig = {
   name: 'Samle gjengen',
   slug: 'nordlys-planlegger',
   scheme: 'nordlysplanlegger',
-  version: '1.5.1',
+  version: '1.5.2',
+  // EAS Update: JavaScript and pictures reach installed apps without a store release (new activities,
+  // texts, fixes). An update only reaches builds with the same `version`, so publish updates without
+  // raising it; raise it only for a new store build (native changes).
+  runtimeVersion: { policy: 'appVersion' },
+  updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
   // Android 16 ignores orientation locks on tablets and foldables, so Android follows the device
   // (the layout centres itself on wide screens). The iPhone app stays portrait (infoPlist below).
   orientation: 'default',
