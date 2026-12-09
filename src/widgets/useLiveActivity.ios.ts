@@ -47,7 +47,7 @@ export function useLiveActivity(userId: string | null | undefined) {
 let queue: Promise<void> = Promise.resolve();
 
 /** The one this app started: for which plan and start, and what it shows. */
-type Saved = { eventId: string; start: number; activityId: string; key: string };
+type Saved = { eventId: string; start: number; activityId: string; key: string; from?: number };
 const SAVED_KEY = 'nordlys.liveActivity.current';
 
 async function readSaved(): Promise<Saved | null> {
@@ -72,8 +72,10 @@ async function sync(userId: string | null, events: PlannerEvent[], enabled: bool
   }
   const saved = await readSaved();
   const plan = enabled && userId ? liveCandidate(events, userId, now) : null;
-  const props = plan ? liveProps(plan, now) : null;
-  const same = !!saved && !!props && saved.eventId === props.eventId && saved.start === props.start;
+  const fresh = plan ? liveProps(plan, now) : null;
+  const same = !!saved && !!fresh && saved.eventId === fresh.eventId && saved.start === fresh.start;
+  // The bar fills from when it first appeared: an update (someone more coming) mustn't start it over.
+  const props = fresh && same && saved?.from ? { ...fresh, from: saved.from } : fresh;
   const current = same ? running.find((a) => a.getId() === saved.activityId) : undefined;
 
   // Anything else goes: a plan that's over, moved, cancelled or no longer yours, or the setting is off.
@@ -88,7 +90,7 @@ async function sync(userId: string | null, events: PlannerEvent[], enabled: bool
   if (current) {
     if (key !== saved?.key) {
       await current.update({ ...props, image: await localImage(props.image) }, staleAt);
-      await writeSaved({ ...(saved as Saved), key });
+      await writeSaved({ ...(saved as Saved), key, from: props.from });
     }
     return;
   }
@@ -98,7 +100,7 @@ async function sync(userId: string | null, events: PlannerEvent[], enabled: bool
   if (AppState.currentState === 'background') return;
   try {
     const activity = EventLiveActivity.start({ ...props, image: await localImage(props.image) }, `${APP_URL}event/${props.eventId}`, staleAt);
-    await writeSaved({ eventId: props.eventId, start: props.start, activityId: activity.getId(), key });
+    await writeSaved({ eventId: props.eventId, start: props.start, activityId: activity.getId(), key, from: props.from });
   } catch {
     // Live Activities turned off for the app in iOS settings, or too many running.
   }

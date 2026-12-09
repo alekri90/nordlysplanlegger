@@ -8,6 +8,7 @@ import {
   foregroundStyle,
   frame,
   kerning,
+  labelsHidden,
   lineLimit,
   minimumScaleFactor,
   monospacedDigit,
@@ -84,8 +85,15 @@ const EventLiveActivity = (p: LiveProps, env: LiveActivityEnvironment) => {
           {timer(size)}
         </VStack>
       );
-    // Fills up towards the start, by itself.
-    const bar = started ? null : <ProgressView timerInterval={range} countsDown={false} modifiers={[tint(CORAL)]} />;
+    // Fills up by itself, from when it appeared to the start. iOS puts the time gone by under a timer bar
+    // («1:39»), which only confuses next to the countdown: hidden, and cut off in case iOS ignores that.
+    const bar = started ? null : (
+      <ProgressView
+        timerInterval={range}
+        countsDown={false}
+        modifiers={[tint(CORAL), labelsHidden(), frame({ height: 6, alignment: 'top' }), clipped()]}
+      />
+    );
     const badge = (size: number) => (
       <Image
         systemName="person.2.fill"
