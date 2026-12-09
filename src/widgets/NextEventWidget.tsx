@@ -11,6 +11,8 @@ import {
   gaugeStyle,
   lineLimit,
   minimumScaleFactor,
+  monospacedDigit,
+  multilineTextAlignment,
   opacity,
   padding,
   resizable,
@@ -26,7 +28,8 @@ import type { WidgetProps } from '@/lib/widget';
  * «Neste avtale» on the home screen and the lock screen: the same as the top of the app's home screen.
  * Small, medium and large show the cover photo with when, what and who's coming (large also lists what
  * comes after it); with nothing ahead, «Hvem vil du samle?» and the ideas from «Hva frister?».
- * The lock screen gets the countdown, the details and one line above the clock.
+ * The lock screen gets the day and time, then a countdown the last hours before the start (how many is
+ * a setting), the details and one line above the clock.
  *
  * The function runs inside the widget, not in the app: everything it uses is declared inside it, and only
  * Expo UI components and modifiers are available (imported under their own names). All texts come in
@@ -86,8 +89,8 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
 
   // ── Lock screen ─────────────────────────────────────────────────────────
   if (family === 'accessoryInline') {
-    const line = next ? `${next.title} · ${next.countdown ? next.countdown.toLowerCase() : next.whenNear}` : 'Hvem vil du samle?';
-    return <Label title={line} systemImage={next ? 'calendar' : 'person.2'} modifiers={[widgetURL(next ? next.url : p.planUrl), containerBackground('rgba(0,0,0,0)', 'widget')]} />;
+    const icon = !next ? 'person.2' : next.phase === 'soon' ? 'timer' : 'calendar';
+    return <Label title={next ? next.inline : 'Hvem vil du samle?'} systemImage={icon} modifiers={[widgetURL(next ? next.url : p.planUrl), containerBackground('rgba(0,0,0,0)', 'widget')]} />;
   }
   if (family === 'accessoryCircular') {
     if (!next) {
@@ -101,29 +104,61 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
         </ZStack>
       );
     }
-    const big = next.days === 0 ? 'I dag' : next.days === 1 ? '1' : `${next.days}`;
-    const small = next.days === 0 ? next.title : next.days === 1 ? 'DAG' : 'DAGER';
+    // A calendar day («LØR» over «13», «I DAG» over «18:00»); counting down, a ring that empties towards the start.
+    const dial = (
+      <VStack spacing={0}>
+        {next.dial.top ? label(next.dial.top, 9, 'bold', WHITE) : null}
+        {label(next.dial.big, next.dial.big.length > 3 ? 15 : 22, 'heavy', WHITE)}
+        {next.dial.bottom ? label(next.dial.bottom, 8, 'bold', WHITE) : null}
+      </VStack>
+    );
+    if (next.progress !== null) {
+      return (
+        <Gauge
+          value={Math.max(0.02, next.progress)}
+          min={0}
+          max={1}
+          currentValueLabel={dial}
+          modifiers={[gaugeStyle('circularCapacity'), widgetURL(next.url), containerBackground('rgba(0,0,0,0)', 'widget')]}
+        />
+      );
+    }
     return (
-      <Gauge
-        value={Math.max(0.04, 1 - next.days / 14)}
-        min={0}
-        max={1}
-        currentValueLabel={
-          <VStack spacing={0}>
-            {label(big, next.days === 0 ? 13 : 20, 'heavy', WHITE)}
-            {label(small, 8, 'bold', WHITE)}
-          </VStack>
-        }
-        modifiers={[gaugeStyle('circularCapacity'), widgetURL(next.url), containerBackground('rgba(0,0,0,0)', 'widget')]}
-      />
+      <ZStack modifiers={[widgetURL(next.url), containerBackground('rgba(0,0,0,0)', 'widget')]}>
+        <AccessoryWidgetBackground />
+        {dial}
+      </ZStack>
     );
   }
   if (family === 'accessoryRectangular') {
+    if (!next) {
+      return (
+        <VStack alignment="leading" spacing={1} modifiers={[fill('topLeading'), widgetURL(p.planUrl), containerBackground('rgba(0,0,0,0)', 'widget')]}>
+          {label('Hvem vil du samle?', 15, 'heavy', WHITE)}
+          {label('Ingen planer ennå', 13, 'semibold', WHITE)}
+          {label('Inviter gjengen', 12, 'medium', WHITE, 0.85)}
+        </VStack>
+      );
+    }
+    // Counting down: a live timer that ticks by itself («Starter om 5:42:10»).
+    const timer = next.timer;
+    const status = timer ? (
+      <HStack spacing={4}>
+        {label('Starter om', 13, 'semibold', WHITE)}
+        <Text
+          timerInterval={{ lower: new Date(timer.from), upper: new Date(timer.to) }}
+          countsDown
+          modifiers={[font({ size: 13, weight: 'bold' }), monospacedDigit(), foregroundStyle(WHITE), multilineTextAlignment('leading'), lineLimit(1)]}
+        />
+      </HStack>
+    ) : (
+      label(next.phase === 'now' ? 'Pågår nå' : next.whenNear, 13, 'semibold', WHITE)
+    );
     return (
-      <VStack alignment="leading" spacing={1} modifiers={[fill('topLeading'), widgetURL(next ? next.url : p.planUrl), containerBackground('rgba(0,0,0,0)', 'widget')]}>
-        {next ? label(next.title, 15, 'heavy', WHITE) : label('Hvem vil du samle?', 15, 'heavy', WHITE)}
-        {next ? label(next.whenNear, 13, 'semibold', WHITE) : label('Ingen planer ennå', 13, 'semibold', WHITE)}
-        {next ? label(next.coming ? `${next.coming} kommer${next.detail ? ` · ${next.detail}` : ''}` : (next.detail ?? ''), 12, 'medium', WHITE, 0.85) : label('Inviter gjengen', 12, 'medium', WHITE, 0.85)}
+      <VStack alignment="leading" spacing={1} modifiers={[fill('topLeading'), widgetURL(next.url), containerBackground('rgba(0,0,0,0)', 'widget')]}>
+        {label(next.title, 15, 'heavy', WHITE)}
+        {status}
+        {label(next.coming ? `${next.coming} kommer${next.detail ? ` · ${next.detail}` : ''}` : (next.detail ?? ''), 12, 'medium', WHITE, 0.85)}
       </VStack>
     );
   }

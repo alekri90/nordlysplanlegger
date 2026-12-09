@@ -5,6 +5,7 @@ import { Alert, Platform, ScrollView, View } from 'react-native';
 
 import { ShareProfileSheet } from '@/components/people/ShareProfileSheet';
 import { AppearanceSetting } from '@/components/settings/AppearanceSetting';
+import { WidgetCountdownSetting } from '@/components/settings/WidgetCountdownSetting';
 import { Avatar, Button, Card, Divider, ListRow, PressableScale, Screen, Tag, Text } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useFriendRequests, useFriends, useFriendsRealtime, useGroups } from '@/data/hooks';
@@ -85,6 +86,13 @@ export default function Profile() {
           ) : null}
           <AppearanceSetting />
           <Divider />
+          {/* The home screen and lock screen widget is iPhone only. */}
+          {Platform.OS === 'ios' ? (
+            <>
+              <WidgetCountdownSetting />
+              <Divider />
+            </>
+          ) : null}
           <ListRow icon="shield" title="Personvern" subtitle="Hvem kan finne meg, blokkerte, eksport og sletting" chevron onPress={() => router.push('/settings/privacy')} />
           <Divider />
           <ListRow icon="help-circle" title="Hjelp og kontakt" subtitle="Spørsmål, vilkår og personvernerklæring" chevron onPress={() => router.push('/support')} />

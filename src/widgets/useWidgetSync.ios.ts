@@ -4,59 +4,52 @@ import { useEffect } from 'react';
 
 import { splitEvents } from '@/components/event/EventSections';
 import { useEvents } from '@/data/hooks';
-import { parseISODate, today } from '@/lib/dates';
-import { signedOutProps, widgetImages, widgetTimeline, withLocalImages, type WidgetDay } from '@/lib/widget';
+import { signedOutProps, widgetImages, widgetTimeline, withLocalImages, type WidgetEntry } from '@/lib/widget';
+import { useWidgetCountdown } from '@/state/widgetCountdown';
 
 import NextEventWidget from './NextEventWidget';
 
 /**
  * Keeps «Neste avtale» on the home screen and lock screen in step with the app: whenever the events
- * change (opening the app, pulling to refresh, a push), the next month is written to the widget, one entry
- * per day. The widget can't fetch anything, so the pictures are saved where it can read them: the app
- * group's folder, shared with the widget extension. Signed out, it goes back to «Hvem vil du samle?».
+ * change (opening the app, pulling to refresh, a push) or the countdown setting does, the next month is
+ * written to the widget (src/lib/widget.ts says when it changes). The widget can't fetch anything, so
+ * the pictures are saved where it can read them: the app group's folder, shared with the widget
+ * extension. Signed out, it goes back to «Hvem vil du samle?».
  * `userId` is undefined while that isn't known yet; the widget keeps what it shows until then.
  */
 export function useWidgetSync(userId: string | null | undefined) {
   const events = useEvents();
-  const ready = userId !== undefined && (!userId || events.isSuccess);
+  const hours = useWidgetCountdown((s) => s.hours);
+  const settingRead = useWidgetCountdown((s) => s.ready);
+  const ready = settingRead && userId !== undefined && (!userId || events.isSuccess);
 
   useEffect(() => {
     if (!ready) return;
-    const days: WidgetDay[] = userId
+    const now = Date.now();
+    const entries: WidgetEntry[] = userId
       ? (() => {
           const { invitations, upcoming, deciding } = splitEvents(events.data ?? [], userId);
           // As on the home screen: an unanswered invitation with a date is an invitation, not «Neste».
           const planned = upcoming.filter((e) => !invitations.includes(e));
-          return widgetTimeline({ planned, deciding, invitations: invitations.length }, today());
+          return widgetTimeline({ planned, deciding, invitations: invitations.length }, now, hours);
         })()
-      : [{ day: today(), props: signedOutProps() }];
-    queue = queue.then(() => publish(days)).catch(() => {});
+      : [{ at: now, props: signedOutProps() }];
+    queue = queue.then(() => publish(entries)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, userId, events.dataUpdatedAt]);
+  }, [ready, userId, hours, events.dataUpdatedAt]);
 }
 
 let queue: Promise<void> = Promise.resolve();
 let published = '';
 
-async function publish(days: WidgetDay[]) {
-  const key = JSON.stringify(days);
+async function publish(entries: WidgetEntry[]) {
+  // The first entry starts «now», which changes every time; what it shows is what matters.
+  const key = JSON.stringify(entries.map((e, i) => (i === 0 ? e.props : e)));
   if (key === published) return;
   // Without pictures (no shared folder, no network) the widget still gets the texts.
-  const local = await savePictures(widgetImages(days)).catch(() => ({}));
-  NextEventWidget.updateTimeline(
-    withLocalImages(days, local).map(({ day, props }, i) => ({
-      // Today's entry from now; the rest at midnight, when the countdown moves on.
-      date: i === 0 ? new Date() : midnight(day),
-      props,
-    })),
-  );
+  const local = await savePictures(widgetImages(entries)).catch(() => ({}));
+  NextEventWidget.updateTimeline(withLocalImages(entries, local).map(({ at, props }) => ({ date: new Date(at), props })));
   published = key;
-}
-
-function midnight(day: string): Date {
-  const d = parseISODate(day);
-  d.setHours(0, 0, 0, 0);
-  return d;
 }
 
 /** Saves each picture once (named after its URL) and removes the ones no longer shown. URL → local file. */

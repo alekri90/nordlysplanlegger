@@ -2,32 +2,46 @@ import type { PlannerEvent } from '../data/types';
 // Relative with .ts so the unit tests (plain Node) can load this file too.
 import { activityType } from './activities.ts';
 import { thumb } from './categories.ts';
-import { addDays, daysBetween, formatLong, formatShort, formatTime, WEEKDAYS_SHORT, weekday } from './dates.ts';
+import { addDays, daysBetween, formatLong, formatShort, formatTime, parseISODate, toISODate, WEEKDAYS_SHORT, weekday } from './dates.ts';
 import { featuredCards, GATHER_PHOTO } from './tempting.ts';
 
 /**
  * What the iOS widget shows (src/widgets/NextEventWidget.tsx): the top of the home screen. The next
  * thing you're going to, with what comes after it; nothing ahead, «Hvem vil du samle?» and the same
  * three ideas as «Hva frister?». The widget can't fetch or compute anything, so every text is written
- * here, one entry per day: at midnight the countdown moves on and a past event gives way to the next.
- * Image fields hold remote URLs; the sync (src/widgets/useWidgetSync.ios.ts) swaps them for local files.
+ * here, as a timeline: an entry at each midnight (the countdown in days moves on), and around a plan's
+ * start, every hour of the countdown (every quarter in the last hour), the start («Pågår nå») and three
+ * hours after it, when the plan gives way to the next. The countdown's length is a setting
+ * (src/state/widgetCountdown.ts). Image fields hold remote URLs; the sync (src/widgets/useWidgetSync.ios.ts)
+ * swaps them for local files.
  */
 
 export const APP_URL = 'nordlysplanlegger://';
+
+/** Ahead: the day and time. Soon: counting down (the setting's hours). Now: started, for a while. */
+export type WidgetPhase = 'ahead' | 'soon' | 'now';
 
 export type WidgetEvent = {
   id: string;
   title: string;
   url: string;
+  phase: WidgetPhase;
   /** «Lørdag 13. desember · kl. 18:00» */
   whenLong: string;
   /** «Lør 13. des · 18:00» */
   whenShort: string;
   /** «I morgen kl. 18:00», «Lør kl. 18:00» — the lock screen. */
   whenNear: string;
-  /** «I dag», «I morgen», «Om 3 dager»; null further ahead. */
+  /** The home screen's chip: «I morgen», «Om 3 dager», «Om 5 t», «Om 45 min», «Pågår nå»; null far ahead. */
   countdown: string | null;
-  days: number;
+  /** The line above the clock: «Aufguss om 3 dager», «Aufguss om 5 t», «Aufguss pågår nå». */
+  inline: string;
+  /** The round one on the lock screen: «LØR» over «13», «I DAG» over «18:00», «5» over «TIMER». */
+  dial: { top: string | null; big: string; bottom: string | null };
+  /** Counting down: what's left of the countdown (1 → 0), the ring on the round one. */
+  progress: number | null;
+  /** Counting down: from the countdown's start to the plan's start, in ms; a live timer («5:42:10»). */
+  timer: { from: number; to: number } | null;
   /** «Tema: Nordlys», else the place. */
   detail: string | null;
   coming: number;
@@ -48,45 +62,108 @@ export type WidgetProps = {
   ideasUrl: string;
 };
 
-export type WidgetDay = { day: string; props: WidgetProps };
+/** From `at` (ms) until the next entry, the widget shows `props`. */
+export type WidgetEntry = { at: number; props: WidgetProps };
 
-/** The home screen's lists (splitEvents): dated plans in order, plans still finding a date, unanswered invitations. */
+/** The home screen's lists (splitEvents): dated plans, plans still finding a date, unanswered invitations. */
 export type WidgetLists = { planned: PlannerEvent[]; deciding: PlannerEvent[]; invitations: number };
 
-/** The countdown («Om 12 dager») goes this far; further ahead the date says it. */
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+/** The countdown in days («Om 12 dager») goes this far; further ahead the date says it. */
 const COUNTDOWN_DAYS = 14;
 /** How far ahead the timeline is written, for someone who doesn't open the app for a while. */
 const TIMELINE_DAYS = 30;
+/** There's no end time: a plan shows as «Pågår nå» this long after it starts, then the next one takes over. */
+const SHOWS_AFTER_START = 3 * HOUR;
+/** The last hour of the countdown goes in quarters. */
+const LAST_HOUR_STEPS = [45, 30, 15];
 const LATER = 2;
 
 const eventUrl = (id: string) => `${APP_URL}event/${id}`;
 const coming = (e: PlannerEvent) => e.members.filter((m) => m.status === 'attending').length;
 
-function countdownLabel(days: number): string | null {
+function midnight(day: string): number {
+  const d = parseISODate(day);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+/** When the plan starts (local time), if it has a time. */
+function startOf(e: PlannerEvent): number | null {
+  if (!e.selectedDate || !e.startTime) return null;
+  const [h, m] = e.startTime.split(':').map(Number);
+  const d = parseISODate(e.selectedDate);
+  d.setHours(h, m || 0, 0, 0);
+  return d.getTime();
+}
+
+/** Until when it's the one to show: three hours after the start, or the end of its day without a time. */
+function shownUntil(e: PlannerEvent): number {
+  const start = startOf(e);
+  return start !== null ? start + SHOWS_AFTER_START : midnight(addDays(e.selectedDate as string, 1));
+}
+
+/** «Om 5 t» from the whole hour, then «Om 45 min», «Om 30 min», «Om 15 min». */
+function left(ms: number): { value: number; unit: 't' | 'min' } {
+  return ms > 45 * MINUTE ? { value: Math.ceil(ms / HOUR), unit: 't' } : { value: Math.max(15, Math.ceil(ms / (15 * MINUTE)) * 15), unit: 'min' };
+}
+
+function dayLabel(days: number): string | null {
   if (days === 0) return 'I dag';
   if (days === 1) return 'I morgen';
   return days > 1 && days <= COUNTDOWN_DAYS ? `Om ${days} dager` : null;
 }
 
-function nearLabel(date: string, days: number, time: string | null): string {
-  const day = days === 0 ? 'I dag' : days === 1 ? 'I morgen' : days < 7 ? WEEKDAYS_SHORT[weekday(date)] : formatShort(date);
-  return time ? `${day} kl. ${time}` : day;
-}
-
-function nextEvent(e: PlannerEvent, day: string): WidgetEvent {
+function nextEvent(e: PlannerEvent, at: number, countdownHours: number): WidgetEvent {
   const date = e.selectedDate as string;
-  const days = daysBetween(day, date);
+  const days = daysBetween(toISODate(new Date(at)), date);
   const time = formatTime(e.startTime);
+  const start = startOf(e);
+  const span = countdownHours * HOUR;
+  const phase: WidgetPhase = start === null ? 'ahead' : at >= start ? 'now' : span && at >= start - span ? 'soon' : 'ahead';
+  const near = days === 0 ? 'I dag' : days === 1 ? 'I morgen' : days < 7 ? WEEKDAYS_SHORT[weekday(date)] : formatShort(date);
+  const dayOfMonth = String(parseISODate(date).getDate());
   const themeLabel = activityType(e.activityType)?.theme?.label ?? 'Tema';
+
+  let countdown = dayLabel(days);
+  let inline =
+    days === 0 || days === 1
+      ? `${e.title} ${near.toLowerCase()}${time ? ` kl. ${time}` : ''}`
+      : countdown
+        ? `${e.title} ${countdown.toLowerCase()}`
+        : `${e.title} · ${formatShort(date)}`;
+  let dial: WidgetEvent['dial'] =
+    days === 0 ? { top: 'I DAG', big: time ?? dayOfMonth, bottom: null } : { top: WEEKDAYS_SHORT[weekday(date)].toUpperCase(), big: dayOfMonth, bottom: null };
+  let progress: number | null = null;
+  let timer: WidgetEvent['timer'] = null;
+
+  if (phase === 'soon' && start !== null) {
+    const l = left(start - at);
+    countdown = `Om ${l.value} ${l.unit}`;
+    inline = `${e.title} om ${l.value} ${l.unit}`;
+    dial = { top: null, big: String(l.value), bottom: l.unit === 't' ? (l.value === 1 ? 'TIME' : 'TIMER') : 'MIN' };
+    progress = Math.min(1, Math.max(0, (start - at) / span));
+    timer = { from: start - span, to: start };
+  } else if (phase === 'now') {
+    countdown = 'Pågår nå';
+    inline = `${e.title} pågår nå`;
+    dial = { top: null, big: 'Nå', bottom: null };
+  }
+
   return {
     id: e.id,
     title: e.title,
     url: eventUrl(e.id),
+    phase,
     whenLong: [formatLong(date), time ? `kl. ${time}` : null].filter(Boolean).join(' · '),
     whenShort: [formatShort(date), time].filter(Boolean).join(' · '),
-    whenNear: nearLabel(date, days, time),
-    countdown: countdownLabel(days),
-    days,
+    whenNear: time ? `${near} kl. ${time}` : near,
+    countdown,
+    inline,
+    dial,
+    progress,
+    timer,
     detail: e.activityTheme ? `${themeLabel}: ${e.activityTheme}` : (e.location?.name ?? null),
     coming: coming(e),
     image: e.coverImageUrl ? thumb(e.coverImageUrl, 900) : null,
@@ -104,32 +181,49 @@ export function widgetIdeas(): WidgetIdea[] {
   return featuredCards().map((c) => ({ title: c.title, url: `${APP_URL}ny?idee=${encodeURIComponent(c.title)}`, image: thumb(c.cover, 400) }));
 }
 
-/** What the widget shows on a given day. */
-export function widgetProps(lists: WidgetLists, day: string): WidgetProps {
-  const ahead = lists.planned.filter((e) => e.selectedDate && e.selectedDate >= day);
-  const [next, ...rest] = ahead;
+/** The dated plans still to show at `at`, the earliest start first (without a time: as the day ends). */
+function ahead(lists: WidgetLists, at: number): PlannerEvent[] {
+  const key = (e: PlannerEvent) => startOf(e) ?? shownUntil(e) - 1;
+  return lists.planned.filter((e) => e.selectedDate && shownUntil(e) > at).sort((a, b) => key(a) - key(b));
+}
+
+/** What the widget shows at a moment (ms). */
+export function widgetProps(lists: WidgetLists, at: number, countdownHours: number): WidgetProps {
+  const [next, ...rest] = ahead(lists, at);
   return {
-    next: next ? nextEvent(next, day) : null,
+    next: next ? nextEvent(next, at, countdownHours) : null,
     later: [...rest, ...lists.deciding].slice(0, LATER).map(laterEvent),
     invitations: lists.invitations,
-    ideas: widgetIdeas(),
-    gatherImage: thumb(GATHER_PHOTO, 900),
+    // Only shown with nothing ahead; left out otherwise, as the timeline is stored on the phone entry by entry.
+    ideas: next ? [] : widgetIdeas(),
+    gatherImage: next ? null : thumb(GATHER_PHOTO, 900),
     homeUrl: APP_URL,
     planUrl: `${APP_URL}ny`,
     ideasUrl: `${APP_URL}ny?ideer=1`,
   };
 }
 
-/** One entry for today and one for each midnight that changes something, a month ahead. */
-export function widgetTimeline(lists: WidgetLists, today: string): WidgetDay[] {
-  const out: WidgetDay[] = [];
+/** Every moment the widget may change, from now and a month ahead; an entry only where something does. */
+export function widgetTimeline(lists: WidgetLists, now: number, countdownHours: number): WidgetEntry[] {
+  const today = toISODate(new Date(now));
+  const end = midnight(addDays(today, TIMELINE_DAYS + 1));
+  const moments = new Set<number>([now]);
+  for (let i = 1; i <= TIMELINE_DAYS; i++) moments.add(midnight(addDays(today, i)));
+  for (const e of lists.planned) {
+    const start = startOf(e);
+    if (start === null) continue;
+    for (let h = countdownHours; h >= 1; h--) moments.add(start - h * HOUR);
+    if (countdownHours) for (const m of LAST_HOUR_STEPS) moments.add(start - m * MINUTE);
+    moments.add(start);
+    moments.add(start + SHOWS_AFTER_START);
+  }
+  const out: WidgetEntry[] = [];
   let last = '';
-  for (let i = 0; i <= TIMELINE_DAYS; i++) {
-    const day = addDays(today, i);
-    const props = widgetProps(lists, day);
+  for (const at of [...moments].filter((m) => m >= now && m < end).sort((a, b) => a - b)) {
+    const props = widgetProps(lists, at, countdownHours);
     const key = JSON.stringify(props);
     if (key === last) continue;
-    out.push({ day, props });
+    out.push({ at, props });
     last = key;
   }
   return out;
@@ -137,20 +231,20 @@ export function widgetTimeline(lists: WidgetLists, today: string): WidgetDay[] {
 
 /** Signed out: no one's plans, only the invitation to start something. */
 export function signedOutProps(): WidgetProps {
-  return widgetProps({ planned: [], deciding: [], invitations: 0 }, '0000-01-01');
+  return widgetProps({ planned: [], deciding: [], invitations: 0 }, 0, 0);
 }
 
 /** Every picture a timeline uses, once. */
-export function widgetImages(days: WidgetDay[]): string[] {
-  const urls = days.flatMap(({ props: p }) => [p.next?.image, p.gatherImage, ...p.later.map((l) => l.image), ...p.ideas.map((i) => i.image)]);
+export function widgetImages(entries: WidgetEntry[]): string[] {
+  const urls = entries.flatMap(({ props: p }) => [p.next?.image, p.gatherImage, ...p.later.map((l) => l.image), ...p.ideas.map((i) => i.image)]);
   return [...new Set(urls.filter((u): u is string => !!u))];
 }
 
 /** The same timeline with each picture swapped (remote URL → local file); a picture that isn't there becomes null. */
-export function withLocalImages(days: WidgetDay[], local: Record<string, string>): WidgetDay[] {
+export function withLocalImages(entries: WidgetEntry[], local: Record<string, string>): WidgetEntry[] {
   const swap = (url: string | null) => (url ? (local[url] ?? null) : null);
-  return days.map(({ day, props: p }) => ({
-    day,
+  return entries.map(({ at, props: p }) => ({
+    at,
     props: {
       ...p,
       next: p.next ? { ...p.next, image: swap(p.next.image) } : null,
