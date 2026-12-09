@@ -12,7 +12,6 @@ import {
   lineLimit,
   minimumScaleFactor,
   monospacedDigit,
-  multilineTextAlignment,
   padding,
   resizable,
   shapes,
@@ -24,8 +23,9 @@ import type { LiveProps } from '@/lib/liveActivity';
 
 /**
  * The Live Activity on the day: on the lock screen and in the Dynamic Island, the plan you're going to
- * with a countdown that ticks by itself («Starter om 1:23:45») and a bar that fills up towards the start,
- * then «Pågår nå». The lock screen shows the cover photo behind a dark fade, like the widget. The app
+ * with the start time («Starter kl. 20:30») and a bar that fills up by itself towards it, then «Nå». No
+ * ticking countdown: the ones iOS runs without the app (timer, relative) all show seconds. The lock
+ * screen shows the cover photo behind a dark fade, like the widget. The app
  * starts, updates and ends it (src/widgets/useLiveActivity.ios.ts; src/lib/liveActivity.ts says when).
  *
  * As with the widget, the function runs inside the widget extension, not in the app: everything it uses
@@ -52,7 +52,8 @@ const EventLiveActivity = (p: LiveProps, env: LiveActivityEnvironment) => {
     const DIM = 'rgba(255,255,255,0.6)';
     const started = !!env.isStale || p.from >= p.start;
     const range = { lower: new Date(p.from), upper: new Date(p.start) };
-    const where = [p.time, p.detail].filter(Boolean).join(' · ');
+    const where = p.detail;
+    const clock = p.time.startsWith('kl. ') ? p.time.slice(4) : p.time;
     const fill = frame({ minWidth: 0, maxWidth: 10000, minHeight: 0, maxHeight: 10000 });
     const fade = (colors: string[]) => ({ type: 'linearGradient' as const, colors, startPoint: { x: 0, y: 0.5 }, endPoint: { x: 1, y: 0.5 } });
 
@@ -62,31 +63,20 @@ const EventLiveActivity = (p: LiveProps, env: LiveActivityEnvironment) => {
     const overline = (value: string, color: string) => (
       <Text modifiers={[font({ size: 11, weight: 'bold' }), kerning(0.8), foregroundStyle(color), lineLimit(1)]}>{value}</Text>
     );
-    const timer = (size: number, maxWidth?: number) => (
-      <Text
-        timerInterval={range}
-        countsDown
-        modifiers={[
-          font({ size, weight: 'heavy', design: 'rounded' }),
-          monospacedDigit(),
-          foregroundStyle(CORAL),
-          multilineTextAlignment('trailing'),
-          lineLimit(1),
-          ...(maxWidth ? [frame({ maxWidth })] : []),
-        ]}
-      />
+    const big = (value: string, size: number) => (
+      <Text modifiers={[font({ size, weight: 'heavy', design: 'rounded' }), monospacedDigit(), foregroundStyle(CORAL), lineLimit(1)]}>
+        {value}
+      </Text>
     );
-    const countdown = (size: number) =>
-      started ? (
-        text('Nå', size, 'heavy', CORAL)
-      ) : (
-        <VStack alignment="trailing" spacing={0}>
-          {text('Starter om', 11, 'semibold', DIM)}
-          {timer(size)}
-        </VStack>
-      );
+    // «Starter kl. / 20:30», then «Startet 20:30 / Nå».
+    const when = (size: number) => (
+      <VStack alignment="trailing" spacing={0}>
+        {text(started ? `Startet ${clock}` : 'Starter kl.', 11, 'semibold', DIM)}
+        {big(started ? 'Nå' : clock, size)}
+      </VStack>
+    );
     // Fills up by itself, from when it appeared to the start. iOS puts the time gone by under a timer bar
-    // («1:39»), which only confuses next to the countdown: hidden, and cut off in case iOS ignores that.
+    // («1:39»), which only confuses: hidden, and cut off in case iOS ignores that.
     const bar = started ? null : (
       <ProgressView
         timerInterval={range}
@@ -133,14 +123,14 @@ const EventLiveActivity = (p: LiveProps, env: LiveActivityEnvironment) => {
                 </HStack>
               </VStack>
               <Spacer />
-              {countdown(30)}
+              {when(30)}
             </HStack>
             {bar ? <VStack modifiers={[padding({ top: 10 })]}>{bar}</VStack> : null}
           </VStack>
         </ZStack>
       ),
       compactLeading: <Image systemName="person.2.fill" color={CORAL} />,
-      compactTrailing: started ? text('Nå', 14, 'heavy', CORAL) : timer(14, 58),
+      compactTrailing: big(started ? 'Nå' : clock, 14),
       minimal: <Image systemName="person.2.fill" color={CORAL} />,
       expandedLeading: <VStack modifiers={[padding({ leading: 4, top: 4 })]}>{badge(40)}</VStack>,
       expandedCenter: (
@@ -149,7 +139,7 @@ const EventLiveActivity = (p: LiveProps, env: LiveActivityEnvironment) => {
           {where ? text(where, 13, 'semibold', SOFT) : null}
         </VStack>
       ),
-      expandedTrailing: <VStack modifiers={[padding({ trailing: 4, top: 4 })]}>{countdown(22)}</VStack>,
+      expandedTrailing: <VStack modifiers={[padding({ trailing: 4, top: 4 })]}>{when(22)}</VStack>,
       expandedBottom: (
         <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 4, top: 6 })]}>
           {bar}

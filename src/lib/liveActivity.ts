@@ -6,7 +6,7 @@ import { PICTURE_WIDTH } from './widget.ts';
 
 /**
  * The Live Activity on the day (src/widgets/EventLiveActivity.tsx): the lock screen and the Dynamic
- * Island count down to the plan you're going to («Starter om 1:23:45»), then show «Pågår nå».
+ * Island show the plan you're going to («Starter kl. 20:30», with a bar filling up towards it), then «Nå».
  *
  * Without push from the server it can only start while the app is open, so the app starts it when it's
  * opened in the hours before (LEAD). iOS ends a Live Activity by itself after eight hours, so LEAD keeps
