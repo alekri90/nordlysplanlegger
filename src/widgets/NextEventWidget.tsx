@@ -53,6 +53,11 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
   function drawWidget() {
   // With no timeline yet (the widget gallery), the props are empty.
   p = { ...p, homeUrl: p.homeUrl || 'nordlysplanlegger://', planUrl: p.planUrl || 'nordlysplanlegger://ny', ideasUrl: p.ideasUrl || 'nordlysplanlegger://ny?ideer=1' };
+  // Fault finding (p.probe, set by the app): small shows only a plain text, medium the design without pictures.
+  if (p.probe && env.widgetFamily === 'systemSmall') {
+    return <Text>{`Test OK · ${p.next ? p.next.title : 'ingen plan'}`}</Text>;
+  }
+  const showPictures = !(p.probe && env.widgetFamily === 'systemMedium');
   const ideas = p.ideas || [];
   const laterList = p.later || [];
   const INK = '#18130F';
@@ -74,13 +79,13 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
     <Text modifiers={[font({ size, weight }), foregroundStyle(color), lineLimit(1), minimumScaleFactor(0.85), opacity(dim ?? 1)]}>{value}</Text>
   );
   const photo = (uri: string | null) =>
-    uri ? (
+    uri && showPictures ? (
       <Image uiImage={uri} modifiers={[resizable(), widgetAccentedRenderingMode('desaturated'), aspectRatio({ contentMode: 'fill' }), fill(), clipped()]} />
     ) : (
       <Rectangle modifiers={[foregroundStyle('#2A211C'), fill()]} />
     );
   const thumbnail = (uri: string | null, size: number) =>
-    uri ? (
+    uri && showPictures ? (
       <Image uiImage={uri} modifiers={[resizable(), widgetAccentedRenderingMode('desaturated'), aspectRatio({ contentMode: 'fill' }), frame({ width: size, height: size }), clipShape('roundedRectangle', 10)]} />
     ) : (
       <Rectangle modifiers={[foregroundStyle('#2A211C'), frame({ width: size, height: size }), clipShape('roundedRectangle', 10)]} />

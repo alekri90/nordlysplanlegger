@@ -54,7 +54,7 @@ async function publish(entries: WidgetEntry[]) {
   });
   const status = (text: string) => useWidgetCountdown.setState({ status: text });
   try {
-    NextEventWidget.updateTimeline(withLocalImages(entries, local).map(({ at, props }) => ({ date: new Date(at), props: withoutNulls(props) })));
+    NextEventWidget.updateTimeline(withLocalImages(entries, local).map(({ at, props }) => ({ date: new Date(at), props: withoutNulls({ ...props, probe: true }) })));
     const saved = await NextEventWidget.getTimeline();
     status(`${saved.length} av ${entries.length} lagret · ${Object.keys(local).length} bilder${pictureError}`);
   } catch (e) {

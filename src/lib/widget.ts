@@ -60,6 +60,8 @@ export type WidgetProps = {
   homeUrl: string;
   planUrl: string;
   ideasUrl: string;
+  /** Fault finding: see NextEventWidget. */
+  probe?: boolean;
 };
 
 /** From `at` (ms) until the next entry, the widget shows `props`. */
