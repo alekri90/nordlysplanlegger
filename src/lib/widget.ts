@@ -80,6 +80,25 @@ const SHOWS_AFTER_START = 3 * HOUR;
 const LAST_HOUR_STEPS = [45, 30, 15];
 const LATER = 2;
 
+/**
+ * The widget draws nothing when its pictures together have too many pixels («image being too large»;
+ * seen limits start around 700 000), so each picture is at most this wide (the app's own photos have a
+ * 480 version) and the sync throws away any that still has more than MAX_PICTURE_PIXELS.
+ */
+export const PICTURE_WIDTH = 480;
+export const MAX_PICTURE_PIXELS = 300_000;
+
+/**
+ * Where to fetch a picture, best first. A photo someone uploaded (Supabase Storage) is full size: first
+ * ask Storage for a smaller one, then the original (kept only if it's small enough).
+ */
+export function pictureSources(url: string, width = PICTURE_WIDTH): string[] {
+  const marker = '/storage/v1/object/public/';
+  if (!url.includes(marker)) return [url];
+  const resized = `${url.replace(marker, '/storage/v1/render/image/public/')}${url.includes('?') ? '&' : '?'}width=${width}&resize=contain&quality=75`;
+  return [resized, url];
+}
+
 const eventUrl = (id: string) => `${APP_URL}event/${id}`;
 const coming = (e: PlannerEvent) => e.members.filter((m) => m.status === 'attending').length;
 
@@ -166,7 +185,7 @@ function nextEvent(e: PlannerEvent, at: number, countdownHours: number): WidgetE
     timer,
     detail: e.activityTheme ? `${themeLabel}: ${e.activityTheme}` : (e.location?.name ?? null),
     coming: coming(e),
-    image: e.coverImageUrl ? thumb(e.coverImageUrl, 900) : null,
+    image: e.coverImageUrl ? thumb(e.coverImageUrl, PICTURE_WIDTH) : null,
   };
 }
 
@@ -196,7 +215,7 @@ export function widgetProps(lists: WidgetLists, at: number, countdownHours: numb
     invitations: lists.invitations,
     // Only shown with nothing ahead; left out otherwise, as the timeline is stored on the phone entry by entry.
     ideas: next ? [] : widgetIdeas(),
-    gatherImage: next ? null : thumb(GATHER_PHOTO, 900),
+    gatherImage: next ? null : thumb(GATHER_PHOTO, PICTURE_WIDTH),
     homeUrl: APP_URL,
     planUrl: `${APP_URL}ny`,
     ideasUrl: `${APP_URL}ny?ideer=1`,

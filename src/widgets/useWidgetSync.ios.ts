@@ -1,5 +1,3 @@
-import { Directory, File } from 'expo-file-system';
-import { widgetsDirectory } from 'expo-widgets';
 import { useEffect } from 'react';
 
 import { splitEvents } from '@/components/event/EventSections';
@@ -8,6 +6,7 @@ import { signedOutProps, widgetImages, widgetTimeline, withLocalImages, type Wid
 import { useWidgetCountdown } from '@/state/widgetCountdown';
 
 import NextEventWidget from './NextEventWidget';
+import { pictureFolder, pictureName, removeOthers, savePicture } from './pictures';
 
 /**
  * Keeps «Neste avtale» on the home screen and lock screen in step with the app: whenever the events
@@ -64,38 +63,20 @@ async function publish(entries: WidgetEntry[]) {
   published = key;
 }
 
-/** Saves each picture once (named after its URL) and removes the ones no longer shown. URL → local file. */
+/** Saves each picture once (measured, see ./pictures) and removes the ones no longer shown. URL → local file. */
 async function savePictures(urls: string[]): Promise<Record<string, string>> {
-  const folder = new Directory(widgetsDirectory, 'bilder');
-  folder.create({ idempotent: true, intermediates: true });
+  const folder = pictureFolder('bilder');
+  if (!folder) return {};
   const local: Record<string, string> = {};
-  const keep = new Set<string>();
   await Promise.all(
     urls.map(async (url) => {
-      const file = new File(folder, fileName(url));
-      keep.add(file.name);
-      try {
-        if (!file.exists) await File.downloadFileAsync(url, file, { idempotent: true });
-        local[url] = file.uri;
-      } catch {
-        // No picture for this one (offline, gone): the widget shows a plain dark card instead.
-      }
+      const uri = await savePicture(folder, url);
+      // None small enough (or offline): the widget shows a plain dark card instead.
+      if (uri) local[url] = uri;
     }),
   );
-  for (const item of folder.list()) {
-    if (item instanceof File && !keep.has(item.name)) {
-      try {
-        item.delete();
-      } catch {}
-    }
-  }
+  removeOthers(folder, new Set(urls.map(pictureName)));
   return local;
-}
-
-function fileName(url: string): string {
-  let h = 5381;
-  for (let i = 0; i < url.length; i++) h = ((h * 33) ^ url.charCodeAt(i)) >>> 0;
-  return `${h.toString(36)}-${url.length.toString(36)}.jpg`;
 }
 
 /**

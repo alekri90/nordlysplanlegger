@@ -65,7 +65,7 @@ describe('Live Activity on the day', () => {
     assert.equal(p.coming, '2 kommer');
     assert.equal(p.from, at(day, 15));
     assert.equal(p.start, at(day, 18));
-    assert.match(p.image ?? '', /w=200/);
+    assert.match(p.image ?? '', /w=480/);
     assert.equal(liveProps(event('a', day, { activityTheme: 'Nordlys' }), at(day, 15)).detail, 'Tema: Nordlys');
     // Started after the start: the timer has nothing left.
     assert.equal(liveProps(event('a', day), at(day, 19)).from, at(day, 18));

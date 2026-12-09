@@ -64,7 +64,7 @@ describe('Neste avtale (widget)', () => {
       ],
     );
     assert.equal(p.invitations, 2);
-    assert.ok(n?.image?.includes('w=900'));
+    assert.ok(n?.image?.includes('w=480'));
   });
 
   it('counts down the last hours, then the last hour in quarters', () => {
@@ -125,7 +125,7 @@ describe('Neste avtale (widget)', () => {
       p.ideas.map((i) => i.url),
       ['nordlysplanlegger://ny?idee=Badstu%20og%20sj%C3%B8bad', 'nordlysplanlegger://ny?idee=Pizzakveld', 'nordlysplanlegger://ny?idee=S%C3%B8ndagstur'],
     );
-    assert.ok(p.gatherImage?.endsWith('/samle.jpg'));
+    assert.ok(p.gatherImage?.endsWith('/samle-480.jpg'));
     assert.deepEqual(signedOutProps().later, []);
   });
 
@@ -157,5 +157,23 @@ describe('Neste avtale (widget)', () => {
     const all = swapped.flatMap(({ props: p }) => [p.next?.image, p.gatherImage, ...p.later.map((l) => l.image), ...p.ideas.map((i) => i.image)]);
     assert.ok(all.every((u) => u === undefined || u === null || u.startsWith('file:///')));
     assert.ok(all.includes(null));
+  });
+});
+
+describe('widget pictures stay small enough to draw', () => {
+  it('480 wide: the app’s own photos use their 480 version', async () => {
+    const { PICTURE_WIDTH, widgetProps } = await import('../widget.ts');
+    assert.equal(PICTURE_WIDTH, 480);
+    const own = event('o', 'Aufguss', '2026-12-12', { coverImageUrl: 'https://nordlysplanlegger.vercel.app/covers/aufguss.jpg' } as Partial<PlannerEvent>);
+    const p = widgetProps({ planned: [own], deciding: [], invitations: 0 }, at('2026-12-10'), 6);
+    assert.equal(p.next?.image, 'https://nordlysplanlegger.vercel.app/covers/aufguss-480.jpg');
+    assert.match(widgetProps({ planned: [], deciding: [], invitations: 0 }, at('2026-12-10'), 6).gatherImage ?? '', /-480\.jpg$/);
+  });
+
+  it('an uploaded photo: first a smaller one from Storage, then the original', async () => {
+    const { pictureSources } = await import('../widget.ts');
+    const url = 'https://x.supabase.co/storage/v1/object/public/covers/u1/123.jpg';
+    assert.deepEqual(pictureSources(url), ['https://x.supabase.co/storage/v1/render/image/public/covers/u1/123.jpg?width=480&resize=contain&quality=75', url]);
+    assert.deepEqual(pictureSources('https://images.unsplash.com/photo-1?w=480'), ['https://images.unsplash.com/photo-1?w=480']);
   });
 });

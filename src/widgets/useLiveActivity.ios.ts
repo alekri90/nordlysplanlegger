@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, File } from 'expo-file-system';
-import { widgetsDirectory, type LiveActivity } from 'expo-widgets';
+import { type LiveActivity } from 'expo-widgets';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
@@ -11,6 +10,7 @@ import { APP_URL } from '@/lib/widget';
 import { useWidgetCountdown } from '@/state/widgetCountdown';
 
 import EventLiveActivity from './EventLiveActivity';
+import { pictureFolder, pictureName, removeOthers, savePicture } from './pictures';
 
 /**
  * Keeps the Live Activity on the day in step with the app (src/lib/liveActivity.ts says which plan and
@@ -104,26 +104,16 @@ async function sync(userId: string | null, events: PlannerEvent[], enabled: bool
   }
 }
 
-/** The cover photo where the widget extension can read it (the app group's folder); null without it. */
+/** The cover photo where the widget extension can read it (measured, see ./pictures); null without it. */
 async function localImage(url: string | null): Promise<string | null> {
-  if (!url || !widgetsDirectory) return null;
+  const folder = url ? pictureFolder('live') : null;
+  if (!url || !folder) return null;
   try {
-    const folder = new Directory(widgetsDirectory, 'live');
-    folder.create({ idempotent: true, intermediates: true });
-    const file = new File(folder, `${hash(url)}.jpg`);
-    if (!file.exists) {
-      // Only the one in use is kept.
-      for (const item of folder.list()) if (item instanceof File) item.delete();
-      await File.downloadFileAsync(url, file, { idempotent: true });
-    }
-    return file.uri;
+    const uri = await savePicture(folder, url);
+    // Only the one in use is kept.
+    removeOthers(folder, new Set([pictureName(url)]));
+    return uri;
   } catch {
     return null;
   }
-}
-
-function hash(text: string): string {
-  let h = 5381;
-  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
-  return `${h.toString(36)}-${text.length.toString(36)}`;
 }

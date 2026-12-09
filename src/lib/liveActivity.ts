@@ -2,6 +2,7 @@ import type { PlannerEvent } from '../data/types';
 // Relative with .ts so the unit tests (plain Node) can load this file too.
 import { thumb } from './categories.ts';
 import { formatTime, parseISODate } from './dates.ts';
+import { PICTURE_WIDTH } from './widget.ts';
 
 /**
  * The Live Activity on the day (src/widgets/EventLiveActivity.tsx): the lock screen and the Dynamic
@@ -33,7 +34,7 @@ export type LiveProps = {
   detail: string | null;
   /** «5 kommer» */
   coming: string;
-  /** The cover photo, small (a remote URL here; the sync swaps it for a local file). */
+  /** The cover photo behind it, 480 wide (a remote URL here; the sync swaps it for a measured local file). */
   image: string | null;
 };
 
@@ -76,7 +77,7 @@ export function liveProps(e: PlannerEvent, now: number): LiveProps {
     time: `kl. ${formatTime(e.startTime)}`,
     detail: e.activityTheme ? `Tema: ${e.activityTheme}` : (e.location?.name ?? null),
     coming: coming === 1 ? '1 kommer' : `${coming} kommer`,
-    image: e.coverImageUrl ? thumb(e.coverImageUrl, 200) : null,
+    image: e.coverImageUrl ? thumb(e.coverImageUrl, PICTURE_WIDTH) : null,
   };
 }
 
