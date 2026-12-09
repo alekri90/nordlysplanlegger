@@ -1,5 +1,14 @@
 import type { RepeatConfig } from '@/lib/recurrence';
 import type { ActivityDetailsData, EventKit, KitRef,
+  CreatePollInput,
+  EventExpenses,
+  ExpenseAction,
+  MessageReaction,
+  OptionDetail,
+  DeadlineAction,
+  Poll,
+  PollRef,
+  ReactionEmoji,
   AddMembersInput,
   AppNotification,
   ClaimResult,
@@ -47,6 +56,15 @@ import type { ActivityDetailsData, EventKit, KitRef,
 export interface GuestResponseInput {
   name: string;
   unavailableOptionIds: string[];
+  /** «Helst ikke». */
+  maybeOptionIds?: string[];
+}
+
+/** Extra setup when the dates go out: time and days per option, and the deadline. */
+export interface PollSetup {
+  optionDetails?: OptionDetail[];
+  answerDeadline?: string | null;
+  deadlineAction?: DeadlineAction;
 }
 
 export interface ProfilePatch {
@@ -90,7 +108,9 @@ export interface Repository {
   updateEvent(id: string, patch: EventPatch): Promise<void>;
   lockDate(eventId: string, optionId: string): Promise<void>;
   /** Start finding a date for an undecided event. */
-  startPoll(eventId: string, optionDates: string[]): Promise<void>;
+  startPoll(eventId: string, optionDates: string[], setup?: PollSetup): Promise<void>;
+  /** Organizer: a time and/or a last day per date option. */
+  setOptionDetails(eventId: string, details: OptionDetail[]): Promise<void>;
   setRsvp(eventId: string, attending: boolean): Promise<void>;
   cancelEvent(eventId: string): Promise<void>;
   /** Makes a just-created event the first time of a recurring series. */
@@ -181,6 +201,25 @@ export interface Repository {
   kitRide(ref: KitRef, action: 'offer' | 'cancel' | 'join' | 'leave', input: { rideId?: string; seats?: number; from?: string | null }): Promise<void>;
   /** The organizer keeps the score: buy-ins and what the player ended with (null buy-ins removes them). */
   kitPokerSet(eventId: string, memberId: string, buyIns: number | null, cashOutOre?: number | null): Promise<void>;
+
+  // --- Avstemning -------------------------------------------------------------
+  /** Newest first. */
+  listPolls(ref: PollRef): Promise<Poll[]>;
+  createPoll(input: CreatePollInput): Promise<string>;
+  /** All my votes at once; an empty list takes them back. */
+  votePoll(pollId: string, optionIds: string[], ref: PollRef): Promise<void>;
+  /** Also votes for it. */
+  addPollOption(pollId: string, label: string, ref: PollRef): Promise<void>;
+  /** Closes it; with a winner a place question sets the event's place. */
+  closePoll(pollId: string, winnerOptionId: string | null): Promise<void>;
+  reopenPoll(pollId: string): Promise<void>;
+  deletePoll(pollId: string): Promise<void>;
+
+  // --- Utlegg and reactions ----------------------------------------------------
+  getEventExpenses(ref: KitRef): Promise<EventExpenses | null>;
+  expenseAction(ref: KitRef & { eventId?: string | null }, input: ExpenseAction): Promise<void>;
+  listMessageReactions(eventId: string): Promise<MessageReaction[]>;
+  toggleMessageReaction(messageId: string, emoji: ReactionEmoji): Promise<void>;
 
   // --- Invitations (work without an account) -------------------------------
   getInvite(token: string): Promise<InviteView | null>;

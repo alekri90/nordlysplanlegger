@@ -14,17 +14,19 @@ import { fonts, motion, radius, spacing, useColors } from '@/theme';
  * - `idle`         can be chosen
  * - `candidate`    a proposed date (organizer picked it / guest can make it)
  * - `unavailable`  guest marked "kan ikke"
+ * - `maybe`        guest marked «helst ikke» (can, but would rather not)
  * - `selected`     the chosen single date (fixed date)
  * - `best`         best date in results
  * - `event`        something planned that day (Kalender)
  */
-export type DayState = 'disabled' | 'idle' | 'candidate' | 'unavailable' | 'selected' | 'best' | 'event';
+export type DayState = 'disabled' | 'idle' | 'candidate' | 'unavailable' | 'maybe' | 'selected' | 'best' | 'event';
 
 const STATE_LABEL: Record<DayState, string> = {
   disabled: 'ikke tilgjengelig',
   idle: 'ikke valgt',
   candidate: 'mulig dag',
   unavailable: 'kan ikke',
+  maybe: 'helst ikke',
   selected: 'valgt',
   best: 'beste dato',
   event: 'har noe planlagt',
@@ -61,6 +63,7 @@ const Day = memo(function Day({ date, state, busy, plan, onPress, hint }: { date
     idle: { bg: 'transparent', fg: colors.text, border: 'transparent' },
     candidate: { bg: colors.primarySoft, fg: colors.primaryOnSoft, border: 'transparent' },
     unavailable: { bg: colors.primary, fg: '#FFFFFF', border: 'transparent' },
+    maybe: { bg: colors.surfaceMuted, fg: colors.text, border: colors.warning },
     selected: { bg: colors.ink, fg: colors.textOnInk, border: 'transparent' },
     best: { bg: colors.success, fg: '#FFFFFF', border: 'transparent' },
     event: { bg: colors.primarySoft, fg: colors.primaryOnSoft, border: 'transparent' },
@@ -79,7 +82,7 @@ const Day = memo(function Day({ date, state, busy, plan, onPress, hint }: { date
       accessibilityRole="button"
       accessibilityLabel={`${formatLong(date)}, ${STATE_LABEL[state]}${plan ? ', har noe planlagt' : ''}${busy ? ', noe i kalenderen' : ''}`}
       accessibilityHint={interactive ? hint : undefined}
-      accessibilityState={{ disabled: !interactive, selected: state === 'unavailable' || state === 'selected' || state === 'candidate' }}
+      accessibilityState={{ disabled: !interactive, selected: state === 'unavailable' || state === 'maybe' || state === 'selected' || state === 'candidate' }}
       style={{ flex: 1, aspectRatio: 1, padding: 3, maxHeight: 54 }}
     >
       <Animated.View
@@ -90,8 +93,8 @@ const Day = memo(function Day({ date, state, busy, plan, onPress, hint }: { date
             backgroundColor: look.bg,
             alignItems: 'center',
             justifyContent: 'center',
-            borderWidth: plan && state !== 'disabled' ? 2 : isToday && state === 'idle' ? 1.5 : 0,
-            borderColor: plan && state !== 'disabled' ? colors.primary : colors.borderStrong,
+            borderWidth: state === 'maybe' ? 2 : plan && state !== 'disabled' ? 2 : isToday && state === 'idle' ? 1.5 : 0,
+            borderColor: state === 'maybe' ? look.border : plan && state !== 'disabled' ? colors.primary : colors.borderStrong,
           },
           animated,
         ]}
@@ -111,6 +114,10 @@ const Day = memo(function Day({ date, state, busy, plan, onPress, hint }: { date
         {state === 'unavailable' ? (
           <View style={{ position: 'absolute', top: 3, right: 4 }}>
             <Icon name="x" size={10} tint="#FFFFFF" />
+          </View>
+        ) : state === 'maybe' ? (
+          <View style={{ position: 'absolute', top: 2, right: 3 }}>
+            <Icon name="minus" size={10} tint={colors.warning} />
           </View>
         ) : state === 'best' ? (
           <View style={{ position: 'absolute', top: 3, right: 4 }}>
@@ -181,8 +188,8 @@ export function CalendarLegend({ items, style }: { items: { state: DayState | 'b
               height: 14,
               borderRadius: 4,
               backgroundColor: i.state === 'plan' ? 'transparent' : (swatch[i.state] ?? colors.surfaceMuted),
-              borderWidth: i.state === 'plan' ? 2 : 0,
-              borderColor: colors.primary,
+              borderWidth: i.state === 'plan' || i.state === 'maybe' ? 2 : 0,
+              borderColor: i.state === 'maybe' ? colors.warning : colors.primary,
               alignItems: 'center',
               justifyContent: 'center',
             }}

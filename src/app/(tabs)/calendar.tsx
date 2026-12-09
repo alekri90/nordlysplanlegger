@@ -12,6 +12,7 @@ import type { PlannerEvent } from '@/data/types';
 import { useBusyItems } from '@/lib/calendarBusy';
 import { busyOnDay, conflictTime, entryRef, planFromCalendar, type BusyItem } from '@/lib/calendarConflicts';
 import { addMonths, formatLong, monthDates, monthKey, today } from '@/lib/dates';
+import { eventDays } from '@/lib/planning';
 import { useCalendarSyncState } from '@/state/calendarSync';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
@@ -38,8 +39,7 @@ export default function CalendarTab() {
   const byDay = useMemo(() => {
     const map = new Map<string, PlannerEvent[]>();
     for (const e of [...upcoming, ...past]) {
-      if (!e.selectedDate) continue;
-      map.set(e.selectedDate, [...(map.get(e.selectedDate) ?? []), e]);
+      for (const d of eventDays(e)) map.set(d, [...(map.get(d) ?? []), e]);
     }
     return map;
   }, [upcoming, past]);

@@ -15,6 +15,9 @@ import { AttendeesSheet } from '@/components/event/AttendeesSheet';
 import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
+import { ExpenseCard } from '@/components/event/ExpenseCard';
+import { PhotoViewer } from '@/components/event/PhotoViewer';
+import { PollList } from '@/components/poll/PollCard';
 import { GuestList } from '@/components/event/GuestList';
 import { EventFacts } from '@/components/event/EventFacts';
 import { useMemberActions } from '@/components/event/MemberMenu';
@@ -25,7 +28,7 @@ import { ShareSheet } from '@/components/event/ShareSheet';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
 import { Avatar, AvatarStack, BottomBar, Button, Card, Divider, EmptyState, ErrorState, Icon, IconButton, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
-import { queryClient, useAddEventPhotos, useCancelEvent, useEvent, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
+import { queryClient, useAddEventPhotos, useCancelEvent, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
 import type { EventMember, EventSeriesInfo, PlannerEvent, SeriesPeople } from '@/data/types';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
@@ -36,6 +39,7 @@ import { countdown, firstName, timeHintLabel } from '@/lib/eventText';
 import { activityType, kitActivity, roleActivity } from '@/lib/activities';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
+import { formatRange, minimumNote } from '@/lib/planning';
 import { useIsInCalendar } from '@/state/calendarSync';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
@@ -46,7 +50,7 @@ import { gutter, radius, spacing, useColors } from '@/theme';
  * polling + organizer → results · polling + guest → the invitation · otherwise the event page.
  */
 export default function EventScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, fane } = useLocalSearchParams<{ id: string; fane?: string }>();
   const me = useMe();
   const event = useEvent(id);
 
@@ -71,17 +75,25 @@ export default function EventScreen() {
   const isOrganizer = isOwner || !!e.members.find((m) => m.userId === me?.id)?.isCohost;
   if (e.status === 'polling' && isOrganizer) return <ResultsView event={e} />;
   if (e.status === 'polling' && e.inviteToken) return <Redirect href={`/i/${e.inviteToken}`} />;
-  return <EventDetail event={e} isOrganizer={isOrganizer} isOwner={isOwner} meId={me?.id} />;
+  return <EventDetail event={e} isOrganizer={isOrganizer} isOwner={isOwner} meId={me?.id} initialTab={fane === 'bilder' ? 'photos' : fane === 'detaljer' ? 'details' : undefined} />;
 }
 
 type Tab = 'guests' | 'details' | 'photos';
 
-function EventDetail({ event: e, isOrganizer, isOwner, meId }: { event: PlannerEvent; isOrganizer: boolean; isOwner: boolean; meId?: string }) {
+function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { event: PlannerEvent; isOrganizer: boolean; isOwner: boolean; meId?: string; /** From a push: «Del bildene» opens the photos. */ initialTab?: Tab }) {
   const colors = useColors();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
-  const [tab, setTab] = useState<Tab>('guests');
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'guests');
+  // A new link to the same page («Del bildene» while it's open) switches the tab.
+  const [linkedTab, setLinkedTab] = useState(initialTab);
+  if (linkedTab !== initialTab) {
+    setLinkedTab(initialTab);
+    if (initialTab) setTab(initialTab);
+  }
+  const [viewing, setViewing] = useState<number | null>(null);
+  const polls = usePolls({ eventId: e.id });
   const [whoOpen, setWhoOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -136,7 +148,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId }: { event: PlannerE
   useEffect(() => {
     if (unseen) repo.markEventOpened(e.id).catch(() => {});
   }, [unseen, e.id]);
-  const when = e.selectedDate ? formatLong(e.selectedDate) : e.periodLabel ?? 'Dato ikke bestemt';
+  const when = e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatLong(e.selectedDate)) : e.periodLabel ?? 'Dato ikke bestemt';
   const time = e.startTime ? `Kl. ${formatTime(e.startTime)}` : e.selectedDate ? timeHintLabel(e.timeHint) : null;
   const place = e.location ? `${e.location.name}${e.location.detailsPending ? ' (detaljer kommer)' : ''}` : null;
 
@@ -213,7 +225,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId }: { event: PlannerE
     : `${coming.length} kommer`;
   // «Tir 24. november · kl. 19:00»
   const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : e.selectedDate ? timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase()) : null;
-  const whenLine = [e.selectedDate ? formatMedium(e.selectedDate) : (e.periodLabel ?? 'Dato kommer'), timePart].filter(Boolean).join(' · ');
+  const whenLine = [e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatMedium(e.selectedDate)) : (e.periodLabel ?? 'Dato kommer'), timePart].filter(Boolean).join(' · ');
+  const minNote = isPast || e.status === 'cancelled' ? null : minimumNote(e);
   // A shared total (Aufguss): total, how many share it, and per person — an estimate until full.
   // A building-block type names its price (the card's heading): «Buy-in», «Banepris».
   const price = e.price ? priceView(e.price, e, !!(activity || kit)) : null;
@@ -322,7 +335,10 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId }: { event: PlannerE
               whenAction={isOrganizer && !e.startTime && e.selectedDate && !isPast && e.status !== 'cancelled' ? { label: 'Sett tid', onPress: () => router.push(`/event/${e.id}/edit`) } : undefined}
               place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Detaljer kommer' : null, address: e.location.address } : null}
               price={price ? { view: price, title: kit?.kit.price?.label ?? 'Pris', exempt: mine?.paysShare === false } : null}
-              notes={e.series && e.series.status !== 'ended' ? [{ icon: 'repeat', text: `${repeatSummary(e.series, e.selectedDate)}${e.series.status === 'paused' ? ' · på pause' : ''}` }] : []}
+              notes={[
+                ...(minNote ? [{ icon: minNote.reached ? ('check-circle' as const) : ('users' as const), text: minNote.text }] : []),
+                ...(e.series && e.series.status !== 'ended' ? [{ icon: 'repeat' as const, text: `${repeatSummary(e.series, e.selectedDate)}${e.series.status === 'paused' ? ' · på pause' : ''}` }] : []),
+              ]}
             />
           </Animated.View>
 
@@ -373,6 +389,12 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId }: { event: PlannerE
           ) : null}
 
           {e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} style={{ marginTop: spacing.xl }} /> : null}
+
+          {e.status !== 'cancelled' && !roleHolder && (polls.data?.length || (isOrganizer && !isPast)) ? (
+            <View style={{ marginTop: spacing.xl }}>
+              <PollList polls={polls.data ?? []} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} />
+            </View>
+          ) : null}
 
           {roleHolder ? (
             <View style={{ marginTop: spacing.xl, gap: spacing.lg }}>
@@ -429,6 +451,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId }: { event: PlannerE
                   <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
                 </Card>
                 {isOrganizer ? <Button title="Legg til detaljer" variant="secondary" icon="edit-2" onPress={() => router.push(`/event/${e.id}/edit`)} /> : null}
+                {e.status !== 'cancelled' && e.status !== 'draft' ? <ExpenseCard kitRef={{ eventId: e.id }} /> : null}
               </View>
             ) : null}
             {tab === 'photos' && canAddPhotos ? (
@@ -437,8 +460,10 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId }: { event: PlannerE
             {tab === 'photos' ? (
               e.photos.length ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                  {e.photos.map((p) => (
-                    <Image key={p} source={{ uri: thumb(p, 500) }} style={{ width: '48.6%', aspectRatio: 1, borderRadius: radius.md }} contentFit="cover" />
+                  {e.photos.map((p, i) => (
+                    <PressableScale key={p} onPress={() => setViewing(i)} scaleTo={0.97} accessibilityRole="imagebutton" accessibilityLabel={`Bilde ${i + 1} av ${e.photos.length}`} style={{ width: '48.6%', aspectRatio: 1 }}>
+                      <Image source={{ uri: thumb(p, 500) }} style={{ width: '100%', height: '100%', borderRadius: radius.md }} contentFit="cover" />
+                    </PressableScale>
                   ))}
                 </View>
               ) : (
@@ -450,6 +475,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId }: { event: PlannerE
           )}
         </View>
       </ScrollView>
+
+      <PhotoViewer photos={e.photos} index={viewing} onClose={() => setViewing(null)} />
 
       {themeSpec ? (
         <ThemeSheet

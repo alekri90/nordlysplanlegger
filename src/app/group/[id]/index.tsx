@@ -8,10 +8,11 @@ import { groupNextLine } from '@/components/group/GroupCard';
 import { GroupFriendsCard } from '@/components/group/GroupFriendsCard';
 import { GroupInviteCard } from '@/components/group/GroupInviteCard';
 import { PersonRow } from '@/components/people/PersonRow';
+import { PollList } from '@/components/poll/PollCard';
 import { confirmDestructive, PersonSheet } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
 import { BottomBar, Button, Card, Divider, ErrorState, IconButton, ListRow, PageSkeleton, Screen, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
-import { useGroup, useLeaveGroup, useRemoveGroupMember, useSetGroupMemberRole } from '@/data/hooks';
+import { useGroup, useLeaveGroup, usePolls, useRemoveGroupMember, useSetGroupMemberRole } from '@/data/hooks';
 import type { GroupMember } from '@/data/types';
 import { daysBetween, formatDayMonth, today } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
@@ -28,7 +29,10 @@ export default function GroupScreen() {
   const toast = useToast();
   const me = useMe();
   const group = useGroup(id);
+  const polls = usePolls({ groupId: id });
   const prefillFromGroup = useCreateDraft((s) => s.prefillFromGroup);
+  const setDraft = useCreateDraft((s) => s.set);
+  const setDraftTitle = useCreateDraft((s) => s.setTitle);
   const leave = useLeaveGroup(id);
   const removeMember = useRemoveGroupMember(id);
   const setRole = useSetGroupMemberRole(id);
@@ -47,6 +51,13 @@ export default function GroupScreen() {
 
   const plan = () => {
     prefillFromGroup(g, me?.id);
+    router.push('/create');
+  };
+  // «Hva gjør vi neste gang?» → the winner becomes the plan: same people, the idea as the name.
+  const planIdea = (label: string) => {
+    prefillFromGroup(g, me?.id);
+    setDraftTitle(label);
+    setDraft({ coverTouched: false });
     router.push('/create');
   };
 
@@ -151,6 +162,10 @@ export default function GroupScreen() {
               <ListRow icon="calendar" title={g.nextEvent.title} subtitle={g.nextEvent.date ? formatDayMonth(g.nextEvent.date) : 'Finner dato'} chevron onPress={() => router.push(`/event/${g.nextEvent!.id}`)} />
             </Card>
           ) : null}
+
+          <View style={{ marginTop: spacing.xxl }}>
+            <PollList polls={polls.data ?? []} pollRef={{ groupId: g.id }} canCreate onPlan={planIdea} title={polls.data?.length ? 'Avstemninger' : 'Hva gjør vi neste gang?'} emptyHint="Foreslå noen ideer – gjengen stemmer, vinneren blir neste plan" />
+          </View>
 
           <GroupInviteCard group={g} style={{ marginTop: spacing.xxl }} />
 

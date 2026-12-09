@@ -1,0 +1,31 @@
+/** Database errors as short Norwegian messages. */
+export function fail(error: { message: string } | null): asserts error is null {
+  if (error) throw new Error(friendlyError(error.message));
+}
+
+export function friendlyError(message: string) {
+  if (message.includes('poll_closed')) return 'Datoen er allerede bestemt';
+  if (message.includes('poll_ended')) return 'Avstemningen er avsluttet';
+  if (message.includes('poll_single_choice')) return 'Du kan bare velge ett svar';
+  if (message.includes('poll_needs_options')) return 'Legg til minst to alternativer';
+  if (message.includes('poll_question_empty')) return 'Skriv et spørsmål først';
+  if (message.includes('poll_option_empty')) return 'Skriv et alternativ først';
+  if (message.includes('poll_full')) return 'Det er ikke plass til flere alternativer';
+  if (message.includes('not_member')) return 'Du er ikke med på dette';
+  if (message.includes('not_allowed')) return 'Det har du ikke lov til';
+  if (message.includes('invite_not_found')) return 'Invitasjonen finnes ikke lenger';
+  if (message.includes('name_required')) return 'Skriv navnet ditt først';
+  if (message.includes('not_authenticated')) return 'Du må logge inn først';
+  if (message.includes('username_') || message.includes('profiles_username_normalized_key')) return 'Brukernavnet er ikke tilgjengelig';
+  if (message.includes('profile_not_found')) return 'Fant ikke personen';
+  if (message.includes('not_group_admin')) return 'Bare admin kan gjøre dette';
+  if (message.includes('not_group_member')) return 'Du er ikke med i gjengen';
+  if (message.includes('blocked')) return 'Det går ikke akkurat nå';
+  if (message.includes('not_event_organizer')) return 'Bare arrangøren kan sende beskjeder';
+  if (message.includes('message_empty')) return 'Skriv en beskjed først';
+  if (message.toLowerCase().includes('already registered')) return 'Det finnes allerede en konto med denne e-posten';
+  if (message.toLowerCase().includes('invalid login credentials')) return 'Feil e-post eller passord';
+  if (message.toLowerCase().includes('password should be')) return 'Passordet må ha minst 8 tegn';
+  if (message.toLowerCase().includes('network')) return 'Ingen nettforbindelse';
+  return message;
+}

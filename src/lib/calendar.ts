@@ -7,6 +7,8 @@ import { parseISODate } from './dates';
 export interface CalendarEventInput {
   title: string;
   date: string; // YYYY-MM-DD
+  /** Last day, for a weekend or a trip. */
+  endDate?: string | null;
   startTime?: string | null; // HH:MM
   durationMinutes?: number;
   location?: string | null;
@@ -23,7 +25,12 @@ function toRange(e: CalendarEventInput) {
   } else {
     start.setHours(0, 0, 0, 0);
   }
-  const end = new Date(start.getTime() + (allDay ? 24 * 60 : e.durationMinutes ?? 180) * 60_000);
+  const days = e.endDate && e.endDate > e.date ? Math.round((parseISODate(e.endDate).getTime() - parseISODate(e.date).getTime()) / 86_400_000) + 1 : 1;
+  let end = new Date(start.getTime() + (allDay ? days * 24 * 60 : e.durationMinutes ?? 180) * 60_000);
+  if (!allDay && days > 1) {
+    end = parseISODate(e.endDate!);
+    end.setHours(16, 0, 0, 0);
+  }
   return { start, end, allDay };
 }
 

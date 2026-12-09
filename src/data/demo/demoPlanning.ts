@@ -1,0 +1,351 @@
+import type { Repository } from '../repository';
+import type { AppNotification, EventExpenses, EventMember, Group, KitRef, MessageReaction, PlannerEvent, Poll, PollKind, PollRef, ReactionEmoji } from '../types';
+
+/** What the planning features need from the demo repository (kept there to avoid a cycle). */
+export type DemoPlanningDeps = {
+  wait: (ms?: number) => Promise<void>;
+  uid: (prefix: string) => string;
+  now: () => string;
+  meId: () => string;
+  signedIn: () => boolean;
+  findEvent: (id: string) => PlannerEvent;
+  findGroup: (id: string) => Group;
+  kitResolve: (ref: KitRef) => { e: PlannerEvent; me: EventMember | undefined; org: boolean };
+  notify: (userId: string, n: Omit<AppNotification, 'id' | 'createdAt'>) => void;
+  messageEvent: (messageId: string) => string | null;
+};
+
+type DemoPoll = {
+  id: string;
+  eventId: string | null;
+  groupId: string | null;
+  createdBy: string;
+  createdByName: string;
+  question: string;
+  subtitle: string | null;
+  kind: PollKind;
+  multiple: boolean;
+  guestsCanAdd: boolean;
+  closesAt: string | null;
+  closedAt: string | null;
+  winnerOptionId: string | null;
+  createdAt: string;
+  options: { id: string; label: string; addedByName: string | null }[];
+  votes: { optionId: string; voter: string; name: string; at: number }[];
+};
+
+const first = (name: string) => name.split(' ')[0] || 'Gjest';
+
+export function createDemoPlanning(d: DemoPlanningDeps) {
+  const polls: DemoPoll[] = [];
+  const expenses = new Map<string, { id: string; paidBy: string; label: string; amountOre: number }[]>();
+  const settled = new Map<string, { from: string; to: string; amountOre: number }[]>();
+  const reactions: { messageId: string; userId: string; name: string; emoji: ReactionEmoji; at: number }[] = [];
+  let seeded = false;
+
+  const isClosed = (p: DemoPoll) => !!p.closedAt || (!!p.closesAt && p.closesAt <= d.now());
+
+  /** Who is voting: the event member, or me in the group. */
+  function voterOf(p: DemoPoll, ref: PollRef): { key: string; name: string } | null {
+    if (p.eventId) {
+      try {
+        const { me } = d.kitResolve({ eventId: p.eventId, token: ref.token ?? null });
+        return me ? { key: me.id, name: first(me.person.name) } : null;
+      } catch {
+        return null;
+      }
+    }
+    if (!d.signedIn() || !p.groupId) return null;
+    const g = d.findGroup(p.groupId);
+    const m = g.members.find((x) => x.id === d.meId());
+    return m ? { key: d.meId(), name: first(m.name) } : null;
+  }
+
+  function canManage(p: DemoPoll): boolean {
+    if (!d.signedIn()) return false;
+    if (p.eventId) {
+      const e = d.findEvent(p.eventId);
+      return e.organizer.id === d.meId() || e.members.some((m) => m.userId === d.meId() && m.isCohost);
+    }
+    const g = d.findGroup(p.groupId!);
+    return p.createdBy === d.meId() || g.members.some((m) => m.id === d.meId() && m.role !== 'member');
+  }
+
+  function present(p: DemoPoll, ref: PollRef): Poll {
+    const voter = voterOf(p, ref);
+    return {
+      id: p.id,
+      eventId: p.eventId,
+      groupId: p.groupId,
+      question: p.question,
+      subtitle: p.subtitle,
+      kind: p.kind,
+      multiple: p.multiple,
+      guestsCanAdd: p.guestsCanAdd,
+      closesAt: p.closesAt,
+      closed: isClosed(p),
+      winnerOptionId: p.winnerOptionId,
+      createdAt: p.createdAt,
+      createdByName: p.createdByName,
+      canManage: canManage(p),
+      canVote: !!voter,
+      voters: new Set(p.votes.map((v) => v.voter)).size,
+      options: p.options.map((o) => {
+        const votes = p.votes.filter((v) => v.optionId === o.id).sort((a, b) => a.at - b.at);
+        return { id: o.id, label: o.label, addedByName: o.addedByName, votes: votes.length, mine: !!voter && votes.some((v) => v.voter === voter.key), voters: votes.map((v) => v.name) };
+      }),
+    };
+  }
+
+  /** A poll on the card evening, so the demo shows one with answers. */
+  function seed() {
+    if (seeded) return;
+    seeded = true;
+    try {
+      const e = d.findEvent('ev-poker');
+      const guests = e.members.filter((m) => m.role === 'guest');
+      const p: DemoPoll = {
+        id: 'poll-snacks',
+        eventId: e.id,
+        groupId: null,
+        createdBy: e.organizer.id,
+        createdByName: first(e.organizer.name),
+        question: 'Hva skal vi spise?',
+        subtitle: 'Jeg bestiller når datoen er klar',
+        kind: 'general',
+        multiple: false,
+        guestsCanAdd: true,
+        closesAt: null,
+        closedAt: null,
+        winnerOptionId: null,
+        createdAt: d.now(),
+        options: [
+          { id: 'po-pizza', label: 'Pizza', addedByName: null },
+          { id: 'po-taco', label: 'Taco', addedByName: null },
+          { id: 'po-sushi', label: 'Sushi', addedByName: guests[1] ? first(guests[1].person.name) : null },
+        ],
+        votes: [],
+      };
+      guests.slice(0, 5).forEach((m, i) => p.votes.push({ optionId: i % 3 === 2 ? 'po-sushi' : i % 2 ? 'po-taco' : 'po-pizza', voter: m.id, name: first(m.person.name), at: i }));
+      polls.push(p);
+    } catch {
+      // No card evening in this demo state.
+    }
+  }
+
+  const findPoll = (id: string) => {
+    const p = polls.find((x) => x.id === id);
+    if (!p) throw new Error('Fant ikke avstemningen');
+    return p;
+  };
+
+  const methods: Pick<
+    Repository,
+    | 'listPolls'
+    | 'createPoll'
+    | 'votePoll'
+    | 'addPollOption'
+    | 'closePoll'
+    | 'reopenPoll'
+    | 'deletePoll'
+    | 'getEventExpenses'
+    | 'expenseAction'
+    | 'listMessageReactions'
+    | 'toggleMessageReaction'
+  > = {
+    async listPolls(ref) {
+      await d.wait(160);
+      seed();
+      let eventId: string | null = null;
+      if (ref.groupId) {
+        const g = d.findGroup(ref.groupId);
+        if (!d.signedIn() || !g.members.some((m) => m.id === d.meId())) return [];
+      } else {
+        try {
+          const { e, me, org } = d.kitResolve({ eventId: ref.eventId ?? null, token: ref.token ?? null });
+          if (!ref.token && !me && !org) return [];
+          eventId = e.id;
+        } catch {
+          return [];
+        }
+      }
+      return polls
+        .filter((p) => (ref.groupId ? p.groupId === ref.groupId : p.eventId === eventId))
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+        .map((p) => present(p, ref));
+    },
+
+    async createPoll(input) {
+      await d.wait(300);
+      if (!d.signedIn()) throw new Error('Du må logge inn først');
+      const question = input.question.trim();
+      if (!question) throw new Error('Skriv et spørsmål først');
+      const labels = [...new Map(input.options.map((o) => o.trim()).filter(Boolean).map((o) => [o.toLowerCase(), o])).values()];
+      if (labels.length < 2 && !input.guestsCanAdd) throw new Error('Legg til minst to alternativer');
+      let myName = 'Du';
+      if (input.eventId) {
+        const e = d.findEvent(input.eventId);
+        if (e.organizer.id !== d.meId() && !e.members.some((m) => m.userId === d.meId() && m.isCohost)) throw new Error('Bare arrangøren kan lage avstemninger');
+        myName = first(e.members.find((m) => m.userId === d.meId())?.person.name ?? e.organizer.name);
+        for (const m of e.members) {
+          if (m.userId && m.userId !== d.meId() && m.status !== 'declined') d.notify(m.userId, { type: 'event_updated', title: `${myName} vil ha svar: ${question}`, body: e.title, url: `/event/${e.id}` });
+        }
+      } else if (input.groupId) {
+        const g = d.findGroup(input.groupId);
+        const mine = g.members.find((m) => m.id === d.meId());
+        if (!mine) throw new Error('Du er ikke med i gjengen');
+        myName = first(mine.name);
+      }
+      const id = d.uid('poll');
+      polls.push({
+        id,
+        eventId: input.eventId ?? null,
+        groupId: input.groupId ?? null,
+        createdBy: d.meId(),
+        createdByName: myName,
+        question: question.slice(0, 120),
+        subtitle: input.subtitle?.trim() || null,
+        kind: input.kind ?? (input.groupId ? 'idea' : 'general'),
+        multiple: !!input.multiple,
+        guestsCanAdd: !!input.guestsCanAdd,
+        closesAt: input.closesAt ?? null,
+        closedAt: null,
+        winnerOptionId: null,
+        createdAt: d.now(),
+        options: labels.map((label) => ({ id: d.uid('po'), label: label.slice(0, 80), addedByName: null })),
+        votes: [],
+      });
+      return id;
+    },
+
+    async votePoll(pollId, optionIds, ref) {
+      await d.wait(180);
+      const p = findPoll(pollId);
+      if (isClosed(p)) throw new Error('Avstemningen er avsluttet');
+      const voter = voterOf(p, ref);
+      if (!voter) throw new Error('Du er ikke med på dette');
+      if (!p.multiple && optionIds.length > 1) throw new Error('Du kan bare velge ett svar');
+      p.votes = p.votes.filter((v) => v.voter !== voter.key);
+      for (const id of optionIds) if (p.options.some((o) => o.id === id)) p.votes.push({ optionId: id, voter: voter.key, name: voter.name, at: Date.now() });
+    },
+
+    async addPollOption(pollId, label, ref) {
+      await d.wait(200);
+      const p = findPoll(pollId);
+      if (isClosed(p)) throw new Error('Avstemningen er avsluttet');
+      const voter = voterOf(p, ref);
+      if (!canManage(p) && (!voter || !p.guestsCanAdd)) throw new Error('Det har du ikke lov til');
+      const text = label.trim();
+      if (!text) throw new Error('Skriv et alternativ først');
+      let option = p.options.find((o) => o.label.toLowerCase() === text.toLowerCase());
+      if (!option) {
+        option = { id: d.uid('po'), label: text.slice(0, 80), addedByName: voter?.name ?? null };
+        p.options.push(option);
+      }
+      if (voter) {
+        if (!p.multiple) p.votes = p.votes.filter((v) => v.voter !== voter.key);
+        if (!p.votes.some((v) => v.voter === voter.key && v.optionId === option!.id)) p.votes.push({ optionId: option.id, voter: voter.key, name: voter.name, at: Date.now() });
+      }
+    },
+
+    async closePoll(pollId, winnerOptionId) {
+      await d.wait(250);
+      const p = findPoll(pollId);
+      if (!canManage(p)) throw new Error('Det har du ikke lov til');
+      p.closedAt = p.closedAt ?? d.now();
+      p.winnerOptionId = winnerOptionId;
+      const winner = p.options.find((o) => o.id === winnerOptionId);
+      if (winner && p.kind === 'place' && p.eventId) d.findEvent(p.eventId).location = { name: winner.label, address: null, detailsPending: false };
+    },
+
+    async reopenPoll(pollId) {
+      await d.wait(200);
+      const p = findPoll(pollId);
+      if (!canManage(p)) throw new Error('Det har du ikke lov til');
+      p.closedAt = null;
+      p.closesAt = null;
+      p.winnerOptionId = null;
+    },
+
+    async deletePoll(pollId) {
+      await d.wait(200);
+      const p = findPoll(pollId);
+      if (!canManage(p)) throw new Error('Det har du ikke lov til');
+      polls.splice(polls.indexOf(p), 1);
+    },
+
+    async getEventExpenses(ref) {
+      await d.wait(160);
+      let r: ReturnType<DemoPlanningDeps['kitResolve']>;
+      try {
+        r = d.kitResolve(ref);
+      } catch {
+        return null;
+      }
+      const { e, me, org } = r;
+      if (!me && !org) return null;
+      const list = expenses.get(e.id) ?? [];
+      const out: EventExpenses = {
+        me: me?.id ?? null,
+        organizer: org,
+        members: e.members
+          .filter((m) => m.status === 'attending' || list.some((x) => x.paidBy === m.id))
+          .sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'))
+          .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false })),
+        expenses: list.map((x) => ({ ...x, mine: x.paidBy === me?.id })),
+        settled: [...(settled.get(e.id) ?? [])],
+      };
+      return out;
+    },
+
+    async expenseAction(ref, input) {
+      await d.wait(220);
+      const { e, me, org } = d.kitResolve(ref);
+      if (!me && !org) throw new Error('Du er ikke med på dette');
+      const list = expenses.get(e.id) ?? [];
+      expenses.set(e.id, list);
+      if (input.action === 'add') {
+        if (!me) throw new Error('Du er ikke med på dette');
+        if (!input.label.trim() || input.amountOre < 1) throw new Error('Skriv hva og hvor mye');
+        list.push({ id: d.uid('x'), paidBy: me.id, label: input.label.trim().slice(0, 80), amountOre: input.amountOre });
+      } else if (input.action === 'remove') {
+        const i = list.findIndex((x) => x.id === input.expenseId && (x.paidBy === me?.id || org));
+        if (i >= 0) list.splice(i, 1);
+      } else {
+        if (!org && me?.id !== input.from && me?.id !== input.to) throw new Error('Det har du ikke lov til');
+        const done = (settled.get(e.id) ?? []).filter((s) => !(s.from === input.from && s.to === input.to));
+        if (input.action === 'settle') done.push({ from: input.from, to: input.to, amountOre: input.amountOre });
+        settled.set(e.id, done);
+      }
+    },
+
+    async listMessageReactions(eventId) {
+      await d.wait(100);
+      const out = new Map<string, MessageReaction>();
+      for (const r of [...reactions].sort((a, b) => a.at - b.at)) {
+        if (d.messageEvent(r.messageId) !== eventId) continue;
+        const key = `${r.messageId}|${r.emoji}`;
+        const cur = out.get(key) ?? { messageId: r.messageId, emoji: r.emoji, count: 0, mine: false, names: [] };
+        cur.count += 1;
+        cur.mine = cur.mine || r.userId === d.meId();
+        cur.names.push(r.name);
+        out.set(key, cur);
+      }
+      return [...out.values()];
+    },
+
+    async toggleMessageReaction(messageId, emoji) {
+      await d.wait(120);
+      const eventId = d.messageEvent(messageId);
+      if (!eventId || !d.signedIn()) throw new Error('Du er ikke med på dette');
+      const e = d.findEvent(eventId);
+      const me = e.members.find((m) => m.userId === d.meId());
+      if (!me && e.organizer.id !== d.meId()) throw new Error('Du er ikke med på dette');
+      const i = reactions.findIndex((r) => r.messageId === messageId && r.userId === d.meId() && r.emoji === emoji);
+      if (i >= 0) reactions.splice(i, 1);
+      else reactions.push({ messageId, userId: d.meId(), name: first(me?.person.name ?? e.organizer.name), emoji, at: Date.now() });
+    },
+  };
+
+  return methods;
+}

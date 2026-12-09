@@ -22,6 +22,7 @@ import type { Group, Person } from '@/data/types';
 import { periodLabelFor } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
+import { deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { useCreateDraft } from '@/state/createDraft';
 import { useIsSignedIn, useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
@@ -176,9 +177,15 @@ export default function CreateWho() {
         guestIds: draft.guestIds,
         guestNames: draft.guestNames,
         saveAsGroupName: !draft.groupId && draft.saveAsGroup && draft.groupName.trim() ? draft.groupName.trim() : null,
-        location: draft.placeName.trim() ? { name: draft.placeName.trim() } : null,
+        location: !draft.placeOptions && draft.placeName.trim() ? { name: draft.placeName.trim() } : null,
         description: draft.details.trim() || null,
         spontaneous: draft.spontaneous,
+        ...(draft.dateMode === 'poll' && {
+          optionDetails: optionDetailsFor(draft.optionDates, draft.optionDays, draft.optionTimes),
+          ...(draft.deadlineDays && { answerDeadline: deadlineFor(draft.deadlineDays, [...draft.optionDates].sort()[0] ?? null), deadlineAction: draft.deadlineAction }),
+        }),
+        minParticipants: draft.minParticipants,
+        placePoll: draft.placeOptions?.map((p) => p.trim()).filter(Boolean) ?? null,
       });
       // These are set right after, before a series copies them.
       if (draft.maxParticipants || draft.guestsCanInvite || draft.price) {

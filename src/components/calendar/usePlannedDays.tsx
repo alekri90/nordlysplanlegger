@@ -6,6 +6,7 @@ import { useEvents } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import type { BusyItem } from '@/lib/calendarConflicts';
 import { formatDayMonth, formatTime } from '@/lib/dates';
+import { eventDays } from '@/lib/planning';
 import { timeHintLabel } from '@/lib/eventText';
 import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
@@ -25,7 +26,7 @@ export function usePlannedDays(skip: (string | null | undefined)[] = []) {
       if (!e.selectedDate || e.status === 'cancelled' || skipped.has(e.id)) continue;
       const mine = e.members.find((m) => m.userId === me?.id);
       if (mine?.role === 'guest' && mine.status === 'declined') continue;
-      map.set(e.selectedDate, [...(map.get(e.selectedDate) ?? []), e]);
+      for (const d of eventDays(e)) map.set(d, [...(map.get(d) ?? []), e]);
     }
     return map;
   }, [events.data, me?.id, skipKey]);

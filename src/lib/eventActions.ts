@@ -9,6 +9,7 @@ export async function addEventToCalendar(e: PlannerEvent): Promise<string | null
   const result = await addToCalendar({
     title: e.title,
     date: e.selectedDate,
+    endDate: e.endDate ?? null,
     startTime: e.startTime ?? (e.timeHint === 'evening' ? '18:00' : null),
     location,
     notes: e.description,

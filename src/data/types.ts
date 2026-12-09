@@ -134,7 +134,21 @@ export interface InviteSuggestion {
 export interface DateOption {
   id: string;
   date: ISODate;
+  /** This option's own time («lør kl. 18»); null: the event's time. */
+  startTime?: string | null;
+  /** Last day when the option is several days («helgen 16.–18. jan»). */
+  endDate?: ISODate | null;
 }
+
+/** Time and last day for one date option, set by the organizer. */
+export interface OptionDetail {
+  date: ISODate;
+  startTime?: string | null;
+  endDate?: ISODate | null;
+}
+
+/** lock: the best date is locked at the deadline · notify: the organizer is asked. */
+export type DeadlineAction = 'lock' | 'notify';
 
 export interface EventMember {
   id: string;
@@ -145,6 +159,8 @@ export interface EventMember {
   status: InviteStatus;
   /** Options this member has marked as "kan ikke". */
   unavailableOptionIds: string[];
+  /** Options marked «helst ikke»: a soft no that breaks ties. */
+  maybeOptionIds?: string[];
   respondedAt?: string | null;
   /** Medarrangør: can do what the organizer does. */
   isCohost?: boolean;
@@ -217,6 +233,14 @@ export interface PlannerEvent {
   activityTheme?: string | null;
   /** A building-block type's own fields (buy-in structure, menu, distance …). */
   activityDetails?: ActivityDetailsData | null;
+  /** Svarfrist for the date poll (ISO time). */
+  answerDeadline?: string | null;
+  deadlineAction?: DeadlineAction;
+  /** «Blir noe av hvis minst N er med». */
+  minParticipants?: number | null;
+  minReached?: boolean;
+  /** Last day of an event that lasts several days. */
+  endDate?: ISODate | null;
 }
 
 /** What a building-block type stores on the event: its own fields as text. */
@@ -488,6 +512,7 @@ export interface InviteView {
   event: Pick<
     PlannerEvent,
     'id' | 'title' | 'category' | 'coverImageUrl' | 'status' | 'dateMode' | 'periodLabel' | 'timeHint' | 'startTime' | 'selectedDate' | 'location' | 'description' | 'options'
+    | 'answerDeadline' | 'minParticipants' | 'minReached' | 'endDate'
   >;
   organizer: Person;
   /** Opened through a personal link (a guest seat made for this person). */
@@ -508,6 +533,7 @@ export interface InviteView {
     name: string;
     status: InviteStatus;
     unavailableOptionIds: string[];
+    maybeOptionIds?: string[];
   } | null;
 }
 
@@ -535,6 +561,13 @@ export interface CreateEventInput {
   description?: string | null;
   /** «Spontant»: the invitation goes out as a time-sensitive notification. */
   spontaneous?: boolean;
+  /** A time and/or last day per date option. */
+  optionDetails?: OptionDetail[];
+  answerDeadline?: string | null;
+  deadlineAction?: DeadlineAction;
+  minParticipants?: number | null;
+  /** «Sted bestemmes sammen»: the places to vote over. */
+  placePoll?: string[] | null;
 }
 
 /**
@@ -664,6 +697,11 @@ export interface EventPatch {
   activityType?: string | null;
   rolePlaces?: number;
   venueCapacity?: number | null;
+  /** null removes the deadline. */
+  answerDeadline?: string | null;
+  deadlineAction?: DeadlineAction;
+  /** null removes the minimum. */
+  minParticipants?: number | null;
 }
 
 /** Co-hosts and fixed places on a single (not recurring) event. Organizer only. */
@@ -689,4 +727,113 @@ export interface SponsoredSuggestion {
   imageUrl?: string | null;
   ctaLabel: string;
   ctaUrl: string;
+}
+
+// ---------------------------------------------------------------------------
+// Avstemning: in an event («Hvor skal vi spise?») or a group («Hva gjør vi neste gang?»)
+// ---------------------------------------------------------------------------
+
+/** general · place: the winner becomes the event's place · idea: the winner can become an event. */
+export type PollKind = 'general' | 'place' | 'idea';
+
+/** Which polls: an event by id (signed in) or invitation link (guests), or a group. */
+export type PollRef = { eventId?: string | null; token?: string | null; groupId?: string | null };
+
+export interface PollOption {
+  id: string;
+  label: string;
+  /** First name of the guest who added it. */
+  addedByName: string | null;
+  votes: number;
+  mine: boolean;
+  /** First names, in the order they voted. */
+  voters: string[];
+}
+
+export interface Poll {
+  id: string;
+  eventId: string | null;
+  groupId: string | null;
+  question: string;
+  subtitle: string | null;
+  kind: PollKind;
+  multiple: boolean;
+  guestsCanAdd: boolean;
+  closesAt: string | null;
+  closed: boolean;
+  winnerOptionId: string | null;
+  createdAt: string;
+  createdByName: string | null;
+  canManage: boolean;
+  canVote: boolean;
+  /** People who have voted. */
+  voters: number;
+  options: PollOption[];
+}
+
+export interface CreatePollInput {
+  eventId?: string | null;
+  groupId?: string | null;
+  question: string;
+  subtitle?: string | null;
+  kind?: PollKind;
+  multiple?: boolean;
+  guestsCanAdd?: boolean;
+  closesAt?: string | null;
+  options: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Utlegg: who paid what; the settlement is worked out in the app
+// ---------------------------------------------------------------------------
+
+export interface ExpenseMember {
+  id: string;
+  name: string;
+  /** Shares the cost (coming, and pays a share). */
+  shares: boolean;
+}
+
+export interface Expense {
+  id: string;
+  paidBy: string;
+  label: string;
+  amountOre: number;
+  mine: boolean;
+}
+
+export interface Settlement {
+  from: string;
+  to: string;
+  amountOre: number;
+}
+
+export interface EventExpenses {
+  /** My member id; null for the organizer side looking without being a member. */
+  me: string | null;
+  organizer: boolean;
+  members: ExpenseMember[];
+  expenses: Expense[];
+  /** Transfers marked as done. */
+  settled: Settlement[];
+}
+
+export type ExpenseAction =
+  | { action: 'add'; label: string; amountOre: number }
+  | { action: 'remove'; expenseId: string }
+  | { action: 'settle' | 'unsettle'; from: string; to: string; amountOre: number };
+
+// ---------------------------------------------------------------------------
+// Reactions on the organizer's messages
+// ---------------------------------------------------------------------------
+
+export const REACTIONS = ['👍', '❤️', '😂', '🎉', '🙌'] as const;
+export type ReactionEmoji = (typeof REACTIONS)[number];
+
+export interface MessageReaction {
+  messageId: string;
+  emoji: ReactionEmoji;
+  count: number;
+  mine: boolean;
+  names: string[];
 }

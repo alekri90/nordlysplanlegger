@@ -1,42 +1,53 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { TimePicker } from '@/components/create/TimePicker';
+import { PollList } from '@/components/poll/PollCard';
 import { Avatar, BottomBar, Button, Card, Confetti, Header, Icon, IconButton, PressableScale, Screen, ScreenScroll, Sheet, Text, useToast } from '@/components/ui';
-import { useEventRealtime, useLockDate, useUpdateEvent } from '@/data/hooks';
-import type { PlannerEvent, TimeHint } from '@/data/types';
-import { formatDayMonth, formatLong } from '@/lib/dates';
+import { useEventRealtime, useLockDate, usePolls, useSetOptionDetails, useUpdateEvent } from '@/data/hooks';
+import type { DeadlineAction, PlannerEvent, TimeHint } from '@/data/types';
+import { formatDayMonth, formatTime } from '@/lib/dates';
+import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { repeatSummary } from '@/lib/recurrence';
 import { shortNames } from '@/lib/names';
+import { deadlineFor, deadlineText, formatDeadline, optionLabel } from '@/lib/planning';
 import { hasResponded, rankDateOptions, responseProgress } from '@/lib/ranking';
 import { useMe } from '@/state/session';
-import { spacing } from '@/theme';
+import { radius, spacing, useColors } from '@/theme';
 import { roleActivity } from '@/lib/activities';
 import { ActivityRoleCard } from './ActivityRoleCard';
 import { CalendarConflict } from './CalendarConflict';
 import { DateResultRow } from './DateResultRow';
 import { EventMessages } from './EventMessages';
 import { useMemberActions } from './MemberMenu';
+import { DeadlineSetting, MinimumSetting } from './PlanningSettings';
 import { RemindButton } from './RemindButton';
 import { ShareSheet } from './ShareSheet';
 
 const VISIBLE = 5;
 
-/** The organizer's live overview: who answered, which date wins, lock it. */
+/** The organizer's live overview: the event itself, who answered, which date wins, lock it. */
 export function ResultsView({ event }: { event: PlannerEvent }) {
+  const colors = useColors();
   const toast = useToast();
   const lock = useLockDate(event.id);
   const update = useUpdateEvent(event.id);
+  const setOptionDetails = useSetOptionDetails(event.id);
+  const polls = usePolls({ eventId: event.id });
   const [showAll, setShowAll] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [time, setTime] = useState<{ hint: TimeHint; time: string | null }>({
-    hint: event.startTime ? 'exact' : event.timeHint === 'evening' ? 'exact' : event.timeHint,
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const defaultTime = {
+    hint: (event.startTime ? 'exact' : event.timeHint === 'evening' ? 'exact' : event.timeHint) as TimeHint,
     time: event.startTime ?? (event.timeHint === 'evening' ? '18:00' : null),
-  });
+  };
+  const [time, setTime] = useState<{ hint: TimeHint; time: string | null }>(defaultTime);
 
   useEventRealtime(event.id, () => {
     haptics.light();
@@ -54,6 +65,13 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
   const everyoneCan = best?.everyoneCan ?? false;
   const short = useMemo(() => shortNames(event.members.map((m) => ({ id: m.id, name: m.person.name }))), [event.members]);
   const nameOf = (memberId: string) => short.get(memberId) ?? '';
+  const personOf = (memberId: string) => event.members.find((m) => m.id === memberId)!.person;
+
+  // A date with its own time («lørdag kl. 12»): that time is the suggestion when locking it.
+  const openLock = () => {
+    if (selected?.option.startTime) setTime({ hint: 'exact', time: formatTime(selected.option.startTime) });
+    setConfirmOpen(true);
+  };
 
   // Alternative dates for an Aufguss: which of them have a confirmed sauna master.
   const activity = roleActivity(event.activityType);
@@ -63,12 +81,40 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
   const pending = event.members.filter((m) => !hasResponded(m));
   const respondents = event.members.filter((m) => hasResponded(m) && m.status !== 'declined');
   const declined = event.members.filter((m) => m.status === 'declined');
+  const share = progress.invited ? progress.responded / progress.invited : 0;
+
+  // Svarfrist and minimum, edited in a sheet.
+  const firstDate = event.options[0]?.date ?? null;
+  const [deadlineDays, setDeadlineDays] = useState<number | null>(event.answerDeadline ? -1 : null);
+  const [deadlineAction, setDeadlineAction] = useState<DeadlineAction>(event.deadlineAction ?? 'lock');
+  const [minimum, setMinimum] = useState<number | null>(event.minParticipants ?? null);
+  const openSettings = () => {
+    setDeadlineDays(event.answerDeadline ? -1 : null);
+    setDeadlineAction(event.deadlineAction ?? 'lock');
+    setMinimum(event.minParticipants ?? null);
+    setSettingsOpen(true);
+  };
+  const saveSettings = async () => {
+    try {
+      const answerDeadline = deadlineDays === null ? null : deadlineDays === -1 ? event.answerDeadline! : deadlineFor(deadlineDays, firstDate);
+      await update.mutateAsync({ answerDeadline, deadlineAction, minParticipants: minimum });
+      setSettingsOpen(false);
+      toast({ message: answerDeadline ? `Svarfrist ${formatDeadline(answerDeadline)}` : 'Lagret', tone: 'success' });
+    } catch {
+      toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
+    }
+  };
 
   const confirmLock = async () => {
     if (!selected) return;
     try {
+      const o = selected.option;
+      // The date's own time gives way to the one chosen now.
+      if (o.startTime && (time.hint !== 'exact' || time.time !== formatTime(o.startTime))) {
+        await setOptionDetails.mutateAsync([{ date: o.date, startTime: time.hint === 'exact' ? time.time : null, endDate: o.endDate ?? null }]);
+      }
       if (time.hint !== event.timeHint || time.time !== event.startTime) await update.mutateAsync({ timeHint: time.hint, startTime: time.time });
-      await lock.mutateAsync(selected.option.id);
+      await lock.mutateAsync(o.id);
       setConfirmOpen(false);
       haptics.success();
       router.replace(`/event/${event.id}/locked`);
@@ -77,30 +123,73 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
     }
   };
 
+  type Fact = { icon: 'clock' | 'target' | 'map-pin' | 'repeat'; text: string };
+  const facts = ([
+    event.answerDeadline ? { icon: 'clock', text: `${deadlineText(event.answerDeadline)} · ${event.deadlineAction === 'notify' ? 'du bestemmer' : 'låses automatisk'}` } : null,
+    event.minParticipants ? { icon: 'target', text: `Blir noe av hvis minst ${event.minParticipants} kan` } : null,
+    event.location ? { icon: 'map-pin', text: `${event.location.name}${event.location.detailsPending ? ' (detaljer kommer)' : ''}` } : null,
+    event.series && event.series.status !== 'ended' ? { icon: 'repeat', text: `${repeatSummary(event.series, null)}${event.series.status === 'paused' ? ' · på pause' : ''}` } : null,
+  ] as (Fact | null)[]).filter((x): x is Fact => !!x);
+
   return (
     <Screen>
       <Confetti active={everyoneCan} count={30} />
-      <Header right={<IconButton icon="user-plus" accessibilityLabel="Inviter flere" onPress={() => router.push(`/event/${event.id}/invite`)} />} />
+      <Header
+        right={
+          <View style={{ flexDirection: 'row' }}>
+            <IconButton icon="edit-2" accessibilityLabel="Endre detaljer" onPress={() => router.push(`/event/${event.id}/edit`)} />
+            <IconButton icon="user-plus" accessibilityLabel="Inviter flere" onPress={() => router.push(`/event/${event.id}/invite`)} />
+          </View>
+        }
+      />
       <ScreenScroll bottomInset={140}>
         <Animated.View entering={FadeIn.duration(260)} style={{ marginBottom: spacing.xl }}>
-          <Text variant="overline" color="textSecondary">
-            {event.title}
-          </Text>
-          <Text variant="title1" style={{ marginTop: spacing.xs }} accessibilityRole="header" accessibilityLiveRegion="polite">
-            {progress.responded} av {progress.invited} har svart
-          </Text>
-          <Text variant="body" color="textSecondary" style={{ marginTop: spacing.sm }}>
-            {everyoneCan && best ? `Alle kan ${formatDayMonth(best.option.date)}! 🎉` : 'Her er oversikten over hva som passer.'}
-          </Text>
-          {event.series && event.series.status !== 'ended' ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm }}>
-              <Icon name="repeat" size={14} color="textSecondary" />
-              <Text variant="footnote" color="textSecondary">
-                {repeatSummary(event.series, null)}
-                {event.series.status === 'paused' ? ' · på pause' : ''}
-              </Text>
+          <View style={{ height: 168, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#201A17', justifyContent: 'flex-end', padding: spacing.lg }}>
+            <Image source={{ uri: event.coverImageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
+            <LinearGradient colors={['rgba(12,10,9,0)', 'rgba(12,10,9,0.35)', 'rgba(12,10,9,0.85)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
+            <Text variant="overline" style={{ color: 'rgba(255,255,255,0.8)' }}>
+              Finner dato · {firstName(event.organizer.name)} arrangerer
+            </Text>
+            <Text variant="title1" style={{ color: '#fff', marginTop: 2 }} numberOfLines={2} accessibilityRole="header">
+              {event.title}
+            </Text>
+          </View>
+
+          <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
+            <Text variant="title2" accessibilityLiveRegion="polite">
+              {progress.responded} av {progress.invited} har svart
+            </Text>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted, overflow: 'hidden' }}>
+              <View style={{ width: `${Math.round(share * 100)}%`, height: 6, borderRadius: 3, backgroundColor: everyoneCan ? colors.success : colors.primary }} />
             </View>
+            <Text variant="body" color="textSecondary">
+              {everyoneCan && best ? `Alle kan ${formatDayMonth(best.option.date)}! 🎉` : 'Her er oversikten over hva som passer.'}
+            </Text>
+          </View>
+
+          {facts.length || event.description ? (
+            <Card style={{ marginTop: spacing.lg, gap: spacing.sm }}>
+              {facts.map((f) => (
+                <View key={f.text} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                  <Icon name={f.icon} size={15} color="textSecondary" />
+                  <Text variant="subhead" style={{ flex: 1 }}>
+                    {f.text}
+                  </Text>
+                </View>
+              ))}
+              {event.description ? (
+                <Text variant="subhead" color="textSecondary" numberOfLines={4}>
+                  {event.description}
+                </Text>
+              ) : null}
+            </Card>
           ) : null}
+          <PressableScale onPress={openSettings} accessibilityRole="button" accessibilityLabel="Svarfrist og minimum" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.md, alignSelf: 'flex-start' }}>
+            <Icon name="sliders" size={14} color="primary" />
+            <Text variant="footnote" color="primary">
+              {event.answerDeadline || event.minParticipants ? 'Endre svarfrist og minimum' : 'Sett svarfrist eller minimum'}
+            </Text>
+          </PressableScale>
         </Animated.View>
 
         {activity ? <ActivityRoleCard activity={event.activityType} role={event.activityRole} isOrganizer style={{ marginBottom: spacing.lg }} /> : null}
@@ -114,7 +203,8 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
                 index={i}
                 selected={selected?.option.id === s.option.id}
                 onPress={() => setSelectedId(s.option.id)}
-                unavailableNames={s.unavailableMemberIds.map(nameOf)}
+                unavailable={s.unavailableMemberIds.map((id) => ({ name: nameOf(id), person: personOf(id) }))}
+                maybeNames={s.maybeMemberIds.map(nameOf)}
                 footer={
                   activity && roleOn(s.option.date)
                     ? roleOn(s.option.date)!.status === 'confirmed'
@@ -184,6 +274,10 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
         ) : null}
 
         <EventMessages eventId={event.id} isOrganizer style={{ marginTop: spacing.xl }} />
+
+        <View style={{ marginTop: spacing.xl }}>
+          <PollList polls={polls.data ?? []} pollRef={{ eventId: event.id }} canCreate emptyHint="Sted, mat, tema – la gjengen stemme mens dere finner dato" />
+        </View>
       </ScreenScroll>
 
       <BottomBar>
@@ -192,7 +286,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
           title={selected ? `Lås ${formatDayMonth(selected.option.date)}` : 'Lås dato'}
           icon="lock"
           disabled={!selected}
-          onPress={() => setConfirmOpen(true)}
+          onPress={openLock}
           accessibilityHint="Bekreft datoen og gi beskjed til alle"
         />
       </BottomBar>
@@ -200,12 +294,23 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       {people.element}
       <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} event={event} />
 
-      <Sheet
-        visible={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        title={selected ? `Lås ${formatLong(selected.option.date).toLowerCase()}?` : ''}
-        subtitle={`Alle ${progress.invited} får beskjed med en gang.${pending.length ? ` ${pending.length} har ikke svart ennå.` : ''}`}
-      >
+      <Sheet visible={confirmOpen} onClose={() => setConfirmOpen(false)} title={selected ? `Lås ${optionLabel({ ...selected.option, startTime: null }).replace(/^./, (c) => c.toLowerCase())}?` : ''} subtitle={`Alle ${progress.invited} får beskjed med en gang.`} scroll>
+        {pending.length ? (
+          <Card muted style={{ marginBottom: spacing.lg, gap: spacing.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <Icon name="alert-circle" size={18} color="warning" />
+              <Text variant="callout" style={{ flex: 1 }}>
+                {pending.length} har ikke svart. Lås likevel, eller minn dem på?
+              </Text>
+            </View>
+            <Text variant="footnote" color="textSecondary">
+              {pending.length > 6 ? `${pending.slice(0, 5).map((m) => nameOf(m.id)).join(', ')} og ${pending.length - 5} til` : pending.map((m) => nameOf(m.id)).join(', ')}
+            </Text>
+            <View style={{ alignSelf: 'flex-start' }}>
+              <RemindButton event={event} onShareLinks={() => setShareOpen(true)} />
+            </View>
+          </Card>
+        ) : null}
         <TimePicker hint={time.hint} time={time.time} allowHints={false} onChange={(hint, t) => setTime({ hint, time: t })} />
         <CalendarConflict when={selected ? { date: selected.option.date, startTime: time.time, timeHint: time.hint, eventId: event.id } : null} style={{ marginTop: spacing.lg }} />
         {activity && selectedRole && selectedRole.status !== 'confirmed' ? (
@@ -216,8 +321,25 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
             </Text>
           </Card>
         ) : null}
-        <Button variant="ink" title="Lås datoen" icon="lock" loading={lock.isPending || update.isPending} onPress={confirmLock} style={{ marginTop: spacing.xl }} />
+        <Button variant="ink" title={pending.length ? 'Lås likevel' : 'Lås datoen'} icon="lock" loading={lock.isPending || update.isPending || setOptionDetails.isPending} onPress={confirmLock} style={{ marginTop: spacing.xl }} />
         <Button variant="ghost" title="Ikke ennå" onPress={() => setConfirmOpen(false)} style={{ marginTop: spacing.xs }} />
+      </Sheet>
+
+      <Sheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} title="Svarfrist og minimum" scroll>
+        <DeadlineSetting
+          days={deadlineDays === -1 ? null : deadlineDays}
+          action={deadlineAction}
+          firstDate={firstDate}
+          current={event.answerDeadline && deadlineDays === -1 ? `Nå: ${formatDeadline(event.answerDeadline)}` : null}
+          onChange={(d, a) => {
+            setDeadlineDays(d);
+            setDeadlineAction(a);
+          }}
+        />
+        <View style={{ marginTop: spacing.md }}>
+          <MinimumSetting value={minimum} onChange={setMinimum} />
+        </View>
+        <Button variant="ink" title="Lagre" loading={update.isPending} onPress={saveSettings} style={{ marginTop: spacing.xl }} />
       </Sheet>
     </Screen>
   );

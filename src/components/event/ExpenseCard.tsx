@@ -1,0 +1,146 @@
+import { useMemo, useState } from 'react';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { Button, Card, Divider, Icon, Input, PressableScale, Text, useToast } from '@/components/ui';
+import { useEventExpenses, useExpenseAction } from '@/data/hooks';
+import type { KitRef } from '@/data/types';
+import { haptics } from '@/lib/haptics';
+import { settleExpenses } from '@/lib/planning';
+import { formatKr, parseKr } from '@/lib/price';
+import { radius, spacing, useColors } from '@/theme';
+
+/**
+ * «Utlegg»: who paid for what, and who owes whom so that everyone who is coming pays the same.
+ * Payment happens outside the app (Vipps); here it's only the sums and «Betalt».
+ */
+export function ExpenseCard({ kitRef, style }: { kitRef: KitRef; style?: StyleProp<ViewStyle> }) {
+  const colors = useColors();
+  const toast = useToast();
+  const q = useEventExpenses(kitRef);
+  const act = useExpenseAction(kitRef);
+  const [label, setLabel] = useState('');
+  const [amount, setAmount] = useState('');
+  const data = q.data;
+  const summary = useMemo(() => (data ? settleExpenses(data) : null), [data]);
+  if (!data || !summary || (!data.me && !data.organizer)) return null;
+
+  const name = (id: string) => (id === data.me ? 'Du' : data.members.find((m) => m.id === id)?.name ?? 'Noen');
+  const ore = parseKr(amount);
+  const run = async (input: Parameters<typeof act.mutateAsync>[0], done?: string) => {
+    try {
+      haptics.light();
+      await act.mutateAsync(input);
+      if (done) toast({ message: done, tone: 'success', icon: 'check' });
+    } catch (e) {
+      toast({ message: e instanceof Error ? e.message : 'Noe gikk galt. Prøv igjen.', tone: 'error' });
+    }
+  };
+  const add = async () => {
+    if (!label.trim() || !ore) return;
+    await run({ action: 'add', label: label.trim(), amountOre: ore });
+    setLabel('');
+    setAmount('');
+  };
+  const mineOwed = summary.transfers.filter((t) => t.from === data.me && !t.settled);
+
+  return (
+    <Card style={[{ gap: spacing.md }, style]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <Icon name="credit-card" size={16} color="primary" />
+        <Text variant="headline" style={{ flex: 1 }}>
+          Utlegg
+        </Text>
+        {summary.totalOre ? (
+          <Text variant="footnote" color="textSecondary">
+            {formatKr(summary.totalOre)} totalt
+          </Text>
+        ) : null}
+      </View>
+
+      {!data.expenses.length ? (
+        <Text variant="footnote" color="textSecondary">
+          Har noen lagt ut for mat, leie eller billetter? Legg det inn, så regner appen ut hvem som skylder hvem.
+        </Text>
+      ) : (
+        <View>
+          {data.expenses.map((x, i) => (
+            <View key={x.id}>
+              {i ? <Divider /> : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="callout">{x.label}</Text>
+                  <Text variant="footnote" color={x.mine ? 'primary' : 'textSecondary'}>
+                    {x.mine ? 'Du la ut' : `${name(x.paidBy)} la ut`}
+                  </Text>
+                </View>
+                <Text variant="headline">{formatKr(x.amountOre)}</Text>
+                {x.mine || data.organizer ? (
+                  <PressableScale onPress={() => run({ action: 'remove', expenseId: x.id })} disabled={act.isPending} accessibilityRole="button" accessibilityLabel={`Fjern ${x.label}`} style={{ padding: 4 }}>
+                    <Icon name="x" size={16} color="textTertiary" />
+                  </PressableScale>
+                ) : null}
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {summary.totalOre && summary.sharers ? (
+        <View style={{ gap: spacing.sm, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: spacing.md }}>
+          <Text variant="footnote" color="textSecondary">
+            {`${formatKr(summary.perPersonOre)} per person · ${summary.sharers} deler`}
+          </Text>
+          {summary.transfers.length ? (
+            summary.transfers.map((t) => {
+              const involved = t.from === data.me || t.to === data.me;
+              const canMark = involved || data.organizer;
+              return (
+                <View key={`${t.from}-${t.to}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                  <Icon name={t.settled ? 'check-circle' : 'arrow-right-circle'} size={18} color={t.settled ? 'success' : involved ? 'primary' : 'textTertiary'} />
+                  <Text variant="callout" style={{ flex: 1, textDecorationLine: t.settled ? 'line-through' : 'none' }} color={t.settled ? 'textSecondary' : 'text'}>
+                    {t.from === data.me ? `Du skylder ${t.toName}` : t.to === data.me ? `${t.fromName} skylder deg` : `${t.fromName} → ${t.toName}`}
+                  </Text>
+                  <Text variant="headline" color={t.settled ? 'textSecondary' : 'text'}>
+                    {formatKr(t.amountOre)}
+                  </Text>
+                  {canMark ? (
+                    <PressableScale
+                      onPress={() => run({ action: t.settled ? 'unsettle' : 'settle', from: t.from, to: t.to, amountOre: t.amountOre }, t.settled ? undefined : 'Markert som betalt')}
+                      disabled={act.isPending}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.settled ? 'Angre betalt' : 'Marker som betalt'}
+                      hitSlop={6}
+                    >
+                      <Text variant="footnote" color={t.settled ? 'textSecondary' : 'primary'}>
+                        {t.settled ? 'Angre' : 'Betalt'}
+                      </Text>
+                    </PressableScale>
+                  ) : null}
+                </View>
+              );
+            })
+          ) : (
+            <Text variant="callout" color="success">
+              Alt går opp – ingen skylder noe
+            </Text>
+          )}
+          {mineOwed.length ? (
+            <Text variant="caption" color="textSecondary">
+              Betal med Vipps eller kontant, og trykk «Betalt» etterpå.
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {data.me ? (
+        <View style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Input containerStyle={{ flex: 1 }} placeholder="Hva? F.eks. «Pizza»" value={label} onChangeText={(t) => setLabel(t.slice(0, 80))} accessibilityLabel="Hva du la ut for" />
+            <Input containerStyle={{ width: 110 }} placeholder="kr" keyboardType="decimal-pad" value={amount} onChangeText={(t) => setAmount(t.slice(0, 10))} accessibilityLabel="Beløp i kroner" returnKeyType="done" onSubmitEditing={add} />
+          </View>
+          <Button title="Legg til utlegg" size="sm" variant="secondary" icon="plus" disabled={!label.trim() || !ore} loading={act.isPending} onPress={add} />
+        </View>
+      ) : null}
+    </Card>
+  );
+}

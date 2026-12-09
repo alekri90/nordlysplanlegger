@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import type { CategoryId, DateMode, Group, PlannerEvent, TimeHint } from '@/data/types';
+import type { CategoryId, DateMode, DeadlineAction, Group, PlannerEvent, TimeHint } from '@/data/types';
 import { activityType, type ActivityTypeId } from '@/lib/activities';
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
@@ -74,6 +74,17 @@ export type CreateDraft = {
   bringItems: string[];
   /** Made from something in the phone's calendar («Opprett»): never warn about that entry itself. */
   fromCalendar: CalendarEntryRef | null;
+  /** How many days each date option lasts (3 = a weekend from Friday). */
+  optionDays: number;
+  /** A time for a single date that differs from the rest: date → "12:00". */
+  optionTimes: Record<string, string>;
+  /** «Svarfrist» in days from now; null = none. */
+  deadlineDays: number | null;
+  deadlineAction: DeadlineAction;
+  /** «Blir noe av hvis minst N»; null = whatever happens. */
+  minParticipants: number | null;
+  /** «Sted bestemmes sammen»: the places to vote over; null = one place (or none). */
+  placeOptions: string[] | null;
 };
 
 type Actions = {
@@ -129,6 +140,12 @@ const initial = (): CreateDraft => ({
   activityDetails: {},
   bringItems: [],
   fromCalendar: null,
+  optionDays: 1,
+  optionTimes: {},
+  deadlineDays: null,
+  deadlineAction: 'lock',
+  minParticipants: null,
+  placeOptions: null,
 });
 
 export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({

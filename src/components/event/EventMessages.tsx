@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Avatar, Button, Card, Icon, Input, PressableScale, Text, useToast } from '@/components/ui';
-import { useEventMessages, useMarkMessagesSeen, usePostEventMessage } from '@/data/hooks';
-import type { EventMessage } from '@/data/types';
+import { useEventMessages, useMarkMessagesSeen, useMessageReactions, usePostEventMessage, useToggleReaction } from '@/data/hooks';
+import { REACTIONS, type EventMessage, type MessageReaction, type ReactionEmoji } from '@/data/types';
 import { formatRelative } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
-import { spacing } from '@/theme';
+import { radius, spacing, useColors } from '@/theme';
 
 const SHOWN = 2;
 
@@ -23,6 +23,12 @@ export function EventMessages({ eventId, isOrganizer, style }: { eventId: string
   const [draft, setDraft] = useState('');
   const [all, setAll] = useState(false);
   const messages = list.data ?? [];
+  const reactions = useMessageReactions(messages.length ? eventId : undefined).data ?? [];
+  const toggle = useToggleReaction(eventId);
+  const react = (messageId: string, emoji: ReactionEmoji) => {
+    haptics.light();
+    toggle.mutate({ messageId, emoji }, { onError: (e) => toast({ message: e instanceof Error ? e.message : 'Kunne ikke reagere', tone: 'error' }) });
+  };
   useMarkMessagesSeen(eventId, messages[0]?.createdAt);
 
   if (!messages.length && !isOrganizer) return null;
@@ -61,7 +67,7 @@ export function EventMessages({ eventId, isOrganizer, style }: { eventId: string
         </View>
       ) : null}
       {shown.map((m) => (
-        <Message key={m.id} message={m} />
+        <Message key={m.id} message={m} reactions={reactions.filter((r) => r.messageId === m.id)} onReact={(emoji) => react(m.id, emoji)} />
       ))}
       {messages.length > SHOWN ? (
         <PressableScale onPress={() => setAll((v) => !v)} style={{ paddingTop: spacing.md }} accessibilityLabel={all ? 'Vis færre beskjeder' : 'Vis alle beskjeder'}>
@@ -74,7 +80,10 @@ export function EventMessages({ eventId, isOrganizer, style }: { eventId: string
   );
 }
 
-function Message({ message: m }: { message: EventMessage }) {
+function Message({ message: m, reactions, onReact }: { message: EventMessage; reactions: MessageReaction[]; onReact: (emoji: ReactionEmoji) => void }) {
+  const colors = useColors();
+  const [picking, setPicking] = useState(false);
+  const shown = REACTIONS.filter((e) => picking || reactions.some((r) => r.emoji === e));
   return (
     <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg }}>
       <Avatar name={m.author.name} uri={m.author.avatarUrl} size={32} />
@@ -91,6 +100,53 @@ function Message({ message: m }: { message: EventMessage }) {
             </Text>
           </View>
         ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: spacing.xs }}>
+          {shown.map((emoji) => {
+            const r = reactions.find((x) => x.emoji === emoji);
+            return (
+              <PressableScale
+                key={emoji}
+                onPress={() => {
+                  onReact(emoji);
+                  setPicking(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: !!r?.mine }}
+                accessibilityLabel={r ? `${emoji} ${r.count}: ${r.names.join(', ')}` : `Reager med ${emoji}`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 8,
+                  height: 28,
+                  borderRadius: radius.pill,
+                  borderWidth: 1,
+                  borderColor: r?.mine ? colors.primary : colors.border,
+                  backgroundColor: r?.mine ? colors.primarySoft : colors.surface,
+                }}
+              >
+                <Text variant="footnote">{emoji}</Text>
+                {r ? (
+                  <Text variant="caption" color={r.mine ? 'primaryOnSoft' : 'textSecondary'}>
+                    {r.count}
+                  </Text>
+                ) : null}
+              </PressableScale>
+            );
+          })}
+          {!picking ? (
+            <PressableScale
+              onPress={() => setPicking(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Reager på beskjeden"
+              hitSlop={6}
+              style={{ height: 28, paddingHorizontal: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 2 }}
+            >
+              <Icon name="smile" size={14} color="textSecondary" />
+              <Icon name="plus" size={10} color="textSecondary" />
+            </PressableScale>
+          ) : null}
+        </View>
       </View>
     </View>
   );

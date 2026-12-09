@@ -1,5 +1,6 @@
 import type { InviteView, PlannerEvent, TimeHint } from '@/data/types';
 import { addDays, countWeekends, daysBetween, formatDayMonth, formatLong, formatShort, formatTime, today, weekday } from './dates';
+import { formatRange } from './planning';
 import { responseProgress } from './ranking';
 
 /** Human copy for an event's time preference. */
@@ -52,16 +53,16 @@ export function spontaneousWhen(e: Pick<PlannerEvent, 'selectedDate' | 'startTim
 }
 
 /** "12. oktober" / "Dato bestemmes" / "November" */
-export function eventDateLine(e: Pick<PlannerEvent, 'status' | 'selectedDate' | 'periodLabel'>): string {
-  if (e.selectedDate) return formatDayMonth(e.selectedDate);
+export function eventDateLine(e: Pick<PlannerEvent, 'status' | 'selectedDate' | 'periodLabel'> & { endDate?: string | null }): string {
+  if (e.selectedDate) return e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatDayMonth(e.selectedDate);
   if (e.status === 'polling') return 'Dato bestemmes';
   return e.periodLabel ?? 'Dato ikke bestemt';
 }
 
-export function eventWhenLong(e: Pick<PlannerEvent, 'selectedDate' | 'startTime' | 'timeHint'>): string | null {
+export function eventWhenLong(e: Pick<PlannerEvent, 'selectedDate' | 'startTime' | 'timeHint'> & { endDate?: string | null }): string | null {
   if (!e.selectedDate) return null;
   const time = e.startTime ? ` · ${formatTime(e.startTime)}` : e.timeHint === 'evening' ? ' · Etter kl. 18' : '';
-  return `${formatLong(e.selectedDate)}${time}`;
+  return `${e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatLong(e.selectedDate)}${time}`;
 }
 
 export function inviteSubtitle(invite: InviteView): string {

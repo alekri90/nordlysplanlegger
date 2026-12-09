@@ -405,7 +405,7 @@ begin
   select * into v_poll from polls where id = p_poll_id;
   if not found then raise exception 'poll_not_found' using errcode = 'P0002'; end if;
   if v_poll.closed_at is not null or (v_poll.closes_at is not null and v_poll.closes_at <= now()) then
-    raise exception 'poll_closed' using errcode = 'P0001';
+    raise exception 'poll_ended' using errcode = 'P0001';
   end if;
   v_voter := poll_voter(v_poll, p_token, p_guest_secret);
   if v_voter is null then raise exception 'not_member' using errcode = '42501'; end if;
@@ -433,7 +433,7 @@ begin
   select * into v_poll from polls where id = p_poll_id;
   if not found then raise exception 'poll_not_found' using errcode = 'P0002'; end if;
   if v_poll.closed_at is not null or (v_poll.closes_at is not null and v_poll.closes_at <= now()) then
-    raise exception 'poll_closed' using errcode = 'P0001';
+    raise exception 'poll_ended' using errcode = 'P0001';
   end if;
   v_voter := poll_voter(v_poll, p_token, p_guest_secret);
   if not poll_manager(v_poll) and (v_voter is null or not v_poll.guests_can_add) then

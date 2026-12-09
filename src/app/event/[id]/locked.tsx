@@ -10,6 +10,7 @@ import { BottomBar, Button, Card, Confetti, Header, Icon, PageSkeleton, Screen, 
 import { useEvent } from '@/data/hooks';
 import { thumb } from '@/lib/categories';
 import { formatLong, formatTime } from '@/lib/dates';
+import { formatRange } from '@/lib/planning';
 import { addEventToCalendar } from '@/lib/eventActions';
 import { useIsInCalendar } from '@/state/calendarSync';
 import { spacing } from '@/theme';
@@ -64,7 +65,7 @@ export default function Locked() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Icon name="calendar" size={15} color="textSecondary" />
                 <Text variant="callout" color="textSecondary">
-                  {e.selectedDate ? formatLong(e.selectedDate) : ''}
+                  {e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatLong(e.selectedDate)) : ''}
                   {e.startTime ? ` · Kl. ${formatTime(e.startTime)}` : ''}
                 </Text>
               </View>

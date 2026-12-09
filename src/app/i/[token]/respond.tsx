@@ -6,7 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { CalendarLegend, MonthCalendar, type DayState } from '@/components/calendar/MonthCalendar';
 import { PlansNote, usePlannedDays, withoutOurs } from '@/components/calendar/usePlannedDays';
 import { ConflictNote } from '@/components/event/CalendarConflict';
-import { BottomBar, Button, Header, Input, PageSkeleton, PageTitle, PressableScale, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
+import { BottomBar, Button, Header, Icon, Input, PageSkeleton, PageTitle, PressableScale, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { useInvite, useSubmitAvailability } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { useBusyItems } from '@/lib/calendarBusy';
@@ -14,6 +14,7 @@ import { conflictsFor } from '@/lib/calendarConflicts';
 import { monthKey } from '@/lib/dates';
 import { getGuestName } from '@/lib/guestIdentity';
 import { haptics } from '@/lib/haptics';
+import { optionLabel } from '@/lib/planning';
 import { useMe } from '@/state/session';
 import { spacing } from '@/theme';
 
@@ -36,6 +37,7 @@ function RespondForm({ invite }: { invite: InviteView }) {
 
   // Editing an earlier answer starts from what they said last time.
   const [unavailable, setUnavailable] = useState<Set<string>>(() => new Set(invite.myResponse?.unavailableOptionIds ?? []));
+  const [maybe, setMaybe] = useState<Set<string>>(() => new Set(invite.myResponse?.maybeOptionIds ?? []));
   const [name, setName] = useState('');
   const [knownName, setKnownName] = useState<string | null>(null);
 
@@ -62,24 +64,28 @@ function RespondForm({ invite }: { invite: InviteView }) {
   const getState = (date: string): DayState => {
     const id = byDate.get(date);
     if (!id) return 'disabled';
-    return unavailable.has(id) ? 'unavailable' : 'candidate';
+    return unavailable.has(id) ? 'unavailable' : maybe.has(id) ? 'maybe' : 'candidate';
   };
 
   const toggle = (date: string) => {
     const id = byDate.get(date);
     if (!id) return;
     setLastDay(date);
-    setUnavailable((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    // Mulig → kan ikke → helst ikke → mulig.
+    const without = (set: Set<string>) => new Set([...set].filter((x) => x !== id));
+    if (unavailable.has(id)) {
+      setUnavailable(without);
+      setMaybe((prev) => new Set(prev).add(id));
+    } else if (maybe.has(id)) {
+      setMaybe(without);
+    } else {
+      setUnavailable((prev) => new Set(prev).add(id));
+    }
   };
 
   const send = async () => {
     try {
-      await submit.mutateAsync({ name: responderName, unavailableOptionIds: [...unavailable] });
+      await submit.mutateAsync({ name: responderName, unavailableOptionIds: [...unavailable], maybeOptionIds: [...maybe].filter((id) => !unavailable.has(id)) });
       haptics.success();
       router.replace({ pathname: '/i/[token]/done', params: { token, name: responderName } });
     } catch (e) {
@@ -88,31 +94,53 @@ function RespondForm({ invite }: { invite: InviteView }) {
   };
 
   const allMarked = unavailable.size === options.length && options.length > 0;
-  const summary =
-    unavailable.size === 0 ? 'Ingen dager markert – da kan du alle.' : allMarked ? 'Du kan ingen av dagene.' : `Du kan ikke ${unavailable.size} av ${options.length} dager.`;
+  const summary = [
+    unavailable.size === 0 ? (maybe.size ? 'Du kan alle dagene' : 'Ingen dager markert – da kan du alle.') : allMarked ? 'Du kan ingen av dagene.' : `Du kan ikke ${unavailable.size} av ${options.length} dager`,
+    maybe.size ? `${maybe.size} helst ikke` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  // Dates with their own time or several days: listed under the calendar so nobody misses it.
+  const detailed = options.filter((o) => o.startTime || (o.endDate && o.endDate > o.date));
 
   return (
     <Screen>
       <Header />
       <ScreenScroll bottomInset={needsName ? 230 : 170}>
-        <PageTitle title="Hvilke dager kan du ikke?" subtitle="Trykk på dagene som ikke passer for deg." />
+        <PageTitle title="Hvilke dager kan du ikke?" subtitle="Trykk på dagene som ikke passer. Trykk en gang til for «helst ikke» – da kan du, men andre dager er bedre." />
         <View style={{ gap: spacing.xxl }}>
           {months.map((m) => (
-            <MonthCalendar key={m} month={m} getState={getState} onPressDay={toggle} isBusy={isBusy} hasPlan={hasPlan} dayHint="Trykk for å markere at du ikke kan denne dagen" />
+            <MonthCalendar key={m} month={m} getState={getState} onPressDay={toggle} isBusy={isBusy} hasPlan={hasPlan} dayHint="Trykk for kan ikke, to ganger for helst ikke" />
           ))}
         </View>
         <CalendarLegend
           items={[
             { state: 'candidate', label: 'Mulig dag' },
             { state: 'unavailable', label: 'Kan ikke' },
+            { state: 'maybe', label: 'Helst ikke' },
             ...(dates.some(hasPlan) ? [{ state: 'plan' as const, label: 'Har noe planlagt' }] : []),
             ...(dates.some(isBusy) ? [{ state: 'busy' as const, label: 'Noe i kalenderen' }] : []),
           ]}
         />
+        {detailed.length ? (
+          <View style={{ marginTop: spacing.lg, gap: spacing.xs }}>
+            {detailed.map((o) => (
+              <View key={o.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <Icon name={o.endDate && o.endDate > o.date ? 'calendar' : 'clock'} size={14} color="textSecondary" />
+                <Text variant="footnote" color={unavailable.has(o.id) ? 'textTertiary' : 'textSecondary'} style={{ textDecorationLine: unavailable.has(o.id) ? 'line-through' : 'none' }}>
+                  {optionLabel(o)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
         <PlansNote plans={lastDay ? planned.get(lastDay) : undefined} date={lastDay} showDay style={{ marginTop: spacing.md }} />
         <ConflictNote busy={busy} when={lastDay ? moment(lastDay) : null} showDay style={{ marginTop: spacing.sm }} />
         <PressableScale
-          onPress={() => setUnavailable(allMarked ? new Set() : new Set(options.map((o) => o.id)))}
+          onPress={() => {
+            setUnavailable(allMarked ? new Set() : new Set(options.map((o) => o.id)));
+            setMaybe(new Set());
+          }}
           style={{ alignSelf: 'center', padding: spacing.md, marginTop: spacing.sm }}
           accessibilityLabel={allMarked ? 'Fjern alle markeringer' : 'Jeg kan ingen av dagene'}
         >

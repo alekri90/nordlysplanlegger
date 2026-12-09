@@ -1635,7 +1635,7 @@ console.log('\nPolls, deadlines, «helst ikke», minimum, expenses, reactions, p
     await assert.rejects(asUser(a, `select close_poll($1, $2)`, [poll, pizza.id]), /not_allowed/);
     await asUser(host, `select close_poll($1, $2)`, [poll, pizza.id]);
     assert.equal((await q(`select name from event_locations where event_id = $1`, [ev]))[0].name, 'Pizza');
-    await assert.rejects(asUser(a, `select vote_poll($1, $2)`, [poll, [pizza.id]]), /poll_closed/);
+    await assert.rejects(asUser(a, `select vote_poll($1, $2)`, [poll, [pizza.id]]), /poll_ended/);
   });
   await check('polls: a deadline closes it; the most votes win, a tie is left to the organizer', async () => {
     const [{ id: p1 }] = await asUser(host, `select create_poll($1) id`, [{ event_id: ev, question: 'Film?', options: ['A', 'B'], closes_at: '2031-01-01T10:00:00Z' }]);

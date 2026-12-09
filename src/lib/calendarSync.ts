@@ -8,7 +8,7 @@ import type { PlannerEvent } from '@/data/types';
 import { useCalendarSyncState } from '@/state/calendarSync';
 import { calendarEntries, calendarFingerprint, eventIdFromNotes, planCalendarSync, type CalendarEntry } from './calendarPlan';
 import { env, isDemoMode } from './config';
-import { addDays, parseISODate, today } from './dates';
+import { addDays, daysBetween, parseISODate, today } from './dates';
 
 /** On web there's no calendar to write to; the demo shows the screen with made-up calendars. */
 export const calendarSyncSupported = Platform.OS !== 'web' || isDemoMode;
@@ -57,17 +57,20 @@ function eventDetails(e: CalendarEntry) {
   const android = Platform.OS === 'android';
   const start = parseISODate(e.date);
   let end: Date;
+  // A weekend or a trip covers every day up to the last.
+  const days = e.endDate && e.endDate > e.date ? daysBetween(e.date, e.endDate) + 1 : 1;
   if (e.startTime) {
     const [h, m] = e.startTime.split(':').map(Number);
     start.setHours(h, m, 0, 0);
-    end = new Date(start.getTime() + 180 * 60_000);
+    end = days > 1 ? parseISODate(e.endDate!) : new Date(start.getTime() + 180 * 60_000);
+    if (days > 1) end.setHours(16, 0, 0, 0);
   } else if (android) {
     // Android stores all-day events as midnight UTC.
     start.setTime(Date.UTC(start.getFullYear(), start.getMonth(), start.getDate()));
-    end = new Date(start.getTime() + 24 * 3_600_000);
+    end = new Date(start.getTime() + days * 24 * 3_600_000);
   } else {
     start.setHours(0, 0, 0, 0);
-    end = new Date(start.getTime() + 24 * 3_600_000 - 60_000);
+    end = new Date(start.getTime() + days * 24 * 3_600_000 - 60_000);
   }
   return {
     title: e.title,

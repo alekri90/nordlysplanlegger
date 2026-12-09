@@ -1,8 +1,9 @@
 import { View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
-import { Icon, PressableScale, Tag, Text } from '@/components/ui';
-import { formatMedium } from '@/lib/dates';
+import { AvatarStack, Icon, PressableScale, Tag, Text } from '@/components/ui';
+import type { Person } from '@/data/types';
+import { optionLabel } from '@/lib/planning';
 import type { DateScore } from '@/lib/ranking';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -11,19 +12,23 @@ type Props = {
   index: number;
   selected: boolean;
   onPress: () => void;
-  /** Names of people who can't, for the expanded line. */
-  unavailableNames: string[];
+  /** Who can't, shown as small faces and names. */
+  unavailable: { name: string; person: Person }[];
+  /** Who would rather not («helst ikke»). */
+  maybeNames?: string[];
   /** One more line, e.g. whether the sauna master has confirmed this date. */
   footer?: string;
 };
 
 /** One candidate date in the results list. Best date is green + labelled + check icon. */
-export function DateResultRow({ score, index, selected, onPress, unavailableNames, footer }: Props) {
+export function DateResultRow({ score, index, selected, onPress, unavailable, maybeNames = [], footer }: Props) {
   const colors = useColors();
   const best = score.isBest;
   const ratio = score.responded ? score.available / score.responded : 0;
-  const label = `${formatMedium(score.option.date)}. ${score.available} av ${score.responded} kan.${best ? ' Beste dato.' : ''}${
-    unavailableNames.length ? ` Kan ikke: ${unavailableNames.join(', ')}.` : ''
+  const title = optionLabel(score.option);
+  const names = unavailable.map((u) => u.name);
+  const label = `${title}. ${score.available} av ${score.responded} kan.${best ? ' Beste dato.' : ''}${names.length ? ` Kan ikke: ${names.join(', ')}.` : ''}${
+    maybeNames.length ? ` Helst ikke: ${maybeNames.join(', ')}.` : ''
   }${footer ? ` ${footer}.` : ''}`;
 
   return (
@@ -60,11 +65,20 @@ export function DateResultRow({ score, index, selected, onPress, unavailableName
           <Icon name={best ? 'check' : score.unavailable === 0 ? 'circle' : 'calendar'} size={18} tint={best ? colors.success : colors.textSecondary} />
         </View>
         <View style={{ flex: 1, gap: 3 }}>
-          <Text variant="headline">{formatMedium(score.option.date)}</Text>
-          <Text variant="footnote" color="textSecondary" numberOfLines={1}>
+          {best ? <Tag label="Beste dato" tone="success" /> : null}
+          <Text variant="headline">{title}</Text>
+          <Text variant="footnote" color="textSecondary">
             {score.available} av {score.responded} kan
-            {unavailableNames.length ? ` · ${unavailableNames.join(', ')} kan ikke` : ''}
+            {maybeNames.length ? ` · ${maybeNames.length} helst ikke` : ''}
           </Text>
+          {unavailable.length ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 }}>
+              <AvatarStack people={unavailable.map((u) => u.person)} size={20} max={4} />
+              <Text variant="footnote" color="textSecondary" numberOfLines={1} style={{ flex: 1 }}>
+                {names.join(', ')} kan ikke
+              </Text>
+            </View>
+          ) : null}
           {footer ? (
             <Text variant="footnote" color="textSecondary" numberOfLines={1}>
               {footer}
@@ -74,7 +88,6 @@ export function DateResultRow({ score, index, selected, onPress, unavailableName
             <View style={{ width: `${Math.round(ratio * 100)}%`, height: 4, borderRadius: 2, backgroundColor: best ? colors.success : colors.borderStrong }} />
           </View>
         </View>
-        {best ? <Tag label="Beste dato" tone="success" /> : null}
         {selected ? <Icon name="check-circle" size={20} tint={best ? colors.success : colors.ink} /> : null}
       </PressableScale>
     </Animated.View>

@@ -7,16 +7,19 @@ import { CalendarLegend, MonthCalendar, type DayState } from '@/components/calen
 import { PlansNote, usePlannedDays, withoutOurs } from '@/components/calendar/usePlannedDays';
 import { ACTIVITY_STEPS, KIT_STEPS, StepHeader } from '@/components/create/StepHeader';
 import { RepeatEditor, RepeatSection } from '@/components/create/RepeatEditor';
+import { OptionDetailsEditor } from '@/components/create/OptionDetailsEditor';
 import { PlaceDetails } from '@/components/create/PlaceDetails';
 import { TimePicker } from '@/components/create/TimePicker';
 import { ConflictNote } from '@/components/event/CalendarConflict';
-import { BottomBar, Button, Chip, PageTitle, Screen, ScreenScroll, Segmented, Text, useToast } from '@/components/ui';
+import { DeadlineSetting, MinimumSetting } from '@/components/event/PlanningSettings';
+import { BottomBar, Button, Card, Chip, Divider, PageTitle, Screen, ScreenScroll, Segmented, Text, useToast } from '@/components/ui';
 import { useStartPoll } from '@/data/hooks';
 import { kitActivity, roleActivity, weekdaysIn } from '@/lib/activities';
 import { useBusyItems } from '@/lib/calendarBusy';
 import { conflictsFor } from '@/lib/calendarConflicts';
 import { addMonths, hasWholeWeekday, monthDates, monthKey, monthName, today, toggleWeekday, weekday } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
+import { deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { applyQuickPick, periodDates, periodMonths, QUICK_PICKS, suggestedMonth, type Period, type QuickPick } from '@/lib/period';
 import { useCreateDraft } from '@/state/createDraft';
 import { gutter, spacing } from '@/theme';
@@ -96,7 +99,13 @@ export default function CreateDates() {
   const next = async () => {
     if (draft.existingEventId) {
       try {
-        await startPoll.mutateAsync(draft.optionDates);
+        await startPoll.mutateAsync({
+          dates: draft.optionDates,
+          setup: {
+            optionDetails: optionDetailsFor(draft.optionDates, draft.optionDays, draft.optionTimes),
+            ...(draft.deadlineDays && { answerDeadline: deadlineFor(draft.deadlineDays, draft.optionDates[0] ?? null), deadlineAction: draft.deadlineAction }),
+          },
+        });
         haptics.success();
         router.dismissAll();
         router.push(`/event/${draft.existingEventId}`);
@@ -197,6 +206,29 @@ export default function CreateDates() {
         <View style={{ marginTop: spacing.xxl }}>
           <TimePicker hint={draft.timeHint} time={draft.startTime} onChange={(timeHint, startTime) => draft.set({ timeHint, startTime })} />
         </View>
+
+        {/* More flexible plans: a weekend or several days, a time per day, a deadline and a minimum. */}
+        {!type && !draft.clearance ? (
+          <>
+            <View style={{ marginTop: spacing.xl }}>
+              <OptionDetailsEditor dates={draft.optionDates} days={draft.optionDays} times={draft.optionTimes} onChange={(patch) => draft.set(patch)} />
+            </View>
+            <Card style={{ marginTop: spacing.xl, paddingVertical: spacing.xs }}>
+              <DeadlineSetting
+                days={draft.deadlineDays}
+                action={draft.deadlineAction}
+                firstDate={[...draft.optionDates].sort()[0] ?? null}
+                onChange={(deadlineDays, deadlineAction) => draft.set({ deadlineDays, deadlineAction })}
+              />
+              {!draft.existingEventId ? (
+                <>
+                  <Divider />
+                  <MinimumSetting value={draft.minParticipants} onChange={(minParticipants) => draft.set({ minParticipants })} />
+                </>
+              ) : null}
+            </Card>
+          </>
+        ) : null}
 
         {!draft.existingEventId ? <PlaceDetails style={{ marginTop: spacing.xl }} detailsOnly={!!type || !!kit} /> : null}
 

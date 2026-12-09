@@ -3,12 +3,12 @@ import { useEffect } from 'react';
 
 import { useIsSignedIn } from '@/state/session';
 import { repo } from './index';
-import type { GuestResponseInput, ProfilePatch } from './repository';
+import type { GuestResponseInput, PollSetup, ProfilePatch } from './repository';
 import { roleActivity, type ActivityTypeId } from '@/lib/activities';
 import { firstEventInput, nextEventInput, okDates, type ClearanceInviteMode } from '@/lib/clearance';
 import { periodLabelFor } from '@/lib/dates';
 import type { Price } from '@/lib/price';
-import type { ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -229,7 +229,7 @@ export function useLockDate(eventId: string) {
 
 export function useStartPoll(eventId: string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (dates: string[]) => repo.startPoll(eventId, dates), onSuccess: () => invalidateAll(qc) });
+  return useMutation({ mutationFn: ({ dates, setup }: { dates: string[]; setup?: PollSetup }) => repo.startPoll(eventId, dates, setup), onSuccess: () => invalidateAll(qc) });
 }
 
 export function useCreateEventSeries() {
@@ -703,4 +703,63 @@ export async function createActivityPlan(input: ActivityPlanInput) {
 export function useCreateActivityPlan() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (input: ActivityPlanInput) => createActivityPlan(input), onSuccess: () => invalidateAll(qc) });
+}
+
+// --- Avstemning ------------------------------------------------------------
+
+const pollKey = (ref: PollRef) => ['polls', ref.eventId ?? null, ref.token ?? null, ref.groupId ?? null] as const;
+
+export function usePolls(ref: PollRef) {
+  return useQuery({ queryKey: pollKey(ref), queryFn: () => repo.listPolls(ref), enabled: !!(ref.eventId || ref.token || ref.groupId) });
+}
+
+export function usePollActions(ref: PollRef) {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ['polls'] });
+    // A place question sets the place, so the event changes too.
+    if (ref.eventId) qc.invalidateQueries({ queryKey: keys.event(ref.eventId) });
+    if (ref.token) qc.invalidateQueries({ queryKey: keys.invite(ref.token) });
+  };
+  return {
+    create: useMutation({ mutationFn: (input: CreatePollInput) => repo.createPoll(input), onSuccess: done }),
+    vote: useMutation({ mutationFn: ({ pollId, optionIds }: { pollId: string; optionIds: string[] }) => repo.votePoll(pollId, optionIds, ref), onSuccess: done }),
+    add: useMutation({ mutationFn: ({ pollId, label }: { pollId: string; label: string }) => repo.addPollOption(pollId, label, ref), onSuccess: done }),
+    close: useMutation({ mutationFn: ({ pollId, winnerOptionId }: { pollId: string; winnerOptionId: string | null }) => repo.closePoll(pollId, winnerOptionId), onSuccess: done }),
+    reopen: useMutation({ mutationFn: (pollId: string) => repo.reopenPoll(pollId), onSuccess: done }),
+    remove: useMutation({ mutationFn: (pollId: string) => repo.deletePoll(pollId), onSuccess: done }),
+  };
+}
+
+// --- Utlegg ----------------------------------------------------------------
+
+export function useEventExpenses(ref: KitRef) {
+  return useQuery({ queryKey: ['expenses', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getEventExpenses(ref), enabled: !!(ref.eventId || ref.token) });
+}
+
+export function useExpenseAction(ref: KitRef) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (input: ExpenseAction) => repo.expenseAction(ref, input), onSuccess: () => qc.invalidateQueries({ queryKey: ['expenses'] }) });
+}
+
+// --- Reaksjoner --------------------------------------------------------------
+
+export function useMessageReactions(eventId: string | undefined) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: ['reactions', eventId ?? ''], queryFn: () => repo.listMessageReactions(eventId!), enabled: signedIn && !!eventId });
+}
+
+export function useToggleReaction(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ messageId, emoji }: { messageId: string; emoji: ReactionEmoji }) => repo.toggleMessageReaction(messageId, emoji),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['reactions', eventId] }),
+  });
+}
+
+// --- Tid og dager per dato -----------------------------------------------------
+
+export function useSetOptionDetails(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (details: OptionDetail[]) => repo.setOptionDetails(eventId, details), onSuccess: () => qc.invalidateQueries({ queryKey: keys.event(eventId) }) });
 }

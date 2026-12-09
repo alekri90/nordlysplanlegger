@@ -13,8 +13,10 @@ import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
 import { EventFacts } from '@/components/event/EventFacts';
+import { ExpenseCard } from '@/components/event/ExpenseCard';
+import { PollCard } from '@/components/poll/PollCard';
 import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, Input, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
-import { useInvite, useSubmitRsvp } from '@/data/hooks';
+import { useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
@@ -23,6 +25,7 @@ import { activityType, kitActivity, roleActivity } from '@/lib/activities';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
 import { priceView } from '@/lib/price';
+import { deadlineText, formatRange } from '@/lib/planning';
 import { useMe } from '@/state/session';
 import { gutter, spacing, useColors } from '@/theme';
 
@@ -61,6 +64,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const toast = useToast();
   const me = useMe();
   const rsvp = useSubmitRsvp(invite.token);
+  const polls = usePolls({ token: invite.token });
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [whoOpen, setWhoOpen] = useState(false);
   const [nameSheet, setNameSheet] = useState<null | boolean>(null);
@@ -99,12 +103,23 @@ function InvitationView({ invite }: { invite: InviteView }) {
   // Who said yes, with whole names: tap the places to see them.
   const attendees = invite.attendees ?? [];
   const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase());
-  const whenLine = [isDated ? formatMedium(e.selectedDate!) : e.options.length ? optionsSummary(e.options.map((o) => o.date)) : 'Dato kommer', timePart].join(' · ');
+  const days = isDated && e.endDate && e.endDate > e.selectedDate! ? formatRange(e.selectedDate!, e.endDate) : null;
+  const whenLine = [isDated ? (days ?? formatMedium(e.selectedDate!)) : e.options.length ? optionsSummary(e.options.map((o) => o.date)) : 'Dato kommer', timePart].join(' · ');
   const free = pricing?.maxParticipants ? Math.max(0, pricing.maxParticipants - (pricing.placesTaken ?? 0)) : null;
   const peopleLine = [invite.respondents.length > 1 ? `${invite.respondents.length} har svart` : null, full ? 'fullt, venteliste' : free !== null ? `${free} ${free === 1 ? 'ledig plass' : 'ledige plasser'}` : null]
     .filter(Boolean)
     .join(' · ');
   const canSeeWho = attendees.length > 0 || (!!activity && role?.status === 'confirmed');
+  // Svarfrist and «blir noe av hvis minst N», under the facts.
+  const notes: { icon: IconName; text: string }[] = [
+    isPoll && e.answerDeadline ? { icon: 'clock', text: deadlineText(e.answerDeadline) } : null,
+    e.minParticipants
+      ? e.minReached
+        ? { icon: 'check-circle', text: `Det blir noe av – ${attendees.length || e.minParticipants} er med` }
+        : { icon: 'target', text: isPoll ? `Blir noe av hvis minst ${e.minParticipants} kan` : `Blir noe av når ${e.minParticipants} er med (${attendees.length} nå)` }
+      : null,
+  ].filter((n): n is { icon: IconName; text: string } => !!n);
+  const member = !!invite.myResponse && invite.myResponse.status !== 'declined';
 
   const declineRsvp = () => {
     if (invite.myResponse?.status === 'declined') return;
@@ -183,6 +198,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
             when={whenLine}
             place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Detaljer kommer' : null, address: e.location.address } : null}
             price={price ? { view: price, title: kit?.kit.price?.label ?? 'Pris' } : null}
+            notes={notes}
             style={{ marginTop: spacing.sm }}
           />
 
@@ -261,12 +277,20 @@ function InvitationView({ invite }: { invite: InviteView }) {
           {/* Signed-in members also see the organizer's updates here while the date is being found. */}
           {kit && !isOrganizer ? <ActivityKit type={kit} event={null} token={invite.token} style={{ marginTop: spacing.lg }} /> : null}
           {me && !isOrganizer ? <EventMessages eventId={e.id} isOrganizer={false} style={{ marginTop: spacing.lg }} /> : null}
+          {!isOrganizer && polls.data?.length ? (
+            <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
+              {polls.data.map((p) => (
+                <PollCard key={p.id} poll={p} pollRef={{ token: invite.token }} />
+              ))}
+            </View>
+          ) : null}
+          {!isOrganizer && member && isDated ? <ExpenseCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
         </Animated.View>
       </ScrollView>
 
       <Sheet visible={detailsOpen} onClose={() => setDetailsOpen(false)} title={e.title}>
         <View style={{ gap: spacing.md }}>
-          <Detail icon="calendar" text={isDated ? formatLong(e.selectedDate!) : e.periodLabel ?? 'Dato bestemmes'} />
+          <Detail icon="calendar" text={isDated ? (days ?? formatLong(e.selectedDate!)) : e.periodLabel ?? 'Dato bestemmes'} />
           <Detail icon="clock" text={e.startTime ? `Kl. ${formatTime(e.startTime)}` : timeHintLabel(e.timeHint)} />
           {e.location ? <Detail icon="map-pin" text={`${e.location.name}${e.location.detailsPending ? ' (detaljer kommer)' : ''}`} /> : null}
           {price ? <Detail icon="tag" text={[`${price.amount} ${price.unit}`, price.detail].filter(Boolean).join(' · ')} /> : null}

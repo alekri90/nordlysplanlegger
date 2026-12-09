@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { CoverPicker } from '@/components/create/CoverPicker';
 import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSetting';
 import { PlacesSetting } from '@/components/event/PlacesSetting';
+import { MinimumSetting } from '@/components/event/PlanningSettings';
 import { PriceSetting } from '@/components/event/PriceSetting';
 import { TimePicker } from '@/components/create/TimePicker';
 import { BottomBar, Button, Card, Divider, Header, Input, ListRow, PageSkeleton, Screen, ScreenScroll, Text, Toggle, useToast } from '@/components/ui';
@@ -33,6 +34,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   const [coverScope, setCoverScope] = useState<'this' | 'series'>('this');
   const [maxParticipants, setMaxParticipants] = useState<number | null>(e.maxParticipants ?? null);
   const [guestsCanInvite, setGuestsCanInvite] = useState(!!e.guestsCanInvite);
+  const [minParticipants, setMinParticipants] = useState<number | null>(e.minParticipants ?? null);
   const [price, setPrice] = useState<Price | null>(e.price ?? null);
   const priceChanged = price?.mode !== e.price?.mode || price?.amountOre !== e.price?.amountOre;
 
@@ -54,6 +56,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
         ...(coverChanged && !(inSeries && coverScope === 'series') && { coverImageUrl: cover }),
         ...(maxParticipants !== (e.maxParticipants ?? null) && { maxParticipants }),
         ...(guestsCanInvite !== !!e.guestsCanInvite && { guestsCanInvite }),
+        ...(minParticipants !== (e.minParticipants ?? null) && { minParticipants }),
         ...(priceChanged && { price }),
       });
       if (coverChanged && inSeries && coverScope === 'series') await setSeriesCover.mutateAsync({ seriesId: e.series!.id, coverImageUrl: cover, eventId: e.id });
@@ -105,6 +108,12 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
             <PriceSetting value={price} onChange={setPrice} maxParticipants={maxParticipants} nonPayingPlaces={e.nonPayingPlaces} />
             <Divider />
             <GuestsCanInviteSetting value={guestsCanInvite} onChange={setGuestsCanInvite} />
+            {e.status !== 'completed' && e.status !== 'cancelled' && !e.minReached ? (
+              <>
+                <Divider />
+                <MinimumSetting value={minParticipants} onChange={setMinParticipants} />
+              </>
+            ) : null}
           </Card>
           {e.selectedDate ? <TimePicker hint={time.hint} time={time.time} allowHints={false} onChange={(hint, t) => setTime({ hint, time: t })} /> : null}
           <View>

@@ -6,6 +6,9 @@ export interface DateScore {
   available: number;
   /** People who marked the date as "kan ikke". */
   unavailable: number;
+  /** People who marked it «helst ikke» (they can, but would rather not). */
+  maybe: number;
+  maybeMemberIds: string[];
   /** Respondents, including the organizer. */
   responded: number;
   /** Everyone invited, including the organizer. */
@@ -24,12 +27,12 @@ export function hasResponded(m: Pick<EventMember, 'status' | 'role'>): boolean {
 
 /**
  * Rank candidate dates.
- * Most people who can → fewest who can't → earliest date.
+ * Most people who can → fewest who can't → fewest «helst ikke» → earliest date.
  * The organizer counts as available on all candidate dates unless they marked otherwise.
  * People who said «kan ikke denne gangen» are left out entirely.
  * Mirrors the SQL view `event_date_scores`.
  */
-export function rankDateOptions(options: DateOption[], members: Pick<EventMember, 'id' | 'role' | 'status' | 'unavailableOptionIds'>[]): DateScore[] {
+export function rankDateOptions(options: DateOption[], members: Pick<EventMember, 'id' | 'role' | 'status' | 'unavailableOptionIds' | 'maybeOptionIds'>[]): DateScore[] {
   const taking = members.filter((m) => m.status !== 'declined');
   const respondents = taking.filter(hasResponded);
   const invited = taking.length;
@@ -37,10 +40,13 @@ export function rankDateOptions(options: DateOption[], members: Pick<EventMember
   const scores = options.map<DateScore>((option) => {
     const unavailableMemberIds = respondents.filter((m) => m.unavailableOptionIds.includes(option.id)).map((m) => m.id);
     const unavailable = unavailableMemberIds.length;
+    const maybeMemberIds = respondents.filter((m) => !m.unavailableOptionIds.includes(option.id) && (m.maybeOptionIds ?? []).includes(option.id)).map((m) => m.id);
     return {
       option,
       available: respondents.length - unavailable,
       unavailable,
+      maybe: maybeMemberIds.length,
+      maybeMemberIds,
       responded: respondents.length,
       invited,
       unavailableMemberIds,
@@ -49,7 +55,9 @@ export function rankDateOptions(options: DateOption[], members: Pick<EventMember
     };
   });
 
-  scores.sort((a, b) => b.available - a.available || a.unavailable - b.unavailable || (a.option.date < b.option.date ? -1 : a.option.date > b.option.date ? 1 : 0));
+  scores.sort(
+    (a, b) => b.available - a.available || a.unavailable - b.unavailable || a.maybe - b.maybe || (a.option.date < b.option.date ? -1 : a.option.date > b.option.date ? 1 : 0),
+  );
 
   if (scores.length && scores[0].available > 0) {
     scores[0].isBest = true;

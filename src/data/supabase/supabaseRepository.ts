@@ -8,10 +8,14 @@ import type { PriceMode } from '@/lib/price';
 import type { RepeatConfig, RepeatDateMode, RepeatUnit } from '@/lib/recurrence';
 import { isLocalUri, readImageBytes } from '@/lib/upload';
 import type { Repository } from '../repository';
+import { fail } from './errors';
+import { planningMethods } from './planningMethods';
 import type { ActivityDetailsData, EventKit,
   AppNotification,
   CategoryId,
   ClaimResult,
+  CreateEventInput,
+  DeadlineAction,
   ClearanceDraft,
   CreatedRoleRequest,
   DateClearance,
@@ -76,9 +80,14 @@ type EventRow = {
   activity_role: ActivityRoleRow | null;
   activity_theme: string | null;
   activity_details: ActivityDetailsData | null;
+  answer_deadline: string | null;
+  deadline_action: DeadlineAction | null;
+  min_participants: number | null;
+  min_reached_at: string | null;
+  end_date: string | null;
   organizer: ProfileRow | null;
   location: { name: string; address: string | null; details_pending: boolean } | null;
-  options: { id: string; date: string }[];
+  options: { id: string; date: string; start_time: string | null; end_date: string | null }[];
   members: {
     id: string;
     user_id: string | null;
@@ -113,9 +122,10 @@ const EVENT_SELECT = `
   id, title, category, cover_image_url, status, date_mode, group_id, period_label, time_hint,
   start_time, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, guests_can_invite, spontaneous,
   price_ore, price_mode, paying_places, non_paying_places, activity_type, role_places, venue_capacity, activity_role, activity_theme, activity_details,
+  answer_deadline, deadline_action, min_participants, min_reached_at, end_date,
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
   location:event_locations(name, address, details_pending),
-  options:event_date_options!event_date_options_event_id_fkey(id, date),
+  options:event_date_options!event_date_options_event_id_fkey(id, date, start_time, end_date),
   members:event_members(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by,
     profile:profiles(id, display_name, avatar_url, username),
     availability:event_availability(date_option_id, status)),
@@ -271,7 +281,7 @@ function toEvent(r: EventRow): PlannerEvent {
     selectedOptionId: r.selected_option_id,
     location: r.location ? { name: r.location.name, address: r.location.address, detailsPending: r.location.details_pending } : null,
     description: r.description,
-    options: [...(r.options ?? [])].sort((a, b) => (a.date < b.date ? -1 : 1)),
+    options: [...(r.options ?? [])].sort((a, b) => (a.date < b.date ? -1 : 1)).map((o) => ({ id: o.id, date: o.date, startTime: toTime(o.start_time), endDate: o.end_date })),
     members: (r.members ?? []).map((m) => ({
       id: m.id,
       person: toPerson(m.profile, m.display_name || 'Gjest', m.user_id ?? m.guest_id ?? m.id),
@@ -279,6 +289,7 @@ function toEvent(r: EventRow): PlannerEvent {
       role: m.role,
       status: m.status,
       unavailableOptionIds: (m.availability ?? []).filter((a) => a.status === 'unavailable').map((a) => a.date_option_id),
+      maybeOptionIds: (m.availability ?? []).filter((a) => a.status === 'maybe').map((a) => a.date_option_id),
       respondedAt: m.responded_at,
       isCohost: m.is_cohost,
       waitlistedAt: m.waitlisted_at,
@@ -297,6 +308,11 @@ function toEvent(r: EventRow): PlannerEvent {
     activityRole: toActivityRole(r.activity_role),
     activityTheme: r.activity_theme ?? null,
     activityDetails: r.activity_details ?? null,
+    answerDeadline: r.answer_deadline,
+    deadlineAction: r.deadline_action ?? 'lock',
+    minParticipants: r.min_participants,
+    minReached: !!r.min_reached_at,
+    endDate: r.end_date,
     spontaneous: r.spontaneous,
     inviteToken: r.invites?.find((i) => !i.revoked_at)?.token ?? '',
     photos: (r.images ?? []).filter((i) => i.kind === 'memory').map((i) => i.url),
@@ -405,29 +421,6 @@ function seriesPatchJson(patch: Partial<RepeatConfig> & { status?: string }) {
   if (patch.autoInviteGroup !== undefined) out.auto_invite_group = patch.autoInviteGroup;
   if (patch.status !== undefined) out.status = patch.status;
   return out;
-}
-
-function fail(error: { message: string } | null): asserts error is null {
-  if (error) throw new Error(friendlyError(error.message));
-}
-
-function friendlyError(message: string) {
-  if (message.includes('poll_closed')) return 'Datoen er allerede bestemt';
-  if (message.includes('invite_not_found')) return 'Invitasjonen finnes ikke lenger';
-  if (message.includes('name_required')) return 'Skriv navnet ditt først';
-  if (message.includes('not_authenticated')) return 'Du må logge inn først';
-  if (message.includes('username_') || message.includes('profiles_username_normalized_key')) return 'Brukernavnet er ikke tilgjengelig';
-  if (message.includes('profile_not_found')) return 'Fant ikke personen';
-  if (message.includes('not_group_admin')) return 'Bare admin kan gjøre dette';
-  if (message.includes('not_group_member')) return 'Du er ikke med i gjengen';
-  if (message.includes('blocked')) return 'Det går ikke akkurat nå';
-  if (message.includes('not_event_organizer')) return 'Bare arrangøren kan sende beskjeder';
-  if (message.includes('message_empty')) return 'Skriv en beskjed først';
-  if (message.toLowerCase().includes('already registered')) return 'Det finnes allerede en konto med denne e-posten';
-  if (message.toLowerCase().includes('invalid login credentials')) return 'Feil e-post eller passord';
-  if (message.toLowerCase().includes('password should be')) return 'Passordet må ha minst 8 tegn';
-  if (message.toLowerCase().includes('network')) return 'Ingen nettforbindelse';
-  return message;
 }
 
 // ---------------------------------------------------------------------------
@@ -544,8 +537,25 @@ const toKit = (k: KitRow): EventKit => ({
   poker: (k.poker ?? []).map((p) => ({ memberId: p.member_id, name: p.name, buyIns: p.buy_ins, cashOutOre: p.cash_out_ore })),
 });
 
+/** After createEvent: time and days per option, deadline, minimum, and the place question. */
+async function afterCreate(r: Repository, eventId: string, input: CreateEventInput) {
+  if (input.optionDetails?.some((d) => d.startTime || d.endDate)) await r.setOptionDetails(eventId, input.optionDetails);
+  if (input.answerDeadline || input.minParticipants || input.deadlineAction) {
+    await r.updateEvent(eventId, {
+      ...(input.answerDeadline ? { answerDeadline: input.answerDeadline } : {}),
+      ...(input.deadlineAction ? { deadlineAction: input.deadlineAction } : {}),
+      ...(input.minParticipants ? { minParticipants: input.minParticipants } : {}),
+    });
+  }
+  const places = (input.placePoll ?? []).map((x) => x.trim()).filter(Boolean);
+  if (places.length >= 2) {
+    await r.createPoll({ eventId, question: 'Hvor skal vi være?', kind: 'place', guestsCanAdd: true, closesAt: input.answerDeadline ?? null, options: places });
+  }
+}
+
 export const supabaseRepository: Repository = {
   kind: 'supabase',
+  ...planningMethods,
 
   async getMe() {
     const { data } = await getSupabase().auth.getSession();
@@ -682,6 +692,7 @@ export const supabaseRepository: Repository = {
     fail(error);
     const r = data as { event_id: string; invite_token: string; group_id: string | null; guests: { guest_id: string; name: string; token: string }[] };
     if (input.location || input.description) await this.updateEvent(r.event_id, { location: input.location ?? null, description: input.description ?? null });
+    await afterCreate(this, r.event_id, input);
     return {
       eventId: r.event_id,
       inviteToken: r.invite_token,
@@ -702,6 +713,14 @@ export const supabaseRepository: Repository = {
     if (patch.activityType !== undefined) update.activity_type = patch.activityType;
     if (patch.rolePlaces !== undefined) update.role_places = patch.rolePlaces;
     if (patch.venueCapacity !== undefined) update.venue_capacity = patch.venueCapacity;
+    if (patch.answerDeadline !== undefined) {
+      update.answer_deadline = patch.answerDeadline;
+      // A new deadline gets a new reminder and a new turn.
+      update.deadline_reminded_at = null;
+      update.deadline_handled_at = null;
+    }
+    if (patch.deadlineAction !== undefined) update.deadline_action = patch.deadlineAction;
+    if (patch.minParticipants !== undefined) update.min_participants = patch.minParticipants;
     if (patch.price !== undefined) {
       update.price_ore = patch.price?.amountOre ?? null;
       update.price_mode = patch.price?.mode ?? null;
@@ -730,9 +749,19 @@ export const supabaseRepository: Repository = {
     fail(error);
   },
 
-  async startPoll(eventId, optionDates) {
+  async startPoll(eventId, optionDates, setup) {
     // Adds the dates, opens the poll and asks everyone who didn't say «Ikke denne gangen».
     const { error } = await getSupabase().rpc('start_event_poll', { p_event_id: eventId, p_dates: optionDates, p_period_label: periodLabelFor(optionDates) });
+    fail(error);
+    if (setup?.optionDetails?.some((d) => d.startTime || d.endDate)) await this.setOptionDetails(eventId, setup.optionDetails);
+    if (setup?.answerDeadline !== undefined || setup?.deadlineAction) await this.updateEvent(eventId, { answerDeadline: setup.answerDeadline ?? null, deadlineAction: setup.deadlineAction });
+  },
+
+  async setOptionDetails(eventId, details) {
+    const { error } = await getSupabase().rpc('set_option_details', {
+      p_event_id: eventId,
+      p_details: details.map((d) => ({ date: d.date, start_time: d.startTime ?? null, end_date: d.endDate ?? null })),
+    });
     fail(error);
   },
 
@@ -1192,8 +1221,14 @@ export const supabaseRepository: Repository = {
         ((a ?? []) as { id: string; name: string; avatar_url: string | null; organizer: boolean }[]).map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url, organizer: p.organizer })),
       () => [],
     );
+    type PlanningRow = { answer_deadline: string | null; min_participants: number | null; min_reached: boolean; end_date: string | null; options: { id: string; start_time: string | null; end_date: string | null }[]; maybe_option_ids: string[] };
+    const planning = await sb.rpc('get_invite_planning', { p_token: token, p_guest_secret: secret }).then(
+      ({ data: p }) => (p as PlanningRow | null) ?? null,
+      () => null,
+    );
     const e = data.event;
     const category = (e.category as CategoryId) ?? 'hangout';
+    const optionExtra = new Map((planning?.options ?? []).map((o) => [o.id, o]));
     const view: InviteView = {
       token,
       event: {
@@ -1209,7 +1244,16 @@ export const supabaseRepository: Repository = {
         selectedDate: e.selected_date,
         location: e.location ? { name: e.location.name, address: e.location.address, detailsPending: e.location.details_pending } : null,
         description: e.description,
-        options: e.options ?? [],
+        options: ((e.options ?? []) as { id: string; date: string }[]).map((o) => ({
+          id: o.id,
+          date: o.date,
+          startTime: toTime(optionExtra.get(o.id)?.start_time ?? null),
+          endDate: optionExtra.get(o.id)?.end_date ?? null,
+        })),
+        answerDeadline: planning?.answer_deadline ?? null,
+        minParticipants: planning?.min_participants ?? null,
+        minReached: !!planning?.min_reached,
+        endDate: planning?.end_date ?? null,
       },
       organizer: { id: data.organizer?.id ?? '', name: data.organizer?.name ?? 'Arrangøren', avatarUrl: data.organizer?.avatar_url ?? null, username: data.organizer?.username ?? null },
       personal: !!data.personal,
@@ -1226,6 +1270,7 @@ export const supabaseRepository: Repository = {
             name: data.my_response.name,
             status: data.my_response.status,
             unavailableOptionIds: data.my_response.unavailable_option_ids ?? [],
+            maybeOptionIds: planning?.maybe_option_ids ?? [],
           }
         : null,
     };
@@ -1243,6 +1288,9 @@ export const supabaseRepository: Repository = {
     fail(error);
     if (data?.guest_secret) await setGuestSecret(data.guest_secret);
     if (input.name) await setGuestName(input.name);
+    // «Helst ikke» after the answer (which starts from scratch).
+    const maybe = await getSupabase().rpc('set_maybe_dates', { p_token: token, p_option_ids: input.maybeOptionIds ?? [], p_guest_secret: data?.guest_secret ?? secret });
+    fail(maybe.error);
   },
 
   async submitRsvp(token, attending, name) {

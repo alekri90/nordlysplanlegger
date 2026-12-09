@@ -4,6 +4,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { dateStatus } from '@/lib/roleRequest';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
+import { createDemoPlanning } from './demoPlanning';
 import type {
   AppNotification,
   KitRef,
@@ -390,6 +391,32 @@ function kitResolve(ref: KitRef): { e: PlannerEvent; me: EventMember | undefined
   return { e, me, org };
 }
 
+/** «Blir noe av»: once enough have said yes, everyone with the app hears it. */
+function demoCheckMinimum(e: PlannerEvent) {
+  if (!e.minParticipants || e.minReached || e.status === 'cancelled') return;
+  const going = e.members.filter((m) => m.status === 'attending').length;
+  if (going < e.minParticipants) return;
+  e.minReached = true;
+  for (const m of e.members) {
+    if (m.userId && m.status !== 'declined') notify(m.userId, { type: 'event_updated', title: 'Det blir noe av! 🎉', body: `${going} er med på ${e.title}`, url: `/event/${e.id}` });
+  }
+}
+
+const planning = createDemoPlanning({
+  wait: async (ms) => {
+    await wait(ms);
+  },
+  uid,
+  now,
+  meId: () => meId(),
+  signedIn: () => state.signedIn,
+  findEvent: (id) => findEvent(id),
+  findGroup: (id) => findGroup(id),
+  kitResolve: (ref) => kitResolve(ref),
+  notify: (userId, n) => notify(userId, n),
+  messageEvent: (id) => messages.find((m) => m.id === id)?.eventId ?? null,
+});
+
 const kitFirst = (e: PlannerEvent, memberId: string | null) => {
   const m = memberId ? e.members.find((x) => x.id === memberId) : undefined;
   return m ? m.person.name.split(' ')[0] : 'Gjest';
@@ -480,6 +507,7 @@ function checkUsernameSync(username: string, displayName?: string): UsernameChec
 
 export const demoRepository: Repository = {
   kind: 'demo',
+  ...planning,
 
   async getMe() {
     await hydrated;
@@ -616,7 +644,11 @@ export const demoRepository: Repository = {
       groupId = g.id;
     }
 
-    const options = input.dateMode === 'poll' ? [...input.optionDates].sort().map((date) => ({ id: uid('o'), date })) : [];
+    const detail = (date: string) => input.optionDetails?.find((x) => x.date === date);
+    const options =
+      input.dateMode === 'poll'
+        ? [...input.optionDates].sort().map((date) => ({ id: uid('o'), date, startTime: detail(date)?.startTime ?? null, endDate: detail(date)?.endDate ?? null }))
+        : [];
     const fixed = input.dateMode === 'fixed';
     const me = state.me;
     const event: PlannerEvent = {
@@ -644,6 +676,10 @@ export const demoRepository: Repository = {
       photos: [],
       createdAt: now(),
       lockedAt: fixed ? now() : null,
+      answerDeadline: input.answerDeadline ?? null,
+      deadlineAction: input.deadlineAction ?? 'lock',
+      minParticipants: input.minParticipants ?? null,
+      minReached: false,
     };
     state.events.unshift(event);
 
@@ -656,6 +692,10 @@ export const demoRepository: Repository = {
       if (name.trim()) guests.push(addGuestToEvent(event, uid('guest'), name.trim().slice(0, 60)));
     }
     refreshGroupRefs();
+    const places = (input.placePoll ?? []).map((x) => x.trim()).filter(Boolean);
+    if (places.length >= 2) {
+      await planning.createPoll({ eventId: id, question: 'Hvor skal vi være?', kind: 'place', guestsCanAdd: true, closesAt: input.answerDeadline ?? null, options: places });
+    }
     return { eventId: id, inviteToken: token, groupId, guests };
   },
 
@@ -675,7 +715,11 @@ export const demoRepository: Repository = {
       ...(patch.activityType !== undefined && { activityType: patch.activityType }),
       ...(patch.rolePlaces !== undefined && { rolePlaces: patch.rolePlaces }),
       ...(patch.venueCapacity !== undefined && { venueCapacity: patch.venueCapacity }),
+      ...(patch.answerDeadline !== undefined && { answerDeadline: patch.answerDeadline }),
+      ...(patch.deadlineAction !== undefined && { deadlineAction: patch.deadlineAction }),
+      ...(patch.minParticipants !== undefined && { minParticipants: patch.minParticipants }),
     });
+    demoCheckMinimum(e);
     if (e.activityType && e.venueCapacity && e.maxParticipants && e.maxParticipants + (e.rolePlaces ?? 0) > e.venueCapacity) {
       throw new Error(`Det er bare plass til ${e.venueCapacity} totalt`);
     }
@@ -691,26 +735,47 @@ export const demoRepository: Repository = {
     e.status = 'confirmed';
     e.selectedOptionId = optionId;
     e.selectedDate = option.date;
+    e.endDate = option.endDate ?? null;
     e.lockedAt = now();
+    if (option.startTime) {
+      e.startTime = option.startTime;
+      e.timeHint = 'exact';
+    }
     if (e.timeHint === 'evening' && !e.startTime) e.startTime = '18:00';
     for (const m of e.members) {
       if (m.role === 'organizer' || m.status === 'responded') {
         m.status = m.unavailableOptionIds.includes(optionId) ? 'declined' : 'attending';
       }
     }
+    demoCheckMinimum(e);
     refreshGroupRefs();
   },
 
-  async startPoll(eventId, optionDates) {
+  async startPoll(eventId, optionDates, setup) {
     await wait(400);
     const e = findEvent(eventId);
-    e.options = [...optionDates].sort().map((date) => ({ id: uid('o'), date }));
+    const detail = (date: string) => setup?.optionDetails?.find((x) => x.date === date);
+    e.options = [...optionDates].sort().map((date) => ({ id: uid('o'), date, startTime: detail(date)?.startTime ?? null, endDate: detail(date)?.endDate ?? null }));
+    if (setup?.answerDeadline !== undefined) e.answerDeadline = setup.answerDeadline;
+    if (setup?.deadlineAction) e.deadlineAction = setup.deadlineAction;
     e.status = 'polling';
     e.dateMode = 'poll';
     e.periodLabel = periodLabelFor(optionDates);
     // «Jeg er med» still has to answer the dates; «Ikke denne gangen» stays out.
     for (const m of e.members) if (m.role === 'guest' && m.status === 'attending') m.status = 'invited';
     refreshGroupRefs();
+  },
+
+  async setOptionDetails(eventId, details) {
+    await wait(200);
+    const e = findEvent(eventId);
+    for (const o of e.options) {
+      const x = details.find((dd) => dd.date === o.date);
+      if (x) {
+        o.startTime = x.startTime ?? null;
+        o.endDate = x.endDate ?? null;
+      }
+    }
   },
 
   async setRsvp(eventId, attending) {
@@ -726,6 +791,7 @@ export const demoRepository: Repository = {
       m.answerSetBy = null;
       if (wasComing && !attending) demoPromote(e);
       demoRecount(e);
+      demoCheckMinimum(e);
     }
   },
 
@@ -1372,6 +1438,10 @@ export const demoRepository: Repository = {
         location: e.location,
         description: e.description,
         options: e.options,
+        answerDeadline: e.answerDeadline ?? null,
+        minParticipants: e.minParticipants ?? null,
+        minReached: !!e.minReached,
+        endDate: e.endDate ?? null,
       },
       organizer: { ...freshPerson(e.organizer), name: freshPerson(e.organizer).name.split(' ')[0] },
       invitedCount: e.members.length,
@@ -1386,7 +1456,7 @@ export const demoRepository: Repository = {
       activity: e.activityType
         ? { activityType: e.activityType, rolePlaces: e.rolePlaces ?? 0, venueCapacity: e.venueCapacity ?? null, theme: e.activityTheme ?? null, role: demoActivityRole(e, false) }
         : null,
-      myResponse: me ? { memberId: me.id, name: me.person.name, status: me.status, unavailableOptionIds: me.unavailableOptionIds } : null,
+      myResponse: me ? { memberId: me.id, name: me.person.name, status: me.status, unavailableOptionIds: me.unavailableOptionIds, maybeOptionIds: me.maybeOptionIds ?? [] } : null,
     });
   },
 
@@ -1418,6 +1488,7 @@ export const demoRepository: Repository = {
       if (!deviceGuestIds.includes(m.person.id)) deviceGuestIds.push(m.person.id);
     }
     m.unavailableOptionIds = input.unavailableOptionIds.filter((id) => e.options.some((o) => o.id === id));
+    m.maybeOptionIds = (input.maybeOptionIds ?? []).filter((id) => e.options.some((o) => o.id === id) && !m!.unavailableOptionIds.includes(id));
     m.status = 'responded';
     m.respondedAt = now();
     notify(e.organizer.id, { type: 'response_received', title: `${m.person.name.split(' ')[0]} har svart på ${e.title}`, url: `/event/${e.id}`, actor: m.person });
@@ -1449,6 +1520,7 @@ export const demoRepository: Repository = {
     }
     m.status = attending ? 'attending' : 'declined';
     m.respondedAt = now();
+    demoCheckMinimum(e);
   },
 
   // --- People & friends ------------------------------------------------------

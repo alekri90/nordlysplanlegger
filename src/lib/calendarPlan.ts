@@ -5,6 +5,8 @@ export interface CalendarEntry {
   eventId: string;
   title: string;
   date: string; // YYYY-MM-DD
+  /** The last day of a weekend or a trip; null for one day. */
+  endDate?: string | null;
   startTime: string | null; // HH:MM; null is all day
   location: string | null;
   notes: string;
@@ -38,7 +40,7 @@ export function eventIdFromNotes(notes: string | null | undefined, userId: strin
 }
 
 export function calendarFingerprint(e: CalendarEntry) {
-  return JSON.stringify([e.title, e.date, e.startTime, e.location, e.notes]);
+  return JSON.stringify([e.title, e.date, e.startTime, e.location, e.notes, ...(e.endDate ? [e.endDate] : [])]);
 }
 
 /** Only what you're actually going to: a set date, not past, and you haven't said no to it. */
@@ -57,6 +59,7 @@ export function calendarEntries(events: PlannerEvent[], meId: string, today: str
       eventId: e.id,
       title: e.title,
       date: e.selectedDate,
+      endDate: e.endDate && e.endDate > e.selectedDate ? e.endDate : null,
       startTime: e.startTime ?? (e.timeHint === 'evening' ? '18:00' : null),
       location: e.location ? [e.location.name, e.location.address].filter(Boolean).join(', ') : null,
       notes: [e.description, link].filter(Boolean).join('\n\n'),
