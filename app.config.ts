@@ -15,7 +15,7 @@ const config: ExpoConfig = {
   name: 'Samle gjengen',
   slug: 'nordlys-planlegger',
   scheme: 'nordlysplanlegger',
-  version: '1.5.2',
+  version: '1.5.3',
   // EAS Update: JavaScript and pictures reach installed apps without a store release (new activities,
   // texts, fixes). An update only reaches builds with the same `version`, so publish updates without
   // raising it; raise it only for a new store build (native changes).
@@ -131,6 +131,28 @@ const config: ExpoConfig = {
         photosPermission: 'Lar deg velge et eget bilde til arrangementet eller profilen din.',
         cameraPermission: false,
         microphonePermission: false,
+      },
+    ],
+    // iOS widget «Neste avtale» (src/widgets/NextEventWidget.tsx) on the home screen, the lock screen and
+    // in StandBy. A widget extension with its own bundle id and an App Group shared with the app, where the
+    // app leaves the texts and pictures (src/widgets/useWidgetSync.ios.ts). Native: needs a new store build.
+    [
+      'expo-widgets',
+      {
+        bundleIdentifier: 'no.nordlys.planlegger.ExpoWidgetsTarget',
+        groupIdentifier: 'group.no.nordlys.planlegger',
+        widgets: [
+          {
+            name: 'NextEvent',
+            displayName: 'Neste avtale',
+            description: 'Det neste du skal på, med nedtelling. Ingen planer? Ideer til hva dere kan samles om.',
+            ios: {
+              supportedFamilies: ['systemSmall', 'systemMedium', 'systemLarge', 'accessoryCircular', 'accessoryRectangular', 'accessoryInline'],
+              // The cover photo goes edge to edge; the widget sets its own padding.
+              contentMarginsDisabled: true,
+            },
+          },
+        ],
       },
     ],
   ],
