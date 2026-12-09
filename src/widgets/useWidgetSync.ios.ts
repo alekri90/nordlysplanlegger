@@ -48,7 +48,7 @@ async function publish(entries: WidgetEntry[]) {
   if (key === published) return;
   // Without pictures (no shared folder, no network) the widget still gets the texts.
   const local = await savePictures(widgetImages(entries)).catch(() => ({}));
-  NextEventWidget.updateTimeline(withLocalImages(entries, local).map(({ at, props }) => ({ date: new Date(at), props })));
+  NextEventWidget.updateTimeline(withLocalImages(entries, local).map(({ at, props }) => ({ date: new Date(at), props: withoutNulls(props) })));
   published = key;
 }
 
@@ -84,4 +84,16 @@ function fileName(url: string): string {
   let h = 5381;
   for (let i = 0; i < url.length; i++) h = ((h * 33) ^ url.charCodeAt(i)) >>> 0;
   return `${h.toString(36)}-${url.length.toString(36)}.jpg`;
+}
+
+/**
+ * The timeline is kept in the app group's UserDefaults, which only takes property-list values: a null
+ * anywhere and nothing is saved (silently), so the widget stays blank. Fields that are null are left out.
+ */
+function withoutNulls<T>(value: T): T {
+  if (Array.isArray(value)) return value.filter((v) => v != null).map(withoutNulls) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).filter(([, v]) => v != null).map(([k, v]) => [k, withoutNulls(v)])) as T;
+  }
+  return value;
 }

@@ -33,7 +33,9 @@ import type { WidgetProps } from '@/lib/widget';
  *
  * The function runs inside the widget, not in the app: everything it uses is declared inside it, and only
  * Expo UI components and modifiers are available (imported under their own names). All texts come in
- * through the props (src/lib/widget.ts). Colours with transparency are rgba(): hex with alpha is ambiguous.
+ * through the props (src/lib/widget.ts); fields that are null in the app arrive missing (the sync leaves
+ * them out, iOS can't store null), so check with `!= null` or truthiness. Colours with transparency are
+ * rgba(): hex with alpha is ambiguous.
  */
 const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
   'widget';
@@ -112,7 +114,7 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
         {next.dial.bottom ? label(next.dial.bottom, 8, 'bold', WHITE) : null}
       </VStack>
     );
-    if (next.progress !== null) {
+    if (next.progress != null) {
       return (
         <Gauge
           value={Math.max(0.02, next.progress)}
