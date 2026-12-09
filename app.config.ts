@@ -15,7 +15,7 @@ const config: ExpoConfig = {
   name: 'Samle gjengen',
   slug: 'nordlys-planlegger',
   scheme: 'nordlysplanlegger',
-  version: '1.5.3',
+  version: '1.5.4',
   // EAS Update: JavaScript and pictures reach installed apps without a store release (new activities,
   // texts, fixes). An update only reaches builds with the same `version`, so publish updates without
   // raising it; raise it only for a new store build (native changes).
