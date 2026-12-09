@@ -136,6 +136,8 @@ const config: ExpoConfig = {
     // iOS widget «Neste avtale» (src/widgets/NextEventWidget.tsx) on the home screen, the lock screen and
     // in StandBy. A widget extension with its own bundle id and an App Group shared with the app, where the
     // app leaves the texts and pictures (src/widgets/useWidgetSync.ios.ts). Native: needs a new store build.
+    // The same target also draws the Live Activity on the day (src/widgets/EventLiveActivity.tsx). It is
+    // registered at runtime and needs no entry here, so it ships as an update to builds from 1.5.3.
     [
       'expo-widgets',
       {

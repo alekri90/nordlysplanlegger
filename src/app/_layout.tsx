@@ -22,6 +22,7 @@ import { useNotificationRouting, usePushRegistration } from '@/lib/push';
 import { useSession, useSessionBootstrap } from '@/state/session';
 import { useAppearance } from '@/state/appearance';
 import { ThemeProvider, useColors, useTheme } from '@/theme';
+import { useLiveActivity } from '@/widgets/useLiveActivity';
 import { useWidgetSync } from '@/widgets/useWidgetSync';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -72,7 +73,9 @@ function AppStack() {
   useNotificationRouting();
   usePushRegistration(useSession((s) => (s.status === 'signedIn' && s.profile?.onboarded ? s.profile.id : null)));
   useCalendarSync(useSession((s) => (s.status === 'signedIn' ? (s.profile?.id ?? null) : null)));
-  useWidgetSync(useSession((s) => (s.status === 'loading' ? undefined : s.status === 'signedIn' ? (s.profile?.id ?? null) : null)));
+  const widgetUser = useSession((s) => (s.status === 'loading' ? undefined : s.status === 'signedIn' ? (s.profile?.id ?? null) : null));
+  useWidgetSync(widgetUser);
+  useLiveActivity(widgetUser);
   usePendingGroupJoin();
 
   useEffect(() => {

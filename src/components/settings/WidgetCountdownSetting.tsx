@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-import { Chip, ListRow } from '@/components/ui';
+import { Chip, ListRow, Toggle } from '@/components/ui';
 import { COUNTDOWN_CHOICES, useWidgetCountdown } from '@/state/widgetCountdown';
 import { spacing } from '@/theme';
 
@@ -13,6 +13,8 @@ const hoursText = (h: number) => `${h} ${h === 1 ? 'time' : 'timer'}`;
 export function WidgetCountdownSetting() {
   const hours = useWidgetCountdown((s) => s.hours);
   const setHours = useWidgetCountdown((s) => s.setHours);
+  const live = useWidgetCountdown((s) => s.live);
+  const setLive = useWidgetCountdown((s) => s.setLive);
   return (
     <View style={{ paddingBottom: spacing.md }}>
       <ListRow
@@ -25,6 +27,12 @@ export function WidgetCountdownSetting() {
           <Chip key={h} label={h ? `${h} t` : 'Av'} selected={hours === h} onPress={() => setHours(h)} />
         ))}
       </View>
+      <ListRow
+        icon="smartphone"
+        title="Live Activity på dagen"
+        subtitle={live ? 'Nedtelling på låseskjermen og i Dynamic Island de siste timene før det starter' : 'Av'}
+        trailing={<Toggle value={live} onValueChange={setLive} accessibilityLabel="Live Activity på dagen" />}
+      />
     </View>
   );
 }
