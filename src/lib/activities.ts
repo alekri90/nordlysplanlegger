@@ -8,7 +8,7 @@
  */
 import type { BringCategory, CategoryId, ProgramItem } from '../data/types';
 
-export type ActivityTypeId = 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'christmas_eve' | 'new_year';
+export type ActivityTypeId = 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year';
 
 export interface ActivityRoleSpec {
   key: string;
@@ -109,6 +109,11 @@ export interface KitSpec {
   rides?: boolean;
   /** Buy-ins and results after the game, with who owes whom. */
   poker?: boolean;
+  /**
+   * Tickets the organizer buys for everyone: saying yes is binding, the organizer books, and each
+   * person pays the organizer for their ticket (by type) — shown with the Vipps number.
+   */
+  cinema?: boolean;
   /** A fixed day every year (julaften): the date is set, only the time is left. */
   holiday?: { month: number; day: number; time: string };
   /** Parts the organizer chooses (julaften, nyttårsaften). Without it, every part above is on. */
@@ -320,6 +325,34 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
         { key: 'gear', label: 'Utstyr', kind: 'text', multiline: true, placeholder: 'F.eks. Gode sko, vindjakke, matpakke og drikke' },
       ],
       rides: true,
+    },
+  },
+  cinema: {
+    kind: 'kit',
+    id: 'cinema',
+    name: 'Kino',
+    description: 'Du bestiller billetter til alle. Påmeldingen er bindende, og du ser hvem som har betalt.',
+    keywords: ['kino', 'kinotur', 'kinokveld', 'kinobilletter', 'imax', 'premiere'],
+    category: 'movie',
+    requiresPlaces: false,
+    defaultPlaces: 8,
+    kit: {
+      placeLabel: 'Kino',
+      placePlaceholder: 'F.eks. Colosseum kino',
+      detailsTitle: 'Filmen',
+      detailsSubtitle: 'Når du har bestilt billettene, er påmeldingen bindende. Alle ser hva de skylder deg.',
+      fields: [
+        { key: 'film', label: 'Film', kind: 'text', placeholder: 'F.eks. Dune: Part Three' },
+        { key: 'format', label: 'Visning', kind: 'choice', options: ['Vanlig', '3D', 'IMAX', 'Luxe'] },
+        { key: 'hall', label: 'Sal', kind: 'text', placeholder: 'F.eks. Sal 1' },
+        { key: 'link', label: 'Lenke', kind: 'text', placeholder: 'Lenke til visningen hos kinoen' },
+        { key: 'bookBy', label: 'Bestilles', kind: 'text', placeholder: 'F.eks. torsdag kl. 20' },
+        { key: 'meet', label: 'Oppmøte', kind: 'text', placeholder: 'F.eks. 15 min før i foajeen' },
+        { key: 'priceReduced', label: 'Student/honnør', kind: 'number', unit: 'kr', placeholder: 'Tomt = samme pris', group: 'Andre priser' },
+        { key: 'priceChild', label: 'Barn', kind: 'number', unit: 'kr', placeholder: 'Tomt = samme pris', group: 'Andre priser' },
+      ],
+      price: { mode: 'per_person', label: 'Billettpris', hint: 'Voksenpris per billett. Du legger ut, og hver betaler deg for sin billett – med Vipps eller kontant.' },
+      cinema: true,
     },
   },
   christmas_eve: {
@@ -584,7 +617,8 @@ export function blockOn(type: KitActivityType, details: ActivityDetails | null |
     if (id === 'bring') return !!kit.bring;
     if (id === 'diet') return !!kit.diet;
     if (id === 'rides') return !!kit.rides;
-    return id === 'split';
+    // Kino settles the tickets in its own card; «Utlegg» there would count them twice.
+    return id === 'split' && !kit.cinema;
   }
   if (!kit.blocks.some((b) => b.id === id)) return false;
   return (details?.blocks ?? defaultBlocks(type)).includes(id);

@@ -11,6 +11,11 @@ export function friendlyError(message: string) {
   if (message.includes('poll_question_empty')) return 'Skriv et spørsmål først';
   if (message.includes('poll_option_empty')) return 'Skriv et alternativ først';
   if (message.includes('poll_full')) return 'Det er ikke plass til flere alternativer';
+  if (message.includes('tickets_booked')) return 'Billettene er bestilt, så påmeldingen er bindende. Snakk med arrangøren.';
+  if (message.includes('price_missing')) return 'Legg inn billettprisen først';
+  if (message.includes('bad_phone')) return 'Skriv et gyldig mobilnummer';
+  if (message.includes('already_confirmed')) return 'Arrangøren har allerede bekreftet betalingen';
+  if (message.includes('not_booked')) return 'Billettene er ikke bestilt ennå';
   if (message.includes('not_member')) return 'Du er ikke med på dette';
   if (message.includes('not_allowed')) return 'Det har du ikke lov til';
   if (message.includes('invite_not_found')) return 'Invitasjonen finnes ikke lenger';

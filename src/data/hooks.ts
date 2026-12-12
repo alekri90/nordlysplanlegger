@@ -8,7 +8,7 @@ import { roleActivity, type ActivityTypeId } from '@/lib/activities';
 import { firstEventInput, nextEventInput, okDates, type ClearanceInviteMode } from '@/lib/clearance';
 import { periodLabelFor } from '@/lib/dates';
 import type { Price } from '@/lib/price';
-import type { BringItemInput, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringItemInput, CinemaAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -745,6 +745,23 @@ export function useEventExpenses(ref: KitRef) {
 export function useExpenseAction(ref: KitRef) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (input: ExpenseAction) => repo.expenseAction(ref, input), onSuccess: () => qc.invalidateQueries({ queryKey: ['expenses'] }) });
+}
+
+// --- Kino --------------------------------------------------------------------
+
+/** Tickets, the booking and who has paid — by event id, or by invite link for guests. */
+export function useCinema(ref: KitRef, enabled = true) {
+  return useQuery({ queryKey: ['cinema', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getCinema(ref), enabled: enabled && !!(ref.eventId || ref.token) });
+}
+
+export function useCinemaActions(ref: KitRef) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ['cinema'] });
+  return {
+    ticket: useMutation({ mutationFn: (input: CinemaAction) => repo.cinemaTicket(ref, input), onSuccess: done }),
+    book: useMutation({ mutationFn: ({ eventId, payPhone }: { eventId: string; payPhone: string }) => repo.cinemaBook(eventId, payPhone), onSuccess: () => invalidateAll(qc) }),
+    unbook: useMutation({ mutationFn: (eventId: string) => repo.cinemaUnbook(eventId), onSuccess: () => invalidateAll(qc) }),
+  };
 }
 
 // --- Reaksjoner --------------------------------------------------------------

@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RepeatEditor } from '@/components/create/RepeatEditor';
 import { ActivityKit } from '@/components/event/ActivityKit';
+import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { ActivityRoleCard, RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
 import { AttendeesSheet } from '@/components/event/AttendeesSheet';
 import { CalendarConflict } from '@/components/event/CalendarConflict';
@@ -28,7 +29,7 @@ import { ShareSheet } from '@/components/event/ShareSheet';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
 import { Avatar, AvatarStack, BottomBar, Button, Card, Divider, EmptyState, ErrorState, Icon, IconButton, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
-import { queryClient, useAddEventPhotos, useCancelEvent, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
+import { queryClient, useAddEventPhotos, useCancelEvent, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
 import type { EventMember, EventSeriesInfo, PlannerEvent, SeriesPeople } from '@/data/types';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
@@ -37,6 +38,7 @@ import { formatLong, formatMedium, formatTime, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
 import { countdown, firstName, timeHintLabel } from '@/lib/eventText';
 import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
+import { ticketOptions, type TicketType } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
 import { formatRange, minimumNote } from '@/lib/planning';
@@ -136,6 +138,14 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
     };
   }, [rolesOpen, isOwner, e.id, e.maxParticipants, seriesId]);
   const rsvp = useSetRsvp(e.id);
+  // Kino: a yes is binding (ticked in a sheet first), and after the booking nobody leaves by themselves.
+  const cinemaType = kitActivity(e.activityType)?.kit.cinema ? kitActivity(e.activityType) : null;
+  const cinemaQ = useCinema({ eventId: e.id }, !!cinemaType);
+  const cinemaActions = useCinemaActions({ eventId: e.id });
+  const ticketsBooked = !!cinemaType && !!cinemaQ.data?.booked;
+  const [joinOpen, setJoinOpen] = useState(false);
+  /** «Kommer»: straight away, or for a cinema trip through the binding sheet. */
+  const sayYes = (send: () => void) => (cinemaType ? setJoinOpen(true) : send());
   const cancel = useCancelEvent(e.id);
   const [themeOpen, setThemeOpen] = useState(false);
   const setTheme = useSetActivityTheme(e.id);
@@ -524,7 +534,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
               icon="check"
               variant={mine!.status === 'attending' ? 'ink' : 'primary'}
               style={{ flex: 1 }}
-              onPress={() => rsvp.mutate(true, { onSuccess: () => toast({ message: `Supert! ${firstName(e.organizer.name)} vet at du er med.`, tone: 'success' }) })}
+              onPress={() => sayYes(() => rsvp.mutate(true, { onSuccess: () => toast({ message: `Supert! ${firstName(e.organizer.name)} vet at du er med.`, tone: 'success' }) }))}
             />
           </View>
         </BottomBar>
@@ -552,9 +562,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             <Icon name="check-circle" size={22} color="success" />
             <Text variant="headline" style={{ flex: 1 }}>
-              Du kommer
+              {ticketsBooked ? 'Billetten din er bestilt' : 'Du kommer'}
             </Text>
-            <Button
+            {ticketsBooked ? null : <Button
               title="Kan ikke likevel"
               variant="secondary"
               size="sm"
@@ -566,7 +576,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
                   () => rsvp.mutate(false, { onSuccess: () => toast(`${firstName(e.organizer.name)} har fått beskjed`) }),
                 )
               }
-            />
+            />}
           </View>
         </BottomBar>
       ) : showRsvp ? (
@@ -583,20 +593,45 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
               onPress={() => mine!.status === 'declined' || confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Svaret ditt er sendt') }))}
             />
             <Button
-              title={full ? 'Sett meg på venteliste' : e.spontaneous ? 'Jeg blir med' : 'Kommer'}
-              icon={full ? 'clock' : 'check'}
+              title={ticketsBooked ? 'Billettene er bestilt' : full ? 'Sett meg på venteliste' : e.spontaneous ? 'Jeg blir med' : 'Kommer'}
+              icon={ticketsBooked ? 'lock' : full ? 'clock' : 'check'}
               variant={mine!.status === 'attending' ? 'ink' : 'primary'}
               style={{ flex: 1 }}
+              disabled={ticketsBooked}
               onPress={() =>
-                rsvp.mutate(true, {
-                  onSuccess: () => toast(full ? { message: 'Du står på ventelisten – du får beskjed om det blir plass', icon: 'clock' } : { message: 'Så gøy! Vi sees.', tone: 'success' }),
-                })
+                sayYes(() =>
+                  rsvp.mutate(true, {
+                    onSuccess: () => toast(full ? { message: 'Du står på ventelisten – du får beskjed om det blir plass', icon: 'clock' } : { message: 'Så gøy! Vi sees.', tone: 'success' }),
+                  }),
+                )
               }
             />
           </View>
         </BottomBar>
       ) : null}
 
+      {cinemaType ? (
+        <CinemaJoinSheet
+          visible={joinOpen}
+          onClose={() => setJoinOpen(false)}
+          options={ticketOptions(e.price?.mode === 'per_person' ? e.price.amountOre : null, e.activityDetails?.fields)}
+          organizerName={firstName(e.organizer.name)}
+          bookBy={e.activityDetails?.fields?.bookBy}
+          waitlist={full}
+          loading={rsvp.isPending || cinemaActions.ticket.isPending}
+          onJoin={async (ticketType: TicketType) => {
+            try {
+              await rsvp.mutateAsync(true);
+              // The box was ticked: stored with the ticket type, after the yes.
+              await cinemaActions.ticket.mutateAsync({ action: 'accept', ticketType });
+              setJoinOpen(false);
+              toast(full ? { message: 'Du står på ventelisten – du får beskjed om det blir plass', icon: 'clock' } : { message: `Du er med! ${firstName(e.organizer.name)} bestiller billettene.`, tone: 'success' });
+            } catch (err) {
+              toast({ message: err instanceof Error ? err.message : 'Noe gikk galt', tone: 'error' });
+            }
+          }}
+        />
+      ) : null}
       <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} event={e} />
       {people.element}
       {isOwner ? (

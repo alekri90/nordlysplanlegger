@@ -9,6 +9,7 @@ import type { RepeatConfig, RepeatDateMode, RepeatUnit } from '@/lib/recurrence'
 import { isLocalUri, readImageBytes } from '@/lib/upload';
 import type { Repository } from '../repository';
 import { fail } from './errors';
+import { cinemaMethods } from './cinemaMethods';
 import { planningMethods } from './planningMethods';
 import type { ActivityDetailsData, BringCategory, EventKit,
   AppNotification,
@@ -581,6 +582,7 @@ async function afterCreate(r: Repository, eventId: string, input: CreateEventInp
 export const supabaseRepository: Repository = {
   kind: 'supabase',
   ...planningMethods,
+  ...cinemaMethods,
 
   async getMe() {
     const { data } = await getSupabase().auth.getSession();
