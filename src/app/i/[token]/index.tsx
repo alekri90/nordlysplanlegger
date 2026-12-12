@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,9 +14,10 @@ import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
 import { EventFacts } from '@/components/event/EventFacts';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
+import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { PollCard } from '@/components/poll/PollCard';
 import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, Input, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
-import { useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
+import { useCinema, useCinemaActions, useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
@@ -24,6 +25,7 @@ import { getGuestName } from '@/lib/guestIdentity';
 import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
+import { ticketOptions, type TicketType } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { deadlineText, formatRange } from '@/lib/planning';
 import { useMe } from '@/state/session';
@@ -72,6 +74,14 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const [nameSheet, setNameSheet] = useState<null | boolean>(null);
   const [name, setName] = useState('');
   const [knownName, setKnownName] = useState<string | null>(null);
+  // Kino: a yes goes through the binding sheet; after the booking the answer is locked.
+  const cinema = !!kitActivity(invite.activity?.activityType)?.kit.cinema;
+  const cinemaQ = useCinema({ token: invite.token }, cinema);
+  const cinemaActions = useCinemaActions({ token: invite.token });
+  const [joinOpen, setJoinOpen] = useState(false);
+  const ticketType = useRef<TicketType>('adult');
+  const joinNext = useRef(false);
+  const ticketsBooked = cinema && !!cinemaQ.data?.booked;
 
   useEffect(() => {
     getGuestName().then(setKnownName);
@@ -123,6 +133,9 @@ function InvitationView({ invite }: { invite: InviteView }) {
   ].filter((n): n is { icon: IconName; text: string } => !!n);
   const member = !!invite.myResponse && invite.myResponse.status !== 'declined';
 
+  const sayYes = () => (cinema ? setJoinOpen(true) : void sendRsvp(true));
+  const lockedIn = ticketsBooked && invite.myResponse?.status === 'attending';
+
   const declineRsvp = () => {
     if (invite.myResponse?.status === 'declined') return;
     confirmDecline(firstName(invite.organizer.name), !!me, () => void sendRsvp(false));
@@ -135,6 +148,8 @@ function InvitationView({ invite }: { invite: InviteView }) {
     }
     try {
       await rsvp.mutateAsync({ attending, name: guestName ?? knownName ?? undefined });
+      // The box was ticked in the sheet: store that with the ticket type (the member exists from here).
+      if (cinema && attending) await cinemaActions.ticket.mutateAsync({ action: 'accept', ticketType: ticketType.current });
       setNameSheet(null);
       router.push({ pathname: '/i/[token]/done', params: { token: invite.token, attending: attending ? '1' : '0' } });
     } catch (err) {
@@ -250,10 +265,23 @@ function InvitationView({ invite }: { invite: InviteView }) {
                 <Text variant="headline" align="center" style={{ color: '#fff', marginBottom: spacing.sm }}>
                   {invite.myResponse?.status === 'attending' ? 'Du kommer 🎉' : invite.myResponse?.status === 'waitlisted' ? 'Du står på venteliste' : invite.myResponse?.status === 'declined' ? 'Du har sagt at du ikke kan' : 'Kommer du?'}
                 </Text>
-                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                  <Button title="Kan ikke" variant="secondary" style={{ flex: 1 }} onPress={declineRsvp} disabled={rsvp.isPending} />
-                  <Button title="Kommer" icon="check" style={{ flex: 1 }} onPress={() => sendRsvp(true)} loading={rsvp.isPending} />
-                </View>
+                {lockedIn ? (
+                  <Text variant="footnote" align="center" style={{ color: 'rgba(255,255,255,0.75)' }}>
+                    Billetten din er bestilt, så påmeldingen er bindende.
+                  </Text>
+                ) : (
+                  <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                    <Button title="Kan ikke" variant="secondary" style={{ flex: 1 }} onPress={declineRsvp} disabled={rsvp.isPending || ticketsBooked} />
+                    <Button
+                      title={ticketsBooked ? 'Billettene er bestilt' : 'Kommer'}
+                      icon={ticketsBooked ? 'lock' : 'check'}
+                      style={{ flex: 1 }}
+                      onPress={sayYes}
+                      disabled={ticketsBooked}
+                      loading={rsvp.isPending}
+                    />
+                  </View>
+                )}
               </>
             ) : (
               <>
@@ -265,7 +293,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
                 </Text>
                 <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                   <Button title="Ikke denne gangen" variant="secondary" style={{ flex: 1 }} onPress={declineRsvp} disabled={rsvp.isPending} />
-                  <Button title="Jeg er med" icon="check" style={{ flex: 1 }} onPress={() => sendRsvp(true)} loading={rsvp.isPending} />
+                  <Button title="Jeg er med" icon="check" style={{ flex: 1 }} onPress={sayYes} loading={rsvp.isPending} />
                 </View>
               </>
             )}
@@ -277,7 +305,16 @@ function InvitationView({ invite }: { invite: InviteView }) {
             </PressableScale>
           </View>
           {/* Signed-in members also see the organizer's updates here while the date is being found. */}
-          {kit && !isOrganizer ? <ActivityKit type={kit} event={null} token={invite.token} date={e.selectedDate} style={{ marginTop: spacing.lg }} /> : null}
+          {kit && !isOrganizer ? (
+            <ActivityKit
+              type={kit}
+              event={null}
+              token={invite.token}
+              date={e.selectedDate}
+              priceOre={pricing?.price?.mode === 'per_person' ? pricing.price.amountOre : null}
+              style={{ marginTop: spacing.lg }}
+            />
+          ) : null}
           {me && !isOrganizer ? <EventMessages eventId={e.id} isOrganizer={false} style={{ marginTop: spacing.lg }} /> : null}
           {!isOrganizer && polls.data?.length ? (
             <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
@@ -313,6 +350,29 @@ function InvitationView({ invite }: { invite: InviteView }) {
         role={activity && role?.status === 'confirmed' && role.name ? { label: activity.role.label, name: role.name } : null}
         coming={attendees.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl, tag: p.organizer ? 'Arrangør' : undefined }))}
       />
+
+      {cinema ? (
+        <CinemaJoinSheet
+          visible={joinOpen}
+          onClose={() => setJoinOpen(false)}
+          options={ticketOptions(pricing?.price?.mode === 'per_person' ? pricing.price.amountOre : null, kitData.data?.details?.fields)}
+          organizerName={firstName(invite.organizer.name)}
+          bookBy={kitData.data?.details?.fields?.bookBy}
+          waitlist={full}
+          loading={rsvp.isPending || cinemaActions.ticket.isPending}
+          onJoin={(t) => {
+            ticketType.current = t;
+            joinNext.current = true;
+            setJoinOpen(false);
+          }}
+          // Sent once the sheet is gone, so the name sheet can open after it.
+          onClosed={() => {
+            if (!joinNext.current) return;
+            joinNext.current = false;
+            void sendRsvp(true);
+          }}
+        />
+      ) : null}
 
       <Sheet visible={nameSheet !== null} onClose={() => setNameSheet(null)} title="Hva heter du?" subtitle="Så vet de hvem som svarer. Du trenger ingen konto.">
         <Input size="lg" autoFocus value={name} onChangeText={setName} placeholder="Fornavn" autoCapitalize="words" maxLength={60} />

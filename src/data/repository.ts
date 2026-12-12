@@ -1,6 +1,8 @@
 import type { RepeatConfig } from '@/lib/recurrence';
 import type { ActivityDetailsData, BringItemInput, EventKit, KitRef,
   CreatePollInput,
+  CinemaAction,
+  CinemaView,
   EventExpenses,
   ExpenseAction,
   MessageReaction,
@@ -228,6 +230,13 @@ export interface Repository {
   getEventExpenses(ref: KitRef): Promise<EventExpenses | null>;
   expenseAction(ref: KitRef & { eventId?: string | null }, input: ExpenseAction): Promise<void>;
   listMessageReactions(eventId: string): Promise<MessageReaction[]>;
+
+  // --- Kino ------------------------------------------------------------------
+  getCinema(ref: KitRef): Promise<CinemaView | null>;
+  cinemaTicket(ref: KitRef, input: CinemaAction): Promise<void>;
+  /** «Jeg har bestilt billettene»: how many new tickets. */
+  cinemaBook(eventId: string, payPhone: string): Promise<number>;
+  cinemaUnbook(eventId: string): Promise<void>;
   toggleMessageReaction(messageId: string, emoji: ReactionEmoji): Promise<void>;
 
   // --- Invitations (work without an account) -------------------------------

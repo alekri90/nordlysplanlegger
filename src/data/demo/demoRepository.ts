@@ -4,6 +4,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { dateStatus } from '@/lib/roleRequest';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
+import { createDemoCinema } from './demoCinema';
 import { createDemoPlanning } from './demoPlanning';
 import type {
   BringCategory,
@@ -451,6 +452,17 @@ const planning = createDemoPlanning({
   messageEvent: (id) => messages.find((m) => m.id === id)?.eventId ?? null,
 });
 
+const cinema = createDemoCinema({
+  wait: async (ms) => {
+    await wait(ms);
+  },
+  now,
+  meId: () => meId(),
+  findEvent: (id) => findEvent(id),
+  kitResolve: (ref) => kitResolve(ref),
+  notify: (userId, n) => notify(userId, n),
+});
+
 const kitFirst = (e: PlannerEvent, memberId: string | null) => {
   const m = memberId ? e.members.find((x) => x.id === memberId) : undefined;
   return m ? m.person.name.split(' ')[0] : 'Gjest';
@@ -542,6 +554,7 @@ function checkUsernameSync(username: string, displayName?: string): UsernameChec
 export const demoRepository: Repository = {
   kind: 'demo',
   ...planning,
+  ...cinema.methods,
 
   async getMe() {
     await hydrated;
@@ -817,6 +830,7 @@ export const demoRepository: Repository = {
     const e = findEvent(eventId);
     const m = e.members.find((x) => x.userId === meId());
     if (m) {
+      const after = cinema.answering(e, m, attending);
       const wasComing = m.status === 'attending';
       const full = !!e.maxParticipants && (e.status === 'confirmed' || e.status === 'date_selected') && (demoPlacesTaken(e) ?? 0) >= e.maxParticipants;
       m.status = attending ? (full && !wasComing && m.role !== 'organizer' && !m.isCohost ? 'waitlisted' : 'attending') : 'declined';
@@ -826,6 +840,7 @@ export const demoRepository: Repository = {
       if (wasComing && !attending) demoPromote(e);
       demoRecount(e);
       demoCheckMinimum(e);
+      after();
     }
   },
 
@@ -1674,9 +1689,11 @@ export const demoRepository: Repository = {
       state.guestName = m.person.name;
       if (!deviceGuestIds.includes(m.person.id)) deviceGuestIds.push(m.person.id);
     }
+    const after = cinema.answering(e, m, attending);
     m.status = attending ? 'attending' : 'declined';
     m.respondedAt = now();
     demoCheckMinimum(e);
+    after();
   },
 
   // --- People & friends ------------------------------------------------------

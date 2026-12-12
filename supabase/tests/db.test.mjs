@@ -1872,5 +1872,119 @@ console.log('\nJulaften: categories, amounts, asking someone');
   });
 }
 
+console.log('\nKino: bindende påmelding, billetter og betaling');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('kinohost@example.com', { display_name: 'Alex Kino', username: 'alexkino' });
+  const kari = await newUser('kinokari@example.com', { display_name: 'Kari Film', username: 'karifilm' });
+  const ola = await newUser('kinoola@example.com', { display_name: 'Ola Film', username: 'olafilm' });
+  const befriend = async (x, y) => { await as(x); await q('select send_friend_request($1)', [y]); await as(y); await q('select send_friend_request($1)', [x]); };
+  await befriend(host, kari);
+  await befriend(host, ola);
+  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Kino', category: 'other', date_mode: 'fixed', fixed_date: '2031-11-20', time_hint: 'exact', start_time: '20:00', member_user_ids: [kari, ola], guest_names: ['Erik'] }]);
+  const ev = r.event_id;
+  const erik = r.guests[0].token;
+  await q(`update events set price_ore = 16500, price_mode = 'per_person' where id = $1`, [ev]);
+  await asUser(host, `select set_activity_details($1, 'cinema', $2)`, [ev, { fields: { film: 'Dune', priceReduced: '130' } }]);
+  const member = async (u) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0].id;
+  const rsvp = (u, s) => asUser(u, `update event_members set status = $3, responded_at = now() where event_id = $1 and user_id = $2`, [ev, u, s]);
+  const cinema = async (u, args = [ev, null, null]) => (await (u === 'anon' ? asAnon(`select get_cinema($1, $2, $3) c`, args) : asUser(u, `select get_cinema($1, $2, $3) c`, args)))[0].c;
+
+  await check('a plain yes is not consent; ticking the box is, in the app and on the link; leaving clears it', async () => {
+    await rsvp(kari, 'attending');
+    await rsvp(ola, 'attending');
+    await asAnon(`select respond_rsvp($1, true)`, [erik]);
+    assert.equal((await cinema(kari)).mine?.accepted_at ?? null, null, 'an old app that never showed the box');
+    assert.equal((await cinema('anon', [null, erik, null])).mine?.accepted_at ?? null, null);
+    await asUser(kari, `select cinema_ticket($1, 'accept', $2)`, [ev, { ticket_type: 'reduced' }]);
+    await asUser(ola, `select cinema_ticket($1, 'accept')`, [ev]);
+    await asAnon(`select cinema_ticket(null, 'accept', '{}', $1)`, [erik]);
+    assert.ok((await cinema(kari)).mine.accepted_at);
+    assert.equal((await cinema(kari)).mine.ticket_type, 'reduced');
+    assert.ok((await cinema('anon', [null, erik, null])).mine.accepted_at, 'the guest on the link too');
+    await rsvp(ola, 'declined');
+    assert.equal((await cinema(ola)).mine.accepted_at, null);
+    await assert.rejects(asUser(ola, `select cinema_ticket($1, 'accept')`, [ev]), /not_member/, 'not without saying yes');
+    await rsvp(ola, 'attending');
+    await asUser(ola, `select cinema_ticket($1, 'accept')`, [ev]);
+  });
+
+  await check('an answer set by the organizer is not consent until they confirm it themselves', async () => {
+    const nils = await newUser('kinonils@example.com', { display_name: 'Nils Film', username: 'nilsfilm' });
+    await befriend(host, nils);
+    const [{ id: nm }] = await q(`insert into event_members (event_id, user_id, display_name) values ($1, $2, 'Nils') returning id`, [ev, nils]);
+    await asUser(host, `select set_member_answer($1, 'attending')`, [nm]);
+    assert.equal((await cinema(nils)).mine, null);
+    await asUser(kari, `select cinema_ticket($1, 'accept', $2)`, [ev, { member_id: nm }]);
+    assert.equal((await cinema(nils)).mine, null, 'someone else cannot accept for them');
+    await asUser(nils, `select cinema_ticket($1, 'accept')`, [ev]);
+    assert.ok((await cinema(nils)).mine.accepted_at);
+    await asUser(host, `select set_member_answer($1, 'declined')`, [nm]);
+  });
+
+  await check('ticket type is your own before the booking; the price follows it', async () => {
+    await assert.rejects(asUser(kari, `select cinema_ticket($1, 'type', $2)`, [ev, { ticket_type: 'vip' }]), /bad_type/);
+    const t = (await cinema(host)).tickets;
+    assert.deepEqual(t.map((x) => [x.name, x.ticket_type, x.accepted]), [['Alex', 'adult', false], ['Erik', 'adult', true], ['Kari', 'reduced', true], ['Ola', 'adult', true]]);
+    assert.equal((await cinema(kari)).tickets, null, 'only the organizer sees everyone');
+  });
+
+  await check('booking: amounts by type, a notification with the sum, the Vipps number only to those with', async () => {
+    await assert.rejects(asUser(kari, `select cinema_book($1, '91234567')`, [ev]), /not_allowed/);
+    await assert.rejects(asUser(host, `select cinema_book($1, 'abc')`, [ev]), /bad_phone/);
+    const [{ n }] = await asUser(host, `select cinema_book($1, '912 34 567') n`, [ev]);
+    assert.equal(n, 4);
+    const mine = await cinema(kari);
+    assert.deepEqual([mine.mine.amount_ore, mine.booked.pay_phone, mine.booked.pay_name], [13000, '91234567', 'Alex']);
+    assert.equal((await cinema(ola)).mine.amount_ore, 16500);
+    const [note] = await q(`select body from notifications where user_id = $1 and data ->> 'kind' = 'tickets_booked'`, [kari]);
+    assert.match(note.body, /130 kr/);
+    assert.equal((await q(`select cinema_kr(24950) k`))[0].k, '249,50');
+    assert.equal((await cinema(host)).last_phone, '91234567');
+    const [{ t }] = await q(`select (select token from event_invites where event_id = $1 and guest_profile_id is null and revoked_at is null limit 1) t`, [ev]);
+    assert.ok(t, "an open link exists");
+    assert.equal((await cinema("anon", [null, t, null])).booked.pay_phone, null, "someone with the open link who is not with");
+  });
+
+  await check('after the booking nobody leaves or joins by themselves; the organizer can', async () => {
+    await assert.rejects(rsvp(kari, 'declined'), /tickets_booked/);
+    await assert.rejects(asAnon(`select respond_rsvp($1, false)`, [erik]), /tickets_booked/);
+    await assert.rejects(asUser(kari, `select cinema_ticket($1, 'type', $2)`, [ev, { ticket_type: 'adult' }]), /tickets_booked/);
+    await asUser(host, `select set_member_answer($1, 'declined')`, [await member(ola)]);
+    const t = (await cinema(host)).tickets.find((x) => x.name === 'Ola');
+    assert.deepEqual([t.attending, t.amount_ore], [false, 16500], 'still owes for the ticket');
+  });
+
+  await check('paying: the guest says paid, the organizer hears it and confirms; a confirmed payment stays', async () => {
+    await asUser(kari, `select cinema_ticket($1, 'paid')`, [ev]);
+    assert.ok((await q(`select 1 from notifications where user_id = $1 and data ->> 'kind' = 'ticket_paid'`, [host])).length);
+    await asUser(host, `select cinema_ticket($1, 'confirm', $2)`, [ev, { member_id: await member(kari) }]);
+    const k = (await cinema(host)).tickets.find((x) => x.name === 'Kari');
+    assert.deepEqual([k.paid, k.confirmed], [true, true]);
+    await assert.rejects(asUser(kari, `select cinema_ticket($1, 'unpaid')`, [ev]), /already_confirmed/);
+    await assert.rejects(asUser(ola, `select cinema_ticket($1, 'confirm', $2)`, [ev, { member_id: await member(kari) }]), /not_allowed/);
+    await asAnon(`select cinema_ticket(null, 'paid', '{}', $1)`, [erik]);
+    assert.ok((await cinema('anon', [null, erik, null])).mine.paid_at);
+  });
+
+  await check('a co-host pays for their ticket like everyone; only the owner books and confirms', async () => {
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, ola]);
+    await asUser(host, `select set_member_answer($1, 'attending')`, [await member(ola)]);
+    const seen = await cinema(ola);
+    assert.deepEqual([seen.organizer, seen.tickets, seen.mine.amount_ore], [false, null, 16500]);
+    await assert.rejects(asUser(ola, `select cinema_book($1, '91234567')`, [ev]), /not_allowed/);
+    await assert.rejects(asUser(ola, `select cinema_ticket($1, 'confirm', $2)`, [ev, { member_id: await member(ola) }]), /not_allowed/);
+    await asUser(ola, `select cinema_ticket($1, 'paid')`, [ev]);
+    assert.equal((await cinema(host)).tickets.find((x) => x.name === 'Ola').paid, true);
+  });
+
+  await check('unbooking opens the list again', async () => {
+    await asUser(host, `select cinema_unbook($1)`, [ev]);
+    assert.equal((await cinema(kari)).booked, null);
+    await rsvp(kari, 'declined');
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

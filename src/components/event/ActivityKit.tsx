@@ -4,6 +4,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { BlockToggles } from '@/components/kit/BlockToggles';
 import { HolidayStatus } from '@/components/kit/HolidayStatus';
 import { KitBring } from '@/components/kit/KitBring';
+import { KitCinema } from '@/components/kit/KitCinema';
 import { KitDiet } from '@/components/kit/KitDiet';
 import { KitFieldsForm } from '@/components/kit/KitFieldsForm';
 import { KitPoker } from '@/components/kit/KitPoker';
@@ -28,6 +29,8 @@ type Props = {
   isMember?: boolean;
   /** The day (invite page; the event has its own), to mark what is going on now in the program. */
   date?: string | null;
+  /** The price per person when there is no event object (invite page): a cinema ticket. */
+  priceOre?: number | null;
   /** «Minn på» for people without an account opens their links. */
   onShareLinks?: () => void;
   style?: StyleProp<ViewStyle>;
@@ -37,7 +40,7 @@ type Props = {
  * A building-block activity on the event and the invite: its own details (the table, the menu,
  * the route), then the parts people use — diets, the bring list, rides, the poker pot.
  */
-export function ActivityKit({ type, event, token, details, isOrganizer, date, onShareLinks, style }: Props) {
+export function ActivityKit({ type, event, token, details, isOrganizer, date, priceOre, onShareLinks, style }: Props) {
   const ref: KitRef = token ? { token } : { eventId: event?.id };
   const kit = useEventKit(ref);
   const [editOpen, setEditOpen] = useState(false);
@@ -113,6 +116,14 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, on
       ) : null}
 
       {k && type.kit.poker ? <KitPoker kit={k} kitRef={ref} event={event} /> : null}
+      {type.kit.cinema ? (
+        <KitCinema
+          kitRef={ref}
+          eventId={isOrganizer && event ? event.id : null}
+          adultOre={event ? (event.price?.mode === 'per_person' ? event.price.amountOre : null) : (priceOre ?? null)}
+          fields={shownDetails?.fields ?? {}}
+        />
+      ) : null}
       {k && holiday && isOrganizer && event && on('bring') ? <MenuFromPoll type={type} event={event} kit={k} /> : null}
       {k && (holiday ? on('bring') : type.kit.bring || k.bring.length) ? (
         <KitBring kit={k} kitRef={ref} rich={holiday} title={holiday ? 'Hvem tar med og ordner hva' : undefined} />
