@@ -1,5 +1,5 @@
 import type { RepeatConfig } from '@/lib/recurrence';
-import type { ActivityDetailsData, EventKit, KitRef,
+import type { ActivityDetailsData, BringItemInput, EventKit, KitRef,
   CreatePollInput,
   EventExpenses,
   ExpenseAction,
@@ -198,6 +198,15 @@ export interface Repository {
   /** My diet and allergies for this event (blank removes it). */
   kitSetDiet(ref: KitRef, diet: string | null): Promise<void>;
   kitBring(ref: KitRef, action: 'claim' | 'unclaim' | 'add' | 'remove', input: { itemId?: string; label?: string }): Promise<void>;
+  /** How many parts of a thing I take (0 takes them back). */
+  kitBringTake(ref: KitRef, itemId: string, count: number): Promise<void>;
+  /** Several things at once; from a guest they are theirs. Same name twice is skipped. Returns how many were added. */
+  kitBringAddItems(ref: KitRef, items: BringItemInput[]): Promise<number>;
+  /** The organizer asks someone (or several) to bring a thing. */
+  kitBringAsk(itemId: string, memberIds: string[], note?: string | null): Promise<void>;
+  kitBringCancelAsk(itemId: string, memberId: string): Promise<void>;
+  /** The one asked answers: yes takes it, no makes it free again. */
+  kitBringAnswer(ref: KitRef, itemId: string, accept: boolean): Promise<void>;
   kitRide(ref: KitRef, action: 'offer' | 'cancel' | 'join' | 'leave', input: { rideId?: string; seats?: number; from?: string | null }): Promise<void>;
   /** The organizer keeps the score: buy-ins and what the player ended with (null buy-ins removes them). */
   kitPokerSet(eventId: string, memberId: string, buyIns: number | null, cashOutOre?: number | null): Promise<void>;

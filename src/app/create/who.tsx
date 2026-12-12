@@ -17,7 +17,7 @@ import { PersonRow } from '@/components/people/PersonRow';
 import { SelectedSummary } from '@/components/people/SelectedSummary';
 import { AvatarStack, BottomBar, Button, Card, Divider, Icon, Input, ListRow, PageTitle, PressableScale, Screen, ScreenScroll, Text, Toggle, useToast } from '@/components/ui';
 import { useCreateActivityPlan, useSetActivityDetails, useCreateEvent, useCreateEventSeries, useGroups, useInviteSuggestions, useSaveVenue } from '@/data/hooks';
-import { kitActivity, roleActivity } from '@/lib/activities';
+import { holidayItems, kitActivity, pollClosesAt, roleActivity, sortProgram } from '@/lib/activities';
 import type { Group, Person } from '@/data/types';
 import { periodLabelFor } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
@@ -198,7 +198,22 @@ export default function CreateWho() {
       // A building-block type: its details and the first bring list, before a series copies them.
       if (kit) {
         try {
-          await setDetails.mutateAsync({ eventId: result.eventId, type: kit.id, details: { fields: cleanFields(draft.activityDetails) }, bring: kit.kit.bring ? draft.bringItems : null });
+          const holiday = !!kit.kit.blocks;
+          const details = holiday
+            ? { fields: cleanFields(draft.activityDetails), blocks: draft.blocks, program: draft.blocks.includes('program') ? sortProgram(draft.program) : [] }
+            : { fields: cleanFields(draft.activityDetails) };
+          await setDetails.mutateAsync({ eventId: result.eventId, type: kit.id, details, bring: !holiday && kit.kit.bring ? draft.bringItems : null });
+          // A holiday: the list with categories and amounts, and the menu questions with the invitation.
+          if (holiday && draft.blocks.includes('bring') && draft.bringItems.length) {
+            await repo.kitBringAddItems({ eventId: result.eventId }, holidayItems(kit, draft.bringItems));
+          }
+          if (holiday && draft.blocks.includes('polls') && draft.fixedDate) {
+            const closesAt = pollClosesAt(draft.fixedDate, new Date());
+            // Newest shows first: ask the dessert before the main course so the main course is on top.
+            for (const p of [...(kit.kit.polls ?? [])].filter((x) => draft.polls.includes(x.question)).reverse()) {
+              await repo.createPoll({ eventId: result.eventId, question: p.question, options: p.options, guestsCanAdd: true, closesAt, quiet: true });
+            }
+          }
         } catch {
           toast({ message: 'Arrangementet er sendt, men detaljene kunne ikke lagres. Legg dem til på arrangementet.', tone: 'error' });
         }

@@ -6,9 +6,9 @@
  * Add a type by adding an entry here; the screens read labels and rules from it.
  * Self-contained so it runs in the Node test runner.
  */
-import type { CategoryId } from '../data/types';
+import type { BringCategory, CategoryId, ProgramItem } from '../data/types';
 
-export type ActivityTypeId = 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike';
+export type ActivityTypeId = 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'christmas_eve' | 'new_year';
 
 export interface ActivityRoleSpec {
   key: string;
@@ -54,6 +54,42 @@ export type KitField = {
   | { kind: 'choice'; options: string[] }
 );
 
+/** A thing for the bring list, with where it belongs and how many («Juleøl – 4 kasser»). */
+export interface BringSuggestion {
+  label: string;
+  category: BringCategory;
+  amount?: number;
+  unit?: string;
+  /** On the list from the start (the rest are a tap away). */
+  on?: boolean;
+}
+
+/** A question the type asks right away («Hva skal vi ha til middag?»). */
+export interface PollTemplate {
+  /** Short name for the switch in the create flow («Middag»). */
+  label: string;
+  question: string;
+  /** Off until the organizer turns it on. */
+  optional?: boolean;
+  options: string[];
+  /** The winner (lower case) → what goes on the bring list. */
+  menus?: Record<string, BringSuggestion[]>;
+}
+
+/** The parts a holiday is made of; the organizer turns them on and off. */
+export type BlockId = 'program' | 'polls' | 'bring' | 'diet' | 'gifts' | 'sleep' | 'games' | 'split' | 'rides';
+
+export interface BlockSpec {
+  id: BlockId;
+  label: string;
+  /** One line under it. */
+  hint: string;
+  /** On from the start. */
+  on: boolean;
+  /** Fields that belong to the part, shown only while it is on. */
+  fields?: KitField[];
+}
+
 /** The building blocks a type picks from. */
 export interface KitSpec {
   /** «Oppmøtested» — the place field in the create flow and on the event. */
@@ -73,6 +109,16 @@ export interface KitSpec {
   rides?: boolean;
   /** Buy-ins and results after the game, with who owes whom. */
   poker?: boolean;
+  /** A fixed day every year (julaften): the date is set, only the time is left. */
+  holiday?: { month: number; day: number; time: string };
+  /** Parts the organizer chooses (julaften, nyttårsaften). Without it, every part above is on. */
+  blocks?: BlockSpec[];
+  /** The day's program the type starts with. */
+  program?: ProgramItem[];
+  /** Questions asked right away, with what each answer puts on the bring list. */
+  polls?: PollTemplate[];
+  /** The bring list with categories and amounts (the plain `bring.suggestions` is for the older types). */
+  items?: BringSuggestion[];
 }
 
 interface BaseActivityType {
@@ -276,6 +322,226 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       rides: true,
     },
   },
+  christmas_eve: {
+    kind: 'kit',
+    id: 'christmas_eve',
+    name: 'Julaften',
+    description: 'Hele familien samlet: dagsprogram, stem på middagen og fordel hvem som tar med og ordner hva.',
+    keywords: ['julaften', 'juleaften', 'julefeiring', 'julemiddag', 'juledag'],
+    category: 'christmas',
+    requiresPlaces: false,
+    defaultPlaces: 20,
+    kit: {
+      placeLabel: 'Hvor',
+      placePlaceholder: 'F.eks. hjemme hos mamma og pappa',
+      detailsTitle: 'Julaften',
+      detailsSubtitle: 'Velg hva som skal være med. Det som er av, synes ikke for gjestene – du kan endre det senere.',
+      fields: [{ key: 'dress', label: 'Antrekk', kind: 'text', placeholder: 'F.eks. Pent – vi tar bilde ved treet' }],
+      holiday: { month: 12, day: 24, time: '13:00' },
+      diet: true,
+      rides: true,
+      blocks: [
+        { id: 'program', label: 'Dagsprogram', hint: 'Hva skjer når, fra grøten til gavene', on: true },
+        { id: 'polls', label: 'Stem på middag og aktiviteter', hint: 'Gjestene stemmer og foreslår når de svarer ja', on: true },
+        { id: 'bring', label: 'Hvem tar med og ordner hva', hint: 'Mat, drikke og oppgaver – spør noen direkte', on: true },
+        { id: 'diet', label: 'Allergier og kostbehov', hint: 'Bare du ser svarene', on: true },
+        {
+          id: 'gifts',
+          label: 'Gaver',
+          hint: 'Hemmelig nisse eller pakkeleik, med beløpsgrense',
+          on: false,
+          fields: [
+            { key: 'gifts', label: 'Gaver', kind: 'choice', options: ['Alle gir til alle', 'Hemmelig nisse', 'Pakkeleik', 'Bare til barna', 'Ingen gaver i år'], group: 'Gaver' },
+            { key: 'giftLimit', label: 'Beløpsgrense', kind: 'number', unit: 'kr', placeholder: '300', group: 'Gaver' },
+          ],
+        },
+        {
+          id: 'sleep',
+          label: 'Overnatting',
+          hint: 'Hvem sover hvor',
+          on: false,
+          fields: [{ key: 'sleep', label: 'Overnatting', kind: 'text', multiline: true, placeholder: 'F.eks. Gjesterommet: Kari og Ola. Sofaen: Erik.' }],
+        },
+        { id: 'split', label: 'Spleis', hint: 'Del utgiftene – hvem skylder hvem', on: false },
+        { id: 'rides', label: 'Samkjøring', hint: 'Noen tilbyr plasser, andre blir med', on: false },
+      ],
+      program: [
+        { time: '13:00', title: 'Vi kommer', text: 'Kaffe og pepperkaker.' },
+        { time: '14:00', title: 'Risengrynsgrøt', text: 'Den som får mandelen, får marsipangris.' },
+        { time: '17:00', title: 'Kirken', text: 'For dem som vil.' },
+        { time: '18:00', title: 'Julemiddag' },
+        { time: '20:00', title: 'Gaver under treet' },
+      ],
+      polls: [
+        {
+          label: 'Middag',
+          question: 'Hva skal vi ha til middag?',
+          options: ['Ribbe', 'Pinnekjøtt', 'Lutefisk', 'Kalkun'],
+          menus: {
+            ribbe: [
+              { label: 'Ribbe', category: 'food' },
+              { label: 'Medisterkaker og pølser', category: 'food' },
+              { label: 'Surkål', category: 'food' },
+              { label: 'Rødkål', category: 'food' },
+              { label: 'Saus', category: 'food' },
+              { label: 'Poteter', category: 'food' },
+            ],
+            pinnekjøtt: [
+              { label: 'Pinnekjøtt', category: 'food' },
+              { label: 'Kålrotstappe', category: 'food' },
+              { label: 'Poteter', category: 'food' },
+              { label: 'Sennep', category: 'food' },
+            ],
+            lutefisk: [
+              { label: 'Lutefisk', category: 'food' },
+              { label: 'Bacon og ertestuing', category: 'food' },
+              { label: 'Poteter', category: 'food' },
+              { label: 'Lefser', category: 'food' },
+            ],
+            kalkun: [
+              { label: 'Kalkun', category: 'food' },
+              { label: 'Fyll', category: 'food' },
+              { label: 'Saus', category: 'food' },
+              { label: 'Rosenkål', category: 'food' },
+              { label: 'Tyttebærsyltetøy', category: 'food' },
+              { label: 'Poteter', category: 'food' },
+            ],
+          },
+        },
+        {
+          label: 'Dessert',
+          question: 'Hva skal vi ha til dessert?',
+          options: ['Riskrem', 'Multekrem', 'Karamellpudding'],
+          menus: {
+            riskrem: [{ label: 'Riskrem med rød saus', category: 'food' }],
+            multekrem: [{ label: 'Multekrem', category: 'food' }],
+            karamellpudding: [{ label: 'Karamellpudding', category: 'food' }],
+          },
+        },
+        { label: 'Aktiviteter', question: 'Hva skal vi finne på?', options: ['Brettspill', 'Julefilm', 'Tur før middagen', 'Kortspill'], optional: true },
+      ],
+      items: [
+        { label: 'Julekaker', category: 'food', amount: 7, unit: 'slag', on: true },
+        { label: 'Risengrynsgrøt', category: 'food', on: true },
+        { label: 'Juleøl', category: 'drink', amount: 4, unit: 'kasser', on: true },
+        { label: 'Julebrus', category: 'drink', on: true },
+        { label: 'Akevitt', category: 'drink' },
+        { label: 'Dekke bord', category: 'task', on: true },
+        { label: 'Oppvask etter middagen', category: 'task', on: true },
+        { label: 'Pynte juletreet', category: 'task' },
+        { label: 'Være nisse', category: 'task' },
+        { label: 'Servietter og lys', category: 'other' },
+      ],
+    },
+  },
+  new_year: {
+    kind: 'kit',
+    id: 'new_year',
+    name: 'Nyttårsaften',
+    description: 'Middag, quiz og raketter: dagsprogram, stem på menyen og fordel hvem som tar med hva.',
+    keywords: ['nyttår', 'nyttårsaften', 'nyttårsfest', 'nyttårsfeiring', 'nyttårsmiddag'],
+    category: 'party',
+    requiresPlaces: false,
+    defaultPlaces: 20,
+    kit: {
+      placeLabel: 'Hvor',
+      placePlaceholder: 'F.eks. hos Erik og Lise',
+      detailsTitle: 'Nyttårsaften',
+      detailsSubtitle: 'Velg hva som skal være med. Det som er av, synes ikke for gjestene – du kan endre det senere.',
+      fields: [{ key: 'dress', label: 'Antrekk', kind: 'text', placeholder: 'F.eks. Glitter og pent' }],
+      holiday: { month: 12, day: 31, time: '18:00' },
+      diet: true,
+      rides: true,
+      blocks: [
+        { id: 'program', label: 'Dagsprogram', hint: 'Fra bobler til raketter og kransekake', on: true },
+        { id: 'polls', label: 'Stem på menyen og aktiviteter', hint: 'Gjestene stemmer og foreslår når de svarer ja', on: true },
+        { id: 'bring', label: 'Hvem tar med og ordner hva', hint: 'Mat, drikke og oppgaver – spør noen direkte', on: true },
+        { id: 'diet', label: 'Allergier og kostbehov', hint: 'Bare du ser svarene', on: true },
+        {
+          id: 'games',
+          label: 'Spill og quiz',
+          hint: 'Hva dere gjør mellom middagen og tolv',
+          on: false,
+          fields: [{ key: 'games', label: 'Spill og quiz', kind: 'text', multiline: true, placeholder: 'F.eks. Quiz i lag – lagene trekkes på kvelden' }],
+        },
+        {
+          id: 'sleep',
+          label: 'Overnatting',
+          hint: 'Hvem sover hvor',
+          on: false,
+          fields: [{ key: 'sleep', label: 'Overnatting', kind: 'text', multiline: true, placeholder: 'F.eks. Gjesterommet: Kari og Ola. Sofaen: Erik.' }],
+        },
+        { id: 'split', label: 'Spleis', hint: 'Del utgiftene – hvem skylder hvem', on: false },
+        { id: 'rides', label: 'Samkjøring', hint: 'Noen tilbyr plasser, andre blir med', on: false },
+      ],
+      program: [
+        { time: '18:00', title: 'Oppmøte og bobler' },
+        { time: '19:00', title: 'Middag' },
+        { time: '21:30', title: 'Quiz', text: 'Lagene trekkes på kvelden.' },
+        { time: '23:15', title: 'Kle på dere', text: 'Ull under – det kan bli kaldt.' },
+        { time: '23:45', title: 'Ut og se rakettene' },
+        { time: '00:00', title: 'Godt nytt år!' },
+        { time: '00:30', title: 'Kransekake og kaffe' },
+      ],
+      polls: [
+        {
+          label: 'Middag',
+          question: 'Hva skal vi ha til middag?',
+          options: ['Kalkun', 'Indrefilet', 'Skalldyr', 'Lam'],
+          menus: {
+            kalkun: [
+              { label: 'Kalkun', category: 'food' },
+              { label: 'Fyll', category: 'food' },
+              { label: 'Saus', category: 'food' },
+              { label: 'Rosenkål', category: 'food' },
+              { label: 'Poteter', category: 'food' },
+            ],
+            indrefilet: [
+              { label: 'Indrefilet', category: 'food' },
+              { label: 'Rødvinssaus', category: 'food' },
+              { label: 'Ovnsbakte poteter', category: 'food' },
+              { label: 'Grønnsaker', category: 'food' },
+            ],
+            skalldyr: [
+              { label: 'Skalldyr', category: 'food' },
+              { label: 'Loff', category: 'food' },
+              { label: 'Aioli', category: 'food' },
+              { label: 'Sitron', category: 'food' },
+            ],
+            lam: [
+              { label: 'Lammecarré', category: 'food' },
+              { label: 'Potetgrateng', category: 'food' },
+              { label: 'Rødvinssaus', category: 'food' },
+              { label: 'Grønnsaker', category: 'food' },
+            ],
+          },
+        },
+        {
+          label: 'Dessert',
+          question: 'Hva skal vi ha til dessert?',
+          options: ['Pavlova', 'Sjokolademousse', 'Is og bær'],
+          menus: {
+            pavlova: [{ label: 'Pavlova', category: 'food' }],
+            sjokolademousse: [{ label: 'Sjokolademousse', category: 'food' }],
+            'is og bær': [{ label: 'Is og bær', category: 'food' }],
+          },
+        },
+        { label: 'Aktiviteter', question: 'Hva skal vi finne på?', options: ['Quiz', 'Brettspill', 'Karaoke', 'Kortspill'], optional: true },
+      ],
+      items: [
+        { label: 'Bobler', category: 'drink', amount: 6, unit: 'flasker', on: true },
+        { label: 'Alkoholfritt', category: 'drink', on: true },
+        { label: 'Snacks', category: 'food', on: true },
+        { label: 'Kransekake', category: 'food', on: true },
+        { label: 'Forrett', category: 'food' },
+        { label: 'Dekke bord', category: 'task', on: true },
+        { label: 'Lage quiz', category: 'task' },
+        { label: 'Oppvask', category: 'task', on: true },
+        { label: 'Raketter', category: 'other', on: true },
+        { label: 'Hatter og serpentiner', category: 'other' },
+      ],
+    },
+  },
 };
 
 /** Any activity type. */
@@ -294,17 +560,112 @@ export const kitActivity = (id: string | null | undefined): KitActivityType | nu
   return t?.kind === 'kit' ? t : null;
 };
 
-/** What is stored on the event: the type's own fields as text. */
+/** What is stored on the event: the type's own fields as text, and for a holiday its parts. */
 export interface ActivityDetails {
   fields?: Record<string, string>;
+  blocks?: string[];
+  program?: ProgramItem[];
+  menuDone?: string[];
 }
+
+/** The questions asked with the invitation unless the organizer changes it. */
+export const defaultPolls = (type: KitActivityType): string[] => (type.kit.polls ?? []).filter((p) => !p.optional).map((p) => p.question);
+
+/** The parts that are on from the start. */
+export const defaultBlocks = (type: KitActivityType): BlockId[] => (type.kit.blocks ?? []).filter((b) => b.on).map((b) => b.id);
+
+/**
+ * Whether a part shows. A type without parts to choose shows what it has (its bring list, rides …);
+ * a holiday shows what the organizer turned on (or its defaults).
+ */
+export function blockOn(type: KitActivityType, details: ActivityDetails | null | undefined, id: BlockId): boolean {
+  const { kit } = type;
+  if (!kit.blocks) {
+    if (id === 'bring') return !!kit.bring;
+    if (id === 'diet') return !!kit.diet;
+    if (id === 'rides') return !!kit.rides;
+    return id === 'split';
+  }
+  if (!kit.blocks.some((b) => b.id === id)) return false;
+  return (details?.blocks ?? defaultBlocks(type)).includes(id);
+}
+
+/** The type's own fields, and those of the parts that are on. */
+export function kitFields(type: KitActivityType, details: ActivityDetails | null | undefined): KitField[] {
+  return [...type.kit.fields, ...(type.kit.blocks ?? []).filter((b) => b.fields && blockOn(type, details, b.id)).flatMap((b) => b.fields!)];
+}
+
+/** The next time the holiday comes round, as YYYY-MM-DD (today counts). */
+export function nextHoliday(holiday: { month: number; day: number }, today: string): string {
+  const year = Number(today.slice(0, 4));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const thisYear = `${year}-${pad(holiday.month)}-${pad(holiday.day)}`;
+  return thisYear >= today ? thisYear : `${year + 1}-${pad(holiday.month)}-${pad(holiday.day)}`;
+}
+
+/** What goes on the bring list when this answer wins («Ribbe» → ribbe, surkål, rødkål …). */
+export function menuFor(type: KitActivityType, question: string, winner: string): BringSuggestion[] {
+  const poll = type.kit.polls?.find((p) => p.question === question);
+  return poll?.menus?.[winner.trim().toLowerCase()] ?? [];
+}
+
+/** Program points in time order; after midnight belongs at the end of the evening (00:30 after 23:45), untimed last. */
+export function sortProgram(items: ProgramItem[]): ProgramItem[] {
+  const key = (t: string) => (!t ? '9' : t < '06:00' ? `3${t}` : `1${t}`);
+  return items
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => key(a.x.time).localeCompare(key(b.x.time)) || a.i - b.i)
+    .map(({ x }) => x);
+}
+
+/** The things chosen in the create flow, with their category and amount (own additions: no category). */
+export function holidayItems(type: KitActivityType, labels: string[]): { label: string; category: BringCategory | null; amount: number; unit: string | null }[] {
+  return labels.map((label) => {
+    const s = type.kit.items?.find((i) => i.label.toLowerCase() === label.trim().toLowerCase());
+    return { label: label.trim(), category: s?.category ?? null, amount: s?.amount ?? 1, unit: s?.unit ?? null };
+  });
+}
+
+/**
+ * When the menu questions close: three days before, at 20:00 (time to shop), but never sooner
+ * than a day from now; null when there is no time for that.
+ */
+export function pollClosesAt(date: string, now: Date): string | null {
+  const [y, m, d] = date.split('-').map(Number);
+  const close = new Date(y, m - 1, d - 3, 20, 0, 0);
+  if (close.getTime() >= now.getTime() + 24 * 3600 * 1000) return close.toISOString();
+  const dayBefore = new Date(y, m - 1, d - 1, 20, 0, 0);
+  return dayBefore.getTime() >= now.getTime() + 12 * 3600 * 1000 ? dayBefore.toISOString() : null;
+}
+
+/** What was typed as a time: «14», «1400», «14.30», «9:5» → «14:00», «14:00», «14:30», «09:05»; «» if it isn't one. */
+export function normalizeTime(text: string): string {
+  const t = text.trim().replace(/[.,]/g, ':');
+  if (!t) return '';
+  const m = t.includes(':') ? /^(\d{1,2}):(\d{1,2})$/.exec(t) : /^(\d{1,2})(\d{2})?$/.exec(t);
+  if (!m) return '';
+  const h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  if (h > 23 || min > 59) return '';
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+/** «4 kasser» / «7 slag» / «» for a single thing. */
+export const amountText = (amount: number, unit: string | null | undefined) => (amount > 1 ? `${amount}${unit ? ` ${unit}` : ''}` : '');
+
+export const BRING_CATEGORIES: { id: BringCategory; label: string }[] = [
+  { id: 'food', label: 'Mat' },
+  { id: 'drink', label: 'Drikke' },
+  { id: 'task', label: 'Ordne' },
+  { id: 'other', label: 'Annet' },
+];
 
 /** The filled-in fields, in the type's order, ready to show: «Distanse · 10 km». */
 export type KitLine = { key: string; label: string; value: string; group: string | undefined };
 
 export function kitLines(type: KitActivityType, details: ActivityDetails | null | undefined): KitLine[] {
   const values = details?.fields ?? {};
-  return type.kit.fields
+  return kitFields(type, details)
     .map((f) => {
       const raw = (values[f.key] ?? '').trim();
       if (!raw) return null;

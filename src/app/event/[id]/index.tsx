@@ -36,7 +36,7 @@ import { thumb } from '@/lib/categories';
 import { formatLong, formatMedium, formatTime, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
 import { countdown, firstName, timeHintLabel } from '@/lib/eventText';
-import { activityType, kitActivity, roleActivity } from '@/lib/activities';
+import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
 import { formatRange, minimumNote } from '@/lib/planning';
@@ -345,7 +345,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
           {activity && e.status !== 'cancelled' && e.activityRole && e.activityRole.status !== 'confirmed' && !e.activityRole.mine ? (
             <ActivityRoleCard activity={e.activityType} role={e.activityRole} isOrganizer={isOrganizer} style={{ marginTop: spacing.xl }} />
           ) : null}
-          {kit && e.status !== 'cancelled' ? <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} isMember={!!mine} style={{ marginTop: spacing.xl }} /> : null}
+          {kit && e.status !== 'cancelled' ? (
+            <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} isMember={!!mine} onShareLinks={() => setShareOpen(true)} style={{ marginTop: spacing.xl }} />
+          ) : null}
           {activity && isOrganizer && canInvite && e.activityRole?.status === 'confirmed' && !e.members.some((m) => m.role !== 'organizer') ? (
             <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
               <Text variant="headline">Klar for invitasjon</Text>
@@ -451,7 +453,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
                   <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
                 </Card>
                 {isOrganizer ? <Button title="Legg til detaljer" variant="secondary" icon="edit-2" onPress={() => router.push(`/event/${e.id}/edit`)} /> : null}
-                {e.status !== 'cancelled' && e.status !== 'draft' ? <ExpenseCard kitRef={{ eventId: e.id }} /> : null}
+                {e.status !== 'cancelled' && e.status !== 'draft' && (!kit || blockOn(kit, e.activityDetails, 'split')) ? <ExpenseCard kitRef={{ eventId: e.id }} /> : null}
               </View>
             ) : null}
             {tab === 'photos' && canAddPhotos ? (

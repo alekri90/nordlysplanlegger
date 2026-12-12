@@ -1795,5 +1795,82 @@ console.log('\nPolls, deadlines, «helst ikke», minimum, expenses, reactions, p
   });
 }
 
+console.log('\nJulaften: categories, amounts, asking someone');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('julhost@example.com', { display_name: 'Mamma Vert', username: 'mammavert' });
+  const kari = await newUser('julkari@example.com', { display_name: 'Kari Nordmann', username: 'karinordmann' });
+  const ola = await newUser('julola@example.com', { display_name: 'Ola Nordmann', username: 'olanordmann' });
+  const befriend = async (x, y) => { await as(x); await q('select send_friend_request($1)', [y]); await as(y); await q('select send_friend_request($1)', [x]); };
+  await befriend(host, kari);
+  await befriend(host, ola);
+  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Julaften', category: 'christmas', date_mode: 'fixed', fixed_date: '2031-12-24', time_hint: 'exact', start_time: '13:00', member_user_ids: [kari, ola], guest_names: ['Erik'] }]);
+  const ev = r.event_id;
+  const erik = r.guests[0].token;
+  const member = async (u) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0].id;
+  const kit = async (u, args = [ev, null, null]) => (await (u === 'anon' ? asAnon(`select get_event_kit($1, $2, $3) k`, args) : asUser(u, `select get_event_kit($1, $2, $3) k`, args)))[0].k;
+  const item = async (u, label, args) => (await kit(u, args)).bring.find((b) => b.label === label);
+  await asUser(host, `select set_activity_details($1, 'christmas_eve', $2)`, [ev, { fields: {}, blocks: ['program', 'bring'], program: [{ time: '14:00', title: 'Grøt' }] }]);
+
+  await check('several things at once, with categories and amounts; the same name only once', async () => {
+    const [{ n }] = await asUser(host, `select kit_bring_add_items($1, $2) n`, [ev, [
+      { label: 'Ribbe', category: 'food' }, { label: 'Juleøl', category: 'drink', amount: 4, unit: 'kasser' },
+      { label: 'Oppvask', category: 'task' }, { label: 'ribbe', category: 'food' }, { label: 'Rødkål', category: 'bogus' },
+    ]]);
+    assert.equal(n, 4);
+    const ol = await item(kari, 'Juleøl');
+    assert.deepEqual([ol.category, ol.amount, ol.unit, ol.taken], ['drink', 4, 'kasser', 0]);
+    assert.equal((await item(kari, 'Rødkål')).category, null);
+    assert.ok((await kit(host)).people.some((p) => p.name === 'Kari'), 'the organizer sees who can be asked');
+    assert.equal((await kit(kari)).people, null);
+  });
+
+  await check('a thing with an amount is shared: parts add up, never past the amount, old claim takes one', async () => {
+    const ol = await item(kari, 'Juleøl');
+    await asUser(kari, `select kit_bring_take($1, $2, 2)`, [ev, ol.id]);
+    await asUser(ola, `select kit_bring($1, 'claim', $2)`, [ev, ol.id]);
+    await assert.rejects(asUser(ola, `select kit_bring_take($1, $2, 3)`, [ev, ol.id]), /taken/);
+    const seen = await item(ola, 'Juleøl');
+    assert.deepEqual([seen.taken, seen.my_count, seen.mine, seen.parts.map((p) => `${p.name} ${p.count}`)], [3, 1, true, ['Kari 2', 'Ola 1']]);
+    await asUser(kari, `select kit_bring_take($1, $2, 0)`, [ev, ol.id]);
+    assert.equal((await item(ola, 'Juleøl')).taken, 1);
+  });
+
+  await check('asking: a notification, a yes takes it and tells the organizer, others stop waiting', async () => {
+    const rib = await item(host, 'Ribbe');
+    await assert.rejects(asUser(kari, `select kit_bring_ask($1, $2)`, [rib.id, [await member(ola)]]), /not_allowed/);
+    await asUser(host, `select kit_bring_ask($1, $2, $3)`, [rib.id, [await member(kari), await member(ola)], 'Du lager den beste']);
+    assert.ok((await q(`select 1 from notifications where user_id = $1 and data ->> 'kind' = 'bring_ask'`, [kari])).length);
+    const mine = await item(kari, 'Ribbe');
+    assert.deepEqual([mine.ask_me?.note, mine.ask_me?.by, mine.asked.map((a) => a.name)], ['Du lager den beste', 'Mamma', ['Kari', 'Ola']]);
+    assert.equal((await item(ola, 'Oppvask')).ask_me, null);
+    await asUser(kari, `select kit_bring_answer($1, true)`, [rib.id]);
+    const after = await item(ola, 'Ribbe');
+    assert.deepEqual([after.claimed_by, after.asked.length, after.ask_me], ['Kari', 0, null]);
+    assert.ok((await q(`select 1 from notifications where user_id = $1 and data ->> 'kind' = 'bring_answer'`, [host])).length);
+    await assert.rejects(asUser(ola, `select kit_bring_answer($1, true)`, [rib.id]), /not_asked/);
+    await assert.rejects(asUser(host, `select kit_bring_ask($1, $2)`, [rib.id, [await member(ola)]]), /taken/);
+  });
+
+  await check('a no makes it free again; only the organizer sees who said no; a guest answers on the link', async () => {
+    const opp = await item(host, 'Oppvask');
+    const [{ id: erikM }] = await q(`select m.id from event_members m join event_invites i on i.guest_profile_id = m.guest_id where i.token = $1 and m.event_id = $2`, [erik, ev]);
+    await asUser(host, `select kit_bring_ask($1, $2)`, [opp.id, [await member(ola), erikM]]);
+    await asUser(ola, `select kit_bring_answer($1, false)`, [opp.id]);
+    assert.deepEqual((await item(kari, 'Oppvask')).asked.map((a) => a.name), ['Erik'], 'the no is not shown to others');
+    assert.deepEqual((await item(host, 'Oppvask')).asked.map((a) => [a.name, a.declined]), [['Erik', false], ['Ola', true]]);
+    assert.ok((await item('anon', 'Oppvask', [null, erik, null])).ask_me, 'the guest sees the question');
+    await asAnon(`select kit_bring_answer($1, true, $2)`, [opp.id, erik]);
+    assert.equal((await item(kari, 'Oppvask')).claimed_by, 'Erik');
+  });
+
+  await check('a guest adds something of their own with an amount: it is theirs', async () => {
+    await asAnon(`select kit_bring_add_items(null, $1, $2)`, [[{ label: 'Akevitt', category: 'drink', amount: 2, unit: 'flasker' }], erik]);
+    const a = await item(kari, 'Akevitt');
+    assert.deepEqual([a.taken, a.parts.map((p) => p.name)], [2, ['Erik']]);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { maxParticipantsFor, matchActivities, venueIn, weekdaysIn } from '../activities.ts';
+import { blockOn, defaultBlocks, defaultPolls, holidayItems, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, venueIn, weekdaysIn } from '../activities.ts';
 import { describeSharedPrice, sharedPrice } from '../price.ts';
 import { dateStatus, dateStatusLabel, requestCounts, requestSummary, setAll, whoCan } from '../roleRequest.ts';
 import type { RoleRequestDate } from '../../data/types';
@@ -87,5 +87,85 @@ describe('role requests', () => {
     ];
     assert.deepEqual(setAll(dates, true), { a: true, d: true });
     assert.deepEqual(setAll(dates, false, ['d']), { d: false });
+  });
+});
+
+describe('julaften og nyttårsaften', () => {
+  const jul = kitActivity('christmas_eve')!;
+  const nyttar = kitActivity('new_year')!;
+
+  it('are two separate types, each on its own day', () => {
+    assert.ok(jul && nyttar);
+    assert.notEqual(jul.id, nyttar.id);
+    assert.equal(nextHoliday(jul.kit.holiday!, '2026-12-12'), '2026-12-24');
+    assert.equal(nextHoliday(nyttar.kit.holiday!, '2026-12-12'), '2026-12-31');
+    assert.equal(nextHoliday(jul.kit.holiday!, '2026-12-25'), '2027-12-24');
+    assert.equal(nextHoliday(jul.kit.holiday!, '2026-12-24'), '2026-12-24');
+  });
+
+  it('shows the parts the organizer turned on, or the defaults', () => {
+    assert.equal(blockOn(jul, null, 'program'), true);
+    assert.equal(blockOn(jul, null, 'split'), false);
+    assert.equal(blockOn(jul, { blocks: ['split'] }, 'program'), false);
+    assert.equal(blockOn(jul, { blocks: ['split'] }, 'split'), true);
+    assert.ok(defaultBlocks(jul).includes('bring'));
+    // A type without parts keeps its expenses.
+    const other = kitActivity('poker');
+    if (other) assert.equal(blockOn(other, null, 'split'), true);
+  });
+
+  it('adds the fields of the parts that are on', () => {
+    const off = kitFields(jul, { blocks: [] }).length;
+    const on = kitFields(jul, { blocks: defaultBlocks(jul).concat((jul.kit.blocks ?? []).map((b) => b.id)) }).length;
+    assert.ok(on >= off);
+  });
+
+  it('asks about dinner and dessert; activities only if the organizer turns it on', () => {
+    for (const t of [jul, nyttar]) {
+      assert.deepEqual(defaultPolls(t), ['Hva skal vi ha til middag?', 'Hva skal vi ha til dessert?']);
+      assert.ok(t.kit.polls!.some((p) => p.optional && p.label === 'Aktiviteter'));
+    }
+  });
+
+  it('turns the winning dish into things on the list', () => {
+    const q = jul.kit.polls![0].question;
+    const ribbe = menuFor(jul, q, 'Ribbe');
+    assert.ok(ribbe.length > 0);
+    assert.deepEqual(menuFor(jul, q, ' ribbe '), ribbe);
+    assert.deepEqual(menuFor(jul, q, 'Taco'), []);
+  });
+
+  it('keeps the program in time order, after midnight last', () => {
+    const sorted = sortProgram([
+      { time: '00:15', title: 'Rakettene' },
+      { time: '', title: 'Uten tid' },
+      { time: '18:00', title: 'Middag' },
+      { time: '23:45', title: 'Nedtelling' },
+    ]);
+    assert.deepEqual(sorted.map((p) => p.title), ['Middag', 'Nedtelling', 'Rakettene', 'Uten tid']);
+  });
+
+  it('reads times the way people type them', () => {
+    assert.equal(normalizeTime('14'), '14:00');
+    assert.equal(normalizeTime('1430'), '14:30');
+    assert.equal(normalizeTime('9.5'), '09:05');
+    assert.equal(normalizeTime('25:00'), '');
+    assert.equal(normalizeTime('snart'), '');
+  });
+
+  it('closes the menu question in time to shop', () => {
+    const close = pollClosesAt('2026-12-24', new Date(2026, 11, 12, 12));
+    assert.equal(new Date(close!).getDate(), 21);
+    const late = pollClosesAt('2026-12-24', new Date(2026, 11, 22, 12));
+    assert.equal(new Date(late!).getDate(), 23);
+    assert.equal(pollClosesAt('2026-12-24', new Date(2026, 11, 23, 12)), null);
+  });
+
+  it('keeps category and amount for the suggested things', () => {
+    const first = jul.kit.items![0];
+    const [a, b] = holidayItems(jul, [first.label.toUpperCase(), 'Isbiter']);
+    assert.equal(a.category, first.category);
+    assert.equal(a.amount, first.amount ?? 1);
+    assert.deepEqual(b, { label: 'Isbiter', category: null, amount: 1, unit: null });
   });
 });

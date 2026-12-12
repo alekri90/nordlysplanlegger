@@ -1,16 +1,20 @@
 import { useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { BlockToggles } from '@/components/kit/BlockToggles';
+import { HolidayStatus } from '@/components/kit/HolidayStatus';
 import { KitBring } from '@/components/kit/KitBring';
 import { KitDiet } from '@/components/kit/KitDiet';
 import { KitFieldsForm } from '@/components/kit/KitFieldsForm';
 import { KitPoker } from '@/components/kit/KitPoker';
+import { KitProgram } from '@/components/kit/KitProgram';
 import { KitRides } from '@/components/kit/KitRides';
+import { MenuFromPoll } from '@/components/kit/MenuFromPoll';
 import { Button, Card, Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import type { ActivityDetailsData, KitRef, PlannerEvent } from '@/data/types';
 import { useEventKit, useSetActivityDetails } from '@/data/hooks';
 import { CATEGORIES } from '@/lib/categories';
-import { kitLines, type KitActivityType } from '@/lib/activities';
+import { blockOn, defaultBlocks, kitFields, kitLines, type BlockId, type KitActivityType } from '@/lib/activities';
 import { spacing } from '@/theme';
 
 type Props = {
@@ -22,6 +26,10 @@ type Props = {
   details?: ActivityDetailsData | null;
   isOrganizer?: boolean;
   isMember?: boolean;
+  /** The day (invite page; the event has its own), to mark what is going on now in the program. */
+  date?: string | null;
+  /** «Minn på» for people without an account opens their links. */
+  onShareLinks?: () => void;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -29,11 +37,17 @@ type Props = {
  * A building-block activity on the event and the invite: its own details (the table, the menu,
  * the route), then the parts people use — diets, the bring list, rides, the poker pot.
  */
-export function ActivityKit({ type, event, token, details, isOrganizer, style }: Props) {
+export function ActivityKit({ type, event, token, details, isOrganizer, date, onShareLinks, style }: Props) {
   const ref: KitRef = token ? { token } : { eventId: event?.id };
   const kit = useEventKit(ref);
   const [editOpen, setEditOpen] = useState(false);
+  const [partsOpen, setPartsOpen] = useState(false);
   const shownDetails = event?.activityDetails ?? kit.data?.details ?? details ?? null;
+  const holiday = !!type.kit.blocks;
+  const on = (id: BlockId) => blockOn(type, shownDetails, id);
+  const fields = kitFields(type, shownDetails);
+  // A holiday's own title is the event's name; its extra fields are the practical bits.
+  const infoTitle = holiday ? 'Praktisk' : type.kit.detailsTitle;
   const lines = kitLines(type, shownDetails);
   const groups: { group: string | undefined; lines: typeof lines }[] = [];
   for (const l of lines) {
@@ -45,15 +59,26 @@ export function ActivityKit({ type, event, token, details, isOrganizer, style }:
 
   return (
     <View style={[{ gap: spacing.md }, style]}>
-      {lines.length || (isOrganizer && type.kit.fields.length) ? (
+      {holiday && isOrganizer && event && k ? <HolidayStatus event={event} kit={k} bringOn={on('bring')} onShareLinks={onShareLinks} /> : null}
+      {holiday && on('program') ? (
+        <KitProgram
+          program={shownDetails?.program ?? []}
+          date={event?.selectedDate ?? date}
+          event={isOrganizer ? event : null}
+          typeId={type.id}
+          details={shownDetails}
+        />
+      ) : null}
+
+      {lines.length || (isOrganizer && fields.length) ? (
         <Card style={{ gap: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Icon name={CATEGORIES[type.category].icon} size={16} color="primary" />
             <Text variant="headline" style={{ flex: 1 }}>
-              {type.kit.detailsTitle}
+              {infoTitle}
             </Text>
             {isOrganizer && event ? (
-              <PressableScale onPress={() => setEditOpen(true)} accessibilityRole="button" accessibilityLabel={`Endre ${type.kit.detailsTitle.toLowerCase()}`}>
+              <PressableScale onPress={() => setEditOpen(true)} accessibilityRole="button" accessibilityLabel={`Endre ${infoTitle.toLowerCase()}`}>
                 <Text variant="footnote" color="primary">
                   {lines.length ? 'Endre' : 'Legg til'}
                 </Text>
@@ -81,25 +106,75 @@ export function ActivityKit({ type, event, token, details, isOrganizer, style }:
           ))}
           {!lines.length ? (
             <Text variant="footnote" color="textSecondary">
-              {type.kit.detailsSubtitle}
+              {holiday ? `${fields.map((f) => f.label).join(', ')} og annet gjestene bør vite.` : type.kit.detailsSubtitle}
             </Text>
           ) : null}
         </Card>
       ) : null}
 
       {k && type.kit.poker ? <KitPoker kit={k} kitRef={ref} event={event} /> : null}
-      {k && (type.kit.bring || k.bring.length) ? <KitBring kit={k} kitRef={ref} /> : null}
-      {k && type.kit.rides ? <KitRides kit={k} kitRef={ref} /> : null}
-      {k && type.kit.diet ? <KitDiet kit={k} kitRef={ref} /> : null}
+      {k && holiday && isOrganizer && event && on('bring') ? <MenuFromPoll type={type} event={event} kit={k} /> : null}
+      {k && (holiday ? on('bring') : type.kit.bring || k.bring.length) ? (
+        <KitBring kit={k} kitRef={ref} rich={holiday} title={holiday ? 'Hvem tar med og ordner hva' : undefined} />
+      ) : null}
+      {k && on('rides') ? <KitRides kit={k} kitRef={ref} /> : null}
+      {k && on('diet') ? <KitDiet kit={k} kitRef={ref} /> : null}
+
+      {holiday && isOrganizer && event ? (
+        <PressableScale
+          onPress={() => setPartsOpen(true)}
+          scaleTo={0.985}
+          accessibilityRole="button"
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48 }}
+        >
+          <Icon name="sliders" size={16} color="primary" />
+          <Text variant="callout" color="primary">
+            Velg hva som skal være med
+          </Text>
+        </PressableScale>
+      ) : null}
 
       {isOrganizer && event ? <EditSheet visible={editOpen} onClose={() => setEditOpen(false)} type={type} event={event} values={shownDetails?.fields ?? {}} /> : null}
+      {holiday && isOrganizer && event ? (
+        <Sheet visible={partsOpen} onClose={() => setPartsOpen(false)} title="Hva skal være med?" subtitle="Det som er av, synes ikke for gjestene." scroll>
+          <PartsForm key={`${partsOpen}`} type={type} event={event} onDone={() => setPartsOpen(false)} />
+        </Sheet>
+      ) : null}
+    </View>
+  );
+}
+
+/** Turn a holiday's parts on and off after the invitation has gone out. */
+function PartsForm({ type, event, onDone }: { type: KitActivityType; event: PlannerEvent; onDone: () => void }) {
+  const toast = useToast();
+  const save = useSetActivityDetails();
+  const current = event.activityDetails ?? {};
+  const [blocks, setBlocks] = useState<BlockId[]>((current.blocks as BlockId[] | undefined) ?? defaultBlocks(type));
+  return (
+    <View style={{ gap: spacing.lg }}>
+      {/* The menu questions are asked once, with the invitation; more can be made under «Avstemninger». */}
+      <BlockToggles type={type} value={blocks} onChange={setBlocks} hide={['polls']} />
+      <Button
+        title="Lagre"
+        variant="ink"
+        loading={save.isPending}
+        onPress={async () => {
+          try {
+            await save.mutateAsync({ eventId: event.id, type: type.id, details: { ...current, blocks } });
+            toast({ message: 'Lagret', tone: 'success', icon: 'check' });
+            onDone();
+          } catch {
+            toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
+          }
+        }}
+      />
     </View>
   );
 }
 
 function EditSheet({ visible, onClose, type, event, values }: { visible: boolean; onClose: () => void; type: KitActivityType; event: PlannerEvent; values: Record<string, string> }) {
   return (
-    <Sheet visible={visible} onClose={onClose} title={type.kit.detailsTitle} subtitle="Alle som er med ser endringen.">
+    <Sheet visible={visible} onClose={onClose} title={type.kit.blocks ? 'Praktisk' : type.kit.detailsTitle} subtitle="Alle som er med ser endringen.">
       {/* Starts from what is saved each time it opens. */}
       <EditForm key={`${visible}`} type={type} event={event} initial={values} onDone={onClose} />
     </Sheet>
@@ -112,7 +187,7 @@ function EditForm({ type, event, initial, onDone }: { type: KitActivityType; eve
   const [values, setValues] = useState(initial);
   return (
     <View style={{ gap: spacing.lg }}>
-      <KitFieldsForm type={type} values={values} onChange={(key, v) => setValues((x) => ({ ...x, [key]: v }))} />
+      <KitFieldsForm type={type} fields={kitFields(type, event.activityDetails)} values={values} onChange={(key, v) => setValues((x) => ({ ...x, [key]: v }))} />
       <Button
         title="Lagre"
         variant="ink"

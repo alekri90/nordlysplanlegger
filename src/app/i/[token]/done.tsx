@@ -5,8 +5,9 @@ import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withDelay, with
 
 import { AppleIcon } from '@/components/brand/BrandIcons';
 import { AppLogo } from '@/components/brand/AppLogo';
+import { PollCard } from '@/components/poll/PollCard';
 import { BottomBar, Button, Card, Icon, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
-import { useInvite } from '@/data/hooks';
+import { useInvite, usePolls } from '@/data/hooks';
 import { APP_STORE_URL, PLAY_STORE_URL } from '@/lib/config';
 import { firstName } from '@/lib/eventText';
 import { useIsSignedIn } from '@/state/session';
@@ -27,6 +28,7 @@ export default function Done() {
   const signedIn = useIsSignedIn();
   const organizer = invite.data ? firstName(invite.data.organizer.name) : 'arrangøren';
   const isWeb = Platform.OS === 'web';
+  const polls = usePolls({ token });
 
   const scale = useSharedValue(0);
   useEffect(() => {
@@ -39,6 +41,8 @@ export default function Done() {
   const title = waitlisted ? 'Det er fullt' : attending === '0' ? 'Takk for beskjed' : name ? `Takk, ${firstName(name)}!` : 'Takk for svaret!';
   // No date yet: «Jeg er med» / «Ikke denne gangen».
   const undecided = invite.data?.event.status === 'draft';
+  // Said yes: what's still open to vote on (middag, aktiviteter) comes right here, while they're at it.
+  const openPolls = attending === '1' && !waitlisted ? (polls.data ?? []).filter((p) => !p.closed && p.options.length) : [];
   const body = waitlisted
     ? signedIn
       ? 'Du står på venteliste. Du får beskjed i appen hvis det blir ledig plass.'
@@ -71,6 +75,20 @@ export default function Done() {
             {body}
           </Text>
         </Animated.View>
+
+        {openPolls.length ? (
+          <Animated.View entering={FadeInDown.delay(250).duration(380)} style={{ marginTop: spacing.xxxl, gap: spacing.md }}>
+            <View style={{ gap: spacing.xs }}>
+              <Text variant="title3">Hva har du lyst på?</Text>
+              <Text variant="subhead" color="textSecondary">
+                Stem, eller foreslå noe annet. Det som får flest stemmer, blir det.
+              </Text>
+            </View>
+            {openPolls.map((p) => (
+              <PollCard key={p.id} poll={p} pollRef={{ token }} />
+            ))}
+          </Animated.View>
+        ) : null}
 
         {!signedIn ? (
           <Animated.View entering={FadeInDown.delay(300).duration(380)}>

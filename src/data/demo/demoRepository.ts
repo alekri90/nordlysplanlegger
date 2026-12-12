@@ -6,6 +6,7 @@ import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
 import { createDemoPlanning } from './demoPlanning';
 import type {
+  BringCategory,
   AppNotification,
   KitRef,
   Discoverability,
@@ -370,11 +371,44 @@ function viewerMember(e: PlannerEvent, personalGuestId: string | null): EventMem
 // --- Activity kits: diets, bring list, rides, poker (in memory, per event) ---
 type DemoKit = {
   diets: Map<string, string>;
-  bring: { id: string; label: string; claimedBy: string | null; addedBy: string | null }[];
+  bring: DemoBring[];
   rides: { id: string; driverId: string; seats: number; from: string | null; passengers: string[] }[];
   poker: Map<string, { buyIns: number; cashOutOre: number | null }>;
 };
+type DemoBring = {
+  id: string;
+  label: string;
+  claimedBy: string | null;
+  addedBy: string | null;
+  category?: BringCategory | null;
+  amount?: number;
+  unit?: string | null;
+  /** Parts of a thing with an amount: member → count. */
+  claims?: Map<string, number>;
+  /** Questions: member → waiting or said no. */
+  asks?: Map<string, { note: string | null; by: string | null; declined: boolean }>;
+};
 const kits = new Map<string, DemoKit>();
+const bringTaken = (b: DemoBring) => ((b.amount ?? 1) <= 1 ? (b.claimedBy ? 1 : 0) : [...(b.claims ?? new Map()).values()].reduce((a, c) => a + c, 0));
+/** Take a share (0 takes it back); asks for it are done once it is full (mirrors bring_set_share). */
+function bringSetShare(b: DemoBring, member: string, count: number) {
+  if ((b.amount ?? 1) <= 1) {
+    if (count > 0) {
+      if (b.claimedBy && b.claimedBy !== member) throw new Error('taken');
+      b.claimedBy = member;
+    } else if (b.claimedBy === member) b.claimedBy = null;
+  } else {
+    const claims = (b.claims ??= new Map());
+    const others = [...claims].filter(([m]) => m !== member).reduce((a, [, c]) => a + c, 0);
+    if (count > 0 && others + count > (b.amount ?? 1)) throw new Error('taken');
+    if (count <= 0) claims.delete(member);
+    else claims.set(member, count);
+  }
+  if (count > 0) {
+    b.asks?.delete(member);
+    if (bringTaken(b) >= (b.amount ?? 1)) for (const [m, a] of [...(b.asks ?? new Map())]) if (!a.declined) b.asks!.delete(m);
+  }
+}
 const kitOf = (eventId: string): DemoKit => {
   let k = kits.get(eventId);
   if (!k) kits.set(eventId, (k = { diets: new Map(), bring: [], rides: [], poker: new Map() }));
@@ -1295,7 +1329,36 @@ export const demoRepository: Repository = {
       details: e.activityDetails ?? null,
       myDiet: me ? (k.diets.get(me.id) ?? null) : null,
       diets: org ? [...k.diets].map(([memberId, diet]) => ({ memberId, name: kitFirst(e, memberId), diet })).sort((a, b) => a.name.localeCompare(b.name)) : null,
-      bring: k.bring.map((b) => ({ id: b.id, label: b.label, claimedBy: b.claimedBy ? kitFirst(e, b.claimedBy) : null, mine: !!me && b.claimedBy === me.id, addedByMe: !!me && b.addedBy === me.id })),
+      bring: k.bring.map((b) => {
+        const myCount = !me ? 0 : (b.amount ?? 1) <= 1 ? (b.claimedBy === me.id ? 1 : 0) : (b.claims?.get(me.id) ?? 0);
+        const ask = me ? b.asks?.get(me.id) : undefined;
+        return {
+          id: b.id,
+          label: b.label,
+          claimedBy: b.claimedBy ? kitFirst(e, b.claimedBy) : null,
+          mine: myCount > 0,
+          addedByMe: !!me && b.addedBy === me.id,
+          category: b.category ?? null,
+          amount: b.amount ?? 1,
+          unit: b.unit ?? null,
+          taken: bringTaken(b),
+          myCount,
+          parts: [...(b.claims ?? new Map())].map(([m, count]) => ({ name: kitFirst(e, m), count, mine: m === me?.id })),
+          asked: [...(b.asks ?? new Map())].filter(([, a]) => !a.declined || org).map(([m, a]) => ({ memberId: m, name: kitFirst(e, m), declined: a.declined })),
+          askMe: ask && !ask.declined ? { note: ask.note, by: ask.by } : null,
+        };
+      }),
+      people: org
+        ? e.members
+            .filter((m) => m.status !== 'declined' && m.userId !== meId())
+            .map((m) => ({
+              memberId: m.id,
+              name: kitFirst(e, m.id),
+              attending: m.status === 'attending',
+              things: k.bring.filter((b) => b.claimedBy === m.id || b.claims?.has(m.id)).length,
+            }))
+            .sort((a, b) => Number(b.attending) - Number(a.attending) || a.name.localeCompare(b.name))
+        : null,
       rides: k.rides.map((r) => ({
         id: r.id,
         driver: kitFirst(e, r.driverId),
@@ -1333,14 +1396,107 @@ export const demoRepository: Repository = {
     if (!item) throw new Error('not_found');
     if (action === 'claim') {
       if (!me) throw new Error('not_member');
-      if (item.claimedBy && item.claimedBy !== me.id) throw new Error('taken');
-      item.claimedBy = me.id;
+      bringSetShare(item, me.id, (item.amount ?? 1) <= 1 ? 1 : (item.claims?.get(me.id) ?? 0) + 1);
     } else if (action === 'unclaim') {
-      if (!(org || item.claimedBy === me?.id)) throw new Error('not_allowed');
-      item.claimedBy = null;
+      if ((item.amount ?? 1) <= 1) {
+        if (!(org || item.claimedBy === me?.id)) throw new Error('not_allowed');
+        item.claimedBy = null;
+      } else if (me && item.claims?.has(me.id)) item.claims.delete(me.id);
+      else if (org) item.claims?.clear();
+      else throw new Error('not_allowed');
     } else {
       if (!(org || (item.addedBy && item.addedBy === me?.id))) throw new Error('not_allowed');
       k.bring = k.bring.filter((b) => b.id !== item.id);
+    }
+  },
+
+  async kitBringTake(ref, itemId, count) {
+    await wait(100);
+    const { e, me } = kitResolve(ref);
+    if (!me) throw new Error('not_member');
+    const item = kitOf(e.id).bring.find((b) => b.id === itemId);
+    if (!item) throw new Error('not_found');
+    if (count < 0 || count > (item.amount ?? 1)) throw new Error('bad_count');
+    bringSetShare(item, me.id, count);
+  },
+
+  async kitBringAddItems(ref, items) {
+    await wait(120);
+    const { e, me, org } = kitResolve(ref);
+    if (!me && !org) throw new Error('not_member');
+    const k = kitOf(e.id);
+    let added = 0;
+    for (const x of items) {
+      const label = x.label.trim().slice(0, 80);
+      if (!label || k.bring.some((b) => b.label.toLowerCase() === label.toLowerCase())) continue;
+      if (k.bring.length >= 60) throw new Error('too_many');
+      const amount = Math.min(50, Math.max(1, x.amount ?? 1));
+      const mine = !org && me ? me.id : null;
+      k.bring.push({
+        id: uid('bring'),
+        label,
+        category: x.category ?? null,
+        amount,
+        unit: x.unit?.trim().slice(0, 20) || null,
+        addedBy: me?.id ?? null,
+        claimedBy: amount === 1 ? mine : null,
+        claims: amount > 1 && mine ? new Map([[mine, amount]]) : new Map(),
+      });
+      added++;
+    }
+    return added;
+  },
+
+  async kitBringAsk(itemId, memberIds, note) {
+    await wait(120);
+    for (const [eventId, k] of kits) {
+      const item = k.bring.find((b) => b.id === itemId);
+      if (!item) continue;
+      const e = findEvent(eventId);
+      if (!(e.organizer.id === meId() || e.members.some((m) => m.userId === meId() && m.isCohost))) throw new Error('not_allowed');
+      if (bringTaken(item) >= (item.amount ?? 1)) throw new Error('taken');
+      const by = state.signedIn ? (e.members.find((m) => m.userId === meId())?.person.name.split(' ')[0] ?? e.organizer.name.split(' ')[0]) : null;
+      const asked = e.members.filter((m) => memberIds.includes(m.id) && m.status !== 'declined' && m.userId !== meId());
+      if (!asked.length) throw new Error('no_one');
+      item.asks ??= new Map();
+      for (const m of asked) {
+        item.asks.set(m.id, { note: note?.trim() || null, by, declined: false });
+        if (m.userId) notify(m.userId, { type: 'event_updated', title: `${by ?? 'Arrangøren'} spør om du kan ta med ${item.label.toLowerCase()}`, body: note?.trim() || e.title, url: `/event/${e.id}` });
+      }
+      return;
+    }
+    throw new Error('not_found');
+  },
+
+  async kitBringCancelAsk(itemId, memberId) {
+    await wait(80);
+    for (const k of kits.values()) k.bring.find((b) => b.id === itemId)?.asks?.delete(memberId);
+  },
+
+  async kitBringAnswer(ref, itemId, accept) {
+    await wait(120);
+    const { e, me } = kitResolve(ref);
+    if (!me) throw new Error('not_member');
+    const item = kitOf(e.id).bring.find((b) => b.id === itemId);
+    if (!item) throw new Error('not_found');
+    const ask = item.asks?.get(me.id);
+    if (!ask || ask.declined) throw new Error('not_asked');
+    if (accept) {
+      const left = (item.amount ?? 1) - bringTaken(item) + (item.claims?.get(me.id) ?? 0);
+      if (left <= 0) {
+        item.asks!.delete(me.id);
+        throw new Error('taken');
+      }
+      bringSetShare(item, me.id, left);
+    } else ask.declined = true;
+    const name = kitFirst(e, me.id);
+    if (e.organizer.id !== me.userId) {
+      notify(e.organizer.id, {
+        type: 'event_updated',
+        title: accept ? `${name} tar med ${item.label.toLowerCase()}` : `${name} kan ikke ta med ${item.label.toLowerCase()}`,
+        body: accept ? e.title : 'Den er ledig igjen – spør noen andre.',
+        url: `/event/${e.id}`,
+      });
     }
   },
 

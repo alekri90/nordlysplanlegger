@@ -8,7 +8,7 @@ import { roleActivity, type ActivityTypeId } from '@/lib/activities';
 import { firstEventInput, nextEventInput, okDates, type ClearanceInviteMode } from '@/lib/clearance';
 import { periodLabelFor } from '@/lib/dates';
 import type { Price } from '@/lib/price';
-import type { CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringItemInput, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -595,6 +595,11 @@ export function useKitActions(ref: KitRef) {
   return {
     diet: useMutation({ mutationFn: (diet: string | null) => repo.kitSetDiet(ref, diet), onSuccess: done }),
     bring: useMutation({ mutationFn: ({ action, itemId, label }: { action: 'claim' | 'unclaim' | 'add' | 'remove'; itemId?: string; label?: string }) => repo.kitBring(ref, action, { itemId, label }), onSuccess: done }),
+    take: useMutation({ mutationFn: ({ itemId, count }: { itemId: string; count: number }) => repo.kitBringTake(ref, itemId, count), onSuccess: done }),
+    addItems: useMutation({ mutationFn: (items: BringItemInput[]) => repo.kitBringAddItems(ref, items), onSuccess: done }),
+    ask: useMutation({ mutationFn: ({ itemId, memberIds, note }: { itemId: string; memberIds: string[]; note?: string | null }) => repo.kitBringAsk(itemId, memberIds, note), onSuccess: done }),
+    cancelAsk: useMutation({ mutationFn: ({ itemId, memberId }: { itemId: string; memberId: string }) => repo.kitBringCancelAsk(itemId, memberId), onSuccess: done }),
+    answer: useMutation({ mutationFn: ({ itemId, accept }: { itemId: string; accept: boolean }) => repo.kitBringAnswer(ref, itemId, accept), onSuccess: done }),
     ride: useMutation({ mutationFn: ({ action, rideId, seats, from }: { action: 'offer' | 'cancel' | 'join' | 'leave'; rideId?: string; seats?: number; from?: string | null }) => repo.kitRide(ref, action, { rideId, seats, from }), onSuccess: done }),
     poker: useMutation({
       mutationFn: ({ eventId, memberId, buyIns, cashOutOre }: { eventId: string; memberId: string; buyIns: number | null; cashOutOre?: number | null }) => repo.kitPokerSet(eventId, memberId, buyIns, cashOutOre),

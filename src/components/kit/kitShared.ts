@@ -8,5 +8,8 @@ export function kitError(e: unknown): string {
   if (m.includes('seats_taken')) return 'Flere sitter allerede på enn det';
   if (m.includes('bad_seats')) return 'Velg mellom 1 og 8 seter';
   if (m.includes('not_allowed')) return 'Det kan bare arrangøren gjøre';
+  if (m.includes('not_asked')) return 'Spørsmålet er allerede besvart';
+  if (m.includes('no_one')) return 'Velg noen som er med på arrangementet';
+  if (m.includes('too_many')) return 'Listen er full';
   return 'Noe gikk galt. Prøv igjen.';
 }

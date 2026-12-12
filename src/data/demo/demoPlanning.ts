@@ -187,7 +187,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
         const e = d.findEvent(input.eventId);
         if (e.organizer.id !== d.meId() && !e.members.some((m) => m.userId === d.meId() && m.isCohost)) throw new Error('Bare arrangøren kan lage avstemninger');
         myName = first(e.members.find((m) => m.userId === d.meId())?.person.name ?? e.organizer.name);
-        for (const m of e.members) {
+        for (const m of input.quiet ? [] : e.members) {
           if (m.userId && m.userId !== d.meId() && m.status !== 'declined') d.notify(m.userId, { type: 'event_updated', title: `${myName} vil ha svar: ${question}`, body: e.title, url: `/event/${e.id}` });
         }
       } else if (input.groupId) {

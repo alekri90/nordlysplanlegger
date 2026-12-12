@@ -384,13 +384,23 @@ export const PHOTO_SETS: PhotoSet[] = [
     ],
   },
   {
-    id: 'newYear',
+    id: 'new_year',
     keywords: ['nyttår'],
     photos: [
       '1535379665706-aea78de84a41', // people watching fireworks
       '1605941407951-fa62495beb54', // fireworks over the water
       '1549194400-06e6874c2fd1', // fireworks display
       '1639501252219-130096b7b904', // pink fireworks
+    ],
+  },
+  {
+    // Julaften as an activity type (christmas_eve); the julebord pictures fit a family christmas too.
+    id: 'christmas_eve',
+    keywords: ['julaften', 'juleaften'],
+    photos: [
+      '1735324475776-177baaa34d5b', // glasses by the christmas tree
+      '1581954548122-4dff8989c0f7', // long festive table
+      '1601118964938-228a89955311', // toast over a festive dinner
     ],
   },
   {

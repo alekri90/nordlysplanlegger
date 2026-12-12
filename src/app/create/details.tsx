@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { KIT_STEPS, StepHeader } from '@/components/create/StepHeader';
+import { BlockToggles } from '@/components/kit/BlockToggles';
 import { KitFieldsForm } from '@/components/kit/KitFieldsForm';
-import { BottomBar, Button, Card, Chip, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Text } from '@/components/ui';
-import { kitActivity } from '@/lib/activities';
+import { ProgramEditor } from '@/components/kit/ProgramEditor';
+import { BottomBar, Button, Card, Chip, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Text, Toggle } from '@/components/ui';
+import { amountText, BRING_CATEGORIES, kitActivity, kitFields, type BlockId } from '@/lib/activities';
 import { haptics } from '@/lib/haptics';
 import { describeSharedPrice, formatKr, parseKr } from '@/lib/price';
 import { useCreateDraft } from '@/state/createDraft';
@@ -25,6 +27,9 @@ export default function CreateDetails() {
   if (!type) return null;
 
   const { kit } = type;
+  const holiday = !!kit.blocks;
+  const on = (id: BlockId) => draft.blocks.includes(id);
+  const fields = holiday ? kitFields(type, { blocks: draft.blocks }) : kit.fields;
   const amount = parseKr(priceText);
   const places = type.requiresPlaces ? (draft.maxParticipants ?? type.defaultPlaces) : draft.maxParticipants;
   const step = (d: number) => draft.set({ maxParticipants: Math.min(500, Math.max(2, (places ?? type.defaultPlaces) + d)) });
@@ -65,9 +70,101 @@ export default function CreateDetails() {
             maxLength={120}
           />
 
-          <KitFieldsForm type={type} values={draft.activityDetails} onChange={(key, v) => draft.set({ activityDetails: { ...draft.activityDetails, [key]: v } })} />
+          {holiday ? (
+            <View>
+              <SectionHeader title="Hva skal være med?" />
+              <BlockToggles type={type} value={draft.blocks} onChange={(blocks) => draft.set({ blocks })} />
+            </View>
+          ) : null}
 
-          {kit.bring ? (
+          {holiday && on('program') ? (
+            <View>
+              <SectionHeader title="Dagsprogram" />
+              <Card>
+                <ProgramEditor value={draft.program} onChange={(program) => draft.set({ program })} />
+              </Card>
+            </View>
+          ) : null}
+
+          {holiday && on('polls') && kit.polls?.length ? (
+            <View>
+              <SectionHeader title="Gjestene stemmer på" />
+              <Card style={{ gap: spacing.md }}>
+                {kit.polls.map((p, i) => {
+                  const picked = draft.polls.includes(p.question);
+                  return (
+                    <View key={p.question}>
+                      {i ? <Divider style={{ marginBottom: spacing.md }} /> : null}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                        <View style={{ flex: 1, gap: 2, opacity: picked ? 1 : 0.6 }}>
+                          <Text variant="callout">{p.question}</Text>
+                          <Text variant="footnote" color="textSecondary">
+                            {p.options.join(' · ')} – eller noe de foreslår selv
+                          </Text>
+                        </View>
+                        <Toggle
+                          value={picked}
+                          accessibilityLabel={p.label}
+                          onValueChange={(v) => draft.set({ polls: v ? [...draft.polls.filter((q) => q !== p.question), p.question] : draft.polls.filter((q) => q !== p.question) })}
+                        />
+                      </View>
+                    </View>
+                  );
+                })}
+                <Divider />
+                <Text variant="footnote" color="textSecondary">
+                  Når gjestene svarer ja, kan de stemme og foreslå sitt eget. Avstemningen låses noen dager før, så det er tid til å handle – da kan du legge det som hører til vinneren rett på lista.
+                </Text>
+              </Card>
+            </View>
+          ) : null}
+
+          <KitFieldsForm type={type} fields={fields} values={draft.activityDetails} onChange={(key, v) => draft.set({ activityDetails: { ...draft.activityDetails, [key]: v } })} />
+
+          {holiday && on('bring') && kit.items ? (
+            <View>
+              <SectionHeader title="Hvem tar med og ordner hva" />
+              <Card style={{ gap: spacing.md }}>
+                <Text variant="footnote" color="textSecondary">
+                  Trykk for å ta med på lista. Gjestene tar på seg det de vil, og du kan spørre noen direkte.
+                </Text>
+                {BRING_CATEGORIES.map((c) => {
+                  const own = draft.bringItems.filter((l) => c.id === 'other' && !kit.items!.some((i) => i.label === l));
+                  const items = [...kit.items!.filter((i) => i.category === c.id).map((i) => ({ label: i.label, extra: amountText(i.amount ?? 1, i.unit) })), ...own.map((label) => ({ label, extra: '' }))];
+                  if (!items.length) return null;
+                  return (
+                    <View key={c.id} style={{ gap: spacing.sm }}>
+                      <Text variant="overline" color="textSecondary">
+                        {c.label}
+                      </Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                        {items.map((i) => (
+                          <Chip key={i.label} label={i.extra ? `${i.label} · ${i.extra}` : i.label} selected={draft.bringItems.includes(i.label)} onPress={() => toggleItem(i.label)} />
+                        ))}
+                      </View>
+                    </View>
+                  );
+                })}
+                <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+                  <Input
+                    containerStyle={{ flex: 1 }}
+                    placeholder="Noe annet, f.eks. Isbiter"
+                    value={newItem}
+                    onChangeText={(t) => setNewItem(t.slice(0, 80))}
+                    returnKeyType="done"
+                    onSubmitEditing={addItem}
+                    accessibilityLabel="Legg til på listen"
+                  />
+                  <Button title="Legg til" size="sm" variant="secondary" fullWidth={false} disabled={!newItem.trim()} onPress={addItem} />
+                </View>
+                <Text variant="footnote" color={draft.bringItems.length ? 'primary' : 'textSecondary'}>
+                  {draft.bringItems.length ? `${draft.bringItems.length} ting på lista` : 'Tom liste – gjestene kan fortsatt legge til selv.'}
+                </Text>
+              </Card>
+            </View>
+          ) : null}
+
+          {!holiday && kit.bring ? (
             <View>
               <SectionHeader title="Listen" />
               <Card style={{ gap: spacing.md }}>

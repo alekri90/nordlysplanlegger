@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 
-import type { CategoryId, DateMode, DeadlineAction, Group, PlannerEvent, TimeHint } from '@/data/types';
-import { activityType, type ActivityTypeId } from '@/lib/activities';
+import type { CategoryId, DateMode, DeadlineAction, Group, PlannerEvent, ProgramItem, TimeHint } from '@/data/types';
+import { activityType, defaultBlocks, defaultPolls, kitActivity, nextHoliday, type ActivityTypeId, type BlockId } from '@/lib/activities';
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
-import { weekday } from '@/lib/dates';
+import { today, weekday } from '@/lib/dates';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
 import { suggestDatesForWeekdays, suggestedMonth, type Period } from '@/lib/period';
@@ -72,6 +72,12 @@ export type CreateDraft = {
   activityDetails: Record<string, string>;
   /** The first «hvem tar med hva» list. */
   bringItems: string[];
+  /** A holiday's parts that are on (julaften, nyttårsaften). */
+  blocks: BlockId[];
+  /** A holiday's program. */
+  program: ProgramItem[];
+  /** The holiday questions guests vote on (middag, dessert, aktiviteter). */
+  polls: string[];
   /** Made from something in the phone's calendar («Opprett»): never warn about that entry itself. */
   fromCalendar: CalendarEntryRef | null;
   /** How many days each date option lasts (3 = a weekend from Friday). */
@@ -139,6 +145,9 @@ const initial = (): CreateDraft => ({
   inviteOverrides: {},
   activityDetails: {},
   bringItems: [],
+  blocks: [],
+  program: [],
+  polls: [],
   fromCalendar: null,
   optionDays: 1,
   optionTimes: {},
@@ -153,7 +162,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
   reset: () => set(initial()),
   set: (patch) => set(patch),
   chooseActivity: (id) => {
-    const { title, coverTouched, coverImageUrl, maxParticipants } = get();
+    const { title, coverTouched, coverImageUrl, maxParticipants, activityType: previousType } = get();
     const type = activityType(id);
     const category = type ? type.category : suggestCategory(title);
     set({
@@ -164,11 +173,27 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       ...(type?.kind !== 'role' && { venue: null, roleCandidates: [], roleNote: '' }),
       price: null,
       activityDetails: {},
-      bringItems: type?.kind === 'kit' && type.kit.bring ? type.kit.bring.suggestions.slice(0, 4) : [],
+      bringItems:
+        type?.kind === 'kit' && type.kit.items
+          ? type.kit.items.filter((i) => i.on).map((i) => i.label)
+          : type?.kind === 'kit' && type.kit.bring
+            ? type.kit.bring.suggestions.slice(0, 4)
+            : [],
+      blocks: type?.kind === 'kit' ? defaultBlocks(type) : [],
+      program: type?.kind === 'kit' ? (type.kit.program ?? []) : [],
+      polls: type?.kind === 'kit' ? defaultPolls(type) : [],
       clearance: false,
       spontaneous: false,
       repeat: { ...get().repeat, enabled: false },
     });
+    // A holiday has its day: only the time is left to choose («Når på dagen?»).
+    const holiday = type?.kind === 'kit' ? type.kit.holiday : undefined;
+    if (holiday) {
+      set({ dateMode: 'fixed', fixedDate: nextHoliday(holiday, today()), datePreset: true, timeHint: 'exact', startTime: holiday.time });
+    } else if (get().datePreset && kitActivity(previousType)?.kit.holiday) {
+      // Switched away from a holiday: its day was never chosen by the user.
+      set({ dateMode: 'poll', fixedDate: null, datePreset: false, timeHint: 'evening', startTime: null });
+    }
   },
   setTitle: (title) => {
     const { coverTouched, category: previous, coverImageUrl, activityType: chosen } = get();

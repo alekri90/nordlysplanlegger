@@ -10,7 +10,7 @@ import { isLocalUri, readImageBytes } from '@/lib/upload';
 import type { Repository } from '../repository';
 import { fail } from './errors';
 import { planningMethods } from './planningMethods';
-import type { ActivityDetailsData, EventKit,
+import type { ActivityDetailsData, BringCategory, EventKit,
   AppNotification,
   CategoryId,
   ClaimResult,
@@ -523,7 +523,15 @@ type KitRow = {
   details: ActivityDetailsData | null;
   my_diet: string | null;
   diets: { member_id: string; name: string; diet: string }[] | null;
-  bring: { id: string; label: string; claimed_by: string | null; mine: boolean; added_by_me: boolean }[];
+  bring: {
+    id: string; label: string; claimed_by: string | null; mine: boolean; added_by_me: boolean;
+    // Missing before the julaften migration.
+    category?: BringCategory | null; amount?: number; unit?: string | null; taken?: number; my_count?: number;
+    parts?: { name: string; count: number; mine: boolean }[];
+    asked?: { member_id: string; name: string; declined: boolean }[];
+    ask_me?: { note: string | null; by: string | null } | null;
+  }[];
+  people?: { member_id: string; name: string; attending: boolean; things: number }[] | null;
   rides: { id: string; driver: string; mine: boolean; seats: number; from: string | null; passengers: string[]; joined: boolean }[];
   poker: { member_id: string; name: string; buy_ins: number; cash_out_ore: number | null }[];
 };
@@ -534,7 +542,22 @@ const toKit = (k: KitRow): EventKit => ({
   details: k.details,
   myDiet: k.my_diet,
   diets: k.diets?.map((d) => ({ memberId: d.member_id, name: d.name, diet: d.diet })) ?? null,
-  bring: (k.bring ?? []).map((b) => ({ id: b.id, label: b.label, claimedBy: b.claimed_by, mine: b.mine, addedByMe: b.added_by_me })),
+  bring: (k.bring ?? []).map((b) => ({
+    id: b.id,
+    label: b.label,
+    claimedBy: b.claimed_by,
+    mine: b.mine,
+    addedByMe: b.added_by_me,
+    category: b.category ?? null,
+    amount: b.amount ?? 1,
+    unit: b.unit ?? null,
+    taken: b.taken ?? (b.claimed_by ? 1 : 0),
+    myCount: b.my_count ?? (b.mine ? 1 : 0),
+    parts: b.parts ?? [],
+    asked: (b.asked ?? []).map((a) => ({ memberId: a.member_id, name: a.name, declined: a.declined })),
+    askMe: b.ask_me ?? null,
+  })),
+  people: k.people ? k.people.map((p) => ({ memberId: p.member_id, name: p.name, attending: p.attending, things: p.things })) : null,
   rides: (k.rides ?? []).map((r) => ({ id: r.id, driver: r.driver, mine: r.mine, seats: r.seats, from: r.from, passengers: r.passengers ?? [], joined: r.joined })),
   poker: (k.poker ?? []).map((p) => ({ memberId: p.member_id, name: p.name, buyIns: p.buy_ins, cashOutOre: p.cash_out_ore })),
 });
@@ -1159,6 +1182,40 @@ export const supabaseRepository: Repository = {
     const { error } = await getSupabase().rpc('kit_bring', {
       p_event_id: ref.eventId ?? null, p_action: action, p_item_id: input.itemId ?? null, p_label: input.label?.trim() || null, p_token: ref.token ?? null, p_secret: secret,
     });
+    fail(error);
+  },
+
+  async kitBringTake(ref, itemId, count) {
+    const secret = ref.token ? await getGuestSecret() : null;
+    const { error } = await getSupabase().rpc('kit_bring_take', { p_event_id: ref.eventId ?? null, p_item_id: itemId, p_count: count, p_token: ref.token ?? null, p_secret: secret });
+    fail(error);
+  },
+
+  async kitBringAddItems(ref, items) {
+    const secret = ref.token ? await getGuestSecret() : null;
+    const { data, error } = await getSupabase().rpc('kit_bring_add_items', {
+      p_event_id: ref.eventId ?? null,
+      p_items: items.map((i) => ({ label: i.label.trim(), category: i.category ?? null, amount: i.amount ?? 1, unit: i.unit?.trim() || null })),
+      p_token: ref.token ?? null,
+      p_secret: secret,
+    });
+    fail(error);
+    return (data as number | null) ?? 0;
+  },
+
+  async kitBringAsk(itemId, memberIds, note) {
+    const { error } = await getSupabase().rpc('kit_bring_ask', { p_item_id: itemId, p_member_ids: memberIds, p_note: note?.trim() || null });
+    fail(error);
+  },
+
+  async kitBringCancelAsk(itemId, memberId) {
+    const { error } = await getSupabase().rpc('kit_bring_cancel_ask', { p_item_id: itemId, p_member_id: memberId });
+    fail(error);
+  },
+
+  async kitBringAnswer(ref, itemId, accept) {
+    const secret = ref.token ? await getGuestSecret() : null;
+    const { error } = await getSupabase().rpc('kit_bring_answer', { p_item_id: itemId, p_accept: accept, p_token: ref.token ?? null, p_secret: secret });
     fail(error);
   },
 

@@ -93,6 +93,7 @@ export const planningMethods: Pick<
         guests_can_add: !!input.guestsCanAdd,
         closes_at: input.closesAt ?? null,
         options: input.options.map((o) => o.trim()).filter(Boolean),
+        ...(input.quiet && { quiet: true }),
       },
     });
     fail(error);

@@ -16,12 +16,12 @@ import { EventFacts } from '@/components/event/EventFacts';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { PollCard } from '@/components/poll/PollCard';
 import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, Input, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
-import { useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
+import { useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
 import { getGuestName } from '@/lib/guestIdentity';
-import { activityType, kitActivity, roleActivity } from '@/lib/activities';
+import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
 import { priceView } from '@/lib/price';
@@ -65,6 +65,8 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const me = useMe();
   const rsvp = useSubmitRsvp(invite.token);
   const polls = usePolls({ token: invite.token });
+  // A holiday's parts (is «Spleis» on?) — the same read the activity card below makes.
+  const kitData = useEventKit({ token: kitActivity(invite.activity?.activityType) ? invite.token : null });
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [whoOpen, setWhoOpen] = useState(false);
   const [nameSheet, setNameSheet] = useState<null | boolean>(null);
@@ -275,7 +277,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
             </PressableScale>
           </View>
           {/* Signed-in members also see the organizer's updates here while the date is being found. */}
-          {kit && !isOrganizer ? <ActivityKit type={kit} event={null} token={invite.token} style={{ marginTop: spacing.lg }} /> : null}
+          {kit && !isOrganizer ? <ActivityKit type={kit} event={null} token={invite.token} date={e.selectedDate} style={{ marginTop: spacing.lg }} /> : null}
           {me && !isOrganizer ? <EventMessages eventId={e.id} isOrganizer={false} style={{ marginTop: spacing.lg }} /> : null}
           {!isOrganizer && polls.data?.length ? (
             <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
@@ -284,7 +286,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
               ))}
             </View>
           ) : null}
-          {!isOrganizer && member && isDated ? <ExpenseCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
+          {!isOrganizer && member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split')) ? <ExpenseCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
         </Animated.View>
       </ScrollView>
 

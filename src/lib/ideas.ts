@@ -43,6 +43,7 @@ const SEASONS: Season[] = [
   { from: [10, 10], to: [10, 31], ideas: ['Halloweenfest'] },
   { easter: [35, 1], ideas: ['Påskefjellet', 'Påskelunsj'] },
   { from: [10, 15], to: [12, 20], ideas: ['Julebord', 'Pepperkakebaking', 'Gløgg', 'Juleverksted'] },
+  { from: [11, 15], to: [12, 24], ideas: ['Julaften'] },
   { from: [12, 1], to: [12, 31], ideas: ['Romjulstreff', 'Nyttårsaften'] },
   { from: [12, 1], to: [3, 20], ideas: ['Skitur', 'Aking', 'Skøyter', 'Isbading', 'Hyttetur'] },
   { from: [3, 21], to: [5, 31], ideas: ['Tur', 'Grilling', 'Piknik'] },

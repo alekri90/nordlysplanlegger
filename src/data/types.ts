@@ -246,6 +246,22 @@ export interface PlannerEvent {
 /** What a building-block type stores on the event: its own fields as text. */
 export interface ActivityDetailsData {
   fields?: Record<string, string>;
+  /** The parts that are on (julaften, nyttårsaften); missing = the type's defaults. */
+  blocks?: string[];
+  /** «Dagsprogram»: what happens when, in order. */
+  program?: ProgramItem[];
+  /** Menus already added to the bring list from a poll (poll ids), or turned down. */
+  menuDone?: string[];
+}
+
+/** One point in the day's program: «14:00 Risengrynsgrøt». */
+export interface ProgramItem {
+  /** "14:00", or empty for a point without a set time. */
+  time: string;
+  title: string;
+  text?: string;
+  /** Who takes care of it: «Erik», «Jonas tar med raketter». */
+  owner?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -255,13 +271,38 @@ export interface ActivityDetailsData {
 /** Which event: by id when signed in, or by invite link for guests without an account. */
 export type KitRef = { eventId?: string | null; token?: string | null };
 
+export type BringCategory = 'food' | 'drink' | 'task' | 'other';
+
 export interface KitBringItem {
   id: string;
   label: string;
-  /** First name of the one bringing it. */
+  /** First name of the one bringing it (a single thing). */
   claimedBy: string | null;
   mine: boolean;
   addedByMe: boolean;
+  category: BringCategory | null;
+  /** How many are needed (4 kasser); 1 for a single thing. */
+  amount: number;
+  unit: string | null;
+  /** How many are taken. */
+  taken: number;
+  /** How many I take. */
+  myCount: number;
+  /** Who takes a part of a thing with an amount. */
+  parts: { name: string; count: number; mine: boolean }[];
+  /** Asked and waiting (and, for the organizer, those who said no). */
+  asked: { memberId: string; name: string; declined: boolean }[];
+  /** I have been asked about it and haven't answered. */
+  askMe: { note: string | null; by: string | null } | null;
+}
+
+/** Someone the organizer can ask (not the organizer, not those who said no to the event). */
+export interface KitPerson {
+  memberId: string;
+  name: string;
+  attending: boolean;
+  /** Things they already take. */
+  things: number;
 }
 
 export interface KitRide {
@@ -290,8 +331,18 @@ export interface EventKit {
   /** Everyone's diets — only for the organizer side. */
   diets: { memberId: string; name: string; diet: string }[] | null;
   bring: KitBringItem[];
+  /** Only for the organizer. */
+  people: KitPerson[] | null;
   rides: KitRide[];
   poker: KitPokerRow[];
+}
+
+/** A thing for the list, several at once. */
+export interface BringItemInput {
+  label: string;
+  category?: BringCategory | null;
+  amount?: number;
+  unit?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -781,6 +832,8 @@ export interface CreatePollInput {
   guestsCanAdd?: boolean;
   closesAt?: string | null;
   options: string[];
+  /** Sent together with the invitation: no notification of its own. */
+  quiet?: boolean;
 }
 
 // ---------------------------------------------------------------------------

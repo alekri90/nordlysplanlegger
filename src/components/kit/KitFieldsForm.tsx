@@ -9,15 +9,17 @@ type Props = {
   type: KitActivityType;
   values: Record<string, string>;
   onChange: (key: string, value: string) => void;
+  /** Which fields (a holiday: its own and those of the parts that are on); default the type's own. */
+  fields?: KitField[];
 };
 
 /**
  * A type's own fields: choices as chips (tap again to clear), numbers with their unit, text.
  * Fields with a group («Meny») are shown together under it. Everything is optional.
  */
-export function KitFieldsForm({ type, values, onChange }: Props) {
+export function KitFieldsForm({ type, values, onChange, fields = type.kit.fields }: Props) {
   const sections: { group: string | undefined; fields: KitField[] }[] = [];
-  for (const f of type.kit.fields) {
+  for (const f of fields) {
     const last = sections[sections.length - 1];
     if (last && last.group === f.group) last.fields.push(f);
     else sections.push({ group: f.group, fields: [f] });
