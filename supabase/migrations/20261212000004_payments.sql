@@ -1,16 +1,18 @@
 -- Betaling på alle arrangementer: krav, Vipps-nummer, «Jeg har betalt» og purring
 --
--- * Pris (når den betales til arrangøren), utlegg og kinobilletter regnes sammen per person og
---   nettes til så få overføringer som mulig (samme regel som «Utlegg» i appen: hele kroner).
+-- * Pris (når den betales til arrangøren) og utlegg regnes sammen per person og nettes til så få
+--   overføringer som mulig (samme regel som «Utlegg» i appen: hele kroner). Kinobilletter som ikke
+--   er gjort opp i Kino-kortet, telles også, men Kino bruker foreløpig sin egen flyt i appen.
 -- * «Krev inn» (arrangøren) eller automatisk dagen etter arrangementet låser beløpene i
---   event_payments og varsler dem som skylder. Kino krever inn når billettene er bestilt.
+--   event_payments og varsler dem som skylder. «Betalt» fra Utlegg teller som gjort opp.
 -- * Den som skylder, ser mottakerens mobilnummer (profilen, eller nummeret en gjest har lagt inn)
 --   – bare for egne krav. Trykker «Jeg har betalt» (purringen stopper); mottakeren bekrefter.
 -- * Purring dag 2 og 5, så hver uke, høyst 5 ganger, mellom 09 og 21. Mottakeren får en påminnelse
 --   om å bekrefte etter 2 dager (høyst 2).
 -- * Endres pris, utlegg eller hvem som kommer etter innkrevingen, ser arrangøren «Krev inn på nytt».
 --   Krav som er betalt, beholdes og regnes som gjort opp.
--- * Automatisk innkreving gjelder bare arrangementer fra og med 2026-12-12.
+-- * Automatisk innkreving gjelder bare arrangementer som lages fra nå av (prisen ble satt da appen
+--   sa «betaling skjer utenfor appen»). Arrangøren kan fortsatt trykke «Krev inn» på de andre.
 
 alter table public.events
   add column price_paid_to text check (price_paid_to is null or price_paid_to in ('organizer', 'venue')),
@@ -19,6 +21,9 @@ alter table public.events
   add column payments_auto_done boolean not null default false;
 
 -- A guest without a profile who is owed money: where to Vipps them.
+-- Events that already exist are not collected automatically.
+update public.events set payments_auto_done = true;
+
 alter table public.event_members
   add column pay_phone text check (pay_phone is null or pay_phone ~ '^\+[1-9][0-9]{6,14}$');
 
@@ -144,8 +149,10 @@ begin
     end loop;
   end if;
 
-  -- Payments already made (or said to be made) count as done.
-  for r in select p.from_member, p.to_member, p.amount_ore from event_payments p where p.event_id = p_event_id and p.paid_at is not null loop
+  -- Payments already made (or said to be made) count as done – also «Betalt» on Utlegg before this.
+  for r in select p.from_member, p.to_member, p.amount_ore from event_payments p where p.event_id = p_event_id and p.paid_at is not null
+           union all
+           select s.from_member, s.to_member, s.amount_ore from event_settlements s where s.event_id = p_event_id loop
     i := array_position(v_ids, r.from_member);
     if i is not null then v_bal[i] := v_bal[i] + r.amount_ore; end if;
     i := array_position(v_ids, r.to_member);
@@ -236,6 +243,8 @@ begin
 end $$;
 revoke all on function public.payments_mark_stale() from public, anon, authenticated;
 create trigger event_expenses_payments_stale after insert or delete or update of amount_ore, paid_by on public.event_expenses
+  for each row execute function public.payments_mark_stale();
+create trigger event_settlements_payments_stale after insert or delete or update on public.event_settlements
   for each row execute function public.payments_mark_stale();
 create trigger event_members_payments_stale after update of status, pays_share on public.event_members
   for each row when (old.status is distinct from new.status or old.pays_share is distinct from new.pays_share)
