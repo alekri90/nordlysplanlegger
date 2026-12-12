@@ -1,4 +1,5 @@
 import type { TicketCounts, TicketRow } from '@/lib/cinema';
+import type { PaymentBreakdown } from '@/lib/payments';
 import type { Price } from '@/lib/price';
 import type { RepeatConfig } from '@/lib/recurrence';
 
@@ -895,6 +896,41 @@ export interface EventExpenses {
   /** Transfers marked as done. */
   settled: Settlement[];
 }
+
+/** One payment: locked when the money is collected («Krev inn» or the day after). */
+export interface EventPayment {
+  id: string;
+  from: string;
+  fromName: string;
+  to: string;
+  toName: string;
+  amountOre: number;
+  breakdown: PaymentBreakdown;
+  paidAt: string | null;
+  confirmedAt: string | null;
+  /** Where to Vipps: only on my own payments, null when they have not added a number. */
+  toPhone: string | null;
+}
+
+export interface EventPayments {
+  me: string | null;
+  organizer: boolean;
+  /** Null until the money is collected. */
+  collectedAt: string | null;
+  /** Something changed after collecting: the organizer can collect again. */
+  stale: boolean;
+  priceToOrganizer: boolean;
+  /** The number people Vipps me on (a guest's own, or the profile's). */
+  myPhone: string | null;
+  payments: EventPayment[];
+  /** What «Krev inn» would ask now: the organizer side only. */
+  plan: { from: string; fromName: string; to: string; toName: string; amountOre: number }[] | null;
+}
+
+export type PaymentAction =
+  | { action: 'paid' | 'unpaid' | 'confirm' | 'unconfirm'; paymentId: string }
+  /** A guest without a profile: the number to Vipps them on. */
+  | { action: 'my_phone'; phone: string };
 
 export type ExpenseAction =
   | { action: 'add'; label: string; amountOre: number }

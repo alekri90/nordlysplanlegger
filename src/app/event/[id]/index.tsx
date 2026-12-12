@@ -17,6 +17,7 @@ import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
+import { PaymentCard } from '@/components/payments/PaymentCard';
 import { PhotoViewer } from '@/components/event/PhotoViewer';
 import { PollList } from '@/components/poll/PollCard';
 import { GuestList } from '@/components/event/GuestList';
@@ -399,6 +400,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
               </View>
             </Card>
           ) : null}
+
+          {e.status !== 'cancelled' && e.status !== 'draft' && !kit?.kit.cinema ? <PaymentCard kitRef={{ eventId: e.id }} eventId={e.id} style={{ marginTop: spacing.xl }} /> : null}
 
           {e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} style={{ marginTop: spacing.xl }} /> : null}
 

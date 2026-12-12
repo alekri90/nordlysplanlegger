@@ -44,7 +44,7 @@ export default function EditProfile() {
         ...(avatar !== undefined ? { avatarUri: avatar } : {}),
       });
       setProfile(profile);
-      if (phoneE164 !== (myPhone.data?.phone ?? null)) await savePhone.mutateAsync({ phone: phoneE164, discoverable: myPhone.data?.discoverable ?? true });
+      if (phoneE164 !== (myPhone.data?.phone ?? null)) await savePhone.mutateAsync({ phone: phoneE164, discoverable: myPhone.data?.discoverable ?? false });
       toast({ message: 'Profilen er oppdatert', tone: 'success' });
       router.back();
     } catch (e) {
@@ -93,7 +93,7 @@ export default function EditProfile() {
           </View>
           <View>
             <Input
-              label="Mobilnummer (valgfritt)"
+              label="Mobilnummer"
               value={phone}
               onChangeText={setPhone}
               placeholder="912 34 567"
@@ -103,7 +103,7 @@ export default function EditProfile() {
               maxLength={20}
             />
             <Text variant="footnote" color={phoneValid ? 'textTertiary' : 'danger'} style={{ marginTop: spacing.xs, marginLeft: 4 }}>
-              {phoneValid ? 'Så venner som har nummeret ditt finner deg. Vises aldri for andre.' : 'Skriv et norsk nummer, eller med landskode (+46 …)'}
+              {phoneValid ? 'Vipps-nummeret ditt: de som skylder deg penger for et arrangement, ser det. Ellers vises det aldri.' : 'Skriv et norsk nummer, eller med landskode (+46 …)'}
             </Text>
           </View>
         </View>

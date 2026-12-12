@@ -14,6 +14,7 @@ import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
 import { EventFacts } from '@/components/event/EventFacts';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
+import { PaymentCard } from '@/components/payments/PaymentCard';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { PollCard } from '@/components/poll/PollCard';
 import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, Input, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
@@ -323,6 +324,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
               ))}
             </View>
           ) : null}
+          {!isOrganizer && member && isDated && !cinema ? <PaymentCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
           {!isOrganizer && member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split')) ? <ExpenseCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
         </Animated.View>
       </ScrollView>

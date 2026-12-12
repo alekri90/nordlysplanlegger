@@ -5,6 +5,7 @@ import { dateStatus } from '@/lib/roleRequest';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
 import { createDemoCinema } from './demoCinema';
+import { createDemoPayments } from './demoPayments';
 import { createDemoPlanning } from './demoPlanning';
 import type {
   BringCategory,
@@ -452,6 +453,21 @@ const planning = createDemoPlanning({
   messageEvent: (id) => messages.find((m) => m.id === id)?.eventId ?? null,
 });
 
+const payments = createDemoPayments({
+  wait: async (ms) => {
+    await wait(ms);
+  },
+  uid,
+  now,
+  meId: () => meId(),
+  findEvent: (id) => findEvent(id),
+  kitResolve: (ref) => kitResolve(ref),
+  notify: (userId, n) => notify(userId, n),
+  expensesOf: (eventId) => planning.expensesOf(eventId),
+  // Me: what I typed in. The others: a made-up number, so the demo shows the Vipps part.
+  phoneOf: (userId) => (userId === meId() ? demoPhone.phone : `+47 9${String(Math.abs([...userId].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)) % 10000000).padStart(7, '0')}`.replace(/\s/g, '')),
+});
+
 const cinema = createDemoCinema({
   wait: async (ms) => {
     await wait(ms);
@@ -555,6 +571,7 @@ export const demoRepository: Repository = {
   kind: 'demo',
   ...planning,
   ...cinema.methods,
+  ...payments,
 
   async getMe() {
     await hydrated;

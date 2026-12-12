@@ -8,7 +8,7 @@ import { roleActivity, type ActivityTypeId } from '@/lib/activities';
 import { firstEventInput, nextEventInput, okDates, type ClearanceInviteMode } from '@/lib/clearance';
 import { periodLabelFor } from '@/lib/dates';
 import type { Price } from '@/lib/price';
-import type { BringItemInput, CinemaAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringItemInput, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -744,7 +744,25 @@ export function useEventExpenses(ref: KitRef) {
 
 export function useExpenseAction(ref: KitRef) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (input: ExpenseAction) => repo.expenseAction(ref, input), onSuccess: () => qc.invalidateQueries({ queryKey: ['expenses'] }) });
+  return useMutation({
+    mutationFn: (input: ExpenseAction) => repo.expenseAction(ref, input),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['expenses'] }), qc.invalidateQueries({ queryKey: ['payments'] })]),
+  });
+}
+
+// --- Betaling ----------------------------------------------------------------
+
+export function useEventPayments(ref: KitRef, enabled = true) {
+  return useQuery({ queryKey: ['payments', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getEventPayments(ref), enabled: enabled && !!(ref.eventId || ref.token) });
+}
+
+export function usePaymentActions(ref: KitRef) {
+  const qc = useQueryClient();
+  const done = () => Promise.all([qc.invalidateQueries({ queryKey: ['payments'] }), qc.invalidateQueries({ queryKey: ['expenses'] })]);
+  return {
+    act: useMutation({ mutationFn: (input: PaymentAction) => repo.paymentAction(ref, input), onSuccess: done }),
+    collect: useMutation({ mutationFn: (eventId: string) => repo.collectPayments(eventId), onSuccess: done }),
+  };
 }
 
 // --- Kino --------------------------------------------------------------------

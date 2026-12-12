@@ -347,5 +347,5 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     },
   };
 
-  return methods;
+  return Object.assign(methods, { expensesOf: (eventId: string) => (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre })) });
 }

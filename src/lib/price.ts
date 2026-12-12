@@ -17,6 +17,8 @@ export interface Price {
   mode: PriceMode;
   /** split: the total · per_person: what each person pays. */
   amountOre: number;
+  /** Who gets the money: the organizer (the app collects it) or the venue. Unset: split → organizer, per person → venue. */
+  paidTo?: 'organizer' | 'venue' | null;
 }
 
 export interface PriceCounts {

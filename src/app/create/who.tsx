@@ -6,6 +6,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { PlaceDetails } from '@/components/create/PlaceDetails';
 import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSetting';
 import { PlacesSetting } from '@/components/event/PlacesSetting';
+import { usePhoneRequired } from '@/components/payments/PhonePrompt';
 import { PriceSetting } from '@/components/event/PriceSetting';
 import { repo } from '@/data';
 import { InviteTiming, datesInvitedNow } from '@/components/create/InviteTiming';
@@ -20,6 +21,7 @@ import { useCreateActivityPlan, useSetActivityDetails, useCreateEvent, useCreate
 import { holidayItems, kitActivity, pollClosesAt, roleActivity, sortProgram } from '@/lib/activities';
 import type { Group, Person } from '@/data/types';
 import { periodLabelFor } from '@/lib/dates';
+import { priceToOrganizer } from '@/lib/payments';
 import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { deadlineFor, optionDetailsFor } from '@/lib/planning';
@@ -37,6 +39,8 @@ export default function CreateWho() {
   const toast = useToast();
   const me = useMe();
   const signedIn = useIsSignedIn();
+  // A price paid to me: those who owe need somewhere to Vipps.
+  const phone = usePhoneRequired();
   const draft = useCreateDraft();
   const groups = useGroups();
   const suggestion = useInviteSuggestions(draft.category, draft.title);
@@ -431,9 +435,10 @@ export default function CreateWho() {
             : draft.clearance ? (count ? `Fortsett · ${count} valgt` : 'Velg senere') : draft.spontaneous ? (count ? `Spør hvem som er gira · ${count}` : 'Lag lenke – hvem er gira?') : count ? `Send invitasjon · ${count + 1} personer` : 'Lag invitasjonslenke'}
           icon={draft.clearance ? 'arrow-right' : 'send'}
           loading={createEvent.isPending || plan.isPending}
-          onPress={draft.clearance ? () => router.push('/create/clear') : send}
+          onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && priceToOrganizer(draft.price) ? phone.ensure(send) : send())}
         />
       </BottomBar>
+      {phone.element}
     </Screen>
   );
 }

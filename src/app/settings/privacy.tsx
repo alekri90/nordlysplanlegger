@@ -110,13 +110,13 @@ export default function Privacy() {
               }
             />
           ) : (
-            <ListRow icon="phone" title="Mobilnummer" subtitle="Legg det til, så finner venner deg fra kontaktene sine" chevron onPress={() => router.push('/settings/profile')} />
+            <ListRow icon="phone" title="Mobilnummer" subtitle="Vipps-nummeret ditt når noen skylder deg penger" chevron onPress={() => router.push('/settings/profile')} />
           )}
         </Card>
         <Card muted style={{ gap: spacing.sm, marginTop: spacing.lg }}>
           <Text variant="headline">Det andre ser</Text>
           <Text variant="subhead" color="textSecondary">
-            Profilbilde, visningsnavn og @brukernavn – og hva dere har felles. Aldri e-post, telefonnummer, arrangementer eller gjenger dere ikke deler. Ingen andre ser kalenderen din.
+            Profilbilde, visningsnavn og @brukernavn – og hva dere har felles. Aldri e-post, arrangementer eller gjenger dere ikke deler. Mobilnummeret ditt ser bare de som skylder deg penger for et arrangement, så de kan Vippse deg. Ingen andre ser kalenderen din.
           </Text>
         </Card>
         <Text variant="title3" style={{ marginTop: spacing.xxl, marginBottom: spacing.xs }}>

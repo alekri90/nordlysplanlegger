@@ -10,6 +10,7 @@ import { isLocalUri, readImageBytes } from '@/lib/upload';
 import type { Repository } from '../repository';
 import { fail } from './errors';
 import { cinemaMethods } from './cinemaMethods';
+import { paymentMethods } from './paymentMethods';
 import { planningMethods } from './planningMethods';
 import type { ActivityDetailsData, BringCategory, EventKit,
   AppNotification,
@@ -73,6 +74,7 @@ type EventRow = {
   spontaneous: boolean;
   price_ore: number | null;
   price_mode: PriceMode | null;
+  price_paid_to?: 'organizer' | 'venue' | null;
   paying_places: number | null;
   non_paying_places: number | null;
   activity_type: string | null;
@@ -124,7 +126,7 @@ type EventRow = {
 const EVENT_SELECT = `
   id, title, category, cover_image_url, status, date_mode, group_id, period_label, time_hint,
   start_time, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, guests_can_invite, spontaneous,
-  price_ore, price_mode, paying_places, non_paying_places, activity_type, role_places, venue_capacity, activity_role, activity_theme, activity_details,
+  price_ore, price_mode, price_paid_to, paying_places, non_paying_places, activity_type, role_places, venue_capacity, activity_role, activity_theme, activity_details,
   answer_deadline, deadline_action, min_participants, min_reached_at, end_date,
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
   location:event_locations(name, address, details_pending),
@@ -302,7 +304,7 @@ function toEvent(r: EventRow): PlannerEvent {
     maxParticipants: r.max_participants,
     placesTaken: r.places_taken,
     guestsCanInvite: r.guests_can_invite,
-    price: r.price_ore !== null && r.price_mode ? { mode: r.price_mode, amountOre: r.price_ore } : null,
+    price: r.price_ore !== null && r.price_mode ? { mode: r.price_mode, amountOre: r.price_ore, paidTo: r.price_paid_to ?? null } : null,
     payingPlaces: r.paying_places,
     nonPayingPlaces: r.non_paying_places,
     activityType: r.activity_type,
@@ -583,6 +585,7 @@ export const supabaseRepository: Repository = {
   kind: 'supabase',
   ...planningMethods,
   ...cinemaMethods,
+  ...paymentMethods,
 
   async getMe() {
     const { data } = await getSupabase().auth.getSession();
@@ -751,6 +754,7 @@ export const supabaseRepository: Repository = {
     if (patch.price !== undefined) {
       update.price_ore = patch.price?.amountOre ?? null;
       update.price_mode = patch.price?.mode ?? null;
+      update.price_paid_to = patch.price?.paidTo ?? null;
     }
     if (patch.coverImageUrl !== undefined) {
       update.cover_image_url = isLocalUri(patch.coverImageUrl) ? await uploadImage('covers', await requireUserId(), patch.coverImageUrl) : patch.coverImageUrl;

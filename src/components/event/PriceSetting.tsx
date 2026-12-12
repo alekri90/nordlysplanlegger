@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Input, ListRow, Text, Toggle } from '@/components/ui';
+import { defaultPaidTo, type PricePaidTo } from '@/lib/payments';
 import { describePrice, formatKr, parseKr, type Price, type PriceMode } from '@/lib/price';
 import { spacing } from '@/theme';
 
 /**
- * «Pris» — shown to everyone; payment happens outside the app. Either a cost that is shared
- * (renting the sauna) or a fixed price per person. Calls onChange(null) until there is an amount.
+ * «Pris» — shown to everyone. Either a cost that is shared (renting the sauna) or a fixed price
+ * per person, paid to the organizer (the app collects it after the event) or at the venue.
+ * Calls onChange(null) until there is an amount.
  */
 export function PriceSetting({
   value,
@@ -23,13 +25,16 @@ export function PriceSetting({
   const [on, setOn] = useState(value != null);
   const [mode, setMode] = useState<PriceMode>(value?.mode ?? 'split');
   const [text, setText] = useState(value ? formatKr(value.amountOre).replace(' kr', '') : '');
+  // Unset: follows the mode (a shared cost to me, a price per person at the venue).
+  const [paidTo, setPaidTo] = useState<PricePaidTo | null>(value?.paidTo ?? null);
   const amount = parseKr(text);
+  const to = paidTo ?? defaultPaidTo(mode);
 
-  const emit = (next: { on?: boolean; mode?: PriceMode; text?: string }) => {
+  const emit = (next: { on?: boolean; mode?: PriceMode; text?: string; paidTo?: PricePaidTo }) => {
     const o = next.on ?? on;
     const m = next.mode ?? mode;
     const a = parseKr(next.text ?? text);
-    onChange(o && a ? { mode: m, amountOre: a } : null);
+    onChange(o && a ? { mode: m, amountOre: a, paidTo: next.paidTo ?? paidTo ?? defaultPaidTo(m) } : null);
   };
 
   const preview = amount ? describePrice({ mode, amountOre: amount }, { maxParticipants, payingPlaces: 0, nonPayingPlaces }) : null;
@@ -39,7 +44,7 @@ export function PriceSetting({
       <ListRow
         icon="tag"
         title="Pris"
-        subtitle={on ? 'Vises for alle · betaling skjer utenfor appen' : 'Gratis, eller ikke oppgitt'}
+        subtitle={on ? (to === 'organizer' ? 'Vises for alle · betales til deg' : 'Vises for alle · betales på stedet') : 'Gratis, eller ikke oppgitt'}
         trailing={
           <Toggle
             value={on}
@@ -95,6 +100,29 @@ export function PriceSetting({
               </Text>
             ) : null}
           </View>
+          <Text variant="footnote" color="textSecondary" style={{ paddingHorizontal: spacing.lg, marginTop: spacing.sm }}>
+            Hvem får pengene?
+          </Text>
+          <ListRow
+            title="Meg"
+            subtitle="Jeg legger ut. Appen krever inn dagen etter og minner på til alle har betalt"
+            radio
+            selected={to === 'organizer'}
+            onPress={() => {
+              setPaidTo('organizer');
+              emit({ paidTo: 'organizer' });
+            }}
+          />
+          <ListRow
+            title="Betales på stedet"
+            subtitle="Hver betaler selv, f.eks. i resepsjonen"
+            radio
+            selected={to === 'venue'}
+            onPress={() => {
+              setPaidTo('venue');
+              emit({ paidTo: 'venue' });
+            }}
+          />
         </View>
       ) : null}
     </View>

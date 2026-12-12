@@ -7,6 +7,8 @@ import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSettin
 import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { MinimumSetting } from '@/components/event/PlanningSettings';
 import { PriceSetting } from '@/components/event/PriceSetting';
+import { usePhoneRequired } from '@/components/payments/PhonePrompt';
+import { priceToOrganizer } from '@/lib/payments';
 import { TimePicker } from '@/components/create/TimePicker';
 import { BottomBar, Button, Card, Divider, Header, Input, ListRow, PageSkeleton, Screen, ScreenScroll, Text, Toggle, useToast } from '@/components/ui';
 import { useEvent, useSetSeriesCover, useUpdateEvent } from '@/data/hooks';
@@ -36,7 +38,8 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   const [guestsCanInvite, setGuestsCanInvite] = useState(!!e.guestsCanInvite);
   const [minParticipants, setMinParticipants] = useState<number | null>(e.minParticipants ?? null);
   const [price, setPrice] = useState<Price | null>(e.price ?? null);
-  const priceChanged = price?.mode !== e.price?.mode || price?.amountOre !== e.price?.amountOre;
+  const priceChanged = price?.mode !== e.price?.mode || price?.amountOre !== e.price?.amountOre || (price?.paidTo ?? null) !== (e.price?.paidTo ?? null);
+  const phone = usePhoneRequired();
 
   const [title, setTitle] = useState(e.title);
   const [place, setPlace] = useState(e.location?.name ?? '');
@@ -125,8 +128,9 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
         </View>
       </ScreenScroll>
       <BottomBar>
-        <Button variant="ink" title="Lagre" loading={update.isPending || setSeriesCover.isPending} onPress={save} />
+        <Button variant="ink" title="Lagre" loading={update.isPending || setSeriesCover.isPending} onPress={() => (priceChanged && priceToOrganizer(price) ? phone.ensure(save) : save())} />
       </BottomBar>
+      {phone.element}
     </Screen>
   );
 }

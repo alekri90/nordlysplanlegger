@@ -1,0 +1,85 @@
+import { getGuestSecret } from '@/lib/guestIdentity';
+import type { Repository } from '../repository';
+import type { EventPayments } from '../types';
+import { getSupabase } from './client';
+import { fail } from './errors';
+
+type Breakdown = { price_ore?: number; expenses_ore?: number; paid_out_ore?: number; tickets_ore?: number; tickets?: number };
+type PaymentsRow = {
+  me: string | null;
+  organizer: boolean;
+  collected_at: string | null;
+  stale: boolean;
+  price_to_organizer: boolean;
+  my_phone: string | null;
+  payments: {
+    id: string;
+    from: string;
+    from_name: string;
+    to: string;
+    to_name: string;
+    amount_ore: number;
+    breakdown: Breakdown | null;
+    paid_at: string | null;
+    confirmed_at: string | null;
+    to_phone: string | null;
+  }[];
+  plan: { from: string; from_name: string; to: string; to_name: string; amount_ore: number }[] | null;
+};
+
+const secretFor = async (ref: { token?: string | null }) => (ref.token ? await getGuestSecret() : null);
+
+/** Betaling: what is owed, «Jeg har betalt» and «Krev inn» — the Supabase side. */
+export const paymentMethods: Pick<Repository, 'getEventPayments' | 'paymentAction' | 'collectPayments'> = {
+  async getEventPayments(ref) {
+    const { data, error } = await getSupabase().rpc('get_event_payments', { p_event_id: ref.eventId ?? null, p_token: ref.token ?? null, p_secret: await secretFor(ref) });
+    fail(error);
+    if (!data) return null;
+    const x = data as PaymentsRow;
+    const out: EventPayments = {
+      me: x.me,
+      organizer: x.organizer,
+      collectedAt: x.collected_at,
+      stale: !!x.stale,
+      priceToOrganizer: !!x.price_to_organizer,
+      myPhone: x.my_phone,
+      payments: (x.payments ?? []).map((p) => ({
+        id: p.id,
+        from: p.from,
+        fromName: p.from_name,
+        to: p.to,
+        toName: p.to_name,
+        amountOre: p.amount_ore,
+        breakdown: {
+          priceOre: p.breakdown?.price_ore,
+          expensesOre: p.breakdown?.expenses_ore,
+          paidOutOre: p.breakdown?.paid_out_ore,
+          ticketsOre: p.breakdown?.tickets_ore,
+          tickets: p.breakdown?.tickets,
+        },
+        paidAt: p.paid_at,
+        confirmedAt: p.confirmed_at,
+        toPhone: p.to_phone,
+      })),
+      plan: x.plan ? x.plan.map((p) => ({ from: p.from, fromName: p.from_name, to: p.to, toName: p.to_name, amountOre: p.amount_ore })) : null,
+    };
+    return out;
+  },
+
+  async paymentAction(ref, input) {
+    const { error } = await getSupabase().rpc('event_payment', {
+      p_event_id: ref.eventId ?? null,
+      p_action: input.action,
+      p_input: input.action === 'my_phone' ? { phone: input.phone } : { payment_id: input.paymentId },
+      p_token: ref.token ?? null,
+      p_secret: await secretFor(ref),
+    });
+    fail(error);
+  },
+
+  async collectPayments(eventId) {
+    const { data, error } = await getSupabase().rpc('collect_event_payments', { p_event_id: eventId });
+    fail(error);
+    return (data as number) ?? 0;
+  },
+};
