@@ -9,6 +9,7 @@ import { ProgramEditor } from '@/components/kit/ProgramEditor';
 import { BottomBar, Button, Card, Chip, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Text, Toggle } from '@/components/ui';
 import { amountText, BRING_CATEGORIES, kitActivity, kitFields, type BlockId } from '@/lib/activities';
 import { haptics } from '@/lib/haptics';
+import { cinemaTitle } from '@/lib/cinema';
 import { describeSharedPrice, formatKr, parseKr } from '@/lib/price';
 import { useCreateDraft } from '@/state/createDraft';
 import { spacing, useColors } from '@/theme';
@@ -47,6 +48,8 @@ export default function CreateDetails() {
   };
 
   const next = () => {
+    // A cinema trip is called after its film; the cover the title chose stays.
+    if (kit.cinema) draft.set({ title: cinemaTitle(draft.activityDetails.film, draft.title) });
     draft.set({
       maxParticipants: places ?? null,
       price: kit.price && amount ? { mode: kit.price.mode, amountOre: amount } : null,

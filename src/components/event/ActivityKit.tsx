@@ -13,8 +13,9 @@ import { KitRides } from '@/components/kit/KitRides';
 import { MenuFromPoll } from '@/components/kit/MenuFromPoll';
 import { Button, Card, Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import type { ActivityDetailsData, KitRef, PlannerEvent } from '@/data/types';
-import { useEventKit, useSetActivityDetails } from '@/data/hooks';
+import { useEventKit, useSetActivityDetails, useUpdateEvent } from '@/data/hooks';
 import { CATEGORIES } from '@/lib/categories';
+import { cinemaTitle } from '@/lib/cinema';
 import { blockOn, defaultBlocks, kitFields, kitLines, type BlockId, type KitActivityType } from '@/lib/activities';
 import { spacing } from '@/theme';
 
@@ -195,6 +196,7 @@ function EditSheet({ visible, onClose, type, event, values }: { visible: boolean
 function EditForm({ type, event, initial, onDone }: { type: KitActivityType; event: PlannerEvent; initial: Record<string, string>; onDone: () => void }) {
   const toast = useToast();
   const save = useSetActivityDetails();
+  const update = useUpdateEvent(event.id);
   const [values, setValues] = useState(initial);
   return (
     <View style={{ gap: spacing.lg }}>
@@ -202,10 +204,13 @@ function EditForm({ type, event, initial, onDone }: { type: KitActivityType; eve
       <Button
         title="Lagre"
         variant="ink"
-        loading={save.isPending}
+        loading={save.isPending || update.isPending}
         onPress={async () => {
           try {
             await save.mutateAsync({ eventId: event.id, type: type.id, details: { ...(event.activityDetails ?? {}), fields: cleanFields(values) } });
+            // A cinema trip is called after its film («Kino – …»).
+            const title = type.kit.cinema ? cinemaTitle(values.film, event.title) : event.title;
+            if (title !== event.title) await update.mutateAsync({ title });
             toast({ message: 'Lagret', tone: 'success', icon: 'check' });
             onDone();
           } catch {

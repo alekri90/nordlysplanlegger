@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { estimateTotal, ticketOptions, ticketSummary, vippsNumber, type TicketRow } from '../cinema.ts';
+import { cinemaTitle, estimateTotal, ticketOptions, ticketSummary, vippsNumber, type TicketRow } from '../cinema.ts';
 import { activityType, blockOn, kitLines, kitActivity, matchActivities } from '../activities.ts';
 
 const row = (over: Partial<TicketRow>): TicketRow => ({
@@ -64,5 +64,11 @@ describe('cinema', () => {
     assert.deepEqual(lines.map((l) => `${l.label}: ${l.value}`), ['Film: Dune', 'Student/honnør: 130 kr']);
     assert.equal(activityType('cinema')?.category, 'movie');
     assert.equal(blockOn(kitActivity('cinema')!, null, 'split'), false, 'no «Utlegg» card: the tickets are settled in their own');
+  });
+
+  it('names the trip after the film', () => {
+    assert.equal(cinemaTitle(' Bukkende Bruse ', 'Kom'), 'Kino – Bukkende Bruse');
+    assert.equal(cinemaTitle('', 'Kinotur'), 'Kinotur');
+    assert.equal(cinemaTitle('x'.repeat(100), 'K').length, 80);
   });
 });

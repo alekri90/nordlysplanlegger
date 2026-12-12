@@ -80,3 +80,9 @@ export function estimateTotal(rows: Pick<TicketRow, 'attending' | 'ticketType'>[
 
 /** The number as Vipps wants it typed: a Norwegian number without +47 («91234567»). */
 export const vippsNumber = (phone: string) => phone.replace(/^\+47(?=\d{8}$)/, '');
+
+/** A cinema trip is called after its film: «Kino – Dune». Without a film, the title is kept. */
+export function cinemaTitle(film: string | undefined | null, current: string): string {
+  const name = film?.trim();
+  return name ? `Kino – ${name}`.slice(0, 80) : current;
+}
