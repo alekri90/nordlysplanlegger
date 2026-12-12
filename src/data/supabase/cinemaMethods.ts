@@ -1,5 +1,5 @@
 import { getGuestSecret } from '@/lib/guestIdentity';
-import type { TicketType } from '@/lib/cinema';
+import type { TicketCounts, TicketType } from '@/lib/cinema';
 import type { Repository } from '../repository';
 import type { CinemaView } from '../types';
 import { getSupabase } from './client';
@@ -12,11 +12,15 @@ type CinemaRow = {
   organizer_name: string | null;
   booked: { at: string; pay_name: string; pay_phone: string | null } | null;
   last_phone: string | null;
-  mine: { ticket_type: TicketType; accepted_at: string | null; amount_ore: number | null; paid_at: string | null; confirmed_at: string | null } | null;
+  mine: { ticket_type: TicketType; counts?: TicketCounts; accepted_at: string | null; amount_ore: number | null; paid_at: string | null; confirmed_at: string | null } | null;
   tickets:
-    | { member_id: string; name: string; attending: boolean; organizer: boolean; ticket_type: TicketType; accepted: boolean; amount_ore: number | null; paid: boolean; confirmed: boolean }[]
+    | { member_id: string; name: string; attending: boolean; organizer: boolean; ticket_type: TicketType; counts?: TicketCounts; accepted: boolean; amount_ore: number | null; paid: boolean; confirmed: boolean }[]
     | null;
 };
+
+/** Before the counts migration: one ticket of the type. */
+const countsOf = (x: { ticket_type: TicketType; counts?: TicketCounts }): TicketCounts =>
+  x.counts ?? { adult: Number(x.ticket_type === 'adult'), reduced: Number(x.ticket_type === 'reduced'), child: Number(x.ticket_type === 'child') };
 
 const secretFor = async (ref: { token?: string | null }) => (ref.token ? await getGuestSecret() : null);
 
@@ -35,7 +39,7 @@ export const cinemaMethods: Pick<Repository, 'getCinema' | 'cinemaTicket' | 'cin
       booked: x.booked ? { at: x.booked.at, payName: x.booked.pay_name, payPhone: x.booked.pay_phone } : null,
       lastPhone: x.last_phone,
       mine: x.mine
-        ? { ticketType: x.mine.ticket_type, acceptedAt: x.mine.accepted_at, amountOre: x.mine.amount_ore, paidAt: x.mine.paid_at, confirmedAt: x.mine.confirmed_at }
+        ? { counts: countsOf(x.mine), acceptedAt: x.mine.accepted_at, amountOre: x.mine.amount_ore, paidAt: x.mine.paid_at, confirmedAt: x.mine.confirmed_at }
         : null,
       tickets: x.tickets
         ? x.tickets.map((t) => ({
@@ -43,7 +47,7 @@ export const cinemaMethods: Pick<Repository, 'getCinema' | 'cinemaTicket' | 'cin
             name: t.name,
             attending: t.attending,
             organizer: t.organizer,
-            ticketType: t.ticket_type,
+            counts: countsOf(t),
             accepted: t.accepted,
             amountOre: t.amount_ore,
             paid: t.paid,
@@ -56,10 +60,10 @@ export const cinemaMethods: Pick<Repository, 'getCinema' | 'cinemaTicket' | 'cin
 
   async cinemaTicket(ref, input) {
     const payload =
-      input.action === 'type'
-        ? { ticket_type: input.ticketType, member_id: input.memberId ?? null }
+      input.action === 'counts'
+        ? { counts: input.counts, member_id: input.memberId ?? null }
         : input.action === 'accept'
-          ? { ticket_type: input.ticketType ?? null }
+          ? { counts: input.counts ?? null }
           : 'memberId' in input
             ? { member_id: input.memberId }
             : {};

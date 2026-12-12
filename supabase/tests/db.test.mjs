@@ -1986,5 +1986,53 @@ console.log('\nKino: bindende påmelding, billetter og betaling');
   });
 }
 
+console.log('\nKino: flere billetter på én påmelding');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('familiehost@example.com', { display_name: 'Alexander Fam', username: 'alexfam' });
+  const mor = await newUser('familiemor@example.com', { display_name: 'Mona Fam', username: 'monafam' });
+  await as(host); await q('select send_friend_request($1)', [mor]); await as(mor); await q('select send_friend_request($1)', [host]);
+  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Kino – Bukkende Bruse', category: 'other', date_mode: 'fixed', fixed_date: '2031-12-23', time_hint: 'exact', start_time: '18:00', member_user_ids: [mor], guest_names: ['Naboen'] }]);
+  const ev = r.event_id;
+  const nabo = r.guests[0].token;
+  await q(`update events set price_ore = 20000, price_mode = 'per_person' where id = $1`, [ev]);
+  await asUser(host, `select set_activity_details($1, 'cinema', $2)`, [ev, { fields: { film: 'Bukkende Bruse', priceChild: '100' } }]);
+  const morId = (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, mor]))[0].id;
+  const cinema = async (u, args = [ev, null, null]) => (await (u === 'anon' ? asAnon(`select get_cinema($1, $2, $3) c`, args) : asUser(u, `select get_cinema($1, $2, $3) c`, args)))[0].c;
+
+  await check('the neighbour answers for the family on the link: 2 voksne og 3 barn', async () => {
+    await asAnon(`select respond_rsvp($1, true)`, [nabo]);
+    await asAnon(`select cinema_ticket(null, 'accept', $1, $2)`, [{ counts: { adult: 2, child: 3 } }, nabo]);
+    const mine = (await cinema('anon', [null, nabo, null])).mine;
+    assert.deepEqual(mine.counts, { adult: 2, reduced: 0, child: 3 });
+    assert.ok(mine.accepted_at);
+    assert.equal(mine.ticket_type, 'adult', 'an older app sees Voksen');
+    await assert.rejects(asAnon(`select cinema_ticket(null, 'counts', $1, $2)`, [{ counts: { adult: 0, child: 0 } }, nabo]), /bad_counts/);
+    await assert.rejects(asAnon(`select cinema_ticket(null, 'counts', $1, $2)`, [{ counts: { adult: 21 } }, nabo]), /bad_counts/);
+    await assert.rejects(asAnon(`select cinema_ticket(null, 'type', $1, $2)`, [{ ticket_type: 'child' }, nabo]), /has_counts/, 'one type from an older app does not shrink the family');
+  });
+
+  await check('an older app still gives one ticket of its type', async () => {
+    await asUser(mor, `update event_members set status = 'attending', responded_at = now() where id = $1`, [morId]);
+    await asUser(mor, `select cinema_ticket($1, 'accept', $2)`, [ev, { ticket_type: 'child' }]);
+    assert.deepEqual((await cinema(mor)).mine.counts, { adult: 0, reduced: 0, child: 1 });
+    assert.equal((await cinema(mor)).mine.ticket_type, 'child');
+    await asUser(mor, `select cinema_ticket($1, 'counts', $2)`, [ev, { counts: { adult: 1, child: 1 } }]);
+  });
+
+  await check('booking: the amount is the sum, and the push says how many tickets', async () => {
+    await asUser(host, `select cinema_book($1, '91234567')`, [ev]);
+    assert.equal((await cinema('anon', [null, nabo, null])).mine.amount_ore, 2 * 20000 + 3 * 10000);
+    const rows = (await cinema(host)).tickets;
+    assert.deepEqual(rows.find((x) => x.name === 'Mona').counts, { adult: 1, reduced: 0, child: 1 });
+    const [note] = await q(`select body from notifications where user_id = $1 and data->>'kind' = 'tickets_booked'`, [mor]);
+    assert.match(note.body, /300 kr for 2 billetter/);
+    await assert.rejects(asAnon(`select cinema_ticket(null, 'counts', $1, $2)`, [{ counts: { adult: 1 } }, nabo]), /tickets_booked/);
+    await asUser(host, `select cinema_ticket($1, 'counts', $2)`, [ev, { member_id: morId, counts: { adult: 2, child: 1 } }]);
+    assert.equal((await cinema(mor)).mine.amount_ore, 50000, 'the owner adds one, the amount follows');
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

@@ -38,7 +38,7 @@ import { formatLong, formatMedium, formatTime, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
 import { countdown, firstName, timeHintLabel } from '@/lib/eventText';
 import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
-import { ticketOptions, type TicketType } from '@/lib/cinema';
+import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
 import { formatRange, minimumNote } from '@/lib/planning';
@@ -619,11 +619,11 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
           bookBy={e.activityDetails?.fields?.bookBy}
           waitlist={full}
           loading={rsvp.isPending || cinemaActions.ticket.isPending}
-          onJoin={async (ticketType: TicketType) => {
+          onJoin={async (counts: TicketCounts) => {
             try {
               await rsvp.mutateAsync(true);
               // The box was ticked: stored with the ticket type, after the yes.
-              await cinemaActions.ticket.mutateAsync({ action: 'accept', ticketType });
+              await cinemaActions.ticket.mutateAsync({ action: 'accept', counts });
               setJoinOpen(false);
               toast(full ? { message: 'Du står på ventelisten – du får beskjed om det blir plass', icon: 'clock' } : { message: `Du er med! ${firstName(e.organizer.name)} bestiller billettene.`, tone: 'success' });
             } catch (err) {
