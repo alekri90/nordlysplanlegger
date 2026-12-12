@@ -31,7 +31,7 @@ export const PRIVACY: LegalSection[] = [
       'Gjester uten profil: navnet du skriver inn og svarene dine. Telefonen din husker en tilfeldig nøkkel slik at du kan endre svaret senere – vi kobler aldri svar til en profil basert på navn.',
       'Venner og gjenger: hvem du er venn med, venneforespørsler og hvilke gjenger du er med i.',
       'Varsler: en anonym push-nøkkel for telefonen din og hvilke varsler du vil ha.',
-      'Mobilnummer (valgfritt): hvis du legger det inn på profilen, lagrer vi det slik at folk som har nummeret ditt i kontaktene sine kan finne deg. Det vises aldri for andre, og du kan slå det av under Personvern eller slette det.',
+      'Mobilnummer: hvis du legger det inn på profilen, er det Vipps-nummeret ditt i appen. Skylder noen deg penger for et arrangement (pris, utlegg eller kinobilletter), ser de nummeret, så de kan betale deg. Ellers vises det ikke for andre. Slår du på «Finn meg via nummeret», kan folk som har nummeret i kontaktene sine finne deg. Du kan endre eller slette nummeret under Profil.',
       'Kontaktlisten: hvis du trykker «Finn venner fra kontaktene», leser appen telefonnumrene i kontaktlisten din og sjekker dem mot mobilnumrene på profilene. Vi lagrer ikke kontaktlisten, navn eller numre fra den – du får bare se hvem som allerede bruker appen.',
       'Kalendersynk (valgfritt): slår du det på, legger appen arrangementene dine i kalenderen du velger, og endrer eller fjerner dem igjen. Det skjer bare på telefonen din, og ingenting fra kalenderen sendes til oss.',
       'Vis kollisjoner (valgfritt): slår du det på, leser appen tidspunkt, tittel og kalendernavn i kalenderne du har valgt, for å vise det under Kalender og si fra hvis du allerede er opptatt. Det leses bare på telefonen din, når det trengs. Det lagres ikke, sendes ikke til oss, og bare du ser det.',
@@ -41,7 +41,7 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'Hvem som ser hva',
     paragraphs: [
-      'Visningsnavn, brukernavn og profilbilde kan sees av andre etter innstillingen du velger under Personvern: alle, venners venner eller ingen. E-postadressen og mobilnummeret ditt vises aldri.',
+      'Visningsnavn, brukernavn og profilbilde kan sees av andre etter innstillingen du velger under Personvern: alle, venners venner eller ingen. E-postadressen din vises aldri. Mobilnummeret ser bare de som skylder deg penger for et arrangement.',
       'Svarene dine på et arrangement, og bilder som deles der, kan sees av arrangøren og de andre som er invitert til det samme arrangementet.',
       'Arrangøren og medarrangørene ser om du har åpnet invitasjonen.',
     ],

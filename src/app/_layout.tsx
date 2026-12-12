@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { PhonePrompt } from '@/components/payments/PhonePrompt';
 import { ToastProvider } from '@/components/ui';
 import { queryClient } from '@/data/hooks';
 import { usePendingGroupJoin } from '@/lib/pendingJoin';
@@ -108,6 +109,7 @@ function AppStack() {
         <Stack.Screen name="signup" options={{ presentation: 'modal' }} />
         <Stack.Screen name="profile-setup" options={{ gestureEnabled: false, animation: 'fade' }} />
       </Stack>
+      <PhonePrompt />
     </>
   );
 }

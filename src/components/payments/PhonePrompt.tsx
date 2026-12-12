@@ -1,0 +1,179 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSegments } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+
+import { Button, Input, Sheet, Text, Toggle, useToast } from '@/components/ui';
+import { useEventPayments, useMyPhone, usePaymentActions, useSetMyPhone } from '@/data/hooks';
+import type { KitRef } from '@/data/types';
+import { formatPhone, normalizePhone } from '@/lib/phone';
+import { useSession } from '@/state/session';
+import { spacing } from '@/theme';
+
+const SNOOZE_KEY = 'planlegger.phonePrompt.snoozedUntil';
+const SNOOZE_DAYS = 7;
+/** Screens where a sheet on top would be in the way. */
+const QUIET = new Set(['profile-setup', 'signup', 'auth', 'auth-otp', 'auth-password', 'welcome', 'i', 'a', 'r', 'personvern', 'vilkar', 'support', 'barnesikkerhet', 'create']);
+
+/**
+ * Once signed in (and set up): no mobile number yet → ask for it. It is the Vipps number the
+ * people who owe you money see. «Senere» asks again in a week; the number is required only when
+ * you are about to get paid (see {@link usePhoneRequired}).
+ */
+export function PhonePrompt() {
+  const ready = useSession((s) => s.status === 'signedIn' && !!s.profile?.onboarded);
+  const myPhone = useMyPhone();
+  const segment = useSegments()[0] as string | undefined;
+  const [snoozed, setSnoozed] = useState<boolean | null>(null);
+  const [closed, setClosed] = useState(false);
+
+  useEffect(() => {
+    if (!ready) return;
+    AsyncStorage.getItem(SNOOZE_KEY)
+      .then((v) => setSnoozed(!!v && Number(v) > Date.now()))
+      .catch(() => setSnoozed(false));
+  }, [ready]);
+
+  const missing = ready && myPhone.isSuccess && !myPhone.data?.phone;
+  const open = missing && snoozed === false && !closed && !QUIET.has(segment ?? '');
+
+  const later = () => {
+    setClosed(true);
+    setSnoozed(true);
+    AsyncStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_DAYS * 86400000)).catch(() => {});
+  };
+
+  return (
+    <Sheet visible={open} onClose={later} title="Legg inn mobilnummeret ditt" subtitle="Det er Vipps-nummeret ditt i appen.">
+      <PhoneForm key={`${open}`} onDone={() => setClosed(true)} onLater={later} />
+    </Sheet>
+  );
+}
+
+/** The number, and whether friends may find you by it (off unless you turn it on). */
+export function PhoneForm({ onDone, onLater, reason }: { onDone: () => void; onLater?: () => void; reason?: string }) {
+  const toast = useToast();
+  const myPhone = useMyPhone();
+  const save = useSetMyPhone();
+  const [text, setText] = useState(myPhone.data?.phone ? formatPhone(myPhone.data.phone) : '');
+  const [discoverable, setDiscoverable] = useState(myPhone.data?.phone ? myPhone.data.discoverable : false);
+  const phone = normalizePhone(text);
+  return (
+    <View style={{ gap: spacing.lg }}>
+      <Text variant="callout" color="textSecondary">
+        {reason ?? 'Når noen skylder deg penger for et arrangement – pris, utlegg eller kinobilletter – ser de nummeret ditt, så de kan Vippse deg.'} Andre ser det
+        aldri.
+      </Text>
+      <Input
+        label="Mobilnummer"
+        value={text}
+        onChangeText={setText}
+        placeholder="F.eks. 912 34 567"
+        keyboardType="phone-pad"
+        textContentType="telephoneNumber"
+        autoComplete="tel"
+        error={text.trim() && !phone ? 'Skriv et norsk nummer, eller med landskode (+46 …)' : undefined}
+        accessibilityLabel="Mobilnummer"
+      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View style={{ flex: 1 }}>
+          <Text variant="callout">Finn meg via nummeret</Text>
+          <Text variant="footnote" color="textSecondary">
+            Venner som har nummeret ditt i kontaktene, finner deg i appen.
+          </Text>
+        </View>
+        <Toggle value={discoverable} onValueChange={setDiscoverable} accessibilityLabel="Finn meg via nummeret" />
+      </View>
+      <Button
+        title="Lagre"
+        variant="ink"
+        icon="check"
+        disabled={!phone}
+        loading={save.isPending}
+        onPress={async () => {
+          if (!phone) return;
+          try {
+            await save.mutateAsync({ phone, discoverable });
+            toast({ message: 'Mobilnummeret er lagret', tone: 'success', icon: 'check' });
+            onDone();
+          } catch {
+            toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
+          }
+        }}
+      />
+      {onLater ? <Button title="Senere" variant="ghost" onPress={onLater} /> : null}
+    </View>
+  );
+}
+
+/**
+ * Before getting paid (a price paid to you, an expense, «Krev inn», booking Kino): the number is
+ * needed. `ensure(next)` runs `next` straight away when it is there, else asks first.
+ */
+export function usePhoneRequired() {
+  const myPhone = useMyPhone();
+  const [pending, setPending] = useState<null | (() => void)>(null);
+  const has = !!myPhone.data?.phone;
+  const ensure = (next: () => void) => (has ? next() : setPending(() => next));
+  const element = (
+    <Sheet visible={!!pending} onClose={() => setPending(null)} title="Hvor skal de Vippse?" subtitle="Legg inn mobilnummeret ditt først.">
+      <PhoneForm
+        key={`${!!pending}`}
+        reason="De som skylder deg penger, ser nummeret ditt, så de kan Vippse deg."
+        onDone={() => {
+          const next = pending;
+          setPending(null);
+          next?.();
+        }}
+      />
+    </Sheet>
+  );
+  return { has, ensure, element };
+}
+
+/**
+ * Before getting paid on an event: signed in → the profile's number ({@link usePhoneRequired});
+ * a guest on a link → a number for this event only.
+ */
+export function usePayPhoneRequired(kitRef: KitRef) {
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const profile = usePhoneRequired();
+  const payments = useEventPayments(kitRef, !signedIn);
+  const { act } = usePaymentActions(kitRef);
+  const toast = useToast();
+  const [pending, setPending] = useState<null | (() => void)>(null);
+  const [text, setText] = useState('');
+  if (signedIn) return profile;
+  const has = !!payments.data?.myPhone;
+  const ensure = (next: () => void) => (has ? next() : setPending(() => next));
+  const phone = normalizePhone(text);
+  const element = (
+    <Sheet visible={!!pending} onClose={() => setPending(null)} title="Hvor skal de Vippse?" subtitle="Nummeret ditt, så de som skylder deg kan betale.">
+      <View style={{ gap: spacing.lg }}>
+        <Input label="Mobilnummer" value={text} onChangeText={setText} placeholder="F.eks. 912 34 567" keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" accessibilityLabel="Mobilnummer" />
+        <Text variant="footnote" color="textSecondary">
+          Bare de som skylder deg penger for dette arrangementet, ser det.
+        </Text>
+        <Button
+          title="Lagre"
+          variant="ink"
+          icon="check"
+          disabled={!phone}
+          loading={act.isPending}
+          onPress={async () => {
+            if (!phone) return;
+            try {
+              await act.mutateAsync({ action: 'my_phone', phone });
+              const next = pending;
+              setPending(null);
+              next?.();
+            } catch (e) {
+              toast({ message: e instanceof Error ? e.message : 'Kunne ikke lagre', tone: 'error' });
+            }
+          }}
+        />
+      </View>
+    </Sheet>
+  );
+  return { has, ensure, element };
+}

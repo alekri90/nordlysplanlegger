@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { usePayPhoneRequired } from '@/components/payments/PhonePrompt';
 import { Button, Card, Divider, Icon, Input, PressableScale, Text, useToast } from '@/components/ui';
-import { useEventExpenses, useExpenseAction } from '@/data/hooks';
+import { useEventExpenses, useEventPayments, useExpenseAction } from '@/data/hooks';
 import type { KitRef } from '@/data/types';
 import { haptics } from '@/lib/haptics';
 import { settleExpenses } from '@/lib/planning';
@@ -11,13 +12,16 @@ import { radius, spacing, useColors } from '@/theme';
 
 /**
  * «Utlegg»: who paid for what, and who owes whom so that everyone who is coming pays the same.
- * Payment happens outside the app (Vipps); here it's only the sums and «Betalt».
+ * Once the money is collected, «Betaling» takes over the settling (Vipps number, reminders).
  */
 export function ExpenseCard({ kitRef, style }: { kitRef: KitRef; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const toast = useToast();
   const q = useEventExpenses(kitRef);
   const act = useExpenseAction(kitRef);
+  const payments = useEventPayments(kitRef);
+  const phone = usePayPhoneRequired(kitRef);
+  const collected = !!payments.data?.collectedAt;
   const [label, setLabel] = useState('');
   const [amount, setAmount] = useState('');
   const data = q.data;
@@ -35,11 +39,14 @@ export function ExpenseCard({ kitRef, style }: { kitRef: KitRef; style?: StylePr
       toast({ message: e instanceof Error ? e.message : 'Noe gikk galt. Prøv igjen.', tone: 'error' });
     }
   };
-  const add = async () => {
+  const add = () => {
     if (!label.trim() || !ore) return;
-    await run({ action: 'add', label: label.trim(), amountOre: ore });
-    setLabel('');
-    setAmount('');
+    // Those who owe you need somewhere to Vipps.
+    phone.ensure(async () => {
+      await run({ action: 'add', label: label.trim(), amountOre: ore });
+      setLabel('');
+      setAmount('');
+    });
   };
   const mineOwed = summary.transfers.filter((t) => t.from === data.me && !t.settled);
 
@@ -90,7 +97,11 @@ export function ExpenseCard({ kitRef, style }: { kitRef: KitRef; style?: StylePr
           <Text variant="footnote" color="textSecondary">
             {`${formatKr(summary.perPersonOre)} per person · ${summary.sharers} deler`}
           </Text>
-          {summary.transfers.length ? (
+          {collected ? (
+            <Text variant="callout" color="textSecondary">
+              Pengene er krevd inn. Hvem som skylder hvem, står under Betaling.
+            </Text>
+          ) : summary.transfers.length ? (
             summary.transfers.map((t) => {
               const involved = t.from === data.me || t.to === data.me;
               const canMark = involved || data.organizer;
@@ -124,9 +135,9 @@ export function ExpenseCard({ kitRef, style }: { kitRef: KitRef; style?: StylePr
               Alt går opp – ingen skylder noe
             </Text>
           )}
-          {mineOwed.length ? (
+          {mineOwed.length && !collected ? (
             <Text variant="caption" color="textSecondary">
-              Betal med Vipps eller kontant, og trykk «Betalt» etterpå.
+              Arrangøren krever inn, eller appen gjør det dagen etter. Da får du Vipps-nummeret.
             </Text>
           ) : null}
         </View>
@@ -141,6 +152,7 @@ export function ExpenseCard({ kitRef, style }: { kitRef: KitRef; style?: StylePr
           <Button title="Legg til utlegg" size="sm" variant="secondary" icon="plus" disabled={!label.trim() || !ore} loading={act.isPending} onPress={add} />
         </View>
       ) : null}
+      {phone.element}
     </Card>
   );
 }

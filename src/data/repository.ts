@@ -5,6 +5,8 @@ import type { ActivityDetailsData, BringItemInput, EventKit, KitRef,
   CinemaView,
   EventExpenses,
   ExpenseAction,
+  EventPayments,
+  PaymentAction,
   MessageReaction,
   OptionDetail,
   DeadlineAction,
@@ -230,6 +232,12 @@ export interface Repository {
   getEventExpenses(ref: KitRef): Promise<EventExpenses | null>;
   expenseAction(ref: KitRef & { eventId?: string | null }, input: ExpenseAction): Promise<void>;
   listMessageReactions(eventId: string): Promise<MessageReaction[]>;
+
+  // --- Betaling ----------------------------------------------------------------
+  getEventPayments(ref: KitRef): Promise<EventPayments | null>;
+  paymentAction(ref: KitRef, input: PaymentAction): Promise<void>;
+  /** «Krev inn»: how many payments were asked for. */
+  collectPayments(eventId: string): Promise<number>;
 
   // --- Kino ------------------------------------------------------------------
   getCinema(ref: KitRef): Promise<CinemaView | null>;

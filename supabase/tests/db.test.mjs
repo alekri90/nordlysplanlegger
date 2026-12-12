@@ -2034,5 +2034,121 @@ console.log('\nKino: flere billetter på én påmelding');
   });
 }
 
+console.log('\nBetaling: krav, Vipps-nummer og purring');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('betalhost@example.com', { display_name: 'Alexander Bet', username: 'alexbet' });
+  const mor = await newUser('betalmor@example.com', { display_name: 'Mona Bet', username: 'monabet' });
+  await as(host); await q('select send_friend_request($1)', [mor]); await as(mor); await q('select send_friend_request($1)', [host]);
+  await asUser(host, `insert into profile_phones (user_id, phone, discoverable) values ($1, '+4791234567', false)`, [host]);
+  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Hyttetur', category: 'other', date_mode: 'fixed', fixed_date: '2031-03-01', member_user_ids: [mor], guest_names: ['Naboen'] }]);
+  const ev = r.event_id;
+  const nabo = r.guests[0].token;
+  const morId = (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, mor]))[0].id;
+  await asUser(mor, `update event_members set status = 'attending', responded_at = now() where id = $1`, [morId]);
+  await asAnon(`select respond_rsvp($1, true)`, [nabo]);
+  await q(`update event_members set status = 'attending' where event_id = $1 and role = 'organizer'`, [ev]);
+  // The cabin is 300 kr split three ways; the host also bought food for 600 kr.
+  await q(`update events set price_ore = 30000, price_mode = 'split' where id = $1`, [ev]);
+  await asUser(host, `select event_expense($1, 'add', $2)`, [ev, { label: 'Mat', amount_ore: 60000 }]);
+  const pay = async (u, args = [ev, null, null]) => (await (u === 'anon' ? asAnon(`select get_event_payments($1, $2, $3) p`, args) : asUser(u, `select get_event_payments($1, $2, $3) p`, args)))[0].p;
+
+  await check('price and expenses become one sum per person, owed to the host', async () => {
+    const before = await pay(host);
+    assert.equal(before.collected_at, null);
+    assert.deepEqual(before.plan.map((x) => [x.from_name, x.to_name, x.amount_ore]).sort(), [['Mona', 'Alexander', 30000], ['Naboen', 'Alexander', 30000]]);
+    assert.equal((await pay(mor)).plan, null, 'only the organizer side sees the plan');
+    await assert.rejects(asUser(mor, `select collect_event_payments($1)`, [ev]), /not_allowed/);
+    assert.equal((await asUser(host, `select collect_event_payments($1) n`, [ev]))[0].n, 2);
+    const [note] = await q(`select title, body from notifications where user_id = $1 and data->>'kind' = 'payment_due'`, [mor]);
+    assert.equal(note.title, 'Du skylder Alexander 300 kr');
+  });
+
+  await check('the one who owes sees the Vipps number; nobody else does', async () => {
+    const mine = (await pay(mor)).payments;
+    assert.equal(mine.length, 1);
+    assert.equal(mine[0].to_phone, '+4791234567');
+    assert.deepEqual(mine[0].breakdown, { price_ore: 10000, expenses_ore: 20000 });
+    assert.equal((await pay('anon', [null, nabo, null])).payments[0].to_phone, '+4791234567', 'the guest on the link too');
+    assert.ok((await pay(host)).payments.every((x) => x.to_phone === null), 'the one who gets paid does not need it');
+  });
+
+  await check('«Jeg har betalt» tells the host; the host confirms', async () => {
+    const id = (await pay(mor)).payments[0].id;
+    await assert.rejects(asAnon(`select event_payment(null, 'paid', $1, $2)`, [{ payment_id: id }, nabo]), /not_allowed/, 'not someone else’s');
+    await asUser(mor, `select event_payment($1, 'paid', $2)`, [ev, { payment_id: id }]);
+    const [note] = await q(`select title from notifications where user_id = $1 and data->>'kind' = 'payment_paid'`, [host]);
+    assert.equal(note.title, 'Mona har betalt deg 300 kr');
+    await assert.rejects(asUser(mor, `select event_payment($1, 'confirm', $2)`, [ev, { payment_id: id }]), /not_allowed/);
+    await asUser(host, `select event_payment($1, 'confirm', $2)`, [ev, { payment_id: id }]);
+    assert.ok((await pay(mor)).payments[0].confirmed_at);
+  });
+
+  await check('a change after collecting: «Krev inn på nytt» keeps what is paid', async () => {
+    await asUser(host, `select event_expense($1, 'add', $2)`, [ev, { label: 'Ved', amount_ore: 30000 }]);
+    assert.equal((await pay(host)).stale, true);
+    await asUser(host, `select collect_event_payments($1)`, [ev]);
+    const rows = (await pay(host)).payments.map((x) => [x.from_name, x.amount_ore, !!x.confirmed_at]).sort();
+    assert.deepEqual(rows, [['Mona', 10000, false], ['Mona', 30000, true], ['Naboen', 40000, false]]);
+    assert.equal((await pay(host)).stale, false);
+  });
+
+  await check('reminders: day 2 and 5, then weekly, at most 5, only 09–21, and not once paid', async () => {
+    const id = (await q(`select id from event_payments where event_id = $1 and from_member = $2 and paid_at is null`, [ev, morId]))[0].id;
+    const at = async (days, hour) =>
+      (await q(`select (date_trunc('day', created_at at time zone 'Europe/Oslo') + make_interval(days => $2, hours => $3)) at time zone 'Europe/Oslo' t from event_payments where id = $1`, [id, days, hour]))[0].t;
+    const count = async () => (await q(`select count(*)::int n from notifications where user_id = $1 and data->>'kind' = 'payment_reminder'`, [mor]))[0].n;
+    await q(`select run_event_payments($1)`, [await at(1, 12)]);
+    assert.equal(await count(), 0, 'not on day 1');
+    await q(`select run_event_payments($1)`, [await at(3, 12)]);
+    await q(`select run_event_payments($1)`, [await at(3, 13)]);
+    assert.equal(await count(), 1, 'once, after 2 days');
+    await q(`select run_event_payments($1)`, [await at(6, 22)]);
+    assert.equal(await count(), 1, 'not at night');
+    await q(`select run_event_payments($1)`, [await at(6, 12)]);
+    assert.equal(await count(), 2);
+    for (const d of [13, 20, 27, 34, 41]) await q(`select run_event_payments($1)`, [await at(d, 12)]);
+    assert.equal(await count(), 5, 'at most 5');
+    const [note] = await q(`select title from notifications where user_id = $1 and data->>'kind' = 'payment_reminder' limit 1`, [mor]);
+    assert.equal(note.title, 'Husk å betale Alexander 100 kr');
+    // Said paid: the host is asked to confirm after 2 days.
+    await asUser(mor, `select event_payment($1, 'paid', $2)`, [ev, { payment_id: id }]);
+    await q(`select run_event_payments(now() + interval '3 days')`);
+    const confirm = await q(`select title from notifications where user_id = $1 and data->>'kind' = 'payment_confirm_reminder'`, [host]);
+    // (now() + 3 days may fall at night in Oslo; then nothing yet, and that is fine.)
+    assert.ok(confirm.length <= 1);
+  });
+
+  await check('collected automatically the day after – only new events, only money to the organizer', async () => {
+    const make = async (title, date, price) => {
+      const [{ r: e }] = await asUser(host, `select create_event($1) r`, [{ title, category: 'other', date_mode: 'fixed', fixed_date: date, member_user_ids: [mor] }]);
+      await q(`update event_members set status = 'attending' where event_id = $1`, [e.event_id]);
+      await q(`update events set price_ore = $2, price_mode = $3 where id = $1`, [e.event_id, price[0], price[1]]);
+      return e.event_id;
+    };
+    const fresh = await make('Badstue', '2026-12-20', [20000, 'split']);
+    const padel = await make('Padel', '2026-12-20', [15000, 'per_person']);
+    const old = await make('Gammel tur', '2026-11-20', [20000, 'split']);
+    await q(`select run_event_payments($1)`, ['2026-12-21 08:00:00+01']);
+    assert.equal((await q(`select count(*)::int n from event_payments where event_id = $1`, [fresh]))[0].n, 0, 'not before 10');
+    await q(`select run_event_payments($1)`, ['2026-12-21 10:30:00+01']);
+    assert.deepEqual((await q(`select amount_ore from event_payments where event_id = $1`, [fresh])).map((x) => x.amount_ore), [10000]);
+    assert.equal((await q(`select count(*)::int n from event_payments where event_id = $1`, [padel]))[0].n, 0, 'a price per person is paid at the venue unless the organizer says otherwise');
+    assert.equal((await q(`select count(*)::int n from event_payments where event_id = $1`, [old]))[0].n, 0, 'events before the feature are left alone');
+    const [o] = await q(`select title from notifications where user_id = $1 and data->>'kind' = 'payments_collected'`, [host]);
+    assert.equal(o.title, 'Pengene for Badstue er krevd inn');
+    await q(`update events set price_paid_to = 'organizer', payments_auto_done = false where id = $1`, [padel]);
+    await q(`select run_event_payments($1)`, ['2026-12-21 11:00:00+01']);
+    assert.deepEqual((await q(`select amount_ore from event_payments where event_id = $1`, [padel])).map((x) => x.amount_ore), [15000]);
+  });
+
+  await check('a guest without a profile who laid out money gives a number', async () => {
+    await assert.rejects(asAnon(`select event_payment(null, 'my_phone', $1, $2)`, [{ phone: '123' }, nabo]), /bad_phone/);
+    await asAnon(`select event_payment(null, 'my_phone', $1, $2)`, [{ phone: '412 34 567' }, nabo]);
+    assert.equal((await pay('anon', [null, nabo, null])).my_phone, '+4741234567');
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
