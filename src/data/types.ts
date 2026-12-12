@@ -1,4 +1,4 @@
-import type { TicketRow, TicketType } from '@/lib/cinema';
+import type { TicketCounts, TicketRow } from '@/lib/cinema';
 import type { Price } from '@/lib/price';
 import type { RepeatConfig } from '@/lib/recurrence';
 
@@ -873,15 +873,16 @@ export interface CinemaView {
   booked: { at: string; payName: string; /** Only to those who are with. */ payPhone: string | null } | null;
   /** The number the organizer used last time (the organizer side only). */
   lastPhone: string | null;
-  mine: { ticketType: TicketType; acceptedAt: string | null; amountOre: number | null; paidAt: string | null; confirmedAt: string | null } | null;
+  mine: { counts: TicketCounts; acceptedAt: string | null; amountOre: number | null; paidAt: string | null; confirmedAt: string | null } | null;
   /** Everyone's tickets: the organizer side only. */
   tickets: TicketRow[] | null;
 }
 
 export type CinemaAction =
-  | { action: 'type'; ticketType: TicketType; memberId?: string }
-  /** After saying yes: ticked that it is binding, with the ticket type. */
-  | { action: 'accept'; ticketType?: TicketType }
+  /** How many tickets of each type: your own before the booking; the owner anyone's. */
+  | { action: 'counts'; counts: TicketCounts; memberId?: string }
+  /** After saying yes: ticked that it is binding, with the tickets. */
+  | { action: 'accept'; counts?: TicketCounts }
   | { action: 'paid' | 'unpaid' }
   | { action: 'confirm' | 'unconfirm'; memberId: string };
 

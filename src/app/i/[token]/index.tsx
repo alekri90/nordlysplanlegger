@@ -25,7 +25,7 @@ import { getGuestName } from '@/lib/guestIdentity';
 import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
-import { ticketOptions, type TicketType } from '@/lib/cinema';
+import { ONE_ADULT, ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { deadlineText, formatRange } from '@/lib/planning';
 import { useMe } from '@/state/session';
@@ -79,7 +79,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const cinemaQ = useCinema({ token: invite.token }, cinema);
   const cinemaActions = useCinemaActions({ token: invite.token });
   const [joinOpen, setJoinOpen] = useState(false);
-  const ticketType = useRef<TicketType>('adult');
+  const ticketCounts = useRef<TicketCounts>(ONE_ADULT);
   const joinNext = useRef(false);
   const ticketsBooked = cinema && !!cinemaQ.data?.booked;
 
@@ -149,7 +149,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
     try {
       await rsvp.mutateAsync({ attending, name: guestName ?? knownName ?? undefined });
       // The box was ticked in the sheet: store that with the ticket type (the member exists from here).
-      if (cinema && attending) await cinemaActions.ticket.mutateAsync({ action: 'accept', ticketType: ticketType.current });
+      if (cinema && attending) await cinemaActions.ticket.mutateAsync({ action: 'accept', counts: ticketCounts.current });
       setNameSheet(null);
       router.push({ pathname: '/i/[token]/done', params: { token: invite.token, attending: attending ? '1' : '0' } });
     } catch (err) {
@@ -361,7 +361,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
           waitlist={full}
           loading={rsvp.isPending || cinemaActions.ticket.isPending}
           onJoin={(t) => {
-            ticketType.current = t;
+            ticketCounts.current = t;
             joinNext.current = true;
             setJoinOpen(false);
           }}

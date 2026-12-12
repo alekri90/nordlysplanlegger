@@ -1,4 +1,4 @@
-import { ticketOptions, type TicketType } from '@/lib/cinema';
+import { cinemaAmountText, countTotal, countsAmount, MAX_TICKETS, ONE_ADULT, ticketOptions, type TicketCounts } from '@/lib/cinema';
 import type { Repository } from '../repository';
 import type { AppNotification, CinemaView, EventMember, KitRef, PlannerEvent } from '../types';
 
@@ -12,7 +12,7 @@ export type DemoCinemaDeps = {
   notify: (userId: string, n: Omit<AppNotification, 'id' | 'createdAt'>) => void;
 };
 
-type DemoTicket = { ticketType: TicketType; acceptedAt: string | null; amountOre: number | null; paidAt: string | null; confirmedAt: string | null };
+type DemoTicket = { counts: TicketCounts; acceptedAt: string | null; amountOre: number | null; paidAt: string | null; confirmedAt: string | null };
 
 const first = (name: string) => name.split(' ')[0] || 'Gjest';
 
@@ -23,14 +23,15 @@ export function createDemoCinema(d: DemoCinemaDeps) {
   const ticket = (memberId: string): DemoTicket => {
     let t = tickets.get(memberId);
     if (!t) {
-      t = { ticketType: 'adult', acceptedAt: null, amountOre: null, paidAt: null, confirmedAt: null };
+      t = { counts: { ...ONE_ADULT }, acceptedAt: null, amountOre: null, paidAt: null, confirmedAt: null };
       tickets.set(memberId, t);
     }
     return t;
   };
-  const priceOf = (e: PlannerEvent, type: TicketType) => {
-    const opts = ticketOptions(e.price?.mode === 'per_person' ? e.price.amountOre : null, e.activityDetails?.fields);
-    return opts.find((o) => o.type === type)?.amountOre ?? opts[0].amountOre ?? 0;
+  const amountOf = (e: PlannerEvent, c: TicketCounts) => countsAmount(c, ticketOptions(e.price?.mode === 'per_person' ? e.price.amountOre : null, e.activityDetails?.fields));
+  const checkCounts = (c: TicketCounts) => {
+    const ok = [c.adult, c.reduced, c.child].every((n) => Number.isInteger(n) && n >= 0) && countTotal(c) >= 1 && countTotal(c) <= MAX_TICKETS;
+    if (!ok) throw new Error(`Velg mellom 1 og ${MAX_TICKETS} billetter`);
   };
 
   /**
@@ -71,7 +72,7 @@ export function createDemoCinema(d: DemoCinemaDeps) {
         organizerName: first(e.organizer.name),
         booked: b ? { at: b.at, payName: b.payName, payPhone: withUs ? b.payPhone : null } : null,
         lastPhone: org ? ([...bookings.values()].filter((x) => x.by === d.meId()).pop()?.payPhone ?? null) : null,
-        mine: mine ? { ...mine } : null,
+        mine: mine ? { ...mine, counts: { ...mine.counts } } : null,
         tickets: org
           ? e.members
               .filter((m) => m.status === 'attending' || tickets.get(m.id)?.amountOre != null)
@@ -83,7 +84,7 @@ export function createDemoCinema(d: DemoCinemaDeps) {
                   name: first(m.person.name),
                   attending: m.status === 'attending',
                   organizer: m.role === 'organizer',
-                  ticketType: t?.ticketType ?? 'adult',
+                  counts: { ...(t?.counts ?? ONE_ADULT) },
                   accepted: !!t?.acceptedAt,
                   amountOre: t?.amountOre ?? null,
                   paid: !!t?.paidAt,
@@ -106,19 +107,23 @@ export function createDemoCinema(d: DemoCinemaDeps) {
         if (!me || (me.status !== 'attending' && me.status !== 'waitlisted')) throw new Error('Du er ikke med på dette');
         const mine = ticket(me.id);
         mine.acceptedAt = mine.acceptedAt ?? d.now();
-        if (input.ticketType && mine.amountOre === null) mine.ticketType = input.ticketType;
+        if (input.counts && mine.amountOre === null) {
+          checkCounts(input.counts);
+          mine.counts = { ...input.counts };
+        }
         return;
       }
-      if (input.action === 'type') {
+      if (input.action === 'counts') {
         if (t.amountOre !== null && !org) throw new Error('Billettene er bestilt, så påmeldingen er bindende. Snakk med arrangøren.');
-        t.ticketType = input.ticketType;
-        if (t.amountOre !== null) t.amountOre = priceOf(e, input.ticketType);
+        checkCounts(input.counts);
+        t.counts = { ...input.counts };
+        if (t.amountOre !== null) t.amountOre = amountOf(e, t.counts);
       } else if (input.action === 'paid' || input.action === 'unpaid') {
         if (t.amountOre === null) throw new Error('Billettene er ikke bestilt ennå');
         if (input.action === 'paid') {
           if (!t.paidAt && !org) {
             const m = e.members.find((x) => x.id === target);
-            d.notify(e.organizer.id, { type: 'event_updated', title: `${first(m?.person.name ?? 'Noen')} har betalt ${t.amountOre / 100} kr`, body: `For billetten til ${e.title}. Bekreft når pengene har kommet.`, url: `/event/${e.id}` });
+            d.notify(e.organizer.id, { type: 'event_updated', title: `${first(m?.person.name ?? 'Noen')} har betalt ${cinemaAmountText(t.amountOre)} kr`, body: `For billetten til ${e.title}. Bekreft når pengene har kommet.`, url: `/event/${e.id}` });
           }
           t.paidAt = t.paidAt ?? d.now();
         } else {
@@ -149,10 +154,10 @@ export function createDemoCinema(d: DemoCinemaDeps) {
       for (const m of e.members.filter((x) => x.status === 'attending')) {
         const t = ticket(m.id);
         if (t.amountOre !== null) continue;
-        t.amountOre = priceOf(e, t.ticketType);
+        t.amountOre = amountOf(e, t.counts);
         n++;
         if (m.userId && m.userId !== d.meId() && m.role !== 'organizer') {
-          d.notify(m.userId, { type: 'event_updated', title: `Billettene til ${e.title} er bestilt 🎬`, body: `Du skylder ${name} ${t.amountOre / 100} kr. Påmeldingen er nå bindende.`, url: `/event/${e.id}` });
+          d.notify(m.userId, { type: 'event_updated', title: `Billettene til ${e.title} er bestilt 🎬`, body: `Du skylder ${name} ${cinemaAmountText(t.amountOre)} kr${countTotal(t.counts) > 1 ? ` for ${countTotal(t.counts)} billetter` : ''}. Påmeldingen er nå bindende.`, url: `/event/${e.id}` });
         }
       }
       return n;

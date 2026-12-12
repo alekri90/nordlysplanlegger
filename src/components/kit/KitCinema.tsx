@@ -4,16 +4,16 @@ import { useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { confirmDestructive } from '@/components/people/PersonSheet';
-import { Button, Card, Chip, Divider, Icon, Input, PressableScale, Sheet, Text, useToast } from '@/components/ui';
+import { Button, Card, Divider, Icon, Input, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import { useCinema, useCinemaActions, useMyPhone } from '@/data/hooks';
 import type { CinemaAction, CinemaView, KitRef } from '@/data/types';
-import { estimateTotal, TICKET_LABELS, ticketOptions, ticketSummary, vippsNumber, type TicketRow, type TicketType } from '@/lib/cinema';
+import { countsAmount, countTotal, estimateTotal, ONE_ADULT, ticketOptions, ticketsLabel, ticketSummary, vippsNumber, type TicketCounts, type TicketRow } from '@/lib/cinema';
 import { haptics } from '@/lib/haptics';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { formatKr } from '@/lib/price';
 import { radius, spacing, useColors } from '@/theme';
 
-import { BindingCheck } from './CinemaJoin';
+import { BindingCheck, TicketCountsPicker } from './CinemaJoin';
 
 type Props = {
   kitRef: KitRef;
@@ -77,6 +77,8 @@ type Run = (input: CinemaAction, done?: string) => Promise<void>;
 function GuestPart({ c, options, run, busy, bookBy }: { c: CinemaView; options: ReturnType<typeof ticketOptions>; run: Run; busy: boolean; bookBy?: string }) {
   const colors = useColors();
   const [checked, setChecked] = useState(false);
+  // Changing how many tickets before the booking: kept here until «Lagre».
+  const [draft, setDraft] = useState<TicketCounts | null>(null);
   const org = c.organizerName;
   const mine = c.mine;
 
@@ -89,27 +91,35 @@ function GuestPart({ c, options, run, busy, bookBy }: { c: CinemaView; options: 
     );
   }
 
-  const myType = mine?.ticketType ?? 'adult';
-  const myPrice = options.find((o) => o.type === myType)?.amountOre ?? options[0].amountOre;
+  const saved = mine?.counts ?? ONE_ADULT;
+  const counts = draft ?? saved;
+  const changed = !!draft && (['adult', 'reduced', 'child'] as const).some((t) => draft[t] !== saved[t]);
+  const priced = options[0].amountOre !== null;
   return (
     <View style={{ gap: spacing.md }}>
       {c.meAttending ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             <Text variant="footnote" color="textSecondary" style={{ width: 96 }}>
-              Din billett
+              {countTotal(counts) === 1 ? 'Din billett' : 'Dine billetter'}
             </Text>
             <Text variant="callout" style={{ flex: 1 }}>
-              {TICKET_LABELS[myType]}
-              {myPrice !== null ? ` · ${formatKr(myPrice)}` : ''}
+              {ticketsLabel(counts, { plainAdults: options.length === 1 })}
+              {priced ? ` · ${formatKr(countsAmount(counts, options))}` : ''}
             </Text>
           </View>
-          {options.length > 1 ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-              {options.map((o) => (
-                <Chip key={o.type} label={o.label} selected={o.type === myType} onPress={() => o.type !== myType && !busy && run({ action: 'type', ticketType: o.type })} />
-              ))}
-            </View>
+          <TicketCountsPicker options={options} value={counts} onChange={setDraft} />
+          {changed && mine?.acceptedAt ? (
+            <Button
+              title="Lagre billettene"
+              size="sm"
+              variant="secondary"
+              loading={busy}
+              onPress={async () => {
+                await run({ action: 'counts', counts }, 'Lagret');
+                setDraft(null);
+              }}
+            />
           ) : null}
           {mine?.acceptedAt ? (
             <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
@@ -121,16 +131,16 @@ function GuestPart({ c, options, run, busy, bookBy }: { c: CinemaView; options: 
           ) : (
             <View style={{ gap: spacing.sm, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: spacing.md }}>
               <Text variant="footnote" color="textSecondary">
-                Bekreft at du blir med, så vet {org} at det er trygt å bestille billett til deg.
+                Velg hvor mange billetter du trenger, og bekreft at du blir med. Da vet {org} at det er trygt å bestille til deg.
               </Text>
               <BindingCheck checked={checked} onChange={setChecked} organizerName={org} />
-              <Button title="Bekreft" size="sm" variant="ink" disabled={!checked} loading={busy} onPress={() => run({ action: 'accept', ticketType: myType }, `${org} kan bestille billett til deg`)} />
+              <Button title="Bekreft" size="sm" variant="ink" disabled={!checked} loading={busy} onPress={() => run({ action: 'accept', counts }, `${org} kan bestille billetter til deg`)} />
             </View>
           )}
         </>
       ) : (
         <Text variant="footnote" color="textSecondary">
-          Påmeldingen er bindende: når {org} har bestilt billettene{bookBy ? ` (${bookBy})` : ''}, kan du ikke melde deg av. Hver betaler {org} for sin billett.
+          Påmeldingen er bindende: når {org} har bestilt billettene{bookBy ? ` (${bookBy})` : ''}, kan du ikke melde deg av. Hver betaler {org} for sine billetter.
         </Text>
       )}
     </View>
@@ -158,7 +168,7 @@ function MyPayment({ c, run, busy }: { c: CinemaView; run: Run; busy: boolean })
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <Icon name="check-circle" size={22} color="success" />
         <Text variant="callout" style={{ flex: 1 }}>
-          Betalt. {name} har bekreftet at {formatKr(amount)} for billetten din har kommet.
+          Betalt. {name} har bekreftet at {formatKr(amount)} for {countTotal(mine.counts) === 1 ? 'billetten din' : 'billettene dine'} har kommet.
         </Text>
       </View>
     );
@@ -172,7 +182,7 @@ function MyPayment({ c, run, busy }: { c: CinemaView; run: Run; busy: boolean })
         </Text>
         <Text variant="title2">{formatKr(amount)}</Text>
         <Text variant="footnote" color="textSecondary">
-          Billett: {TICKET_LABELS[mine.ticketType]} · påmeldingen er bindende
+          {ticketsLabel(mine.counts, { plainAdults: true })} · påmeldingen er bindende
         </Text>
       </View>
 
@@ -224,11 +234,9 @@ function OrganizerPart({ c, eventId, options, run, busy, bookBy }: { c: CinemaVi
   const [bookOpen, setBookOpen] = useState(false);
   const rows = c.tickets ?? [];
   const s = ticketSummary(rows);
-  const nextType = (t: TicketType): TicketType => {
-    const i = options.findIndex((o) => o.type === t);
-    return options[(i + 1) % options.length].type;
-  };
-  const price = (r: TicketRow) => r.amountOre ?? options.find((o) => o.type === r.ticketType)?.amountOre ?? options[0].amountOre;
+  const [editing, setEditing] = useState<TicketRow | null>(null);
+  const price = (r: TicketRow) => r.amountOre ?? (options[0].amountOre !== null ? countsAmount(r.counts, options) : null);
+  const people = rows.filter((r) => r.attending).reduce((n, r) => n + countTotal(r.counts), 0);
 
   const unbook = () =>
     confirmDestructive('Angre bestillingen?', 'Lista åpnes igjen, og beløp og betalinger nullstilles. Bruk dette bare hvis billettene ikke er kjøpt.', 'Angre bestilling', async () => {
@@ -273,13 +281,13 @@ function OrganizerPart({ c, eventId, options, run, busy, bookBy }: { c: CinemaVi
                     {!r.attending ? ' · meldt av' : ''}
                   </Text>
                   <PressableScale
-                    disabled={options.length < 2 || busy}
-                    onPress={() => run({ action: 'type', ticketType: nextType(r.ticketType), memberId: r.memberId })}
-                    accessibilityRole={options.length > 1 ? 'button' : undefined}
-                    accessibilityLabel={`${TICKET_LABELS[r.ticketType]}. Bytt billettype`}
+                    disabled={busy}
+                    onPress={() => setEditing(r)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${ticketsLabel(r.counts)}. Endre billetter`}
                   >
-                    <Text variant="footnote" color={options.length > 1 ? 'primary' : 'textSecondary'}>
-                      {TICKET_LABELS[r.ticketType]}
+                    <Text variant="footnote" color="primary">
+                      {ticketsLabel(r.counts, { plainAdults: options.length === 1 })}
                       {price(r) !== null ? ` · ${formatKr(price(r)!)}` : ''}
                       {c.booked && r.amountOre === null ? ' · uten billett' : ''}
                     </Text>
@@ -298,10 +306,10 @@ function OrganizerPart({ c, eventId, options, run, busy, bookBy }: { c: CinemaVi
 
       {!c.booked ? (
         <Button
-          title={rows.length ? `Jeg har bestilt billettene · ${rows.length}` : 'Jeg har bestilt billettene'}
+          title={people ? `Jeg har bestilt billettene · ${people}` : 'Jeg har bestilt billettene'}
           icon="film"
           variant="ink"
-          disabled={!rows.length}
+          disabled={!people}
           onPress={() => setBookOpen(true)}
         />
       ) : s.withoutTicket ? (
@@ -321,18 +329,33 @@ function OrganizerPart({ c, eventId, options, run, busy, bookBy }: { c: CinemaVi
         </View>
       ) : null}
 
+      <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing ? `Billetter til ${editing.name}` : 'Billetter'} subtitle={c.booked ? 'Beløpet endres med antallet.' : undefined}>
+        {editing ? (
+          <CountsForm
+            key={editing.memberId}
+            options={options}
+            initial={editing.counts}
+            loading={busy}
+            onSave={async (counts) => {
+              await run({ action: 'counts', counts, memberId: editing.memberId }, 'Lagret');
+              setEditing(null);
+            }}
+          />
+        ) : null}
+      </Sheet>
+
       <Sheet visible={bookOpen} onClose={() => setBookOpen(false)} title={c.booked ? 'Billetter til flere' : 'Har du bestilt billettene?'}>
         <BookForm
           key={`${bookOpen}`}
           c={c}
-          count={c.booked ? s.withoutTicket : rows.filter((r) => r.attending).length}
+          count={(c.booked ? rows.filter((r) => r.attending && r.amountOre === null) : rows.filter((r) => r.attending)).reduce((n, r) => n + countTotal(r.counts), 0)}
           totalOre={estimateTotal(c.booked ? rows.filter((r) => r.amountOre === null) : rows, options)}
           bookBy={bookBy}
           onBook={async (phone) => {
             try {
               const n = await actions.book.mutateAsync({ eventId, payPhone: phone });
               setBookOpen(false);
-              toast({ message: n ? `${n} ${n === 1 ? 'billett' : 'billetter'} er registrert. Alle har fått beskjed.` : 'Lagret', tone: 'success', icon: 'check' });
+              toast({ message: n ? 'Billettene er registrert. Alle har fått beskjed.' : 'Lagret', tone: 'success', icon: 'check' });
             } catch (e) {
               toast({ message: e instanceof Error ? e.message : 'Noe gikk galt', tone: 'error' });
             }
@@ -341,6 +364,22 @@ function OrganizerPart({ c, eventId, options, run, busy, bookBy }: { c: CinemaVi
           noPrice={adultMissing(options)}
         />
       </Sheet>
+    </View>
+  );
+}
+
+function CountsForm({ options, initial, loading, onSave }: { options: ReturnType<typeof ticketOptions>; initial: TicketCounts; loading: boolean; onSave: (c: TicketCounts) => void }) {
+  const [counts, setCounts] = useState(initial);
+  return (
+    <View style={{ gap: spacing.lg }}>
+      <TicketCountsPicker options={options} value={counts} onChange={setCounts} />
+      <Button
+        title={options[0].amountOre !== null ? `Lagre · ${formatKr(countsAmount(counts, options))}` : 'Lagre'}
+        variant="ink"
+        icon="check"
+        loading={loading}
+        onPress={() => onSave(counts)}
+      />
     </View>
   );
 }

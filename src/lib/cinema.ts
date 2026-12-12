@@ -12,6 +12,30 @@ export const TICKET_LABELS: Record<TicketType, string> = {
   child: 'Barn',
 };
 
+/** How many tickets of each type one answer covers: the neighbour's «2 voksne og 3 barn». */
+export type TicketCounts = Record<TicketType, number>;
+
+export const ONE_ADULT: TicketCounts = { adult: 1, reduced: 0, child: 0 };
+export const MAX_TICKETS = 20;
+
+export const countTotal = (c: TicketCounts) => c.adult + c.reduced + c.child;
+
+const PLURAL: Record<TicketType, [string, string]> = {
+  adult: ['voksen', 'voksne'],
+  reduced: ['student/honnør', 'student/honnør'],
+  child: ['barn', 'barn'],
+};
+
+/**
+ * «2 voksne · 3 barn». Only adults: «3 billetter» (or «1 billett») when there are no other
+ * types to tell apart from.
+ */
+export function ticketsLabel(c: TicketCounts, opts?: { plainAdults?: boolean }): string {
+  if (opts?.plainAdults && c.reduced === 0 && c.child === 0) return c.adult === 1 ? '1 billett' : `${c.adult} billetter`;
+  const parts = (['adult', 'reduced', 'child'] as const).filter((t) => c[t] > 0).map((t) => `${c[t]} ${PLURAL[t][c[t] === 1 ? 0 : 1]}`);
+  return parts.join(' · ') || '0 billetter';
+}
+
 /** «130» → 13000 øre; anything else → null. */
 const kronerField = (v: string | undefined): number | null => (v && /^\d{1,6}$/.test(v.trim()) ? Number(v.trim()) * 100 : null);
 
@@ -34,7 +58,7 @@ export interface TicketRow {
   name: string;
   attending: boolean;
   organizer: boolean;
-  ticketType: TicketType;
+  counts: TicketCounts;
   accepted: boolean;
   amountOre: number | null;
   paid: boolean;
@@ -62,7 +86,7 @@ export function ticketSummary(rows: TicketRow[]): TicketSummary {
   const booked = rows.filter((r) => r.amountOre !== null);
   const owing = booked.filter((r) => !r.organizer);
   return {
-    tickets: booked.length,
+    tickets: booked.reduce((s, r) => s + countTotal(r.counts), 0),
     totalOre: booked.reduce((s, r) => s + (r.amountOre ?? 0), 0),
     payers: owing.length,
     confirmed: owing.filter((r) => r.confirmed).length,
@@ -72,11 +96,19 @@ export function ticketSummary(rows: TicketRow[]): TicketSummary {
   };
 }
 
-/** What the tickets will cost before booking: each one coming at their type's price. */
-export function estimateTotal(rows: Pick<TicketRow, 'attending' | 'ticketType'>[], options: ReturnType<typeof ticketOptions>): number {
+/** What these tickets cost: each type at its price (a type without its own price costs Voksen). */
+export function countsAmount(c: TicketCounts, options: ReturnType<typeof ticketOptions>): number {
   const price = (t: TicketType) => options.find((o) => o.type === t)?.amountOre ?? options[0]?.amountOre ?? 0;
-  return rows.filter((r) => r.attending).reduce((s, r) => s + (price(r.ticketType) ?? 0), 0);
+  return (['adult', 'reduced', 'child'] as const).reduce((s, t) => s + c[t] * (price(t) ?? 0), 0);
 }
+
+/** What the tickets will cost before booking: everyone coming, with their tickets. */
+export function estimateTotal(rows: Pick<TicketRow, 'attending' | 'counts'>[], options: ReturnType<typeof ticketOptions>): number {
+  return rows.filter((r) => r.attending).reduce((s, r) => s + countsAmount(r.counts, options), 0);
+}
+
+/** «165» / «249,50»: kroner without «kr», as in the database's notifications. */
+export const cinemaAmountText = (ore: number) => (ore % 100 === 0 ? String(ore / 100) : (ore / 100).toFixed(2).replace('.', ','));
 
 /** The number as Vipps wants it typed: a Norwegian number without +47 («91234567»). */
 export const vippsNumber = (phone: string) => phone.replace(/^\+47(?=\d{8}$)/, '');
