@@ -8,7 +8,7 @@
  */
 import type { BringCategory, CategoryId, ProgramItem } from '../data/types';
 
-export type ActivityTypeId = 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year';
+export type ActivityTypeId = 'sauna' | 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year';
 
 export interface ActivityRoleSpec {
   key: string;
@@ -114,6 +114,10 @@ export interface KitSpec {
    * person pays the organizer for their ticket (by type) — shown with the Vipps number.
    */
   cinema?: boolean;
+  /** «Begrens antall plasser» in the details step: off means no limit, on starts at `defaultPlaces`. */
+  optionalPlaces?: boolean;
+  /** No price at all, not even later on the edit page (a private sauna). «Utlegg» is still there. */
+  free?: boolean;
   /** A fixed day every year (julaften): the date is set, only the time is left. */
   holiday?: { month: number; day: number; time: string };
   /** Parts the organizer chooses (julaften, nyttårsaften). Without it, every part above is on. */
@@ -159,6 +163,30 @@ export interface KitActivityType extends BaseActivityType {
 export type ActivityType = RoleActivityType | KitActivityType;
 
 export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
+  // First: «badstu» and «sauna» suggest this before Aufguss.
+  sauna: {
+    kind: 'kit',
+    id: 'sauna',
+    name: 'Badstu',
+    description: 'Privat badstu, gratis. Type badstu, bading og når den er varm – og utlegg hvis noen kjøper inn.',
+    keywords: ['badstu', 'badstue', 'badstukveld', 'sauna', 'saunakveld'],
+    category: 'sauna',
+    requiresPlaces: false,
+    defaultPlaces: 6,
+    kit: {
+      placeLabel: 'Hvor',
+      placePlaceholder: 'F.eks. hytta eller hjemme hos meg',
+      detailsTitle: 'Badstua',
+      detailsSubtitle: 'Vises i invitasjonen. Alt er valgfritt, og du kan endre det senere.',
+      fields: [
+        { key: 'sauna', label: 'Badstu', kind: 'choice', options: ['Vedfyrt', 'Elektrisk', 'Røykbadstu'] },
+        { key: 'bathing', label: 'Bading', kind: 'choice', options: ['Isbad', 'Kaldkar', 'Sjøbad', 'Dusj', 'Ingen'] },
+        { key: 'warm', label: 'Varm fra', kind: 'text', placeholder: 'F.eks. kl. 18' },
+      ],
+      optionalPlaces: true,
+      free: true,
+    },
+  },
   aufguss: {
     kind: 'role',
     id: 'aufguss',

@@ -1803,18 +1803,10 @@ console.log('\nPolls, deadlines, «helst ikke», minimum, expenses, reactions, p
     const rows = await asUser(a, `select emoji, n, mine, names from list_message_reactions($1)`, [ev]);
     assert.deepEqual(rows, [{ emoji: '👍', n: 2, mine: true, names: ['Ane', 'Bo'] }]);
   });
-  await check('photos: the day after, those who came are asked to share, once', async () => {
+  await check('photos: the job no longer asks those who came to share', async () => {
     await q(`update events set status = 'confirmed', selected_date = '2031-03-07', end_date = '2031-03-09' where id = $1`, [ev]);
-    await q(`select prompt_event_photos('2031-03-09T12:00:00Z')`);
-    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and data ->> 'kind' = 'photos_prompt'`, [ev]))[0].n, 0, 'not on the last day');
-    await q(`select prompt_event_photos('2031-03-10T07:00:00Z')`);
-    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and data ->> 'kind' = 'photos_prompt'`, [ev]))[0].n, 0, 'not before 11');
-    await q(`select prompt_event_photos('2031-03-10T12:00:00Z')`);
-    await q(`select prompt_event_photos('2031-03-10T13:00:00Z')`);
-    const n = (await q(`select count(*)::int n from notifications where event_id = $1 and data ->> 'kind' = 'photos_prompt'`, [ev]))[0].n;
-    const going = (await q(`select count(*)::int n from event_members where event_id = $1 and user_id is not null and status = 'attending'`, [ev]))[0].n;
-    assert.equal(n, going);
-    assert.ok(n >= 2);
+    await q(`select send_event_reminders_with_series('2031-03-10T12:00:00Z')`);
+    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and data ->> 'kind' = 'photos_prompt'`, [ev]))[0].n, 0);
   });
 }
 

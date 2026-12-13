@@ -8,6 +8,7 @@ import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { MinimumSetting } from '@/components/event/PlanningSettings';
 import { PriceSetting } from '@/components/event/PriceSetting';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
+import { kitActivity } from '@/lib/activities';
 import { priceToOrganizer } from '@/lib/payments';
 import { TimePicker } from '@/components/create/TimePicker';
 import { BottomBar, Button, Card, Divider, Header, Input, ListRow, PageSkeleton, Screen, ScreenScroll, Text, Toggle, useToast } from '@/components/ui';
@@ -40,6 +41,8 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   const [price, setPrice] = useState<Price | null>(e.price ?? null);
   const priceChanged = price?.mode !== e.price?.mode || price?.amountOre !== e.price?.amountOre || (price?.paidTo ?? null) !== (e.price?.paidTo ?? null);
   const phone = usePhoneRequired();
+  // Badstu is free: no price to set (one set before stays editable, so it can be removed).
+  const kit = kitActivity(e.activityType);
 
   const [title, setTitle] = useState(e.title);
   const [place, setPlace] = useState(e.location?.name ?? '');
@@ -106,10 +109,14 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
             </Card>
           ) : null}
           <Card style={{ paddingVertical: spacing.xs }}>
-            <PlacesSetting value={maxParticipants} onChange={setMaxParticipants} />
+            <PlacesSetting value={maxParticipants} onChange={setMaxParticipants} defaultPlaces={kit?.defaultPlaces} />
             <Divider />
-            <PriceSetting value={price} onChange={setPrice} maxParticipants={maxParticipants} nonPayingPlaces={e.nonPayingPlaces} />
-            <Divider />
+            {kit?.kit.free && !e.price ? null : (
+              <>
+                <PriceSetting value={price} onChange={setPrice} maxParticipants={maxParticipants} nonPayingPlaces={e.nonPayingPlaces} />
+                <Divider />
+              </>
+            )}
             <GuestsCanInviteSetting value={guestsCanInvite} onChange={setGuestsCanInvite} />
             {e.status !== 'completed' && e.status !== 'cancelled' && !e.minReached ? (
               <>

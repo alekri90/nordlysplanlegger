@@ -28,6 +28,7 @@ export const TEMPTING: Temptation[] = [
   { title: 'Søndagstur' },
   { title: 'Padel', kit: 'racket' },
   { title: 'Spillkveld' },
+  { title: 'Badstu', kit: 'sauna' },
   { title: 'Knytteknute', kit: 'potluck' },
   { title: 'Quizkveld' },
   { title: 'Fjelltur', kit: 'hike' },
