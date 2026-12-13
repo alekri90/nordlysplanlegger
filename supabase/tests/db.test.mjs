@@ -530,6 +530,29 @@ console.log('\nMessages, declines & reminders');
     const n = await q(`select title from notifications where user_id = $1 and event_id = $2 and type = 'response_received'`, [host, ev]);
     assert.deepEqual(n.map((x) => x.title), ['Gro kan ikke likevel']);
   });
+  await check('"Gro er med" tells the organizer, unless they turned it off', async () => {
+    const yes = async () => q(`select title, body from notifications where user_id = $1 and event_id = $2 and data ->> 'kind' = 'yes'`, [host, ev]);
+    const rsvp = (s) => q(`update event_members set status = $3, responded_at = now() + interval '1 second' * random() where event_id = $1 and user_id = $2`, [ev, g2, s]);
+    await as(g2);
+    await rsvp('attending');
+    const n = await yes();
+    assert.equal(n.length, 1);
+    assert.equal(n[0].title, 'Gro er med');
+    assert.match(n[0].body, /^Badstu · \d+ er med nå$/);
+    // The organizer setting someone's answer is not news to them.
+    await as(host);
+    await q(`update event_members set status = 'declined' where event_id = $1 and user_id = $2`, [ev, g2]);
+    await q(`update event_members set status = 'attending', responded_at = now() + interval '1 minute' where event_id = $1 and user_id = $2`, [ev, g2]);
+    assert.equal((await yes()).length, 1);
+    await q(`update notification_preferences set yes_responses = false where user_id = $1`, [host]);
+    await as(g2);
+    await rsvp('declined');
+    await rsvp('attending');
+    assert.equal((await yes()).length, 1);
+    await rsvp('declined');
+    await as(null);
+    await q(`update notification_preferences set yes_responses = true where user_id = $1`, [host]);
+  });
   await check('Monday overview at 08:00 Oslo, once, without people who declined', async () => {
     await as(null);
     await q(`select send_event_reminders('2026-10-12 06:05+00')`); // Mon 08:05 in Oslo (CEST)
