@@ -1,7 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSegments } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
 
 import { Button, Input, Sheet, Text, Toggle, useToast } from '@/components/ui';
 import { useEventPayments, useMyPhone, usePaymentActions, useSetMyPhone } from '@/data/hooks';
@@ -10,53 +9,52 @@ import { formatPhone, normalizePhone } from '@/lib/phone';
 import { useSession } from '@/state/session';
 import { spacing } from '@/theme';
 
-const SNOOZE_KEY = 'planlegger.phonePrompt.snoozedUntil';
-const SNOOZE_DAYS = 7;
+/** Away at least this long (not just over in Vipps or the contacts) → ask again when back. */
+const AWAY_MS = 15 * 60 * 1000;
 /** Screens where a sheet on top would be in the way. */
 const QUIET = new Set(['profile-setup', 'signup', 'auth', 'auth-otp', 'auth-password', 'welcome', 'i', 'a', 'r', 'personvern', 'vilkar', 'support', 'barnesikkerhet', 'create']);
 
 /**
  * Once signed in (and set up): no mobile number yet → ask for it. It is the Vipps number the
- * people who owe you money see. «Senere» asks again in a week; the number is required only when
- * you are about to get paid (see {@link usePhoneRequired}).
+ * people who owe you money see. «Senere» closes it until the next time the app is opened (or
+ * comes back after a while), so it keeps asking until the number is there.
  */
 export function PhonePrompt() {
   const ready = useSession((s) => s.status === 'signedIn' && !!s.profile?.onboarded);
   const myPhone = useMyPhone();
   const segment = useSegments()[0] as string | undefined;
-  const [snoozed, setSnoozed] = useState<boolean | null>(null);
   const [closed, setClosed] = useState(false);
+  const leftAt = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!ready) return;
-    AsyncStorage.getItem(SNOOZE_KEY)
-      .then((v) => setSnoozed(!!v && Number(v) > Date.now()))
-      .catch(() => setSnoozed(false));
-  }, [ready]);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') leftAt.current = Date.now();
+      else if (state === 'active' && leftAt.current !== null) {
+        if (Date.now() - leftAt.current >= AWAY_MS) setClosed(false);
+        leftAt.current = null;
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   const missing = ready && myPhone.isSuccess && !myPhone.data?.phone;
-  const open = missing && snoozed === false && !closed && !QUIET.has(segment ?? '');
-
-  const later = () => {
-    setClosed(true);
-    setSnoozed(true);
-    AsyncStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_DAYS * 86400000)).catch(() => {});
-  };
+  const open = missing && !closed && !QUIET.has(segment ?? '');
+  const later = () => setClosed(true);
 
   return (
     <Sheet visible={open} onClose={later} scroll title="Legg inn mobilnummeret ditt" subtitle="Det er Vipps-nummeret ditt i appen.">
-      <PhoneForm key={`${open}`} onDone={() => setClosed(true)} onLater={later} />
+      <PhoneForm key={`${open}`} onDone={later} onLater={later} />
     </Sheet>
   );
 }
 
-/** The number, and whether friends may find you by it (off unless you turn it on). */
+/** The number, and whether friends may find you by it (on unless you turn it off). */
 export function PhoneForm({ onDone, onLater, reason }: { onDone: () => void; onLater?: () => void; reason?: string }) {
   const toast = useToast();
   const myPhone = useMyPhone();
   const save = useSetMyPhone();
   const [text, setText] = useState(myPhone.data?.phone ? formatPhone(myPhone.data.phone) : '');
-  const [discoverable, setDiscoverable] = useState(myPhone.data?.phone ? myPhone.data.discoverable : false);
+  const [discoverable, setDiscoverable] = useState(myPhone.data?.phone ? myPhone.data.discoverable : true);
   const phone = normalizePhone(text);
   return (
     <View style={{ gap: spacing.lg }}>

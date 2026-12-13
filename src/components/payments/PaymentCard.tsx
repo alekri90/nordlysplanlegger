@@ -13,6 +13,7 @@ import { formatKr } from '@/lib/price';
 import { radius, spacing, useColors } from '@/theme';
 
 import { usePayPhoneRequired } from './PhonePrompt';
+import { VippsButton } from './VippsButton';
 
 const canOpenVipps = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && /iPhone|iPad|Android/i.test(navigator.userAgent));
 
@@ -165,7 +166,7 @@ function MyDebt({ p, run, busy }: { p: EventPayment; run: Run; busy: boolean }) 
             <CopyRow label={`Vipps til ${p.toName}`} value={formatPhone(p.toPhone)} onCopy={() => copy(vippsNumber(p.toPhone!), 'Nummeret')} />
             <Divider />
             <CopyRow label="Beløp" value={formatKr(p.amountOre)} onCopy={() => copy(String(Math.round(p.amountOre / 100)), 'Beløpet')} />
-            {canOpenVipps ? <Button title="Åpne Vipps" variant="secondary" size="sm" icon="external-link" onPress={openVipps} style={{ marginTop: spacing.xs }} /> : null}
+            {canOpenVipps ? <VippsButton onPress={openVipps} style={{ marginTop: spacing.xs }} /> : null}
           </View>
         ) : (
           <Text variant="footnote" color="textSecondary">
