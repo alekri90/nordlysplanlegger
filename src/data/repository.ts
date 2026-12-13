@@ -1,4 +1,5 @@
 import type { RepeatConfig } from '@/lib/recurrence';
+
 import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef,
   CreatePollInput,
   CinemaAction,
@@ -56,6 +57,16 @@ import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef,
   SponsoredSuggestion,
   UsernameCheck,
 } from './types';
+
+/** What «Alle gangene fremover» on Endre changes for the coming rounds. */
+export interface SeriesBasics {
+  title: string;
+  timeHint: import('./types').TimeHint;
+  startTime: string | null;
+  locationName: string | null;
+  locationAddress: string | null;
+  description: string | null;
+}
 
 export interface GuestResponseInput {
   name: string;
@@ -123,6 +134,12 @@ export interface Repository {
   updateEventSeries(seriesId: string, patch: Partial<RepeatConfig> & { status?: EventSeriesInfo['status'] }): Promise<void>;
   /** New main picture for the series: this round and the coming ones that don't have their own. */
   setSeriesCover(seriesId: string, coverImageUrl: string, eventId: string): Promise<void>;
+  /** «Avlys denne datoen» on a date ahead (skip), or take it back. */
+  skipSeriesDate(seriesId: string, date: string, skip: boolean): Promise<void>;
+  /** «Avslutt serien herfra»: no rounds from this date on. */
+  endSeriesFrom(seriesId: string, date: string): Promise<void>;
+  /** Name, time, place and details for every round from now on. */
+  setSeriesBasics(seriesId: string, basics: SeriesBasics): Promise<void>;
   /** Organizer only: co-hosts, fixed guests (always a place, private) and the limit for every round. */
   setSeriesPeople(seriesId: string, people: SeriesPeople): Promise<void>;
   /** Organizer only. */

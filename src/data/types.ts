@@ -184,6 +184,16 @@ export interface EventLocation {
 export interface EventSeriesInfo extends RepeatConfig {
   id: string;
   status: 'active' | 'paused' | 'ended';
+  /** For the dates ahead in the calendar (what every coming round gets). */
+  organizerId?: string;
+  anchorDate?: string;
+  endDate?: string | null;
+  title?: string;
+  timeHint?: TimeHint;
+  startTime?: string | null;
+  locationName?: string | null;
+  /** Dates the organizer cancelled ahead («Avlys denne datoen»). */
+  skips?: string[];
 }
 
 export interface PlannerEvent {
@@ -223,6 +233,8 @@ export interface PlannerEvent {
   nonPayingPlaces?: number | null;
   /** Set when this is one time of a recurring event. */
   series?: EventSeriesInfo | null;
+  /** This round's place in the series pattern (its date when it was made). */
+  seriesPeriodStart?: string | null;
   /** A concrete activity type ('aufguss'); null for a general activity. */
   activityType?: string | null;
   /** People in a role (the sauna master) on top of the participant places. */

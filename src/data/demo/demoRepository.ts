@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { canChangeActivity } from '@/lib/activities';
-import { periodLabelFor } from '@/lib/dates';
+import { addDays, periodLabelFor, today } from '@/lib/dates';
 import { dateStatus } from '@/lib/roleRequest';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
@@ -873,7 +873,9 @@ export const demoRepository: Repository = {
     const e = findEvent(eventId);
     if (e.organizer.id !== meId()) throw new Error('Bare arrangøren kan gjenta arrangementet');
     // Demo: the series is shown on the event; new rounds are made by the server job in production.
-    e.series = { ...config, id: uid('series'), status: 'active' };
+    const at = e.selectedDate ?? today();
+    e.series = { ...config, id: uid('series'), status: 'active', organizerId: e.organizer.id, anchorDate: at, endDate: null, title: e.title, timeHint: e.timeHint, startTime: e.startTime ?? null, locationName: e.location?.name ?? null, skips: [] };
+    e.seriesPeriodStart = at;
     return e.series.id;
   },
 
@@ -980,6 +982,30 @@ export const demoRepository: Repository = {
     // Demo: only the round you're looking at; the server also updates the coming rounds.
     findEvent(eventId).coverImageUrl = coverImageUrl;
     void seriesId;
+  },
+
+  async skipSeriesDate(seriesId, date, skip) {
+    await wait(150);
+    for (const e of state.events) {
+      if (e.series?.id !== seriesId) continue;
+      if (e.series.organizerId && e.series.organizerId !== meId()) throw new Error('not_organizer');
+      const skips = new Set(e.series.skips ?? []);
+      if (skip) skips.add(date);
+      else skips.delete(date);
+      e.series = { ...e.series, skips: [...skips].sort() };
+    }
+  },
+
+  async endSeriesFrom(seriesId, date) {
+    await wait(150);
+    for (const e of state.events) if (e.series?.id === seriesId) e.series = { ...e.series, endDate: addDays(date, -1) };
+  },
+
+  async setSeriesBasics(seriesId, b) {
+    await wait(150);
+    for (const e of state.events) {
+      if (e.series?.id === seriesId) e.series = { ...e.series, title: b.title, timeHint: b.timeHint, startTime: b.startTime, locationName: b.locationName };
+    }
   },
 
   async updateEventSeries(seriesId, patch) {

@@ -5,9 +5,10 @@ import { Icon, Text } from '@/components/ui';
 import { useEvents } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import type { BusyItem } from '@/lib/calendarConflicts';
-import { formatDayMonth, formatTime } from '@/lib/dates';
+import { formatDayMonth, formatTime, today } from '@/lib/dates';
 import { eventDays } from '@/lib/planning';
 import { timeHintLabel } from '@/lib/eventText';
+import { upcomingSeriesDates, type SeriesDate } from '@/lib/seriesDates';
 import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -18,28 +19,45 @@ import { radius, spacing, useColors } from '@/theme';
 export function usePlannedDays(skip: (string | null | undefined)[] = []) {
   const me = useMe();
   const events = useEvents();
+  const series = useSeriesDates();
   const skipKey = skip.filter(Boolean).join(',');
   return useMemo(() => {
     const skipped = new Set(skipKey.split(','));
-    const map = new Map<string, PlannerEvent[]>();
+    const map = new Map<string, Plan[]>();
     for (const e of events.data ?? []) {
       if (!e.selectedDate || e.status === 'cancelled' || skipped.has(e.id)) continue;
       const mine = e.members.find((m) => m.userId === me?.id);
       if (mine?.role === 'guest' && mine.status === 'declined') continue;
       for (const d of eventDays(e)) map.set(d, [...(map.get(d) ?? []), e]);
     }
+    // The dates ahead of a series count too («Hver torsdag» makes you busy every Thursday).
+    for (const s of series) {
+      if (s.skipped || skipped.has(s.eventId)) continue;
+      map.set(s.date, [...(map.get(s.date) ?? []), { id: s.eventId, title: s.title, startTime: s.startTime, timeHint: s.timeHint }]);
+    }
     return map;
-  }, [events.data, me?.id, skipKey]);
+  }, [events.data, me?.id, skipKey, series]);
+}
+
+/** Something planned on a day: an event, or a date ahead of a series. */
+export type Plan = Pick<PlannerEvent, 'id' | 'title' | 'startTime' | 'timeHint'>;
+
+/** The dates ahead of my series (see seriesDates). */
+export function useSeriesDates(): SeriesDate[] {
+  const me = useMe();
+  const events = useEvents();
+  const t = today();
+  return useMemo(() => upcomingSeriesDates(events.data ?? [], me?.id, t), [events.data, me?.id, t]);
 }
 
 /** The phone's calendar without our own entries (they are shown as plans already). */
-export function withoutOurs(busy: BusyItem[], planned: Map<string, PlannerEvent[]>) {
+export function withoutOurs(busy: BusyItem[], planned: Map<string, Plan[]>) {
   const ours = new Set([...planned.values()].flat().map((e) => e.id));
   return busy.filter((i) => !i.eventId || !ours.has(i.eventId));
 }
 
 /** «Du har allerede: Padel kl. 18» for one day. Nothing when the day is free. */
-export function PlansNote({ plans, date, showDay, style }: { plans: PlannerEvent[] | undefined; date: string | null; showDay?: boolean; style?: StyleProp<ViewStyle> }) {
+export function PlansNote({ plans, date, showDay, style }: { plans: Plan[] | undefined; date: string | null; showDay?: boolean; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   if (!date || !plans?.length) return null;
   const what = plans
