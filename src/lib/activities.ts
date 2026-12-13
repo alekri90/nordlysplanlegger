@@ -118,6 +118,11 @@ export interface KitSpec {
   optionalPlaces?: boolean;
   /** No price at all, not even later on the edit page (a private sauna). «Utlegg» is still there. */
   free?: boolean;
+  /**
+   * The event's name from the type's fields («Badstu og kaldkulp»). Used instead of what was typed
+   * when that was only a search («bada», «sauna»), and kept in step until the user writes their own.
+   */
+  titleFor?: (fields: Record<string, string | undefined>) => string;
   /** A fixed day every year (julaften): the date is set, only the time is left. */
   holiday?: { month: number; day: number; time: string };
   /** Parts the organizer chooses (julaften, nyttårsaften). Without it, every part above is on. */
@@ -162,6 +167,9 @@ export interface KitActivityType extends BaseActivityType {
 
 export type ActivityType = RoleActivityType | KitActivityType;
 
+/** Bathing after the sauna that goes into its name. */
+const COLD_WATER = ['Kaldkulp', 'Isbad', 'Sjøbad'];
+
 export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
   // First: «badstu» and «sauna» suggest this before Aufguss.
   sauna: {
@@ -169,7 +177,7 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
     id: 'sauna',
     name: 'Badstu',
     description: 'Privat badstu, gratis. Type badstu, bading og når den er varm – og utlegg hvis noen kjøper inn.',
-    keywords: ['badstu', 'badstue', 'badstukveld', 'sauna', 'saunakveld'],
+    keywords: ['badstu', 'badstue', 'badstukveld', 'sauna', 'saunakveld', 'kaldkulp'],
     category: 'sauna',
     requiresPlaces: false,
     defaultPlaces: 6,
@@ -180,11 +188,13 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       detailsSubtitle: 'Vises i invitasjonen. Alt er valgfritt, og du kan endre det senere.',
       fields: [
         { key: 'sauna', label: 'Badstu', kind: 'choice', options: ['Vedfyrt', 'Elektrisk', 'Røykbadstu'] },
-        { key: 'bathing', label: 'Bading', kind: 'choice', options: ['Isbad', 'Kaldkar', 'Sjøbad', 'Dusj', 'Ingen'] },
+        { key: 'bathing', label: 'Bading', kind: 'choice', options: ['Kaldkulp', 'Isbad', 'Sjøbad', 'Dusj', 'Ingen'] },
         { key: 'warm', label: 'Varm fra', kind: 'text', placeholder: 'F.eks. kl. 18' },
       ],
       optionalPlaces: true,
       free: true,
+      // «Badstu», or «Badstu og kaldkulp» when there is cold water after.
+      titleFor: (f) => (f.bathing && COLD_WATER.includes(f.bathing) ? `Badstu og ${f.bathing.toLowerCase()}` : 'Badstu'),
     },
   },
   aufguss: {
@@ -748,6 +758,24 @@ export function matchActivities(text: string): ActivityType[] {
   const typed = words(text);
   if (!typed.length) return [];
   return Object.values(ACTIVITY_TYPES).filter((t) => typed.some((w) => t.keywords.some((k) => k.startsWith(w) || w.startsWith(k))));
+}
+
+/**
+ * Choosing a type from what was typed: the fields the text already answers («… og kaldkulp» →
+ * Bading: Kaldkulp), and the name to use instead when the text was only a search for the type
+ * («bad», «Sauna», «badstu og kaldkulp»). `title` is null when the user wrote a name of their own.
+ */
+export function startFromText(type: ActivityType, text: string): { title: string | null; fields: Record<string, string> } {
+  if (type.kind !== 'kit' || !type.kit.titleFor) return { title: null, fields: {} };
+  const typed = words(text);
+  const fields: Record<string, string> = {};
+  const bathing = type.kit.fields.find((f) => f.key === 'bathing');
+  if (bathing?.kind === 'choice') {
+    const named = bathing.options.find((o) => typed.some((w) => w.startsWith(o.toLowerCase())));
+    if (named) fields.bathing = named;
+  }
+  const onlySearch = typed.every((w) => type.keywords.some((k) => k.startsWith(w) || w.startsWith(k)));
+  return { title: onlySearch ? type.kit.titleFor(fields) : null, fields };
 }
 
 const WEEKDAY_WORDS = ['mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag', 'søndag'];

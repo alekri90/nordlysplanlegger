@@ -30,7 +30,7 @@ describe('Hva frister?', () => {
     assert.deepEqual(
       cards.map((c) => [c.title, c.cover.split('/').pop()]),
       [
-        ['Badstu og sjøbad', 'badstu-sjobad.jpg'],
+        ['Badstu og kaldkulp', 'badstu-sjobad.jpg'],
         ['Pizzakveld', 'pizzakveld.jpg'],
         ['Søndagstur', 'sondagstur.jpg'],
       ],

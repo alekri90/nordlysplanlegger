@@ -51,6 +51,8 @@ export default function CreateDetails() {
   const next = () => {
     // A cinema trip is called after its film; the cover the title chose stays.
     if (kit.cinema) draft.set({ title: cinemaTitle(draft.activityDetails.film, draft.title) });
+    // An emptied name goes back to the one the choices give.
+    if (kit.titleFor && !draft.title.trim()) draft.set({ title: kit.titleFor(draft.activityDetails), titleAuto: true });
     draft.set({
       maxParticipants: places ?? null,
       price: kit.price && amount ? { mode: kit.price.mode, amountOre: amount } : null,
@@ -65,6 +67,10 @@ export default function CreateDetails() {
         <PageTitle title={kit.detailsTitle} subtitle={kit.detailsSubtitle} />
 
         <View style={{ gap: spacing.xl }}>
+          {kit.titleFor ? (
+            // The name follows the choices below («Badstu og kaldkulp»); writing here makes it your own.
+            <Input label="Navn" value={draft.title} onChangeText={draft.setTitle} maxLength={80} />
+          ) : null}
           <Input
             label={kit.placeLabel}
             icon="map-pin"
@@ -123,7 +129,16 @@ export default function CreateDetails() {
             </View>
           ) : null}
 
-          <KitFieldsForm type={type} fields={fields} values={draft.activityDetails} onChange={(key, v) => draft.set({ activityDetails: { ...draft.activityDetails, [key]: v } })} />
+          <KitFieldsForm
+            type={type}
+            fields={fields}
+            values={draft.activityDetails}
+            onChange={(key, v) => {
+              const activityDetails = { ...draft.activityDetails, [key]: v };
+              // «Kaldkulp» → «Badstu og kaldkulp», until the user has written a name of their own.
+              draft.set({ activityDetails, ...(draft.titleAuto && kit.titleFor && { title: kit.titleFor(activityDetails) }) });
+            }}
+          />
 
           {holiday && on('bring') && kit.items ? (
             <View>
