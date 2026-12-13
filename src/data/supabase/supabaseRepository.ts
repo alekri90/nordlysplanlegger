@@ -1650,6 +1650,7 @@ export const supabaseRepository: Repository = {
     const p: NotificationPreferences = {
       invites: data?.invites ?? true,
       responses: data?.responses ?? true,
+      yesResponses: data?.yes_responses ?? true,
       dateLocked: data?.date_locked ?? true,
       reminders: data?.reminders ?? true,
       groupNudges: data?.group_nudges ?? true,
@@ -1661,7 +1662,7 @@ export const supabaseRepository: Repository = {
     const userId = await requireUserId();
     const { error } = await getSupabase()
       .from('notification_preferences')
-      .update({ invites: p.invites, responses: p.responses, date_locked: p.dateLocked, reminders: p.reminders, group_nudges: p.groupNudges, updated_at: new Date().toISOString() })
+      .update({ invites: p.invites, responses: p.responses, yes_responses: p.yesResponses, date_locked: p.dateLocked, reminders: p.reminders, group_nudges: p.groupNudges, updated_at: new Date().toISOString() })
       .eq('user_id', userId);
     fail(error);
   },

@@ -546,6 +546,8 @@ export interface AppNotification {
 export interface NotificationPreferences {
   invites: boolean;
   responses: boolean;
+  /** «Kari er med» to the organizer when someone says yes to a set date. */
+  yesResponses: boolean;
   dateLocked: boolean;
   reminders: boolean;
   groupNudges: boolean;
