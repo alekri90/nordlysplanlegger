@@ -25,6 +25,8 @@ import type {
   PlannerEvent,
   Profile,
   UsernameCheck,
+  GroupJoinRequest,
+  VisibleGroup,
 } from '../types';
 import { createSeed, ME, PEOPLE, seedRoleRequests, STRANGERS, type DemoFriendship, type DemoState } from './seed';
 
@@ -48,6 +50,11 @@ let state: DemoState = createSeed();
 let prefs: NotificationPreferences = { invites: true, responses: true, yesResponses: true, dateLocked: true, reminders: true, groupNudges: true };
 /** Accounts created through sign-up in this session (Emma is always available). */
 let accounts: Account[] = [];
+/** «Spør om å bli med» on friends-visible groups. */
+let joinRequests: { id: string; groupId: string; userId: string; createdAt: string }[] = [
+  // Lars (Emma's friend) found Kortklubben on Marius's profile and asked.
+  { id: 'jr-lars', groupId: 'g-poker', userId: 'u-lars', createdAt: new Date(Date.now() - 3 * 3600_000).toISOString() },
+];
 /** Notifications per user. */
 let inbox = new Map<string, AppNotification[]>([[ME.id, state.notifications]]);
 /** Guest seats that answered from this device — the demo equivalent of the device secret. */
@@ -104,6 +111,12 @@ function directory(): Map<string, DirectoryEntry> {
   for (const a of accounts) map.set(a.profile.id, a.profile);
   map.set(state.me.id, state.me);
   return map;
+}
+
+/** Someone in the directory as a Person (for lists of who asks to join). */
+function personById(id: string): Person {
+  const p = directory().get(id);
+  return p ? { id: p.id, name: p.name, avatarUrl: p.avatarUrl, username: p.username } : { id, name: 'Ukjent' };
 }
 
 function findFriendship(a: string, b: string): DemoFriendship | undefined {
@@ -2023,6 +2036,50 @@ export const demoRepository: Repository = {
     if (patch.emoji !== undefined) g.emoji = patch.emoji;
     if (patch.description !== undefined) g.description = patch.description;
     if (patch.coverImageUrl !== undefined) g.coverImageUrl = patch.coverImageUrl;
+    if (patch.visibility !== undefined) g.visibility = patch.visibility;
+  },
+
+  async listVisibleGroups(userId) {
+    await wait();
+    const me = meId();
+    if (userId === me || !isFriend(me, userId)) return [];
+    return state.groups
+      .filter((g) => g.visibility === 'friends' && userMemberIds(g).includes(userId) && !userMemberIds(g).includes(me))
+      .map<VisibleGroup>((g) => ({
+        id: g.id,
+        name: g.name,
+        emoji: g.emoji,
+        imageUrl: g.coverImageUrl,
+        description: g.description,
+        memberCount: g.members.length,
+        requested: joinRequests.some((r) => r.groupId === g.id && r.userId === me),
+      }));
+  },
+
+  async askToJoinGroup(groupId, ask) {
+    await wait(300);
+    const me = meId();
+    joinRequests = joinRequests.filter((r) => !(r.groupId === groupId && r.userId === me));
+    if (ask) joinRequests.push({ id: uid('jr'), groupId, userId: me, createdAt: new Date().toISOString() });
+  },
+
+  async listGroupJoinRequests(groupId) {
+    await wait();
+    const g = findGroup(groupId);
+    if (!['owner', 'admin'].includes(g.members.find((m) => m.id === meId())?.role ?? '')) return [];
+    return joinRequests
+      .filter((r) => r.groupId === groupId)
+      .map<GroupJoinRequest>((r) => ({ id: r.id, person: freshPerson(personById(r.userId)), createdAt: r.createdAt }));
+  },
+
+  async respondGroupJoinRequest(requestId, accept) {
+    await wait(300);
+    const r = joinRequests.find((x) => x.id === requestId);
+    if (!r) throw new Error('Fant ikke forespørselen');
+    joinRequests = joinRequests.filter((x) => x.id !== requestId);
+    if (!accept) return;
+    const g = findGroup(r.groupId);
+    if (!g.members.some((m) => m.id === r.userId)) g.members.push({ ...personById(r.userId), memberId: uid('gm'), role: 'member' });
   },
 
   async addGroupMembers(groupId, input) {

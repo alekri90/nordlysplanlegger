@@ -44,6 +44,8 @@ import type { ActivityDetailsData, BringCategory, EventKit,
   Profile,
   PublicProfile,
   UsernameCheck,
+  GroupJoinRequest,
+  VisibleGroup,
 } from '../types';
 import { getSupabase } from './client';
 
@@ -373,13 +375,14 @@ type GroupRow = {
   preferred_weekdays: number[] | null;
   created_at: string;
   last_activity_at: string;
+  visibility?: Group['visibility'];
   members: { id: string; user_id: string | null; guest_id: string | null; display_name: string; role: GroupRole; joined_at: string; profile: ProfileRow | null }[];
   events: { id: string; title: string; selected_date: string | null; status: PlannerEvent['status']; created_at: string }[];
 };
 
 const GROUP_SELECT = `
   id, name, emoji, description, image_url, created_by, default_title, default_category, default_time_hint,
-  default_start_time, preferred_weekdays, created_at, last_activity_at,
+  default_start_time, preferred_weekdays, created_at, last_activity_at, visibility,
   members:group_members(id, user_id, guest_id, display_name, role, joined_at, profile:profiles(id, display_name, avatar_url, username)),
   events(id, title, selected_date, status, created_at)
 `;
@@ -401,6 +404,7 @@ function toGroup(r: GroupRow, meId: string | null): Group {
     description: r.description,
     coverImageUrl: r.image_url ?? defaultCover((r.default_category as CategoryId) ?? 'hangout'),
     createdBy: r.created_by,
+    visibility: r.visibility ?? 'private',
     myRole: r.members.find((m) => m.user_id === meId)?.role ?? null,
     members: [...r.members]
       .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || Number(!!a.guest_id) - Number(!!b.guest_id) || a.joined_at.localeCompare(b.joined_at))
@@ -1444,6 +1448,7 @@ export const supabaseRepository: Repository = {
     if (patch.name !== undefined) update.name = patch.name.trim();
     if (patch.emoji !== undefined) update.emoji = patch.emoji;
     if (patch.description !== undefined) update.description = patch.description?.trim() || null;
+    if (patch.visibility !== undefined) update.visibility = patch.visibility;
     if (patch.coverImageUrl !== undefined) {
       update.image_url = isLocalUri(patch.coverImageUrl) ? await uploadImage('covers', await requireUserId(), patch.coverImageUrl) : patch.coverImageUrl;
     }
@@ -1451,6 +1456,43 @@ export const supabaseRepository: Repository = {
     const { data, error } = await getSupabase().from('groups').update(update).eq('id', id).select('id');
     fail(error);
     if (!data?.length) throw new Error('Bare admin kan endre gjengen');
+  },
+
+  async listVisibleGroups(userId) {
+    const { data, error } = await getSupabase().rpc('list_visible_groups', { p_user: userId });
+    fail(error);
+    type Row = { id: string; name: string; emoji: string | null; image_url: string | null; description: string | null; member_count: number; requested: boolean };
+    return ((data ?? []) as Row[]).map<VisibleGroup>((g) => ({
+      id: g.id,
+      name: g.name,
+      emoji: g.emoji,
+      imageUrl: g.image_url,
+      description: g.description,
+      memberCount: Number(g.member_count) || 0,
+      requested: !!g.requested,
+    }));
+  },
+
+  async askToJoinGroup(groupId, ask) {
+    const { error } = await getSupabase().rpc(ask ? 'request_join_group' : 'cancel_join_request', { p_group: groupId });
+    if (error?.message.includes('group_not_found')) throw new Error('Du kan ikke spørre om å bli med i denne gjengen');
+    fail(error);
+  },
+
+  async listGroupJoinRequests(groupId) {
+    const { data, error } = await getSupabase().rpc('list_group_join_requests', { p_group: groupId });
+    fail(error);
+    type Row = { id: string; user_id: string; display_name: string; username: string | null; avatar_url: string | null; created_at: string };
+    return ((data ?? []) as Row[]).map<GroupJoinRequest>((r) => ({
+      id: r.id,
+      person: { id: r.user_id, name: r.display_name, username: r.username, avatarUrl: r.avatar_url },
+      createdAt: r.created_at,
+    }));
+  },
+
+  async respondGroupJoinRequest(requestId, accept) {
+    const { error } = await getSupabase().rpc('respond_join_request', { p_request: requestId, p_accept: accept });
+    fail(error);
   },
 
   async addGroupMembers(groupId, input) {

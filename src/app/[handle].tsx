@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppLogo } from '@/components/brand/AppLogo';
 import { splitEvents } from '@/components/event/EventSections';
 import { GroupBubble } from '@/components/group/GroupBubble';
+import { VisibleGroups } from '@/components/group/VisibleGroups';
 import { DateRow } from '@/components/home/DateRow';
 import { AddToGroupList } from '@/components/people/AddToGroupList';
 import { useFriendAction } from '@/components/people/FriendButton';
@@ -188,6 +189,10 @@ function OtherProfile({ profile: p }: { profile: PublicProfile }) {
             ))}
           </ScrollView>
         </Section>
+      ) : null}
+
+      {friend.state === 'friends' ? (
+        <VisibleGroups userId={p.person.id} ownerName={name} title={(children) => <Section title={`${name}${/[sxz]$/i.test(name) ? '’' : 's'} gjenger`}>{children}</Section>} />
       ) : null}
 
       {p.mutualFriendCount > 0 ? (

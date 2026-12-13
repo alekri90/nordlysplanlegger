@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { GroupLookPicker } from '@/components/group/GroupLookPicker';
-import { BottomBar, Button, Header, Input, PageSkeleton, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
+import { BottomBar, Button, Card, Header, Input, ListRow, PageSkeleton, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { useGroup, useUpdateGroup } from '@/data/hooks';
-import type { Group } from '@/data/types';
+import type { Group, GroupVisibility } from '@/data/types';
 import { coverOptions, suggestCategory } from '@/lib/categories';
 import { spacing } from '@/theme';
 
@@ -23,12 +23,13 @@ function EditGroupForm({ group }: { group: Group }) {
   const [description, setDescription] = useState(group.description ?? '');
   const [emoji, setEmoji] = useState<string | null>(group.emoji ?? null);
   const [photo, setPhoto] = useState(group.coverImageUrl);
+  const [visibility, setVisibility] = useState<GroupVisibility>(group.visibility ?? 'private');
   const suggestions = coverOptions(group.defaults.category ?? suggestCategory(name), 600);
   const photos = suggestions.includes(photo) ? suggestions : [photo, ...suggestions];
 
   const save = async () => {
     try {
-      await update.mutateAsync({ name: name.trim(), description: description.trim() || null, emoji, coverImageUrl: photo });
+      await update.mutateAsync({ name: name.trim(), description: description.trim() || null, emoji, coverImageUrl: photo, visibility });
       toast({ message: 'Gjengen er oppdatert', tone: 'success' });
       router.back();
     } catch (e) {
@@ -48,6 +49,29 @@ function EditGroupForm({ group }: { group: Group }) {
               Bilde og emoji
             </Text>
             <GroupLookPicker photos={photos} photo={photo} onPhoto={setPhoto} emoji={emoji} onEmoji={setEmoji} />
+          </View>
+          <View>
+            <Text variant="title3" style={{ marginBottom: spacing.md }}>
+              Hvem kan finne gjengen
+            </Text>
+            <Card style={{ paddingVertical: spacing.xs }}>
+              <ListRow
+                icon="lock"
+                title="Bare de som er invitert"
+                subtitle="Ingen andre ser at gjengen finnes"
+                radio
+                selected={visibility === 'private'}
+                onPress={() => setVisibility('private')}
+              />
+              <ListRow
+                icon="users"
+                title="Synlig for venner"
+                subtitle="Vennene til de som er med ser navnet og bildet og kan spørre om å bli med. Dere sier ja eller nei. Medlemmer og planer er skjult."
+                radio
+                selected={visibility === 'friends'}
+                onPress={() => setVisibility('friends')}
+              />
+            </Card>
           </View>
         </View>
       </ScreenScroll>
