@@ -14,6 +14,7 @@ import { formatKr } from '@/lib/price';
 import { radius, spacing, useColors } from '@/theme';
 
 import { BindingCheck, TicketCountsPicker } from './CinemaJoin';
+import { VippsButton } from '@/components/payments/VippsButton';
 
 type Props = {
   kitRef: KitRef;
@@ -191,7 +192,7 @@ function MyPayment({ c, run, busy }: { c: CinemaView; run: Run; busy: boolean })
           <CopyRow label={`Vipps til ${name}`} value={formatPhone(phone.startsWith('+') ? phone : `+47${phone}`)} onCopy={() => copy(vippsNumber(phone), 'Nummeret')} />
           <Divider />
           <CopyRow label="Beløp" value={formatKr(amount)} onCopy={() => copy(String(Math.round(amount / 100)), 'Beløpet')} />
-          {canOpenVipps ? <Button title="Åpne Vipps" variant="secondary" size="sm" icon="external-link" onPress={openVipps} style={{ marginTop: spacing.xs }} /> : null}
+          {canOpenVipps ? <VippsButton onPress={openVipps} style={{ marginTop: spacing.xs }} /> : null}
         </View>
       ) : null}
 
