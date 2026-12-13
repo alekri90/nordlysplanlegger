@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { blockOn, defaultBlocks, defaultPolls, holidayItems, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, startFromText, venueIn, weekdaysIn } from '../activities.ts';
+import { blockOn, canChangeActivity, CHANGEABLE_TYPES, changeableFromText, defaultBlocks, firstBring, defaultPolls, holidayItems, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, startFromText, venueIn, weekdaysIn } from '../activities.ts';
 import { describeSharedPrice, sharedPrice } from '../price.ts';
 import { candidateAnswer, dateStatus, dateStatusLabel, requestCounts, requestSummary, setAll, whoCan, whoCannot } from '../roleRequest.ts';
 import type { RoleRequestDate } from '../../data/types';
@@ -23,6 +23,22 @@ describe('activity types', () => {
     assert.ok(sauna.kit.free && sauna.kit.optionalPlaces && !sauna.requiresPlaces);
     assert.ok(blockOn(sauna, null, 'split'), 'Utlegg is there');
     assert.ok(!blockOn(sauna, null, 'bring') && !blockOn(sauna, null, 'rides') && !blockOn(sauna, null, 'diet'));
+  });
+
+  it('«Endre aktivitet»: only the simple types, and a poll winner that points to one', () => {
+    const ids = CHANGEABLE_TYPES.map((t) => t.id);
+    assert.ok(ids.includes('sauna') && ids.includes('dinner') && ids.includes('poker'));
+    for (const no of ['aufguss', 'cinema', 'christmas_eve', 'new_year']) {
+      assert.ok(!ids.includes(no as never), no);
+      assert.equal(canChangeActivity(no), false, no);
+    }
+    assert.ok(canChangeActivity(null) && canChangeActivity('sauna'));
+    assert.equal(changeableFromText('Badstu')?.id, 'sauna', 'Badstu, not Aufguss');
+    assert.equal(changeableFromText('Middag hos oss')?.id, 'dinner');
+    assert.equal(changeableFromText('Kino'), null, 'Kino is made from the start');
+    assert.equal(changeableFromText('Bowling'), null);
+    assert.deepEqual(firstBring(kitActivity('potluck')), kitActivity('potluck')!.kit.bring!.suggestions.slice(0, 4));
+    assert.deepEqual(firstBring(null), []);
   });
 
   it('Badstu is named after the cold water, not after the search', () => {

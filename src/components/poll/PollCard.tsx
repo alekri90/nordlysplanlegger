@@ -6,6 +6,7 @@ import { Button, Card, Icon, IconButton, Input, PressableScale, Sheet, Tag, Text
 import { usePollActions } from '@/data/hooks';
 import type { Poll, PollRef } from '@/data/types';
 import { haptics } from '@/lib/haptics';
+import { canChangeActivity, changeableFromText, type KitActivityType } from '@/lib/activities';
 import { deadlineText, pollLeaders, pollSummary } from '@/lib/planning';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -17,7 +18,10 @@ const pollError = (e: unknown) => (e instanceof Error ? e.message : 'Noe gikk ga
  * One poll: tap to vote (again to take it back), see who voted what, add an option when that is
  * allowed. The organizer ends it and picks the winner; an idea from the group can become a plan.
  */
-export function PollCard({ poll, pollRef, onPlan }: { poll: Poll; pollRef: PollRef; /** «Planlegg»: the winner of an idea poll becomes a new event. */ onPlan?: (label: string) => void }) {
+/** On an event, for the organizer: the event's activity now, and how to turn it into the winner. */
+export type PollActivity = { current: string | null; change: (type: KitActivityType) => Promise<unknown>; pending: boolean };
+
+export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; pollRef: PollRef; /** «Planlegg»: the winner of an idea poll becomes a new event. */ onPlan?: (label: string) => void; activity?: PollActivity }) {
   const colors = useColors();
   const toast = useToast();
   const actions = usePollActions(pollRef);
@@ -33,6 +37,9 @@ export function PollCard({ poll, pollRef, onPlan }: { poll: Poll; pollRef: PollR
   const open = !poll.closed;
   const winner = poll.options.find((o) => o.id === poll.winnerOptionId);
   const busy = actions.vote.isPending || actions.add.isPending;
+  // «Badstu» won: the event can become Badstu (if it isn't already, and can be changed).
+  const becomes = !open && winner && activity && canChangeActivity(activity.current) ? changeableFromText(winner.label) : null;
+  const convert = becomes && becomes.id !== activity?.current ? becomes : null;
 
   const vote = async (optionId: string) => {
     if (!open || !poll.canVote || busy) return;
@@ -182,6 +189,10 @@ export function PollCard({ poll, pollRef, onPlan }: { poll: Poll; pollRef: PollR
         </Text>
       ) : null}
 
+      {convert && activity ? (
+        <Button title={`Gjør om til ${convert.name}`} icon="refresh-cw" variant="ink" size="md" loading={activity.pending} onPress={() => activity.change(convert)} />
+      ) : null}
+
       {!open && winner && onPlan ? <Button title={`Planlegg «${winner.label}»`} icon="calendar" variant="ink" size="md" onPress={() => onPlan(winner.label)} /> : null}
 
       <Sheet
@@ -266,7 +277,7 @@ export function PollCard({ poll, pollRef, onPlan }: { poll: Poll; pollRef: PollR
 /**
  * The polls on an event or in a group, newest first, with «Ny avstemning» for those who may make one.
  */
-export function PollList({ polls, pollRef, canCreate, onPlan, title = 'Avstemninger', emptyHint }: { polls: Poll[]; pollRef: PollRef; canCreate: boolean; onPlan?: (label: string) => void; title?: string; emptyHint?: string }) {
+export function PollList({ polls, pollRef, canCreate, onPlan, activity, title = 'Avstemninger', emptyHint }: { polls: Poll[]; pollRef: PollRef; canCreate: boolean; onPlan?: (label: string) => void; activity?: PollActivity; title?: string; emptyHint?: string }) {
   if (!polls.length && !canCreate) return null;
   const create = () => router.push({ pathname: '/poll/new', params: { ...(pollRef.eventId ? { eventId: pollRef.eventId } : {}), ...(pollRef.groupId ? { groupId: pollRef.groupId } : {}) } });
   return (
@@ -285,7 +296,7 @@ export function PollList({ polls, pollRef, canCreate, onPlan, title = 'Avstemnin
         ) : null}
       </View>
       {polls.map((p) => (
-        <PollCard key={p.id} poll={p} pollRef={pollRef} onPlan={onPlan} />
+        <PollCard key={p.id} poll={p} pollRef={pollRef} onPlan={onPlan} activity={activity} />
       ))}
       {!polls.length && canCreate ? (
         <PressableScale onPress={create} accessibilityRole="button" accessibilityLabel="Lag en avstemning">

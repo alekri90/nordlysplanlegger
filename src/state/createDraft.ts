@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { CategoryId, DateMode, DeadlineAction, Group, PlannerEvent, ProgramItem, TimeHint } from '@/data/types';
-import { activityType, defaultBlocks, defaultPolls, kitActivity, nextHoliday, startFromText, type ActivityTypeId, type BlockId } from '@/lib/activities';
+import { activityType, defaultBlocks, defaultPolls, firstBring, kitActivity, nextHoliday, startFromText, type ActivityTypeId, type BlockId } from '@/lib/activities';
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import { today, weekday } from '@/lib/dates';
@@ -181,12 +181,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       ...(type?.kind !== 'role' && { venue: null, roleCandidates: [], roleNote: '' }),
       price: null,
       activityDetails: start.fields,
-      bringItems:
-        type?.kind === 'kit' && type.kit.items
-          ? type.kit.items.filter((i) => i.on).map((i) => i.label)
-          : type?.kind === 'kit' && type.kit.bring
-            ? type.kit.bring.suggestions.slice(0, 4)
-            : [],
+      bringItems: firstBring(type),
       blocks: type?.kind === 'kit' ? defaultBlocks(type) : [],
       program: type?.kind === 'kit' ? (type.kit.program ?? []) : [],
       polls: type?.kind === 'kit' ? defaultPolls(type) : [],

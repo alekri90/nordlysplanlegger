@@ -1597,6 +1597,26 @@ console.log('\nActivity kits: details, diets, bring list, rides, poker');
     await assert.rejects(asUser(outsider, `select kit_set_diet($1, 'x')`, [ev]), /not_member/);
   });
 
+  await check('«Endre aktivitet»: the organizer turns it into another simple type or none; never into or out of Aufguss, Kino or a holiday', async () => {
+    const [{ r: e }] = await asUser(host, `select create_event($1) r`, [{ title: 'Fredagskos', category: 'other', date_mode: 'fixed', fixed_date: '2026-12-11', time_hint: 'evening', member_user_ids: [p1] }]);
+    const id = e.event_id;
+    const row = async () => (await q(`select activity_type t, activity_details d, category c from events where id = $1`, [id]))[0];
+    await assert.rejects(asUser(p1, `select change_activity($1, 'sauna', '{}', 'sauna')`, [id]), /not_allowed/);
+    await asUser(host, `select change_activity($1, 'potluck', '{}', 'dinner', $2)`, [id, ['Salat']]);
+    assert.deepEqual(Object.values(await row()), ['potluck', {}, 'dinner']);
+    await asUser(host, `select change_activity($1, 'sauna', $2, 'sauna', $3)`, [id, { fields: { bathing: 'Kaldkulp' } }, ['Noe annet']]);
+    assert.deepEqual(Object.values(await row()), ['sauna', { fields: { bathing: 'Kaldkulp' } }, 'sauna']);
+    assert.deepEqual((await q(`select label from event_bring_items where event_id = $1`, [id])).map((x) => x.label), ['Salat'], 'a bring list that is there stays as it is');
+    for (const locked of ['aufguss', 'cinema', 'christmas_eve']) {
+      await assert.rejects(asUser(host, `select change_activity($1, $2, '{}', 'other')`, [id, locked]), /type_locked/, locked);
+    }
+    await asUser(host, `select change_activity($1, null, null, 'other')`, [id]);
+    assert.deepEqual(Object.values(await row()), [null, null, 'other']);
+    // Kino stays Kino here: its tickets are binding.
+    await q(`update events set activity_type = 'cinema' where id = $1`, [id]);
+    await assert.rejects(asUser(host, `select change_activity($1, 'sauna', '{}', 'sauna')`, [id]), /type_locked/);
+  });
+
   await check('the bring list: claim, no double claims, a guest by link adds their own, removing is limited', async () => {
     const [salat] = (await kit(p1)).bring;
     await asUser(p1, `select kit_bring($1, 'claim', $2)`, [ev, salat.id]);

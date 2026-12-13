@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { canChangeActivity } from '@/lib/activities';
 import { periodLabelFor } from '@/lib/dates';
 import { dateStatus } from '@/lib/roleRequest';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
@@ -1344,6 +1345,21 @@ export const demoRepository: Repository = {
     if (e.activityType && e.activityType !== type) throw new Error('type_locked');
     e.activityType = type;
     e.activityDetails = details;
+    const k = kitOf(eventId);
+    if (bring?.length && !k.bring.length) {
+      for (const label of bring.map((b) => b.trim()).filter(Boolean)) k.bring.push({ id: uid('bring'), label, claimedBy: null, addedBy: null });
+    }
+  },
+
+  async changeActivity(eventId, type, details, category, bring) {
+    await wait(150);
+    const e = findEvent(eventId);
+    if (e.organizer.id !== meId()) throw new Error('not_allowed');
+    if (!canChangeActivity(e.activityType) || !canChangeActivity(type)) throw new Error('type_locked');
+    if ((e.activityType ?? null) === type) return;
+    e.activityType = type;
+    e.activityDetails = type ? (details ?? {}) : null;
+    e.category = category;
     const k = kitOf(eventId);
     if (bring?.length && !k.bring.length) {
       for (const label of bring.map((b) => b.trim()).filter(Boolean)) k.bring.push({ id: uid('bring'), label, claimedBy: null, addedBy: null });

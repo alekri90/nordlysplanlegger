@@ -8,7 +8,7 @@ import { roleActivity, type ActivityTypeId } from '@/lib/activities';
 import { firstEventInput, nextEventInput, okDates, type ClearanceInviteMode } from '@/lib/clearance';
 import { periodLabelFor } from '@/lib/dates';
 import type { Price } from '@/lib/price';
-import type { BringItemInput, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringItemInput, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -580,6 +580,16 @@ export function useSetActivityDetails() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ eventId, type, details, bring }: { eventId: string; type: string; details: ActivityDetailsData; bring?: string[] | null }) => repo.setActivityDetails(eventId, type, details, bring),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+/** «Endre aktivitet» on an event (see change_activity). */
+export function useChangeActivity() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, type, details, category, bring }: { eventId: string; type: string | null; details: ActivityDetailsData | null; category: CategoryId; bring?: string[] | null }) =>
+      repo.changeActivity(eventId, type, details, category, bring),
     onSuccess: () => invalidateAll(qc),
   });
 }

@@ -1170,6 +1170,11 @@ export const supabaseRepository: Repository = {
     fail(error);
   },
 
+  async changeActivity(eventId, type, details, category, bring) {
+    const { error } = await getSupabase().rpc('change_activity', { p_event_id: eventId, p_type: type, p_details: details, p_category: category, p_bring: bring?.length ? bring : null });
+    fail(error);
+  },
+
   async getEventKit(ref) {
     const secret = ref.token ? await getGuestSecret() : null;
     const { data, error } = await getSupabase().rpc('get_event_kit', { p_event_id: ref.eventId ?? null, p_token: ref.token ?? null, p_secret: secret });
