@@ -51,7 +51,7 @@ let prefs: NotificationPreferences = { invites: true, responses: true, yesRespon
 /** Accounts created through sign-up in this session (Emma is always available). */
 let accounts: Account[] = [];
 /** «Spør om å bli med» on friends-visible groups. */
-let joinRequests: { id: string; groupId: string; userId: string; createdAt: string }[] = [
+let joinRequests: { id: string; groupId: string; userId: string; createdAt: string; declined?: boolean }[] = [
   // Lars (Emma's friend) found Kortklubben on Marius's profile and asked.
   { id: 'jr-lars', groupId: 'g-poker', userId: 'u-lars', createdAt: new Date(Date.now() - 3 * 3600_000).toISOString() },
 ];
@@ -2059,7 +2059,9 @@ export const demoRepository: Repository = {
   async askToJoinGroup(groupId, ask) {
     await wait(300);
     const me = meId();
-    joinRequests = joinRequests.filter((r) => !(r.groupId === groupId && r.userId === me));
+    const old = joinRequests.find((r) => r.groupId === groupId && r.userId === me);
+    if (old?.declined) return;
+    joinRequests = joinRequests.filter((r) => r !== old);
     if (ask) joinRequests.push({ id: uid('jr'), groupId, userId: me, createdAt: new Date().toISOString() });
   },
 
@@ -2068,16 +2070,19 @@ export const demoRepository: Repository = {
     const g = findGroup(groupId);
     if (!['owner', 'admin'].includes(g.members.find((m) => m.id === meId())?.role ?? '')) return [];
     return joinRequests
-      .filter((r) => r.groupId === groupId)
+      .filter((r) => r.groupId === groupId && !r.declined)
       .map<GroupJoinRequest>((r) => ({ id: r.id, person: freshPerson(personById(r.userId)), createdAt: r.createdAt }));
   },
 
   async respondGroupJoinRequest(requestId, accept) {
     await wait(300);
-    const r = joinRequests.find((x) => x.id === requestId);
+    const r = joinRequests.find((x) => x.id === requestId && !x.declined);
     if (!r) throw new Error('Fant ikke forespørselen');
+    if (!accept) {
+      r.declined = true;
+      return;
+    }
     joinRequests = joinRequests.filter((x) => x.id !== requestId);
-    if (!accept) return;
     const g = findGroup(r.groupId);
     if (!g.members.some((m) => m.id === r.userId)) g.members.push({ ...personById(r.userId), memberId: uid('gm'), role: 'member' });
   },

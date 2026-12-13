@@ -2313,6 +2313,22 @@ console.log('\nThe invitation journey and groups friends can find');
     assert.equal((await q(`select count(*)::int c from group_members where group_id = $1 and user_id = $2`, [padel, venn]))[0].c, 1);
     await as(venn);
     assert.deepEqual((await q(`select list_visible_groups($1) v`, [owner]))[0].v, [], 'a member no longer sees it as one to join');
+
+    // A «nei» stays: asking again doesn't reach the admins, and to them it's done.
+    const mas = await newUser('mas@example.com', { display_name: 'Mats Mas', username: 'matsmas' });
+    await q(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')`, [owner, mas]);
+    await as(mas);
+    await q(`select request_join_group($1)`, [padel]);
+    await as(owner);
+    const [nei] = await q(`select * from list_group_join_requests($1)`, [padel]);
+    await q(`select respond_join_request($1, false)`, [nei.id]);
+    await as(mas);
+    await q(`select cancel_join_request($1)`, [padel]);
+    assert.equal((await q(`select request_join_group($1) s`, [padel]))[0].s, 'requested');
+    assert.equal((await q(`select list_visible_groups($1) v`, [owner]))[0].v[0].requested, true, 'still reads «Du har spurt»');
+    assert.equal((await q(`select count(*)::int c from notifications where user_id = $1 and actor_id = $2`, [owner, mas]))[0].c, 1, 'the admins were asked once');
+    await as(owner);
+    assert.equal((await q(`select * from list_group_join_requests($1)`, [padel])).length, 0);
   });
 }
 

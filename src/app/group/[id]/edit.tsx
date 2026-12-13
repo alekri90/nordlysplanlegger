@@ -66,7 +66,7 @@ function EditGroupForm({ group }: { group: Group }) {
               <ListRow
                 icon="users"
                 title="Synlig for venner"
-                subtitle="Vennene til de som er med ser navnet og bildet og kan spørre om å bli med. Dere sier ja eller nei. Medlemmer og planer er skjult."
+                subtitle="Vennene til de som er med ser navn, bilde og beskrivelse og kan spørre om å bli med. Dere sier ja eller nei. Medlemmer og planer er skjult."
                 radio
                 selected={visibility === 'friends'}
                 onPress={() => setVisibility('friends')}

@@ -6,7 +6,9 @@
 --                         answered; never past a «declined» or a block.
 --   groups.visibility     'private' (as before: invited only) or 'friends' (friends of a member see
 --                         it on that member's profile and can ask to join; an admin says yes)
---   group_join_requests   «Spør om å bli med»
+--   group_join_requests   «Spør om å bli med». A «nei» is kept (declined_at), so the same person
+--                         can't ask again and again; to them it still reads «Du har spurt».
+--                         Friends see a group's name, picture, description and member count.
 
 -- ---------------------------------------------------------------------------
 -- Friends with the one who invited you
@@ -90,6 +92,7 @@ create table public.group_join_requests (
   group_id uuid not null references public.groups (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
   created_at timestamptz not null default now(),
+  declined_at timestamptz,
   unique (group_id, user_id)
 );
 alter table public.group_join_requests enable row level security;
@@ -159,10 +162,10 @@ begin
   return 'requested';
 end $$;
 
-/** Take back my own request. */
+/** Take back my own request (not one that was already turned down: that stays, so it isn't asked again). */
 create or replace function public.cancel_join_request(p_group uuid)
 returns void language sql security definer set search_path = public as $$
-  delete from group_join_requests where group_id = p_group and user_id = auth.uid();
+  delete from group_join_requests where group_id = p_group and user_id = auth.uid() and declined_at is null;
 $$;
 
 /** For admins: who is asking to join. */
@@ -174,11 +177,11 @@ begin
   return query
     select r.id, p.id, p.display_name, p.username, p.avatar_url, r.created_at
     from group_join_requests r join profiles p on p.id = r.user_id
-    where r.group_id = p_group
+    where r.group_id = p_group and r.declined_at is null
     order by r.created_at;
 end $$;
 
-/** An admin says yes (they join, and hear about it) or no (the request just goes away). */
+/** An admin says yes (they join, and hear about it) or no (kept as declined; they get no message). */
 create or replace function public.respond_join_request(p_request uuid, p_accept boolean)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -186,10 +189,13 @@ declare
   v_name text;
   v_group text;
 begin
-  select * into v_req from group_join_requests where id = p_request for update;
+  select * into v_req from group_join_requests where id = p_request and declined_at is null for update;
   if not found or not is_group_admin(v_req.group_id) then raise exception 'request_not_found' using errcode = 'P0002'; end if;
+  if not p_accept then
+    update group_join_requests set declined_at = now() where id = p_request;
+    return;
+  end if;
   delete from group_join_requests where id = p_request;
-  if not p_accept then return; end if;
   select display_name into v_name from profiles where id = v_req.user_id;
   insert into group_members (group_id, user_id, display_name)
   values (v_req.group_id, v_req.user_id, coalesce(v_name, ''))

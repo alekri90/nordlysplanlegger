@@ -36,6 +36,7 @@ function isIosWeb() {
  * answer) the first time it starts. Written straight away, while the tap still counts as the user's.
  */
 function copyForApp(token: string, secret: string | null, name: string | undefined) {
+  // A personal link already links the answer by itself; only an open link needs the answer key.
   const text = `${inviteUrl(token)}${secret ? `#k=${secret}${name ? `&n=${encodeURIComponent(name)}` : ''}` : ''}`;
   try {
     void navigator.clipboard?.writeText(text).catch(() => {});
@@ -60,7 +61,7 @@ export default function Done() {
   }, []);
   const toSignup = () => router.push({ pathname: '/signup', params: { token, ...(name ? { name } : {}) } });
   const getApp = () => {
-    copyForApp(token, secret, name);
+    copyForApp(token, invite.data?.personal ? null : secret, name);
     Linking.openURL(APP_STORE_URL!);
   };
 

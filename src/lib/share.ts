@@ -25,7 +25,7 @@ export const SHARE_CHANNELS: { id: ShareChannel; label: string; color: string }[
 export const LINK_ONLY_CHANNELS: ShareChannel[] = ['snapchat', 'instagram', 'messenger'];
 
 export function inviteMessage(title: string, url: string, organizerFirstName?: string, toFirstName?: string) {
-  return `Hei${toFirstName ? ` ${toFirstName}` : ''}! ${organizerFirstName ? `${organizerFirstName} vil` : 'Vi vil'} invitere deg til ${title} 🎉 Trykk på lenken og kryss av dagene du kan – det tar ti sekunder: ${url}`;
+  return `Hei${toFirstName ? ` ${toFirstName}` : ''}! ${organizerFirstName ? `${organizerFirstName} vil` : 'Vi vil'} invitere deg til ${title} 🎉 Trykk på lenken og marker dagene du ikke kan – det tar ti sekunder: ${url}`;
 }
 
 /**
