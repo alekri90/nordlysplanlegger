@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 
@@ -8,19 +8,41 @@ import { AppLogo } from '@/components/brand/AppLogo';
 import { PollCard } from '@/components/poll/PollCard';
 import { BottomBar, Button, Card, Icon, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
 import { useInvite, usePolls } from '@/data/hooks';
-import { APP_STORE_URL, PLAY_STORE_URL } from '@/lib/config';
+import { APP_STORE_URL, inviteUrl, PLAY_STORE_URL } from '@/lib/config';
 import { firstName } from '@/lib/eventText';
+import { getGuestSecret } from '@/lib/guestIdentity';
 import { useIsSignedIn } from '@/state/session';
 import { spacing, useColors } from '@/theme';
 
-const BENEFITS: { icon: IconName; text: string }[] = [
-  { icon: 'edit-3', text: 'Du slipper å skrive inn navnet neste gang' },
-  { icon: 'user-plus', text: 'Venner kan invitere deg direkte' },
-  { icon: 'users', text: 'Du kan bli lagt til i faste gjenger' },
-  { icon: 'calendar', text: 'Du får oversikt over arrangementene dine' },
-];
+/** What the app gives you, said about this very plan. */
+function benefits(organizer: string): { icon: IconName; text: string }[] {
+  return [
+    { icon: 'bell', text: 'Beskjed når noe endres, og en påminnelse dagen før' },
+    { icon: 'users', text: 'Se hvem som kommer, og skriv til de andre' },
+    { icon: 'calendar', text: 'Alt dere skal i kalenderen din og på hjemskjermen' },
+    { icon: 'user-plus', text: `Du og ${organizer} blir venner, så ${organizer} kan invitere deg rett i appen` },
+  ];
+}
 
-/** Thanks! Then — and only then — a gentle invitation to get the app. */
+/** Safari on an iPhone or iPad (where the App Store link leads somewhere). */
+function isIosWeb() {
+  if (Platform.OS !== 'web' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
+}
+
+/**
+ * «Hent appen»: the invitation goes along on the clipboard, so the app can open it (and link this
+ * answer) the first time it starts. Written straight away, while the tap still counts as the user's.
+ */
+function copyForApp(token: string, secret: string | null, name: string | undefined) {
+  const text = `${inviteUrl(token)}${secret ? `#k=${secret}${name ? `&n=${encodeURIComponent(name)}` : ''}` : ''}`;
+  try {
+    void navigator.clipboard?.writeText(text).catch(() => {});
+  } catch {}
+}
+
+/** Thanks! Then the app, with what it gives you for this plan — answering without it still works. */
 export default function Done() {
   const colors = useColors();
   const { token, name, attending } = useLocalSearchParams<{ token: string; name?: string; attending?: string }>();
@@ -28,7 +50,19 @@ export default function Done() {
   const signedIn = useIsSignedIn();
   const organizer = invite.data ? firstName(invite.data.organizer.name) : 'arrangøren';
   const isWeb = Platform.OS === 'web';
+  const iosWeb = isIosWeb();
+  // On an iPhone the app is the main way on; elsewhere (Android, a computer, already in the app) a profile.
+  const appFirst = iosWeb && !!APP_STORE_URL;
   const polls = usePolls({ token });
+  const [secret, setSecret] = useState<string | null>(null);
+  useEffect(() => {
+    getGuestSecret().then(setSecret);
+  }, []);
+  const toSignup = () => router.push({ pathname: '/signup', params: { token, ...(name ? { name } : {}) } });
+  const getApp = () => {
+    copyForApp(token, secret, name);
+    Linking.openURL(APP_STORE_URL!);
+  };
 
   const scale = useSharedValue(0);
   useEffect(() => {
@@ -96,12 +130,15 @@ export default function Done() {
               <View style={{ alignItems: 'center', gap: spacing.sm }}>
                 <AppLogo size={52} />
                 <Text variant="title3" align="center">
-                  Vil du lagre profilen din?
+                  {appFirst ? 'Få med deg resten i appen' : 'Lag en profil, så slipper du lenker'}
+                </Text>
+                <Text variant="subhead" color="textSecondary" align="center">
+                  Gratis, og svaret ditt følger med.
                 </Text>
               </View>
               <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
-                {BENEFITS.map((b) => (
-                  <View key={b.text} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                {benefits(organizer).map((b) => (
+                  <View key={b.icon} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                     <Icon name={b.icon} size={16} color="primary" />
                     <Text variant="subhead" color="textSecondary" style={{ flex: 1 }}>
                       {b.text}
@@ -109,33 +146,39 @@ export default function Done() {
                   </View>
                 ))}
               </View>
-              <Button
-                title="Opprett profil"
-                variant="ink"
-                style={{ marginTop: spacing.sm }}
-                onPress={() => router.push({ pathname: '/signup', params: { token, ...(name ? { name } : {}) } })}
-              />
+              {appFirst ? (
+                <>
+                  <Button title="Hent Samle gjengen" icon="download" variant="ink" style={{ marginTop: spacing.sm }} onPress={getApp} />
+                  <PressableScale onPress={toSignup} accessibilityLabel="Opprett profil på nett i stedet" style={{ alignSelf: 'center', padding: spacing.sm }}>
+                    <Text variant="footnote" color="textSecondary" style={{ textDecorationLine: 'underline' }}>
+                      Eller opprett profil på nett
+                    </Text>
+                  </PressableScale>
+                </>
+              ) : (
+                <Button title="Opprett profil" variant="ink" style={{ marginTop: spacing.sm }} onPress={toSignup} />
+              )}
               <Text variant="caption" color="textTertiary" align="center">
                 Svaret ditt er lagret uansett.
               </Text>
             </Card>
-            {isWeb && (APP_STORE_URL || PLAY_STORE_URL) ? (
+            {isWeb && !appFirst && (APP_STORE_URL || PLAY_STORE_URL) ? (
               <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.lg, marginTop: spacing.lg }}>
                 {APP_STORE_URL ? (
                   <PressableScale onPress={() => Linking.openURL(APP_STORE_URL!)} accessibilityLabel="Last ned for iPhone" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: spacing.sm }}>
-                  <AppleIcon size={14} />
-                  <Text variant="footnote" color="textSecondary">
-                    App Store
-                  </Text>
-                </PressableScale>
+                    <AppleIcon size={14} />
+                    <Text variant="footnote" color="textSecondary">
+                      App Store
+                    </Text>
+                  </PressableScale>
                 ) : null}
                 {PLAY_STORE_URL ? (
                   <PressableScale onPress={() => Linking.openURL(PLAY_STORE_URL!)} accessibilityLabel="Last ned for Android" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: spacing.sm }}>
-                  <Icon name="smartphone" size={14} color="textSecondary" />
-                  <Text variant="footnote" color="textSecondary">
-                    Google Play
-                  </Text>
-                </PressableScale>
+                    <Icon name="smartphone" size={14} color="textSecondary" />
+                    <Text variant="footnote" color="textSecondary">
+                      Google Play
+                    </Text>
+                  </PressableScale>
                 ) : null}
               </View>
             ) : null}
@@ -145,7 +188,7 @@ export default function Done() {
       <BottomBar>
         <Button
           variant={signedIn ? 'ink' : 'ghost'}
-          title={signedIn ? 'Til forsiden' : 'Tilbake til invitasjonen'}
+          title={signedIn ? 'Til forsiden' : 'Ferdig, tilbake til invitasjonen'}
           onPress={() => (signedIn ? router.replace('/(tabs)') : router.replace({ pathname: '/i/[token]', params: { token } }))}
         />
       </BottomBar>

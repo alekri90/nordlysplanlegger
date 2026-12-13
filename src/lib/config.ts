@@ -22,10 +22,29 @@ export const FEATURES = {
 
 /**
  * Store links, shown only once the app is published there (a link to a missing app is a dead end).
- * App Store: set to 'https://apps.apple.com/app/id6819851126' when the app is live.
+ * Google Play: set to 'https://play.google.com/store/apps/details?id=no.nordlys.planlegger' when the
+ * app is out of closed testing (the page is 404 until then).
  */
-export const APP_STORE_URL: string | null = null;
+export const APP_STORE_URL: string | null = 'https://apps.apple.com/app/id6819851126';
 export const PLAY_STORE_URL: string | null = null;
+
+/** The hosts whose links the app opens (same list as app.config.ts). */
+const LINK_HOSTS = ['samlegjengen.no', 'www.samlegjengen.no', 'nordlysplanlegger.vercel.app'];
+
+/**
+ * The invitation in a copied or tapped link: `https://samlegjengen.no/i/<token>` → { kind: 'i', token }.
+ * Only our own hosts, and only invitations to an event (i) or a group (g).
+ */
+export function parseInviteLink(text: string | null | undefined): { kind: 'i' | 'g'; token: string } | null {
+  const m = /https?:\/\/([^/\s]+)\/(i|g)\/([A-Za-z0-9_-]{6,})/.exec(text ?? '');
+  if (!m) return null;
+  const host = m[1].toLowerCase();
+  let ownHost = LINK_HOSTS.includes(host);
+  try {
+    ownHost ||= host === new URL(env.webUrl).host;
+  } catch {}
+  return ownHost ? { kind: m[2] as 'i' | 'g', token: m[3] } : null;
+}
 
 export function inviteUrl(token: string) {
   return `${env.webUrl}/i/${token}`;

@@ -43,7 +43,7 @@ async function eventCard(token: string): Promise<Card | null> {
   const theme: string | null = activity?.theme ?? null;
   return {
     title: `${v.organizer?.name ?? 'Noen'} inviterer deg til ${v.event.title}`,
-    description: `${theme ? `Tema: ${theme}. ` : ''}${v.event.status === 'polling' ? 'Trykk og marker dagene du ikke kan – du trenger ikke appen.' : `${v.event.selected_date ? `${day(v.event.selected_date)}. ` : ''}Trykk og si om du kommer – du trenger ikke appen.`}`,
+    description: `${theme ? `Tema: ${theme}. ` : ''}${v.event.status === 'polling' ? 'Trykk og marker dagene du ikke kan.' : `${v.event.selected_date ? `${day(v.event.selected_date)}. ` : ''}Trykk og si om du kommer.`}`,
     image: v.event.cover_image_url || FALLBACK_IMAGE,
   };
 }
