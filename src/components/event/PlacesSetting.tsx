@@ -9,17 +9,17 @@ const DEFAULT_PLACES = 10;
  * «Begrens antall plasser» — off means no limit. When it's full, «Kommer» puts people on the
  * waiting list, and the first in line moves up when someone can't come.
  */
-export function PlacesSetting({ value, onChange }: { value: number | null; onChange: (max: number | null) => void }) {
+export function PlacesSetting({ value, onChange, defaultPlaces = DEFAULT_PLACES }: { value: number | null; onChange: (max: number | null) => void; defaultPlaces?: number }) {
   const colors = useColors();
   const on = value != null;
-  const step = (d: number) => onChange(Math.min(500, Math.max(2, (value ?? DEFAULT_PLACES) + d)));
+  const step = (d: number) => onChange(Math.min(500, Math.max(2, (value ?? defaultPlaces) + d)));
   return (
     <View>
       <ListRow
         icon="users"
         title="Begrens antall plasser"
         subtitle={on ? 'Blir det fullt, havner resten på venteliste' : 'Ubegrenset'}
-        trailing={<Toggle value={on} onValueChange={(v) => onChange(v ? DEFAULT_PLACES : null)} accessibilityLabel="Begrens antall plasser" />}
+        trailing={<Toggle value={on} onValueChange={(v) => onChange(v ? defaultPlaces : null)} accessibilityLabel="Begrens antall plasser" />}
       />
       {on ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg, paddingVertical: spacing.sm }}>

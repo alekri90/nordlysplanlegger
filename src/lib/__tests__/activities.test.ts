@@ -9,9 +9,23 @@ import type { RoleRequestDate } from '../../data/types';
 
 describe('activity types', () => {
   it('suggests Aufguss while typing', () => {
-    for (const t of ['auf', 'Aufguss', 'aufguss med jentene', 'badstue', 'Badstu tirsdag', 'sauna']) {
+    for (const t of ['auf', 'Aufguss', 'aufguss med jentene', 'løyly']) {
       assert.deepEqual(matchActivities(t).map((a) => a.id), ['aufguss'], t);
     }
+  });
+
+  it('«badstu» and «sauna» suggest Badstu first, then Aufguss', () => {
+    for (const t of ['badstue', 'Badstu tirsdag', 'sauna', 'Saunakveld på hytta', 'bads']) {
+      assert.deepEqual(matchActivities(t).map((a) => a.id), ['sauna', 'aufguss'], t);
+    }
+    const sauna = kitActivity('sauna')!;
+    assert.equal(sauna.kit.price, undefined);
+    assert.ok(sauna.kit.free && sauna.kit.optionalPlaces && !sauna.requiresPlaces);
+    assert.ok(blockOn(sauna, null, 'split'), 'Utlegg is there');
+    assert.ok(!blockOn(sauna, null, 'bring') && !blockOn(sauna, null, 'rides') && !blockOn(sauna, null, 'diet'));
+  });
+
+  it('suggests nothing for what is not a type', () => {
     for (const t of ['', 'au', 'badetur', 'Fotball', 'Kortkveld', 'Pokemon-kveld']) assert.deepEqual(matchActivities(t), [], t);
   });
 

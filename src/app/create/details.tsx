@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { KIT_STEPS, StepHeader } from '@/components/create/StepHeader';
 import { BlockToggles } from '@/components/kit/BlockToggles';
+import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { KitFieldsForm } from '@/components/kit/KitFieldsForm';
 import { ProgramEditor } from '@/components/kit/ProgramEditor';
 import { BottomBar, Button, Card, Chip, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Text, Toggle } from '@/components/ui';
@@ -219,6 +220,12 @@ export default function CreateDetails() {
                 </Text>
               </Card>
             </View>
+          ) : null}
+
+          {!type.requiresPlaces && kit.optionalPlaces ? (
+            <Card style={{ paddingVertical: spacing.xs }}>
+              <PlacesSetting value={draft.maxParticipants} onChange={(maxParticipants) => draft.set({ maxParticipants })} defaultPlaces={type.defaultPlaces} />
+            </Card>
           ) : null}
 
           {kit.price ? (
