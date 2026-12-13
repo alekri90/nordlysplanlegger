@@ -2,7 +2,7 @@ import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
 import { defaultCover } from '@/lib/categories';
-import { periodLabelFor } from '@/lib/dates';
+import { addDays, periodLabelFor } from '@/lib/dates';
 import { clearGuestSecret, getGuestSecret, getPendingClaimToken, setGuestName, setGuestSecret, setPendingClaimToken } from '@/lib/guestIdentity';
 import type { PriceMode } from '@/lib/price';
 import type { RepeatConfig, RepeatDateMode, RepeatUnit } from '@/lib/recurrence';
@@ -28,6 +28,7 @@ import type { ActivityDetailsData, BringCategory, EventKit,
   EventMember,
   EventMessage,
   EventSeriesInfo,
+  TimeHint,
   FriendshipState,
   Group,
   GroupEventRef,
@@ -118,7 +119,16 @@ type EventRow = {
     confirmation_lead_days: number;
     auto_invite_group: boolean;
     status: EventSeriesInfo['status'];
+    organizer_id: string;
+    anchor_date: string;
+    end_date: string | null;
+    title: string;
+    time_hint: TimeHint;
+    start_time: string | null;
+    location_name: string | null;
+    skips: { date: string }[] | null;
   } | null;
+  series_period_start: string | null;
 };
 
 // Embeds name their foreign key where a link table could make them ambiguous (PGRST201; see the
@@ -127,7 +137,7 @@ const EVENT_SELECT = `
   id, title, category, cover_image_url, status, date_mode, group_id, period_label, time_hint,
   start_time, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, guests_can_invite, spontaneous,
   price_ore, price_mode, price_paid_to, paying_places, non_paying_places, activity_type, role_places, venue_capacity, activity_role, activity_theme, activity_details,
-  answer_deadline, deadline_action, min_participants, min_reached_at, end_date,
+  answer_deadline, deadline_action, min_participants, min_reached_at, end_date, series_period_start,
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
   location:event_locations(name, address, details_pending),
   options:event_date_options!event_date_options_event_id_fkey(id, date, start_time, end_date),
@@ -136,7 +146,8 @@ const EVENT_SELECT = `
     availability:event_availability(date_option_id, status)),
   invites:event_invites(token, revoked_at),
   images:event_images(url, kind),
-  series:event_series(id, interval_unit, interval_count, date_mode, weekdays, requires_confirmation, confirmation_lead_days, auto_invite_group, status)
+  series:event_series(id, interval_unit, interval_count, date_mode, weekdays, requires_confirmation, confirmation_lead_days, auto_invite_group, status,
+    organizer_id, anchor_date, end_date, title, time_hint, start_time, location_name, skips:event_series_skips(date))
 `;
 
 type ClearanceRow = {
@@ -334,8 +345,17 @@ function toEvent(r: EventRow): PlannerEvent {
           confirmationLeadDays: r.series.confirmation_lead_days,
           autoInviteGroup: r.series.auto_invite_group,
           status: r.series.status,
+          organizerId: r.series.organizer_id,
+          anchorDate: r.series.anchor_date,
+          endDate: r.series.end_date,
+          title: r.series.title,
+          timeHint: r.series.time_hint,
+          startTime: toTime(r.series.start_time),
+          locationName: r.series.location_name,
+          skips: (r.series.skips ?? []).map((k) => k.date),
         }
       : null,
+    seriesPeriodStart: r.series_period_start ?? null,
   };
 }
 
@@ -918,6 +938,24 @@ export const supabaseRepository: Repository = {
   async setSeriesCover(seriesId, coverImageUrl, eventId) {
     const url = isLocalUri(coverImageUrl) ? await uploadImage('covers', await requireUserId(), coverImageUrl) : coverImageUrl;
     const { error } = await getSupabase().rpc('set_series_cover', { p_series_id: seriesId, p_url: url, p_event_id: eventId });
+    fail(error);
+  },
+
+  async skipSeriesDate(seriesId, date, skip) {
+    const { error } = await getSupabase().rpc('skip_series_date', { p_series_id: seriesId, p_date: date, p_skip: skip });
+    fail(error);
+  },
+
+  async endSeriesFrom(seriesId, date) {
+    const { error } = await getSupabase().rpc('update_event_series', { p_series_id: seriesId, patch: { end_date: addDays(date, -1) } });
+    fail(error);
+  },
+
+  async setSeriesBasics(seriesId, b) {
+    const { error } = await getSupabase().rpc('set_series_basics', {
+      p_series_id: seriesId,
+      p: { title: b.title, time_hint: b.timeHint, start_time: b.startTime ?? '', location_name: b.locationName ?? '', location_address: b.locationAddress ?? '', description: b.description ?? '' },
+    });
     fail(error);
   },
 

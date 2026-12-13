@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 
 import { useIsSignedIn } from '@/state/session';
 import { repo } from './index';
-import type { GuestResponseInput, PollSetup, ProfilePatch } from './repository';
+import type { GuestResponseInput, PollSetup, ProfilePatch, SeriesBasics } from './repository';
 import { roleActivity, type ActivityTypeId } from '@/lib/activities';
 import { firstEventInput, nextEventInput, okDates, type ClearanceInviteMode } from '@/lib/clearance';
 import { periodLabelFor } from '@/lib/dates';
@@ -285,6 +285,28 @@ export function useSetMemberPaysShare() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ memberId, paysShare }: { memberId: string; paysShare: boolean }) => repo.setMemberPaysShare(memberId, paysShare),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+/** A date ahead in a series: cancel it (or take it back), or end the series from it. */
+export function useSeriesDateActions() {
+  const qc = useQueryClient();
+  const skip = useMutation({
+    mutationFn: ({ seriesId, date, skip }: { seriesId: string; date: string; skip: boolean }) => repo.skipSeriesDate(seriesId, date, skip),
+    onSuccess: () => invalidateAll(qc),
+  });
+  const endFrom = useMutation({
+    mutationFn: ({ seriesId, date }: { seriesId: string; date: string }) => repo.endSeriesFrom(seriesId, date),
+    onSuccess: () => invalidateAll(qc),
+  });
+  return { skip, endFrom };
+}
+
+export function useSetSeriesBasics() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ seriesId, basics }: { seriesId: string; basics: SeriesBasics }) => repo.setSeriesBasics(seriesId, basics),
     onSuccess: () => invalidateAll(qc),
   });
 }

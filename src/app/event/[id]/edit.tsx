@@ -13,7 +13,8 @@ import { kitActivity } from '@/lib/activities';
 import { priceToOrganizer } from '@/lib/payments';
 import { TimePicker } from '@/components/create/TimePicker';
 import { BottomBar, Button, Card, Divider, Header, Input, ListRow, PageSkeleton, Screen, ScreenScroll, Text, Toggle, useToast } from '@/components/ui';
-import { useEvent, useSetSeriesCover, useUpdateEvent } from '@/data/hooks';
+import { useEvent, useSetSeriesBasics, useSetSeriesCover, useUpdateEvent } from '@/data/hooks';
+import { useMe } from '@/state/session';
 import type { CategoryId, PlannerEvent, TimeHint } from '@/data/types';
 import { defaultCoverFor } from '@/lib/categories';
 import type { Price } from '@/lib/price';
@@ -34,8 +35,11 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   const [category, setCategory] = useState<CategoryId>(e.category);
   const [cover, setCover] = useState(e.coverImageUrl);
   const coverChanged = cover !== e.coverImageUrl;
-  const inSeries = !!e.series && e.series.status !== 'ended';
-  const [coverScope, setCoverScope] = useState<'this' | 'series'>('this');
+  const me = useMe();
+  const setSeriesBasics = useSetSeriesBasics();
+  // Only the one who runs the series changes what the coming rounds get.
+  const inSeries = !!e.series && e.series.status !== 'ended' && (e.series.organizerId ?? e.organizer.id) === me?.id;
+  const [scope, setScope] = useState<'this' | 'series'>('this');
   const [maxParticipants, setMaxParticipants] = useState<number | null>(e.maxParticipants ?? null);
   const [guestsCanInvite, setGuestsCanInvite] = useState(!!e.guestsCanInvite);
   const [minParticipants, setMinParticipants] = useState<number | null>(e.minParticipants ?? null);
@@ -52,6 +56,16 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   const [description, setDescription] = useState(e.description ?? '');
   const [time, setTime] = useState<{ hint: TimeHint; time: string | null }>({ hint: e.startTime ? 'exact' : e.timeHint, time: e.startTime ?? null });
 
+  const basicsChanged =
+    title.trim() !== e.title ||
+    (description.trim() || null) !== (e.description ?? null) ||
+    time.hint !== (e.startTime ? 'exact' : e.timeHint) ||
+    time.time !== (e.startTime ?? null) ||
+    place.trim() !== (e.location?.name ?? '') ||
+    address.trim() !== (e.location?.address ?? '');
+  const askScope = inSeries && (coverChanged || basicsChanged);
+  const forSeries = askScope && scope === 'series';
+
   const save = async () => {
     try {
       await update.mutateAsync({
@@ -60,13 +74,26 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
         timeHint: time.hint,
         startTime: time.time,
         location: place.trim() ? { name: place.trim(), address: address.trim() || null, detailsPending: pending } : null,
-        ...(coverChanged && !(inSeries && coverScope === 'series') && { coverImageUrl: cover }),
+        ...(coverChanged && !forSeries && { coverImageUrl: cover }),
         ...(maxParticipants !== (e.maxParticipants ?? null) && { maxParticipants }),
         ...(guestsCanInvite !== !!e.guestsCanInvite && { guestsCanInvite }),
         ...(minParticipants !== (e.minParticipants ?? null) && { minParticipants }),
         ...(priceChanged && { price }),
       });
-      if (coverChanged && inSeries && coverScope === 'series') await setSeriesCover.mutateAsync({ seriesId: e.series!.id, coverImageUrl: cover, eventId: e.id });
+      if (forSeries && coverChanged) await setSeriesCover.mutateAsync({ seriesId: e.series!.id, coverImageUrl: cover, eventId: e.id });
+      if (forSeries && basicsChanged) {
+        await setSeriesBasics.mutateAsync({
+          seriesId: e.series!.id,
+          basics: {
+            title: title.trim() || e.title,
+            timeHint: time.hint,
+            startTime: time.time,
+            locationName: place.trim() || null,
+            locationAddress: place.trim() ? address.trim() || null : null,
+            description: description.trim() || null,
+          },
+        });
+      }
       toast({ message: 'Lagret', tone: 'success' });
       router.back();
     } catch {
@@ -103,12 +130,6 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
               value={cover}
               onChange={setCover}
             />
-            {coverChanged && inSeries ? (
-              <Card style={{ paddingVertical: spacing.xs, marginTop: spacing.md }}>
-                <ListRow title="Bare denne gangen" subtitle="De andre gangene beholder bildet sitt" radio selected={coverScope === 'this'} onPress={() => setCoverScope('this')} />
-                <ListRow title="Alle gangene fremover" subtitle="Blir det nye bildet for gjentakelsen" radio selected={coverScope === 'series'} onPress={() => setCoverScope('series')} />
-              </Card>
-            ) : null}
           </View>
           <Input label="Hvor?" icon="map-pin" placeholder="F.eks. Sørenga sjøbad" value={place} onChangeText={setPlace} />
           {place ? <Input label="Adresse" placeholder="Valgfritt" value={address} onChangeText={setAddress} /> : null}
@@ -141,10 +162,21 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
             </Text>
             <Input placeholder="Det alle bør vite, f.eks. «Ta med håndkle». Nye beskjeder sender du fra arrangementet." value={description} onChangeText={setDescription} multiline style={{ minHeight: 96, paddingTop: spacing.md, textAlignVertical: 'top' }} maxLength={2000} />
           </View>
+          {askScope ? (
+            <View>
+              <Text variant="title3" style={{ marginBottom: spacing.md }}>
+                Gjelder endringene
+              </Text>
+              <Card style={{ paddingVertical: spacing.xs }}>
+                <ListRow title="Bare denne gangen" subtitle="De neste gangene blir som før" radio selected={scope === 'this'} onPress={() => setScope('this')} />
+                <ListRow title="Denne og alle gangene fremover" subtitle="Navn, tid, sted, detaljer og bilde for serien" radio selected={scope === 'series'} onPress={() => setScope('series')} />
+              </Card>
+            </View>
+          ) : null}
         </View>
       </ScreenScroll>
       <BottomBar>
-        <Button variant="ink" title="Lagre" loading={update.isPending || setSeriesCover.isPending} onPress={() => (priceChanged && priceToOrganizer(price) ? phone.ensure(save) : save())} />
+        <Button variant="ink" title="Lagre" loading={update.isPending || setSeriesCover.isPending || setSeriesBasics.isPending} onPress={() => (priceChanged && priceToOrganizer(price) ? phone.ensure(save) : save())} />
       </BottomBar>
       {phone.element}
     </Screen>

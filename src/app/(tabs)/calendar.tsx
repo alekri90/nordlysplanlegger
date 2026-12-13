@@ -4,6 +4,8 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 import { CalendarLegend, MonthCalendar } from '@/components/calendar/MonthCalendar';
+import { SeriesDateRow, SeriesDateSheet } from '@/components/calendar/SeriesDates';
+import { useSeriesDates } from '@/components/calendar/usePlannedDays';
 import { EventCard } from '@/components/event/EventCard';
 import { DecidingSection, PastSection, splitEvents } from '@/components/event/EventSections';
 import { Button, Card, Chip, Divider, EmptyState, ErrorState, EventListSkeleton, ListRow, PageTitle, Screen, SectionHeader, Text } from '@/components/ui';
@@ -16,6 +18,7 @@ import { eventDays } from '@/lib/planning';
 import { useCalendarSyncState } from '@/state/calendarSync';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
+import type { SeriesDate } from '@/lib/seriesDates';
 import { gutter, spacing, useColors } from '@/theme';
 
 /**
@@ -44,6 +47,16 @@ export default function CalendarTab() {
     return map;
   }, [upcoming, past]);
   const onDay = day ? (byDay.get(day) ?? []) : [];
+  // The dates ahead of a series («Hver torsdag»): a ring in the month, a lighter row on the day.
+  const seriesDates = useSeriesDates();
+  const seriesByDay = useMemo(() => {
+    const map = new Map<string, SeriesDate[]>();
+    for (const s of seriesDates) map.set(s.date, [...(map.get(s.date) ?? []), s]);
+    return map;
+  }, [seriesDates]);
+  const seriesOnDay = day ? (seriesByDay.get(day) ?? []) : [];
+  const repeatsThisMonth = seriesDates.some((s) => !s.skipped && s.date.startsWith(month));
+  const [seriesOpen, setSeriesOpen] = useState<SeriesDate | null>(null);
 
   // The rest of the phone's calendar. Our own entries are already shown as plans.
   const showsBusy = useCalendarSyncState((s) => s.conflicts);
@@ -96,11 +109,15 @@ export default function CalendarTab() {
           onNext={() => setMonth(addMonths(month, 1))}
           dayHint="Trykk for å se dagen"
           isBusy={(d) => busyOnDay(busy, d, eveningOnly).length > 0}
+          hasPlan={(d) => !byDay.has(d) && !!seriesByDay.get(d)?.some((s) => !s.skipped)}
         />
-        {showsBusy ? (
+        {showsBusy || repeatsThisMonth ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.md }}>
-            <CalendarLegend items={[{ state: 'busy', label: 'Noe i kalenderen' }]} style={{ marginTop: 0 }} />
-            <Chip label="Etter kl. 16" selected={eveningOnly} onPress={() => setEveningOnly(!eveningOnly)} />
+            <CalendarLegend
+              items={[...(repeatsThisMonth ? [{ state: 'plan' as const, label: 'Gjentas' }] : []), ...(showsBusy ? [{ state: 'busy' as const, label: 'Noe i kalenderen' }] : [])]}
+              style={{ marginTop: 0 }}
+            />
+            {showsBusy ? <Chip label="Etter kl. 16" selected={eveningOnly} onPress={() => setEveningOnly(!eveningOnly)} /> : null}
           </View>
         ) : null}
 
@@ -113,10 +130,13 @@ export default function CalendarTab() {
         ) : day ? (
           <Animated.View key={day} entering={FadeIn.duration(200)} style={{ marginTop: spacing.xxl }}>
             <SectionHeader title={formatLong(day)} action="Lukk" onAction={() => setDay(null)} />
-            {onDay.length ? (
+            {onDay.length || seriesOnDay.length ? (
               <View style={{ gap: spacing.md }}>
                 {onDay.map((e) => (
                   <EventCard key={e.id} event={e} meId={me?.id} onPress={() => router.push(`/event/${e.id}`)} />
+                ))}
+                {seriesOnDay.map((s) => (
+                  <SeriesDateRow key={s.key} item={s} onPress={() => setSeriesOpen(s)} />
                 ))}
               </View>
             ) : !busyDay.length ? (
@@ -188,6 +208,7 @@ export default function CalendarTab() {
           </>
         )}
       </ScrollView>
+      <SeriesDateSheet item={seriesOpen} onClose={() => setSeriesOpen(null)} />
     </Screen>
   );
 }

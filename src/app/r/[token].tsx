@@ -3,12 +3,12 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { CalendarLegend, MonthCalendar, type DayState } from '@/components/calendar/MonthCalendar';
-import { PlansNote, usePlannedDays, withoutOurs } from '@/components/calendar/usePlannedDays';
+import { PlansNote, usePlannedDays, withoutOurs, type Plan } from '@/components/calendar/usePlannedDays';
 import { ConflictNote } from '@/components/event/CalendarConflict';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
 import { Avatar, BottomBar, Button, Card, EmptyState, Icon, Input, PageSkeleton, PressableScale, Screen, ScreenScroll, Tag, Text, useToast } from '@/components/ui';
 import { useAnswerRoleRequest, useRoleRequestByToken, useSetRoleTheme } from '@/data/hooks';
-import type { PlannerEvent, RoleRequestView } from '@/data/types';
+import type { RoleRequestView } from '@/data/types';
 import { useBusyItems } from '@/lib/calendarBusy';
 import { conflictsFor, type BusyItem, type ConflictWhen } from '@/lib/calendarConflicts';
 import { useMe } from '@/state/session';
@@ -288,7 +288,7 @@ function DateAnswer({
   cancelled: boolean;
   roleLabel: string;
   onChange: (a: Answer) => void;
-  plans?: PlannerEvent[];
+  plans?: Plan[];
   busy: BusyItem[];
   when: ConflictWhen;
   theme: string | null;
