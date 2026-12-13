@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import { blockOn, defaultBlocks, defaultPolls, holidayItems, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, startFromText, venueIn, weekdaysIn } from '../activities.ts';
 import { describeSharedPrice, sharedPrice } from '../price.ts';
-import { dateStatus, dateStatusLabel, requestCounts, requestSummary, setAll, whoCan } from '../roleRequest.ts';
+import { candidateAnswer, dateStatus, dateStatusLabel, requestCounts, requestSummary, setAll, whoCan, whoCannot } from '../roleRequest.ts';
 import type { RoleRequestDate } from '../../data/types';
 
 describe('activity types', () => {
@@ -99,11 +99,29 @@ describe('role requests', () => {
     assert.equal(dateStatus(day({ assignedCandidateId: 'ola', eventCancelled: true })), 'cancelled');
   });
 
+  it('says what each person answered, so a no is plain to see', () => {
+    const at = '2030-01-01T10:00:00Z';
+    const ola = { id: 'ola', answeredAt: at };
+    assert.equal(candidateAnswer({ id: 'ola', answeredAt: null }, [day()]), 'Har ikke svart');
+    // Sent with nothing marked (before blanks were sent as «Kan ikke»): still not an answer.
+    assert.equal(candidateAnswer(ola, [day()]), 'Har ikke svart');
+    assert.equal(candidateAnswer(ola, [day({ answers: [{ candidateId: 'ola', answer: false }] })]), 'Kan ikke');
+    assert.equal(candidateAnswer(ola, [day({ answers: [{ candidateId: 'ola', answer: true }] })]), 'Kan');
+    const two = (a: boolean, b: boolean) => [day({ id: 'a', answers: [{ candidateId: 'ola', answer: a }] }), day({ id: 'b', answers: [{ candidateId: 'ola', answer: b }] })];
+    assert.equal(candidateAnswer(ola, two(false, false)), 'Kan ingen av datoene');
+    assert.equal(candidateAnswer(ola, two(true, false)), 'Kan 1 av 2 datoer');
+    assert.equal(candidateAnswer(ola, two(true, true)), 'Kan alle datoene');
+    assert.deepEqual(whoCannot(day({ answers: [{ candidateId: 'ola', answer: false }, { candidateId: 'kari', answer: true }] }), people).map((p) => p.id), ['ola']);
+  });
+
   it('shows who can, and sums up the request', () => {
     const both = day({ answers: [{ candidateId: 'ola', answer: true }, { candidateId: 'kari', answer: true }] });
     assert.deepEqual(whoCan(both, people).map((p) => p.id), ['ola', 'kari']);
     assert.equal(dateStatusLabel('choose', { roleLabel: 'Badstumester', canCount: 2 }), '2 kan – velg');
     assert.equal(dateStatusLabel('confirmed', { roleLabel: 'Badstumester', name: 'Ola Mester' }), 'Badstumester: Ola');
+    // One asked who said no: by name, so it reads as an answer.
+    assert.equal(dateStatusLabel('unavailable', { roleLabel: 'Badstumester', declined: ['Amin Hansen'] }), 'Amin kan ikke');
+    assert.equal(dateStatusLabel('unavailable', { roleLabel: 'Badstumester', declined: ['Amin', 'Ola'] }), 'Ingen kan');
     const r = { status: 'open' as const, dates: [day({ assignedCandidateId: 'ola' }), both, day(), day({ eventCancelled: true })] };
     assert.deepEqual(requestCounts(r), { confirmed: 1, choose: 1, unavailable: 0, pending: 1, cancelled: 1, total: 4 });
     assert.equal(requestSummary(r), '1 av 3 bekreftet · 1 å velge · 1 venter');

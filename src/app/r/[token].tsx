@@ -106,7 +106,8 @@ function Answering({ v }: { v: RoleRequestView }) {
 
   const submit = async () => {
     try {
-      await send.mutateAsync({ answers: Object.fromEntries(openDates.map((d) => [d.id, answers[d.id] ?? null])), reply: reply.trim() || null });
+      // A date left unmarked is a no: «Send svar» with nothing marked means «Kan ikke», not «not answered».
+      await send.mutateAsync({ answers: Object.fromEntries(openDates.map((d) => [d.id, answers[d.id] ?? false])), reply: reply.trim() || null });
       haptics.success();
       setSent(true);
     } catch {
@@ -255,7 +256,7 @@ function Answering({ v }: { v: RoleRequestView }) {
       {openDates.length ? (
         <BottomBar>
           <Text variant="footnote" color="textSecondary" align="center" style={{ marginBottom: spacing.sm }}>
-            {[`${can} kan`, `${cannot} kan ikke`, blank ? `${blank} ikke svart` : null].filter(Boolean).join(' · ')}
+            {blank ? (can ? `${can} kan · ${cannot + blank} kan ikke (umerkede sendes som Kan ikke)` : `Ingen merket som Kan – sendes som Kan ikke`) : `${can} kan · ${cannot} kan ikke`}
           </Text>
           <Button variant="ink" icon="send" title="Send svar" loading={send.isPending} onPress={submit} />
         </BottomBar>
