@@ -177,11 +177,8 @@ export default function Home() {
                 {later.length ? (
                   <>
                     <SectionHeader title="Senere i kalenderen" action={later.length > LATER_LIMIT ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/calendar')} />
-                    {later.slice(0, LATER_LIMIT).map((e, i) => (
-                      <View key={e.id}>
-                        {i ? <Divider /> : null}
-                        <DateRow event={e} onPress={() => router.push(`/event/${e.id}`)} />
-                      </View>
+                    {later.slice(0, LATER_LIMIT).map((e) => (
+                      <DateRow key={e.id} event={e} onPress={() => router.push(`/event/${e.id}`)} />
                     ))}
                   </>
                 ) : null}
@@ -192,9 +189,9 @@ export default function Home() {
                       onPress={() => router.push('/(tabs)/calendar')}
                       accessibilityRole="button"
                       accessibilityLabel={`Dato bestemmes, ${deciding.length}. Åpner kalenderen`}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md }}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}
                     >
-                      <View style={{ width: 44, alignItems: 'center' }}>
+                      <View style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
                         <Icon name="clock" size={20} color="textSecondary" />
                       </View>
                       <Text variant="callout" style={{ flex: 1 }}>
