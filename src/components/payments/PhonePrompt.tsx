@@ -48,13 +48,13 @@ export function PhonePrompt() {
   );
 }
 
-/** The number, and whether friends may find you by it (off unless you turn it on). */
+/** The number, and whether friends may find you by it (on unless you turn it off). */
 export function PhoneForm({ onDone, onLater, reason }: { onDone: () => void; onLater?: () => void; reason?: string }) {
   const toast = useToast();
   const myPhone = useMyPhone();
   const save = useSetMyPhone();
   const [text, setText] = useState(myPhone.data?.phone ? formatPhone(myPhone.data.phone) : '');
-  const [discoverable, setDiscoverable] = useState(myPhone.data?.phone ? myPhone.data.discoverable : false);
+  const [discoverable, setDiscoverable] = useState(myPhone.data?.phone ? myPhone.data.discoverable : true);
   const phone = normalizePhone(text);
   return (
     <View style={{ gap: spacing.lg }}>
