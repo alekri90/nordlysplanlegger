@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { blockOn, defaultBlocks, defaultPolls, holidayItems, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, venueIn, weekdaysIn } from '../activities.ts';
+import { blockOn, defaultBlocks, defaultPolls, holidayItems, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, startFromText, venueIn, weekdaysIn } from '../activities.ts';
 import { describeSharedPrice, sharedPrice } from '../price.ts';
 import { dateStatus, dateStatusLabel, requestCounts, requestSummary, setAll, whoCan } from '../roleRequest.ts';
 import type { RoleRequestDate } from '../../data/types';
@@ -23,6 +23,23 @@ describe('activity types', () => {
     assert.ok(sauna.kit.free && sauna.kit.optionalPlaces && !sauna.requiresPlaces);
     assert.ok(blockOn(sauna, null, 'split'), 'Utlegg is there');
     assert.ok(!blockOn(sauna, null, 'bring') && !blockOn(sauna, null, 'rides') && !blockOn(sauna, null, 'diet'));
+  });
+
+  it('Badstu is named after the cold water, not after the search', () => {
+    const sauna = kitActivity('sauna')!;
+    assert.deepEqual(matchActivities('kaldkulp').map((a) => a.id), ['sauna']);
+    // Only a search («bad», «Sauna»): the name becomes Badstu.
+    for (const t of ['', 'Ba', 'bad', 'Sauna', 'badstukveld']) assert.deepEqual(startFromText(sauna, t), { title: 'Badstu', fields: {} }, t);
+    assert.deepEqual(startFromText(sauna, 'Badstu og kaldkulp'), { title: 'Badstu og kaldkulp', fields: { bathing: 'Kaldkulp' } });
+    // A name of their own stays; the bathing it names is still filled in.
+    assert.deepEqual(startFromText(sauna, 'Badstu på hytta'), { title: null, fields: {} });
+    assert.deepEqual(startFromText(sauna, 'Badstu og isbading'), { title: null, fields: { bathing: 'Isbad' } });
+    const titleFor = sauna.kit.titleFor!;
+    assert.deepEqual(['Kaldkulp', 'Isbad', 'Sjøbad', 'Dusj', 'Ingen', ''].map((b) => titleFor({ bathing: b })), [
+      'Badstu og kaldkulp', 'Badstu og isbad', 'Badstu og sjøbad', 'Badstu', 'Badstu', 'Badstu',
+    ]);
+    // Other types keep what was typed.
+    assert.deepEqual(startFromText(kitActivity('poker')!, 'pok'), { title: null, fields: {} });
   });
 
   it('suggests nothing for what is not a type', () => {

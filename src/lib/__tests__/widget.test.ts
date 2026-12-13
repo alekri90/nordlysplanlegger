@@ -123,7 +123,7 @@ describe('Neste avtale (widget)', () => {
     assert.equal(p.next, null);
     assert.deepEqual(
       p.ideas.map((i) => i.url),
-      ['nordlysplanlegger://ny?idee=Badstu%20og%20sj%C3%B8bad', 'nordlysplanlegger://ny?idee=Pizzakveld', 'nordlysplanlegger://ny?idee=S%C3%B8ndagstur'],
+      ['nordlysplanlegger://ny?idee=Badstu%20og%20kaldkulp', 'nordlysplanlegger://ny?idee=Pizzakveld', 'nordlysplanlegger://ny?idee=S%C3%B8ndagstur'],
     );
     assert.ok(p.gatherImage?.endsWith('/samle-480.jpg'));
     assert.deepEqual(signedOutProps().later, []);

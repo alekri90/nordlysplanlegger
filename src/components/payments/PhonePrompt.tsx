@@ -44,7 +44,7 @@ export function PhonePrompt() {
   };
 
   return (
-    <Sheet visible={open} onClose={later} title="Legg inn mobilnummeret ditt" subtitle="Det er Vipps-nummeret ditt i appen.">
+    <Sheet visible={open} onClose={later} scroll title="Legg inn mobilnummeret ditt" subtitle="Det er Vipps-nummeret ditt i appen.">
       <PhoneForm key={`${open}`} onDone={() => setClosed(true)} onLater={later} />
     </Sheet>
   );
@@ -64,6 +64,15 @@ export function PhoneForm({ onDone, onLater, reason }: { onDone: () => void; onL
         {reason ?? 'Når noen skylder deg penger for et arrangement – pris, utlegg eller kinobilletter – ser de nummeret ditt, så de kan Vippse deg.'} Andre ser det
         aldri.
       </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View style={{ flex: 1 }}>
+          <Text variant="callout">Finn meg via nummeret</Text>
+          <Text variant="footnote" color="textSecondary">
+            Venner som har nummeret ditt i kontaktene, finner deg i appen.
+          </Text>
+        </View>
+        <Toggle value={discoverable} onValueChange={setDiscoverable} accessibilityLabel="Finn meg via nummeret" />
+      </View>
       <Input
         label="Mobilnummer"
         value={text}
@@ -75,15 +84,6 @@ export function PhoneForm({ onDone, onLater, reason }: { onDone: () => void; onL
         error={text.trim() && !phone ? 'Skriv et norsk nummer, eller med landskode (+46 …)' : undefined}
         accessibilityLabel="Mobilnummer"
       />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <View style={{ flex: 1 }}>
-          <Text variant="callout">Finn meg via nummeret</Text>
-          <Text variant="footnote" color="textSecondary">
-            Venner som har nummeret ditt i kontaktene, finner deg i appen.
-          </Text>
-        </View>
-        <Toggle value={discoverable} onValueChange={setDiscoverable} accessibilityLabel="Finn meg via nummeret" />
-      </View>
       <Button
         title="Lagre"
         variant="ink"
@@ -116,7 +116,7 @@ export function usePhoneRequired() {
   const has = !!myPhone.data?.phone;
   const ensure = (next: () => void) => (has ? next() : setPending(() => next));
   const element = (
-    <Sheet visible={!!pending} onClose={() => setPending(null)} title="Hvor skal de Vippse?" subtitle="Legg inn mobilnummeret ditt først.">
+    <Sheet visible={!!pending} onClose={() => setPending(null)} scroll title="Hvor skal de Vippse?" subtitle="Legg inn mobilnummeret ditt først.">
       <PhoneForm
         key={`${!!pending}`}
         reason="De som skylder deg penger, ser nummeret ditt, så de kan Vippse deg."
@@ -148,7 +148,7 @@ export function usePayPhoneRequired(kitRef: KitRef) {
   const ensure = (next: () => void) => (has ? next() : setPending(() => next));
   const phone = normalizePhone(text);
   const element = (
-    <Sheet visible={!!pending} onClose={() => setPending(null)} title="Hvor skal de Vippse?" subtitle="Nummeret ditt, så de som skylder deg kan betale.">
+    <Sheet visible={!!pending} onClose={() => setPending(null)} scroll title="Hvor skal de Vippse?" subtitle="Nummeret ditt, så de som skylder deg kan betale.">
       <View style={{ gap: spacing.lg }}>
         <Input label="Mobilnummer" value={text} onChangeText={setText} placeholder="F.eks. 912 34 567" keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" accessibilityLabel="Mobilnummer" />
         <Text variant="footnote" color="textSecondary">

@@ -28,7 +28,7 @@ export const TEMPTING: Temptation[] = [
   { title: 'Søndagstur' },
   { title: 'Padel', kit: 'racket' },
   { title: 'Spillkveld' },
-  { title: 'Badstu', kit: 'sauna' },
+  { title: 'Badstu og kaldkulp', kit: 'sauna' },
   { title: 'Knytteknute', kit: 'potluck' },
   { title: 'Quizkveld' },
   { title: 'Fjelltur', kit: 'hike' },
@@ -70,7 +70,7 @@ export const TEMPTING: Temptation[] = [
 ];
 
 /** The three on the home screen: the big one first, then the two beside it. Pictures in categories.ts. */
-export const FEATURED: Temptation[] = [{ title: 'Badstu og sjøbad' }, { title: 'Pizzakveld' }, { title: 'Søndagstur' }];
+export const FEATURED: Temptation[] = [{ title: 'Badstu og kaldkulp', kit: 'sauna' },{ title: 'Pizzakveld' }, { title: 'Søndagstur' }];
 
 /** The picture on the empty home screen: three friends laughing at a candlelit table. */
 export const GATHER_PHOTO = photoUrl('own:samle');

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { CategoryId, DateMode, DeadlineAction, Group, PlannerEvent, ProgramItem, TimeHint } from '@/data/types';
-import { activityType, defaultBlocks, defaultPolls, kitActivity, nextHoliday, type ActivityTypeId, type BlockId } from '@/lib/activities';
+import { activityType, defaultBlocks, defaultPolls, kitActivity, nextHoliday, startFromText, type ActivityTypeId, type BlockId } from '@/lib/activities';
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import { today, weekday } from '@/lib/dates';
@@ -70,6 +70,8 @@ export type CreateDraft = {
   inviteOverrides: Record<string, boolean>;
   /** A building-block type's own fields (variant, menu, distance …), as text. */
   activityDetails: Record<string, string>;
+  /** The name comes from the type's fields («Badstu og kaldkulp») and follows them until the user writes one. */
+  titleAuto: boolean;
   /** The first «hvem tar med hva» list. */
   bringItems: string[];
   /** A holiday's parts that are on (julaften, nyttårsaften). */
@@ -144,6 +146,7 @@ const initial = (): CreateDraft => ({
   inviteNow: false,
   inviteOverrides: {},
   activityDetails: {},
+  titleAuto: false,
   bringItems: [],
   blocks: [],
   program: [],
@@ -162,17 +165,22 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
   reset: () => set(initial()),
   set: (patch) => set(patch),
   chooseActivity: (id) => {
-    const { title, coverTouched, coverImageUrl, maxParticipants, activityType: previousType } = get();
+    const { title: typed, coverTouched, coverImageUrl, maxParticipants, activityType: previousType } = get();
     const type = activityType(id);
+    // «bad» → Badstu: the name becomes «Badstu» (or «Badstu og kaldkulp»), not the search.
+    const start = type ? startFromText(type, typed) : { title: null, fields: {} };
+    const title = start.title ?? typed;
     const category = type ? type.category : suggestCategory(title);
     set({
+      title,
+      titleAuto: start.title !== null,
       activityType: type?.id ?? null,
       category,
       coverImageUrl: coverTouched ? coverImageUrl : defaultCoverFor(title, category, type?.id),
       maxParticipants: type?.requiresPlaces ? (maxParticipants ?? type.defaultPlaces) : null,
       ...(type?.kind !== 'role' && { venue: null, roleCandidates: [], roleNote: '' }),
       price: null,
-      activityDetails: {},
+      activityDetails: start.fields,
       bringItems:
         type?.kind === 'kit' && type.kit.items
           ? type.kit.items.filter((i) => i.on).map((i) => i.label)
@@ -198,7 +206,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
   setTitle: (title) => {
     const { coverTouched, category: previous, coverImageUrl, activityType: chosen } = get();
     if (chosen) {
-      set({ title, coverImageUrl: coverTouched ? coverImageUrl : defaultCoverFor(title, previous, chosen) });
+      set({ title, titleAuto: false, coverImageUrl: coverTouched ? coverImageUrl : defaultCoverFor(title, previous, chosen) });
       return;
     }
     // Keep a theme or photo the user chose; otherwise follow the title ("Halloweenfest" → a pumpkin, not just "Fest").
