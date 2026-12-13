@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useKeyboardState, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +30,11 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
   const progress = useSharedValue(0);
   // Pulled down by the handle: follows the finger, and closes past a short distance or on a flick.
   const drag = useSharedValue(0);
+  // The keyboard pushes the sheet up (a number field, then «Lagre» right above the keys).
+  // `height` is negative while it is open; the sheet's own bottom padding hides behind it.
+  const keyboard = useReanimatedKeyboardAnimation();
+  const keyboardHeight = useKeyboardState((s) => (s.isVisible ? s.height : 0));
+  const lift = keyboardHeight ? Math.max(0, keyboardHeight - insets.bottom + spacing.md) : 0;
 
   // The latest callback, for when the closing animation ends.
   const closedRef = useRef(onClosed);
@@ -56,7 +62,12 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
   }, [visible]);
 
   const backdrop = useAnimatedStyle(() => ({ opacity: progress.value }));
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - progress.value) * 500 + drag.get() }] }));
+  const bottomInset = insets.bottom;
+  const gap = spacing.md;
+  const panel = useAnimatedStyle(() => {
+    const up = Math.max(0, -keyboard.height.value - bottomInset + gap);
+    return { transform: [{ translateY: (1 - progress.value) * 500 + drag.get() - up }] };
+  });
   const pull = Gesture.Pan()
     .activeOffsetY(6)
     .onUpdate((e) => {
@@ -81,8 +92,8 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
               left: 0,
               right: 0,
               bottom: 0,
-              // Never taller than the screen, so the handle and the backdrop stay reachable.
-              maxHeight: height - insets.top - spacing.lg,
+              // Never taller than the screen above the keyboard, so the handle and the backdrop stay reachable.
+              maxHeight: height - insets.top - spacing.lg - lift,
               backgroundColor: colors.surface,
               borderTopLeftRadius: radius.xl,
               borderTopRightRadius: radius.xl,
@@ -108,7 +119,7 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
             </View>
           </GestureDetector>
           {scroll ? (
-            <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
               {children}
             </ScrollView>
           ) : (
