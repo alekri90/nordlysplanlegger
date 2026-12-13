@@ -1,5 +1,5 @@
 import type { RepeatConfig } from '@/lib/recurrence';
-import type { ActivityDetailsData, BringItemInput, EventKit, KitRef,
+import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef,
   CreatePollInput,
   CinemaAction,
   CinemaView,
@@ -198,6 +198,8 @@ export interface Repository {
   // --- Activity kits (poker, dinner, run, potluck, racket, hike) -----------
   /** The organizer sets the type and its fields; the first bring list comes along. */
   setActivityDetails(eventId: string, type: string, details: ActivityDetailsData, bring?: string[] | null): Promise<void>;
+  /** «Endre aktivitet»: another simple type (or none), with its own details, theme and first bring list. */
+  changeActivity(eventId: string, type: string | null, details: ActivityDetailsData | null, category: CategoryId, bring?: string[] | null): Promise<void>;
   getEventKit(ref: KitRef): Promise<EventKit | null>;
   /** My diet and allergies for this event (blank removes it). */
   kitSetDiet(ref: KitRef, diet: string | null): Promise<void>;

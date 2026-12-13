@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { TimePicker } from '@/components/create/TimePicker';
+import { useActivityChange } from '@/components/event/ChangeActivity';
 import { PollList } from '@/components/poll/PollCard';
 import { Avatar, BottomBar, Button, Card, Confetti, Header, Icon, IconButton, PressableScale, Screen, ScreenScroll, Sheet, Text, useToast } from '@/components/ui';
 import { useEventRealtime, useLockDate, usePolls, useSetOptionDetails, useUpdateEvent } from '@/data/hooks';
@@ -39,6 +40,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
   const update = useUpdateEvent(event.id);
   const setOptionDetails = useSetOptionDetails(event.id);
   const polls = usePolls({ eventId: event.id });
+  const activityChange = useActivityChange(event);
   const [showAll, setShowAll] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -276,7 +278,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
         <EventMessages eventId={event.id} isOrganizer style={{ marginTop: spacing.xl }} />
 
         <View style={{ marginTop: spacing.xl }}>
-          <PollList polls={polls.data ?? []} pollRef={{ eventId: event.id }} canCreate emptyHint="Sted, mat, tema – la gjengen stemme mens dere finner dato" />
+          <PollList polls={polls.data ?? []} pollRef={{ eventId: event.id }} canCreate activity={{ current: event.activityType ?? null, change: activityChange.run, pending: activityChange.pending }} emptyHint="Sted, mat, tema – la gjengen stemme mens dere finner dato" />
         </View>
       </ScreenScroll>
 

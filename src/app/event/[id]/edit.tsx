@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { CoverPicker } from '@/components/create/CoverPicker';
+import { ActivitySetting } from '@/components/event/ChangeActivity';
 import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSetting';
 import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { MinimumSetting } from '@/components/event/PlanningSettings';
@@ -79,6 +80,14 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
       <ScreenScroll bottomInset={140}>
         <View style={{ gap: spacing.lg, marginTop: spacing.md }}>
           <Input label="Navn" value={title} onChangeText={setTitle} maxLength={80} />
+          {/* Saved at once (not with «Lagre»): the picture and theme here follow the new activity. */}
+          <ActivitySetting
+            event={e}
+            onChanged={(c) => {
+              setCategory(c.category);
+              setCover(c.cover);
+            }}
+          />
           <View>
             <Text variant="title3" style={{ marginBottom: spacing.md }}>
               Bilde

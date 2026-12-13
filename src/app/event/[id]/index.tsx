@@ -19,7 +19,8 @@ import { EventMessages } from '@/components/event/EventMessages';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { PaymentCard } from '@/components/payments/PaymentCard';
 import { PhotoViewer } from '@/components/event/PhotoViewer';
-import { PollList } from '@/components/poll/PollCard';
+import { useActivityChange } from '@/components/event/ChangeActivity';
+import { PollList, type PollActivity } from '@/components/poll/PollCard';
 import { GuestList } from '@/components/event/GuestList';
 import { EventFacts } from '@/components/event/EventFacts';
 import { useMemberActions } from '@/components/event/MemberMenu';
@@ -97,6 +98,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
   }
   const [viewing, setViewing] = useState<number | null>(null);
   const polls = usePolls({ eventId: e.id });
+  // «Badstu» won the poll: the organizer can turn the event into Badstu right there.
+  const activityChange = useActivityChange(e);
+  const pollActivity: PollActivity = { current: e.activityType ?? null, change: activityChange.run, pending: activityChange.pending };
   const [whoOpen, setWhoOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -407,7 +411,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
 
           {e.status !== 'cancelled' && !roleHolder && (polls.data?.length || (isOrganizer && !isPast)) ? (
             <View style={{ marginTop: spacing.xl }}>
-              <PollList polls={polls.data ?? []} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} />
+              <PollList polls={polls.data ?? []} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} />
             </View>
           ) : null}
 
@@ -735,7 +739,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
             <MenuGroup title={isOrganizer ? 'Arrangementet' : undefined}>
               {[
                 isOrganizer && e.status !== 'cancelled' ? (
-                  <ListRow key="edit" icon="edit-2" title="Rediger" subtitle="Navn, dato og tid, sted og beskrivelse" chevron onPress={() => openAfterMore(() => router.push(`/event/${e.id}/edit`))} />
+                  <ListRow key="edit" icon="edit-2" title="Rediger" subtitle="Navn, aktivitet, tid, sted og beskrivelse" chevron onPress={() => openAfterMore(() => router.push(`/event/${e.id}/edit`))} />
                 ) : null,
                 canTheme && isOrganizer ? (
                   <ListRow key="theme" icon="star" title={themeSpec!.label} subtitle={e.activityTheme ?? 'Ikke satt'} chevron onPress={() => openAfterMore(() => setThemeOpen(true))} />

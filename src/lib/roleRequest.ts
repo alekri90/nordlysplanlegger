@@ -17,19 +17,35 @@ export function dateStatus(d: RoleRequestDate, requestCancelled = false): RoleDa
 export const whoCan = (d: RoleRequestDate, candidates: RoleCandidate[]) =>
   candidates.filter((c) => d.answers.some((a) => a.candidateId === c.id && a.answer === true));
 
+/** Those who said «Kan ikke» for the date. */
+export const whoCannot = (d: RoleRequestDate, candidates: RoleCandidate[]) =>
+  candidates.filter((c) => d.answers.some((a) => a.candidateId === c.id && a.answer === false));
+
+/** What one person answered, for the list of those asked: «Kan ikke» · «Kan 2 av 3 datoer» · «Har ikke svart». */
+export function candidateAnswer(c: Pick<RoleCandidate, 'id' | 'answeredAt'>, dates: RoleRequestDate[]): string {
+  const mine = dates.flatMap((d) => d.answers.filter((a) => a.candidateId === c.id));
+  const can = mine.filter((a) => a.answer === true).length;
+  const cannot = mine.filter((a) => a.answer === false).length;
+  if (!c.answeredAt || (!can && !cannot)) return 'Har ikke svart';
+  if (!can) return mine.length === 1 ? 'Kan ikke' : 'Kan ingen av datoene';
+  if (mine.length === 1) return 'Kan';
+  return can === mine.length ? 'Kan alle datoene' : `Kan ${can} av ${mine.length} datoer`;
+}
+
 export const assignedTo = (d: RoleRequestDate, candidates: RoleCandidate[]) => candidates.find((c) => c.id === d.assignedCandidateId) ?? null;
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
-/** «Badstumester: Ola» · «2 kan – velg» · «Ingen kan» · «Venter på svar» · «Avlyst». */
-export function dateStatusLabel(status: RoleDateStatus, opts: { roleLabel: string; name?: string | null; canCount?: number }): string {
+/** «Badstumester: Ola» · «2 kan – velg» · «Ola kan ikke» · «Ingen kan» · «Venter på svar» · «Avlyst». */
+export function dateStatusLabel(status: RoleDateStatus, opts: { roleLabel: string; name?: string | null; canCount?: number; declined?: string[] }): string {
   switch (status) {
     case 'confirmed':
       return `${opts.roleLabel}: ${first(opts.name ?? '')}`.trim();
     case 'choose':
       return opts.canCount && opts.canCount > 1 ? `${opts.canCount} kan – velg` : `${opts.name ? first(opts.name) : 'Noen'} kan – bekreft`;
     case 'unavailable':
-      return 'Ingen kan';
+      // One asked and they said no: say who, so it reads as an answer and not as waiting.
+      return opts.declined?.length === 1 ? `${first(opts.declined[0])} kan ikke` : 'Ingen kan';
     case 'cancelled':
       return 'Avlyst';
     default:

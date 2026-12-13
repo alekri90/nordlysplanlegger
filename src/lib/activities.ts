@@ -631,6 +631,33 @@ export const kitActivity = (id: string | null | undefined): KitActivityType | nu
   return t?.kind === 'kit' ? t : null;
 };
 
+/**
+ * «Endre aktivitet»: the types an existing event can be turned into, and from. Not those with a key
+ * person (Aufguss), binding tickets (Kino) or a day of their own (julaften): the same list as
+ * change_activity() in the database.
+ */
+const isChangeable = (t: ActivityType): t is KitActivityType => t.kind === 'kit' && !t.kit.cinema && !t.kit.holiday;
+export const CHANGEABLE_TYPES: KitActivityType[] = Object.values(ACTIVITY_TYPES).filter(isChangeable);
+
+/** Can an event of this type (null: none) be turned into something else? */
+export const canChangeActivity = (id: string | null | undefined): boolean => {
+  if (!id) return true;
+  const t = activityType(id);
+  return !!t && isChangeable(t);
+};
+
+/** The type a poll winner («Badstu», «Middag hos meg») points to, when an event can become it. */
+export function changeableFromText(text: string): KitActivityType | null {
+  return matchActivities(text).find(isChangeable) ?? null;
+}
+
+/** The first bring list a type starts with (none for most). */
+export function firstBring(type: ActivityType | null): string[] {
+  if (type?.kind !== 'kit') return [];
+  if (type.kit.items) return type.kit.items.filter((i) => i.on).map((i) => i.label);
+  return type.kit.bring ? type.kit.bring.suggestions.slice(0, 4) : [];
+}
+
 /** What is stored on the event: the type's own fields as text, and for a holiday its parts. */
 export interface ActivityDetails {
   fields?: Record<string, string>;

@@ -16,7 +16,7 @@ import { roleRequestUrl } from '@/lib/config';
 import { formatLong } from '@/lib/dates';
 import { firstName, timeHintLabel } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
-import { assignedTo, dateStatus, dateStatusLabel, requestSummary, whoCan } from '@/lib/roleRequest';
+import { assignedTo, candidateAnswer, dateStatus, dateStatusLabel, requestSummary, whoCan, whoCannot } from '@/lib/roleRequest';
 import { roleRequestMessage } from '@/lib/share';
 import { useMe } from '@/state/session';
 import { spacing } from '@/theme';
@@ -143,7 +143,7 @@ function Overview({ r, fresh }: { r: RoleRequest; fresh: boolean }) {
               <ListRow
                 icon={c.userId ? 'user' : 'link'}
                 title={c.name}
-                subtitle={`${c.answeredAt ? 'Har svart' : c.userId ? 'Har fått beskjed i appen' : fresh ? 'Send lenken' : 'Ikke svart ennå'} · ${asked(c)} ${asked(c) === 1 ? 'dato' : 'datoer'}`}
+                subtitle={c.answeredAt ? candidateAnswer(c, r.dates) : `${c.userId ? 'Har fått beskjed i appen' : fresh ? 'Send lenken' : 'Ikke svart ennå'} · ${asked(c)} ${asked(c) === 1 ? 'dato' : 'datoer'}`}
                 trailing={<Button size="sm" variant={!c.userId && !c.answeredAt ? 'ink' : 'secondary'} title="Del lenke" icon="share" fullWidth={false} onPress={() => setShare(c)} />}
               />
               {c.reply ? (
@@ -240,7 +240,7 @@ function Overview({ r, fresh }: { r: RoleRequest; fresh: boolean }) {
 function DateRow({ d, status, r, event, onPress }: { d: RoleRequestDate; status: RoleDateStatus; r: RoleRequest; event?: PlannerEvent; onPress: () => void }) {
   const look = STATUS_LOOK[status];
   const can = whoCan(d, r.candidates);
-  const label = dateStatusLabel(status, { roleLabel: roleActivity(r.activityType)?.role.label ?? r.roleLabel, name: assignedTo(d, r.candidates)?.name ?? can[0]?.name, canCount: can.length });
+  const label = dateStatusLabel(status, { roleLabel: roleActivity(r.activityType)?.role.label ?? r.roleLabel, name: assignedTo(d, r.candidates)?.name ?? can[0]?.name, canCount: can.length, declined: whoCannot(d, r.candidates).map((c) => c.name) });
   const guests = event ? event.members.filter((m) => m.role !== 'organizer') : [];
   const coming = guests.filter((m) => m.status === 'attending').length;
   const held = isHeld(d, event);
