@@ -350,7 +350,7 @@ function toEvent(r: EventRow): PlannerEvent {
           endDate: r.series.end_date,
           title: r.series.title,
           timeHint: r.series.time_hint,
-          startTime: r.series.start_time,
+          startTime: toTime(r.series.start_time),
           locationName: r.series.location_name,
           skips: (r.series.skips ?? []).map((k) => k.date),
         }
