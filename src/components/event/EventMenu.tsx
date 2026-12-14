@@ -43,9 +43,10 @@ export function EventMenu(p: Props) {
   const active = e.status !== 'completed' && e.status !== 'cancelled';
   const series = e.series && e.series.status !== 'ended' ? e.series : null;
   const reminder = useSendReminder(e, p.onShare);
+  const others = e.members.some((m) => m.role !== 'organizer' && (m.status === 'attending' || m.status === 'responded'));
 
   const tiles: { key: string; icon: IconName; label: string; onPress: () => void; strong?: boolean }[] = [
-    p.canInvite && e.inviteToken ? { key: 'share', icon: 'share-2' as const, label: 'Del invitasjon', onPress: p.onShare, strong: true } : null,
+    p.canInvite ? { key: 'share', icon: 'share-2' as const, label: 'Del invitasjon', onPress: p.onShare, strong: true } : null,
     p.isOrganizer && canRemind(e) ? { key: 'remind', icon: 'bell' as const, label: reminder.pending ? 'Sender …' : 'Minn på', onPress: reminder.send } : null,
     p.canAddToCalendar ? { key: 'calendar', icon: 'calendar' as const, label: 'I kalenderen', onPress: p.onCalendar } : null,
   ].filter((t): t is NonNullable<typeof t> => !!t);
@@ -85,10 +86,11 @@ export function EventMenu(p: Props) {
                 onPress={p.onPauseSeries}
               />
             ) : null,
-            e.groupId ? <ListRow key="group" icon="users" title="Gå til gjengen" chevron onPress={p.onGroup} /> : null,
           ]}
         </MenuGroup>
       ) : null}
+
+      {e.groupId ? <MenuGroup>{[<ListRow key="group" icon="users" title="Gå til gjengen" chevron onPress={p.onGroup} />]}</MenuGroup> : null}
 
       <MenuGroup>
         {[
@@ -96,7 +98,7 @@ export function EventMenu(p: Props) {
           p.isOwner && series ? <ListRow key="end" icon="x-circle" title="Avslutt gjentakelsen" subtitle="Denne blir som den er, det lages ingen nye" destructive onPress={p.onEndSeries} /> : null,
           p.isOwner && active ? <ListRow key="cancel" icon="slash" title="Avlys arrangementet" subtitle="Alle som er invitert får beskjed" destructive onPress={p.onCancel} /> : null,
           // Over or called off (and not a round a series still builds on): gone for good.
-          p.isOwner && !active && !series ? <ListRow key="delete" icon="trash-2" title="Slett arrangementet" subtitle="Forsvinner helt, også for de andre" destructive onPress={p.onDelete} /> : null,
+          p.isOwner && !active && !series ? <ListRow key="delete" icon="trash-2" title="Slett arrangementet" subtitle={others ? 'Forsvinner helt, også for de andre' : 'Forsvinner helt'} destructive onPress={p.onDelete} /> : null,
         ]}
       </MenuGroup>
     </View>
@@ -147,7 +149,8 @@ function QuickSettings({ event: e, theme, onTheme }: { event: PlannerEvent; them
   return (
     <MenuGroup title="Hurtiginnstillinger" note="Lagres med en gang">
       {[
-        <PlacesSetting key="places" value={places} onChange={changePlaces} defaultPlaces={kit?.defaultPlaces} />,
+        // A series sets its places for every round, under «Medarrangører og faste plasser».
+        e.series ? null : <PlacesSetting key="places" value={places} onChange={changePlaces} defaultPlaces={kit?.defaultPlaces} />,
         <GuestsCanInviteSetting
           key="invite"
           value={guestsCanInvite}
