@@ -875,6 +875,14 @@ export const demoRepository: Repository = {
     }
   },
 
+  async deleteEvent(eventId) {
+    await wait();
+    const e = findEvent(eventId);
+    if (e.organizer.id !== meId()) throw new Error('Bare den som laget arrangementet kan slette det');
+    state.events = state.events.filter((x) => x.id !== eventId);
+    refreshGroupRefs();
+  },
+
   async cancelEvent(eventId) {
     await wait();
     findEvent(eventId).status = 'cancelled';

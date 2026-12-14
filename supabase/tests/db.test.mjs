@@ -2332,5 +2332,39 @@ console.log('\nThe invitation journey and groups friends can find');
   });
 }
 
+// ── Slett arrangementet ──
+{
+  await check('the owner deletes an event and everything on it goes too; a co-host and a guest cannot', async () => {
+    const eier = await newUser('slett-eier@example.com', { display_name: 'Siri Slett', username: 'sirislett' });
+    const med = await newUser('slett-med@example.com', { display_name: 'Mona Med', username: 'monamed' });
+    const gjest = await newUser('slett-gjest@example.com', { display_name: 'Geir Gjest', username: 'geirgjest' });
+    await as(eier);
+    const [{ r }] = await q(`select create_event($1) r`, [{ title: 'Bade', category: 'other', date_mode: 'fixed', fixed_date: '2030-06-01' }]);
+    const ev = r.id ?? r.event_id;
+    await as(null);
+    await q(`insert into event_members (event_id, user_id, role, status, is_cohost) values ($1, $2, 'guest', 'attending', true), ($1, $3, 'guest', 'attending', false)`, [ev, med, gjest]);
+    await q(`insert into event_messages (event_id, author_id, body) values ($1, $2, 'Husk håndkle')`, [ev, eier]);
+    await q(`update events set status = 'completed' where id = $1`, [ev]);
+
+    // As the app does it: a plain delete under RLS, as a signed-in user.
+    const del = async (who) => {
+      await as(who);
+      await db.exec('set role authenticated');
+      try {
+        return (await q(`delete from events where id = $1 returning id`, [ev])).length;
+      } finally {
+        await db.exec('reset role');
+        await as(null);
+      }
+    };
+    assert.equal(await del(med), 0, 'a co-host cannot delete');
+    assert.equal(await del(gjest), 0, 'a guest cannot delete');
+    assert.equal((await q(`select count(*)::int c from events where id = $1`, [ev]))[0].c, 1);
+    assert.equal(await del(eier), 1, 'the owner can');
+    assert.equal((await q(`select count(*)::int c from event_members where event_id = $1`, [ev]))[0].c, 0);
+    assert.equal((await q(`select count(*)::int c from event_messages where event_id = $1`, [ev]))[0].c, 0);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

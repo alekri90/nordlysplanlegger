@@ -354,6 +354,11 @@ export function useCancelEvent(eventId: string) {
   return useMutation({ mutationFn: () => repo.cancelEvent(eventId), onSuccess: () => invalidateAll(qc) });
 }
 
+export function useDeleteEvent(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => repo.deleteEvent(eventId), onSuccess: () => invalidateAll(qc) });
+}
+
 export function useSubmitAvailability(token: string) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (input: GuestResponseInput) => repo.submitAvailability(token, input), onSuccess: () => invalidateAll(qc) });

@@ -9,16 +9,17 @@ import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { MinimumSetting } from '@/components/event/PlanningSettings';
 import { PriceSetting } from '@/components/event/PriceSetting';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
-import { kitActivity } from '@/lib/activities';
+import { canChangeActivity, kitActivity } from '@/lib/activities';
 import { priceToOrganizer } from '@/lib/payments';
 import { TimePicker } from '@/components/create/TimePicker';
-import { BottomBar, Button, Card, Divider, Header, Input, ListRow, PageSkeleton, Screen, ScreenScroll, Text, Toggle, useToast } from '@/components/ui';
+import { BottomBar, Button, Card, Divider, Header, Icon, Input, ListRow, PageSkeleton, PressableScale, Screen, ScreenScroll, Sheet, Text, Toggle, useToast } from '@/components/ui';
+import { Image } from 'expo-image';
 import { useEvent, useSetSeriesBasics, useSetSeriesCover, useUpdateEvent } from '@/data/hooks';
 import { useMe } from '@/state/session';
 import type { CategoryId, PlannerEvent, TimeHint } from '@/data/types';
-import { defaultCoverFor } from '@/lib/categories';
+import { defaultCoverFor, thumb } from '@/lib/categories';
 import type { Price } from '@/lib/price';
-import { spacing } from '@/theme';
+import { radius, spacing, useColors } from '@/theme';
 
 /** Short form for the details that come later: picture, place, time, a note. */
 export default function EditEvent() {
@@ -34,6 +35,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   const setSeriesCover = useSetSeriesCover();
   const [category, setCategory] = useState<CategoryId>(e.category);
   const [cover, setCover] = useState(e.coverImageUrl);
+  const [coverOpen, setCoverOpen] = useState(false);
   const coverChanged = cover !== e.coverImageUrl;
   const me = useMe();
   const setSeriesBasics = useSetSeriesBasics();
@@ -101,84 +103,136 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
     }
   };
 
+  const free = kit?.kit.free && !e.price;
+  const showMinimum = e.status !== 'completed' && e.status !== 'cancelled' && !e.minReached;
+
   return (
     <Screen>
-      <Header back="close" title="Endre" />
+      <Header back="close" title="Alle innstillinger" />
       <ScreenScroll bottomInset={140}>
-        <View style={{ gap: spacing.lg, marginTop: spacing.md }}>
-          <Input label="Navn" value={title} onChangeText={setTitle} maxLength={80} />
-          {/* Saved at once (not with «Lagre»): the picture and theme here follow the new activity. */}
-          <ActivitySetting
-            event={e}
-            onChanged={(c) => {
-              setCategory(c.category);
-              setCover(c.cover);
-            }}
-          />
-          <View>
-            <Text variant="title3" style={{ marginBottom: spacing.md }}>
-              Bilde
-            </Text>
-            <CoverPicker
-              title={title}
-              category={category}
-              activity={e.activityType}
-              onCategory={(c) => {
-                setCategory(c);
-                setCover(defaultCoverFor(title, c));
-              }}
-              value={cover}
-              onChange={setCover}
-            />
-          </View>
-          <Input label="Hvor?" icon="map-pin" placeholder="F.eks. Sørenga sjøbad" value={place} onChangeText={setPlace} />
-          {place ? <Input label="Adresse" placeholder="Valgfritt" value={address} onChangeText={setAddress} /> : null}
-          {place ? (
+        <View style={{ gap: spacing.xl, marginTop: spacing.sm }}>
+          <Section title="Om arrangementet">
+            <Input label="Navn" value={title} onChangeText={setTitle} maxLength={80} />
             <Card style={{ paddingVertical: spacing.xs }}>
-              <ListRow title="Detaljer kommer" subtitle="Vis at stedet ikke er helt bestemt" trailing={<Toggle value={pending} onValueChange={setPending} accessibilityLabel="Detaljer kommer" />} />
+              <CoverRow cover={cover} onPress={() => setCoverOpen(true)} />
+              {canChangeActivity(e.activityType) ? (
+                <>
+                  <Divider />
+                  {/* Saved at once (not with «Lagre»): the picture and theme here follow the new activity. */}
+                  <ActivitySetting
+                    bare
+                    event={e}
+                    onChanged={(c) => {
+                      setCategory(c.category);
+                      setCover(c.cover);
+                    }}
+                  />
+                </>
+              ) : null}
             </Card>
-          ) : null}
-          <Card style={{ paddingVertical: spacing.xs }}>
-            <PlacesSetting value={maxParticipants} onChange={setMaxParticipants} defaultPlaces={kit?.defaultPlaces} />
-            <Divider />
-            {kit?.kit.free && !e.price ? null : (
-              <>
-                <PriceSetting value={price} onChange={setPrice} maxParticipants={maxParticipants} nonPayingPlaces={e.nonPayingPlaces} />
-                <Divider />
-              </>
-            )}
-            <GuestsCanInviteSetting value={guestsCanInvite} onChange={setGuestsCanInvite} />
-            {e.status !== 'completed' && e.status !== 'cancelled' && !e.minReached ? (
-              <>
-                <Divider />
-                <MinimumSetting value={minParticipants} onChange={setMinParticipants} />
-              </>
+            <Input
+              label="Detaljer"
+              placeholder="Det alle bør vite, f.eks. «Ta med håndkle». Nye beskjeder sender du fra arrangementet."
+              value={description}
+              onChangeText={setDescription}
+              multiline
+              style={{ minHeight: 88, paddingTop: spacing.md, textAlignVertical: 'top' }}
+              maxLength={2000}
+            />
+          </Section>
+
+          <Section title={e.selectedDate ? 'Tid og sted' : 'Sted'}>
+            {e.selectedDate ? <TimePicker hint={time.hint} time={time.time} allowHints={false} onChange={(hint, t) => setTime({ hint, time: t })} /> : null}
+            <Input label="Hvor?" icon="map-pin" placeholder="F.eks. Sørenga sjøbad" value={place} onChangeText={setPlace} />
+            {place ? <Input label="Adresse" placeholder="Valgfritt" value={address} onChangeText={setAddress} /> : null}
+            {place ? (
+              <Card style={{ paddingVertical: spacing.xs }}>
+                <ListRow title="Detaljer om stedet kommer" subtitle="Vis at stedet ikke er helt bestemt" trailing={<Toggle value={pending} onValueChange={setPending} accessibilityLabel="Detaljer om stedet kommer" />} />
+              </Card>
             ) : null}
-          </Card>
-          {e.selectedDate ? <TimePicker hint={time.hint} time={time.time} allowHints={false} onChange={(hint, t) => setTime({ hint, time: t })} /> : null}
-          <View>
-            <Text variant="title3" style={{ marginBottom: spacing.md }}>
-              Detaljer
-            </Text>
-            <Input placeholder="Det alle bør vite, f.eks. «Ta med håndkle». Nye beskjeder sender du fra arrangementet." value={description} onChangeText={setDescription} multiline style={{ minHeight: 96, paddingTop: spacing.md, textAlignVertical: 'top' }} maxLength={2000} />
-          </View>
+          </Section>
+
+          <Section title="Folk og plasser">
+            <Card style={{ paddingVertical: spacing.xs }}>
+              <PlacesSetting value={maxParticipants} onChange={setMaxParticipants} defaultPlaces={kit?.defaultPlaces} />
+              <Divider />
+              <GuestsCanInviteSetting value={guestsCanInvite} onChange={setGuestsCanInvite} />
+              {showMinimum ? (
+                <>
+                  <Divider />
+                  <MinimumSetting value={minParticipants} onChange={setMinParticipants} />
+                </>
+              ) : null}
+            </Card>
+          </Section>
+
+          {free ? null : (
+            <Section title="Pris">
+              <Card style={{ paddingVertical: spacing.xs }}>
+                <PriceSetting value={price} onChange={setPrice} maxParticipants={maxParticipants} nonPayingPlaces={e.nonPayingPlaces} />
+              </Card>
+            </Section>
+          )}
+
           {askScope ? (
-            <View>
-              <Text variant="title3" style={{ marginBottom: spacing.md }}>
-                Gjelder endringene
-              </Text>
+            <Section title="Gjelder endringene">
               <Card style={{ paddingVertical: spacing.xs }}>
                 <ListRow title="Bare denne gangen" subtitle="De neste gangene blir som før" radio selected={scope === 'this'} onPress={() => setScope('this')} />
                 <ListRow title="Denne og alle gangene fremover" subtitle="Navn, tid, sted, detaljer og bilde for serien" radio selected={scope === 'series'} onPress={() => setScope('series')} />
               </Card>
-            </View>
+            </Section>
           ) : null}
         </View>
       </ScreenScroll>
+      <Sheet visible={coverOpen} onClose={() => setCoverOpen(false)} title="Bilde" scroll>
+        <CoverPicker
+          title={title}
+          category={category}
+          activity={e.activityType}
+          onCategory={(c) => {
+            setCategory(c);
+            setCover(defaultCoverFor(title, c));
+          }}
+          value={cover}
+          onChange={(url) => {
+            setCover(url);
+            setCoverOpen(false);
+          }}
+        />
+      </Sheet>
       <BottomBar>
         <Button variant="ink" title="Lagre" loading={update.isPending || setSeriesCover.isPending || setSeriesBasics.isPending} onPress={() => (priceChanged && priceToOrganizer(price) ? phone.ensure(save) : save())} />
       </BottomBar>
       {phone.element}
     </Screen>
+  );
+}
+
+/** A heading over a group of fields. */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: spacing.md }}>
+      <Text variant="overline" color="textTertiary" style={{ marginLeft: spacing.xs }}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+/** The picture as a small row: tap to pick another (the picker opens in a sheet). */
+function CoverRow({ cover, onPress }: { cover: string; onPress: () => void }) {
+  const colors = useColors();
+  return (
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel="Bytt bilde" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg }}>
+      <Image source={{ uri: thumb(cover, 300) }} style={{ width: 64, height: 48, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted }} contentFit="cover" transition={150} />
+      <View style={{ flex: 1 }}>
+        <Text variant="body">Bilde</Text>
+        <Text variant="footnote" color="textSecondary">
+          Trykk for å bytte
+        </Text>
+      </View>
+      <Icon name="chevron-right" size={18} color="textTertiary" />
+    </PressableScale>
   );
 }
