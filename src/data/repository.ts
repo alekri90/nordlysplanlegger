@@ -130,6 +130,8 @@ export interface Repository {
   setOptionDetails(eventId: string, details: OptionDetail[]): Promise<void>;
   setRsvp(eventId: string, attending: boolean): Promise<void>;
   cancelEvent(eventId: string): Promise<void>;
+  /** Owner only: the event is gone for everyone (members, messages, pictures, payments). */
+  deleteEvent(eventId: string): Promise<void>;
   /** Makes a just-created event the first time of a recurring series. */
   createEventSeries(eventId: string, config: RepeatConfig): Promise<string>;
   /** Change how often, date mode, confirmation; pause (paused), resume (active) or end (ended). */

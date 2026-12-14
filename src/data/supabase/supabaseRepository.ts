@@ -830,6 +830,13 @@ export const supabaseRepository: Repository = {
     fail(error);
   },
 
+  async deleteEvent(eventId) {
+    // RLS lets only the owner delete; zero rows means not allowed. Everything on it goes too.
+    const { data, error } = await getSupabase().from('events').delete().eq('id', eventId).select('id');
+    fail(error);
+    if (!data?.length) throw new Error('Bare den som laget arrangementet kan slette det');
+  },
+
   async cancelEvent(eventId) {
     const { error } = await getSupabase().from('events').update({ status: 'cancelled', cancelled_at: new Date().toISOString() }).eq('id', eventId);
     fail(error);

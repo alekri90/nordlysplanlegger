@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { ActivityRoleCard, RoleBadge, rolePill } from '@/components/event/Activi
 import { AttendeesSheet } from '@/components/event/AttendeesSheet';
 import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
+import { EventMenu } from '@/components/event/EventMenu';
 import { EventMessages } from '@/components/event/EventMessages';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { PaymentCard } from '@/components/payments/PaymentCard';
@@ -29,9 +30,9 @@ import { ResultsView } from '@/components/event/ResultsView';
 import { SeriesPeopleEditor } from '@/components/event/SeriesPeopleEditor';
 import { ShareSheet } from '@/components/event/ShareSheet';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
-import { Avatar, AvatarStack, BottomBar, Button, Card, Divider, EmptyState, ErrorState, Icon, IconButton, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
+import { Avatar, AvatarStack, BottomBar, Button, Card, EmptyState, ErrorState, Icon, IconButton, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
-import { queryClient, useAddEventPhotos, useCancelEvent, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
+import { queryClient, useAddEventPhotos, useCancelEvent, useDeleteEvent, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
 import type { EventMember, EventSeriesInfo, PlannerEvent, SeriesPeople } from '@/data/types';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
@@ -152,6 +153,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
   /** «Kommer»: straight away, or for a cinema trip through the binding sheet. */
   const sayYes = (send: () => void) => (cinemaType ? setJoinOpen(true) : send());
   const cancel = useCancelEvent(e.id);
+  const remove = useDeleteEvent(e.id);
   const [themeOpen, setThemeOpen] = useState(false);
   const setTheme = useSetActivityTheme(e.id);
   const addPhotosMutation = useAddEventPhotos(e.id);
@@ -193,6 +195,28 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
       { text: 'Nei', style: 'cancel' },
       { text: 'Avlys', style: 'destructive', onPress: run },
     ]);
+  };
+
+  // Over or called off: the owner can remove it altogether. Said plainly when others were in it.
+  const confirmDelete = () => {
+    const others = e.members.filter((m) => m.userId !== meId && (m.status === 'attending' || m.status === 'responded')).length;
+    confirmDestructive(
+      'Slette arrangementet?',
+      others
+        ? `Det forsvinner også for de ${others} andre, med beskjeder, bilder og betalinger. Det kan ikke angres.`
+        : 'Det forsvinner helt, med beskjeder og bilder. Det kan ikke angres.',
+      'Slett',
+      async () => {
+        setMoreOpen(false);
+        try {
+          await remove.mutateAsync();
+          toast('Arrangementet er slettet');
+          router.replace('/(tabs)');
+        } catch (err) {
+          toast({ message: err instanceof Error ? err.message : 'Kunne ikke slette', tone: 'error' });
+        }
+      },
+    );
   };
 
   const isPast = e.status === 'completed';
@@ -735,105 +759,42 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
             }}
           />
         ) : (
-          <View style={{ gap: spacing.lg }}>
-            <MenuGroup title={isOrganizer ? 'Arrangementet' : undefined}>
-              {[
-                isOrganizer && e.status !== 'cancelled' ? (
-                  <ListRow key="edit" icon="edit-2" title="Rediger" subtitle="Navn, aktivitet, tid, sted og beskrivelse" chevron onPress={() => openAfterMore(() => router.push(`/event/${e.id}/edit`))} />
-                ) : null,
-                canTheme && isOrganizer ? (
-                  <ListRow key="theme" icon="star" title={themeSpec!.label} subtitle={e.activityTheme ?? 'Ikke satt'} chevron onPress={() => openAfterMore(() => setThemeOpen(true))} />
-                ) : null,
-                canAddToCalendar ? (
-                  <ListRow
-                    key="calendar"
-                    icon="calendar"
-                    title="Legg i kalender"
-                    onPress={() => {
-                      setMoreOpen(false);
-                      void calendar();
-                    }}
-                  />
-                ) : null,
-                e.groupId && isOrganizer ? <ListRow key="group" icon="users" title="Gå til gjengen" chevron onPress={() => openAfterMore(() => router.push(`/group/${e.groupId}`))} /> : null,
-              ]}
-            </MenuGroup>
-            {isOrganizer ? (
-              <MenuGroup title="Folk og plasser">
-                {[
-                  isOwner && !isPast && e.status !== 'cancelled' && e.series?.status !== 'ended' ? (
-                    <ListRow key="roles" icon="user-check" title="Medarrangører og plasser" subtitle="Hvem som har alltid plass, og hvor mange" chevron onPress={() => openAfterMore(() => setRolesOpen(true))} />
-                  ) : null,
-                  canInvite && e.inviteToken ? (
-                    <ListRow key="share" icon="share-2" title="Del invitasjonen" subtitle="Lenke på SMS, Snapchat eller i gruppechatten" chevron onPress={() => openAfterMore(() => setShareOpen(true))} />
-                  ) : null,
-                ]}
-              </MenuGroup>
-            ) : null}
-            {isOwner && e.series && e.series.status !== 'ended' ? (
-              <MenuGroup title="Gjentakelse">
-                {[
-                  <ListRow key="repeat" icon="repeat" title="Endre gjentakelse" subtitle={repeatSummary(e.series, e.selectedDate)} chevron onPress={() => openAfterMore(() => setRepeatOpen(true))} />,
-                  <ListRow
-                    key="pause"
-                    icon={e.series.status === 'paused' ? 'play' : 'pause'}
-                    title={e.series.status === 'paused' ? 'Fortsett gjentakelsen' : 'Sett gjentakelsen på pause'}
-                    onPress={async () => {
-                      setMoreOpen(false);
-                      const status = e.series!.status === 'paused' ? 'active' : 'paused';
-                      await updateSeries.mutateAsync({ seriesId: e.series!.id, patch: { status } });
-                      toast(status === 'paused' ? 'Satt på pause – ingen nye runder før du fortsetter' : 'Gjentakelsen fortsetter');
-                    }}
-                  />,
-                  <ListRow
-                    key="end"
-                    icon="x-circle"
-                    title="Avslutt gjentakelsen"
-                    destructive
-                    onPress={() =>
-                      confirmDestructive('Avslutte gjentakelsen?', 'Dette arrangementet blir som det er, men det lages ingen nye.', 'Avslutt', async () => {
-                        setMoreOpen(false);
-                        await updateSeries.mutateAsync({ seriesId: e.series!.id, patch: { status: 'ended' } });
-                        toast('Gjentakelsen er avsluttet');
-                      })
-                    }
-                  />,
-                ]}
-              </MenuGroup>
-            ) : null}
-            <MenuGroup>
-              {[
-                !isOrganizer ? <ListRow key="report" icon="flag" title="Rapporter arrangementet" subtitle="Også bilder som er delt her" onPress={() => setReporting(true)} /> : null,
-                isOwner && !isPast && e.status !== 'cancelled' ? <ListRow key="cancel" icon="x-circle" title="Avlys arrangementet" subtitle="Alle som er invitert får beskjed" destructive onPress={confirmCancel} /> : null,
-              ]}
-            </MenuGroup>
-          </View>
+          <EventMenu
+            event={e}
+            isOwner={isOwner}
+            isOrganizer={isOrganizer}
+            canInvite={canInvite}
+            canAddToCalendar={canAddToCalendar}
+            theme={canTheme ? { label: themeSpec!.label } : null}
+            onShare={() => openAfterMore(() => setShareOpen(true))}
+            onCalendar={() => {
+              setMoreOpen(false);
+              void calendar();
+            }}
+            onEdit={() => openAfterMore(() => router.push(`/event/${e.id}/edit`))}
+            onTheme={() => openAfterMore(() => setThemeOpen(true))}
+            onRoles={() => openAfterMore(() => setRolesOpen(true))}
+            onRepeat={() => openAfterMore(() => setRepeatOpen(true))}
+            onPauseSeries={async () => {
+              setMoreOpen(false);
+              const status = e.series!.status === 'paused' ? 'active' : 'paused';
+              await updateSeries.mutateAsync({ seriesId: e.series!.id, patch: { status } });
+              toast(status === 'paused' ? 'Satt på pause – ingen nye runder før du fortsetter' : 'Gjentakelsen fortsetter');
+            }}
+            onEndSeries={() =>
+              confirmDestructive('Avslutte gjentakelsen?', 'Dette arrangementet blir som det er, men det lages ingen nye.', 'Avslutt', async () => {
+                setMoreOpen(false);
+                await updateSeries.mutateAsync({ seriesId: e.series!.id, patch: { status: 'ended' } });
+                toast('Gjentakelsen er avsluttet');
+              })
+            }
+            onGroup={() => openAfterMore(() => router.push(`/group/${e.groupId}`))}
+            onReport={() => setReporting(true)}
+            onCancel={confirmCancel}
+            onDelete={confirmDelete}
+          />
         )}
       </Sheet>
     </Screen>
   );
 }
-
-/** A card of menu rows with dividers, under a small heading. Empty groups disappear. */
-function MenuGroup({ title, children }: { title?: string; children: (ReactElement | null | false)[] }) {
-  const rows = children.filter((r): r is ReactElement => !!r);
-  if (!rows.length) return null;
-  return (
-    <View>
-      {title ? (
-        <Text variant="overline" color="textTertiary" style={{ marginBottom: spacing.xs, marginLeft: spacing.xs }}>
-          {title}
-        </Text>
-      ) : null}
-      <Card style={{ paddingVertical: spacing.xs }}>
-        {rows.map((r, i) => (
-          <View key={r.key ?? i}>
-            {i ? <Divider /> : null}
-            {r}
-          </View>
-        ))}
-      </Card>
-    </View>
-  );
-}
-

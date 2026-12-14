@@ -38,11 +38,20 @@ export function useActivityChange(e: PlannerEvent) {
 }
 
 /** «Aktivitet» on the edit page: what the event is now, and the list to pick another from. */
-export function ActivitySetting({ event: e, onChanged }: { event: PlannerEvent; onChanged: (c: { category: CategoryId; cover: string }) => void }) {
+export function ActivitySetting({ event: e, onChanged, bare }: { event: PlannerEvent; onChanged: (c: { category: CategoryId; cover: string }) => void; /** Just the row (inside a card of the caller's). */ bare?: boolean }) {
   const [open, setOpen] = useState(false);
   const { run, pending } = useActivityChange(e);
   if (!canChangeActivity(e.activityType)) return null;
   const current = activityType(e.activityType);
+  const row = (
+    <ListRow
+      icon={current ? CATEGORIES[current.category].icon : 'grid'}
+      title="Aktivitet"
+      subtitle={current ? current.name : 'Ingen spesiell – trykk for å gjøre det til f.eks. Badstu'}
+      chevron
+      onPress={() => setOpen(true)}
+    />
+  );
   const pick = async (type: KitActivityType | null) => {
     const done = await run(type);
     if (done) onChanged(done);
@@ -50,15 +59,11 @@ export function ActivitySetting({ event: e, onChanged }: { event: PlannerEvent; 
   };
   return (
     <>
-      <Card style={{ paddingVertical: spacing.xs }}>
-        <ListRow
-          icon={current ? CATEGORIES[current.category].icon : 'grid'}
-          title="Aktivitet"
-          subtitle={current ? current.name : 'Ingen spesiell – trykk for å gjøre det til f.eks. Badstu'}
-          chevron
-          onPress={() => setOpen(true)}
-        />
-      </Card>
+      {bare ? (
+        row
+      ) : (
+        <Card style={{ paddingVertical: spacing.xs }}>{row}</Card>
+      )}
       <Sheet visible={open} onClose={() => setOpen(false)} title="Endre aktivitet" subtitle="Den nye aktiviteten får sine egne felt. Plasser, pris, utlegg og «Hvem tar med hva» blir med." scroll>
         <View style={{ opacity: pending ? 0.5 : 1 }} pointerEvents={pending ? 'none' : 'auto'}>
           <ListRow title="Ingen spesiell" subtitle="Et vanlig arrangement" radio selected={!current} onPress={() => pick(null)} />
