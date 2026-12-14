@@ -526,6 +526,29 @@ export interface Group {
   pastEvents: GroupEventRef[];
   createdAt: string;
   lastActivityAt: string;
+  /** 'private': only those invited know it exists. 'friends': members' friends can ask to join. */
+  visibility?: GroupVisibility;
+}
+
+export type GroupVisibility = 'private' | 'friends';
+
+/** A friends-visible group on a friend's profile, that you're not in yet. Never its members or plans. */
+export interface VisibleGroup {
+  id: string;
+  name: string;
+  emoji?: string | null;
+  imageUrl?: string | null;
+  description?: string | null;
+  memberCount: number;
+  /** You have asked to join. */
+  requested: boolean;
+}
+
+/** Someone asking to join a group (seen by its admins). */
+export interface GroupJoinRequest {
+  id: string;
+  person: Person & { username?: string | null };
+  createdAt: string;
 }
 
 export type NotificationType =
@@ -722,6 +745,7 @@ export interface GroupPatch {
   emoji?: string | null;
   description?: string | null;
   coverImageUrl?: string;
+  visibility?: GroupVisibility;
 }
 
 export interface AddMembersInput {

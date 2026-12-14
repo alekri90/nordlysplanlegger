@@ -382,6 +382,36 @@ export function useUpdateGroup(id: string) {
   return useMutation({ mutationFn: (patch: GroupPatch) => repo.updateGroup(id, patch), onSuccess: () => invalidateAll(qc) });
 }
 
+/** A friend's friends-visible groups you can ask to join. */
+export function useVisibleGroups(userId: string | undefined) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: ['visibleGroups', userId ?? ''], queryFn: () => repo.listVisibleGroups(userId!), enabled: signedIn && !!userId });
+}
+
+export function useAskToJoinGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ groupId, ask }: { groupId: string; ask: boolean }) => repo.askToJoinGroup(groupId, ask),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['visibleGroups'] }),
+  });
+}
+
+/** Admins: who is asking to join (empty for everyone else). */
+export function useGroupJoinRequests(groupId: string | undefined, enabled: boolean) {
+  return useQuery({ queryKey: ['groupJoinRequests', groupId ?? ''], queryFn: () => repo.listGroupJoinRequests(groupId!), enabled: enabled && !!groupId });
+}
+
+export function useRespondGroupJoinRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ requestId, accept }: { requestId: string; accept: boolean }) => repo.respondGroupJoinRequest(requestId, accept),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['groupJoinRequests'] });
+      invalidateAll(qc);
+    },
+  });
+}
+
 export function useAddGroupMembers(id: string) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (input: AddMembersInput) => repo.addGroupMembers(id, input), onSuccess: () => invalidateAll(qc) });

@@ -2230,5 +2230,107 @@ console.log('\nBetaling: krav, Vipps-nummer og purring');
   });
 }
 
+console.log('\nThe invitation journey and groups friends can find');
+{
+  const host = await newUser('vert@example.com', { display_name: 'Vera Vert', username: 'veravert' });
+  const answer = async (name) => {
+    await as(host);
+    const [{ r }] = await q(`select create_event($1) r`, [{ title: 'Badstu', category: 'other', date_mode: 'poll', option_dates: ['2031-02-03', '2031-02-04'] }]);
+    await as(null);
+    const [{ r: a }] = await q(`select submit_guest_response($1, $2, '{}') r`, [r.invite_token, name]);
+    return a.guest_secret;
+  };
+  const friendship = async (a, b) =>
+    (await q(`select status::text s from friendships where least(requester_id, addressee_id) = least($1::uuid, $2::uuid) and greatest(requester_id, addressee_id) = greatest($1::uuid, $2::uuid)`, [a, b]))[0]?.s ?? null;
+
+  await check('answering as a guest, then making a profile → friends with the one who invited', async () => {
+    const secret = await answer('Kari');
+    const kari = await newUser('kari@example.com', { display_name: 'Kari Nordmann', username: 'karin' });
+    await as(kari);
+    const [{ r }] = await q(`select claim_guest_identity($1) r`, [secret]);
+    assert.equal(r.friends, 1);
+    assert.equal(await friendship(host, kari), 'accepted');
+    const [n] = await q(`select title from notifications where user_id = $1 and type = 'friend_accepted' and actor_id = $2`, [host, kari]);
+    assert.equal(n.title, 'Kari har laget profil – dere er nå venner');
+  });
+
+  await check('an existing account logging in is not befriended, a «no» stays, a block wins', async () => {
+    const old = await newUser('gammel@example.com', { display_name: 'Gamle Ola', username: 'gamleola' });
+    await q(`update profiles set created_at = now() - interval '30 days' where id = $1`, [old]);
+    const s1 = await answer('Ola');
+    await as(old);
+    assert.equal((await q(`select claim_guest_identity($1) r`, [s1]))[0].r.friends, 0);
+    assert.equal(await friendship(host, old), null);
+
+    const nei = await newUser('nei@example.com', { display_name: 'Nina Nei', username: 'ninanei' });
+    await q(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'declined')`, [nei, host]);
+    const s2 = await answer('Nina');
+    await as(nei);
+    await q(`select claim_guest_identity($1)`, [s2]);
+    assert.equal(await friendship(host, nei), 'declined');
+
+    const blokk = await newUser('blokk@example.com', { display_name: 'Bo Blokk', username: 'boblokk' });
+    await q(`insert into user_blocks (blocker_id, blocked_id) values ($1, $2)`, [host, blokk]);
+    const s3 = await answer('Bo');
+    await as(blokk);
+    await q(`select claim_guest_identity($1)`, [s3]);
+    assert.equal(await friendship(host, blokk), null);
+  });
+
+  await check('a closed group never shows; a friends-visible one shows to friends, who can ask to join', async () => {
+    const owner = await newUser('eier@example.com', { display_name: 'Eva Eier', username: 'evaeier' });
+    const venn = await newUser('venn@example.com', { display_name: 'Vegard Venn', username: 'vegardv' });
+    const fremmed = await newUser('fremmed@example.com', { display_name: 'Frida Fremmed', username: 'fridaf' });
+    await q(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')`, [owner, venn]);
+    await as(owner);
+    const [{ id: lukket }] = await q(`select create_group('Jentene', null, null, null, '{}') id`);
+    const [{ id: padel }] = await q(`select create_group('Padel', '🎾', null, 'Padel på søndager', '{}') id`);
+    await q(`update groups set visibility = 'friends' where id = $1`, [padel]);
+
+    await as(venn);
+    const seen = (await q(`select list_visible_groups($1) v`, [owner]))[0].v;
+    assert.deepEqual(seen.map((g) => g.name), ['Padel'], 'only the friends-visible group');
+    assert.equal(seen[0].member_count, 1);
+    assert.ok(!('members' in seen[0]));
+    await assert.rejects(q(`select request_join_group($1)`, [lukket]), /group_not_found/);
+    assert.equal((await q(`select request_join_group($1) s`, [padel]))[0].s, 'requested');
+    assert.equal((await q(`select list_visible_groups($1) v`, [owner]))[0].v[0].requested, true);
+
+    await as(fremmed);
+    assert.deepEqual((await q(`select list_visible_groups($1) v`, [owner]))[0].v, [], 'not friends: nothing');
+    await assert.rejects(q(`select request_join_group($1)`, [padel]), /group_not_found/);
+
+    await as(owner);
+    const [n] = await q(`select title from notifications where user_id = $1 and actor_id = $2`, [owner, venn]);
+    assert.equal(n.title, 'Vegard vil bli med i Padel');
+    const reqs = await q(`select * from list_group_join_requests($1)`, [padel]);
+    assert.equal(reqs.length, 1);
+    await as(fremmed);
+    assert.equal((await q(`select * from list_group_join_requests($1)`, [padel])).length, 0, 'only admins see who asks');
+    await assert.rejects(q(`select respond_join_request($1, true)`, [reqs[0].id]), /request_not_found/);
+    await as(owner);
+    await q(`select respond_join_request($1, true)`, [reqs[0].id]);
+    assert.equal((await q(`select count(*)::int c from group_members where group_id = $1 and user_id = $2`, [padel, venn]))[0].c, 1);
+    await as(venn);
+    assert.deepEqual((await q(`select list_visible_groups($1) v`, [owner]))[0].v, [], 'a member no longer sees it as one to join');
+
+    // A «nei» stays: asking again doesn't reach the admins, and to them it's done.
+    const mas = await newUser('mas@example.com', { display_name: 'Mats Mas', username: 'matsmas' });
+    await q(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')`, [owner, mas]);
+    await as(mas);
+    await q(`select request_join_group($1)`, [padel]);
+    await as(owner);
+    const [nei] = await q(`select * from list_group_join_requests($1)`, [padel]);
+    await q(`select respond_join_request($1, false)`, [nei.id]);
+    await as(mas);
+    await q(`select cancel_join_request($1)`, [padel]);
+    assert.equal((await q(`select request_join_group($1) s`, [padel]))[0].s, 'requested');
+    assert.equal((await q(`select list_visible_groups($1) v`, [owner]))[0].v[0].requested, true, 'still reads «Du har spurt»');
+    assert.equal((await q(`select count(*)::int c from notifications where user_id = $1 and actor_id = $2`, [owner, mas]))[0].c, 1, 'the admins were asked once');
+    await as(owner);
+    assert.equal((await q(`select * from list_group_join_requests($1)`, [padel])).length, 0);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

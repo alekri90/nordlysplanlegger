@@ -238,7 +238,20 @@ function SignedUpView({ token }: { token?: string }) {
         </Animated.View>
 
         <View style={{ gap: spacing.md, marginTop: spacing.xxl }}>
-          {organizer.data && organizer.data.friendship !== 'friends' ? (
+          {organizer.data && organizer.data.friendship === 'friends' ? (
+            <Animated.View entering={FadeInDown.delay(250).duration(360)}>
+              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                <Avatar name={organizer.data.person.name} uri={organizer.data.person.avatarUrl} size={48} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="headline">Du og {firstName(organizer.data.person.name)} er venner</Text>
+                  <Text variant="footnote" color="textSecondary">
+                    Neste gang kommer invitasjonen rett i appen.
+                  </Text>
+                </View>
+                <Icon name="check-circle" size={22} color="success" />
+              </Card>
+            </Animated.View>
+          ) : organizer.data && organizer.data.friendship !== 'friends' ? (
             <Animated.View entering={FadeInDown.delay(250).duration(360)}>
               <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                 <Avatar name={organizer.data.person.name} uri={organizer.data.person.avatarUrl} size={48} />

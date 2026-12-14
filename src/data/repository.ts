@@ -18,6 +18,8 @@ import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef,
   AppNotification,
   ClaimResult,
   ClearanceView,
+  GroupJoinRequest,
+  VisibleGroup,
   CreateClearanceInput,
   CreatedRoleRequest,
   CreateRoleRequestInput,
@@ -313,6 +315,13 @@ export interface Repository {
   getGroupInvite(token: string): Promise<GroupInviteView | null>;
   /** Join through an invite link (needs an account). Returns the group id. */
   joinGroup(token: string): Promise<string>;
+  /** A friend's friends-visible groups that you're not in. */
+  listVisibleGroups(userId: string): Promise<VisibleGroup[]>;
+  /** «Spør om å bli med» (true) or take it back (false). */
+  askToJoinGroup(groupId: string, ask: boolean): Promise<void>;
+  /** Admins: who is asking to join. */
+  listGroupJoinRequests(groupId: string): Promise<GroupJoinRequest[]>;
+  respondGroupJoinRequest(requestId: string, accept: boolean): Promise<void>;
 
   // --- Notifications -------------------------------------------------------
   listNotifications(): Promise<AppNotification[]>;

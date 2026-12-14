@@ -8,6 +8,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Wordmark } from '@/components/brand/Wordmark';
+import { ClipboardInvite } from '@/components/people/ClipboardInvite';
 import { Button, PressableScale, Text } from '@/components/ui';
 import { unsplash } from '@/lib/categories';
 import { useCreateDraft } from '@/state/createDraft';
@@ -49,6 +50,7 @@ export default function Welcome() {
         <View style={{ flex: 1 }} />
 
         <Animated.View entering={FadeInDown.delay(260).duration(500)} style={{ gap: spacing.md }}>
+          <ClipboardInvite />
           <Button
             title="Planlegg noe"
             icon="plus"

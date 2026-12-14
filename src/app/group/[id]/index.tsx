@@ -7,6 +7,7 @@ import { EventHero } from '@/components/event/EventHero';
 import { groupNextLine } from '@/components/group/GroupCard';
 import { GroupFriendsCard } from '@/components/group/GroupFriendsCard';
 import { GroupInviteCard } from '@/components/group/GroupInviteCard';
+import { GroupJoinRequests } from '@/components/group/GroupJoinRequests';
 import { PersonRow } from '@/components/people/PersonRow';
 import { PollList } from '@/components/poll/PollCard';
 import { confirmDestructive, PersonSheet } from '@/components/people/PersonSheet';
@@ -122,6 +123,7 @@ export default function GroupScreen() {
           <Text variant="callout" style={{ color: 'rgba(255,255,255,0.85)', marginTop: 4 }}>
             {registered} {registered === 1 ? 'medlem' : 'medlemmer'}
             {guests ? ` · ${guests} ${guests === 1 ? 'gjest' : 'gjester'}` : ''}
+            {g.visibility === 'friends' ? ' · Synlig for venner' : ''}
           </Text>
         </EventHero>
 
@@ -166,6 +168,8 @@ export default function GroupScreen() {
           <View style={{ marginTop: spacing.xxl }}>
             <PollList polls={polls.data ?? []} pollRef={{ groupId: g.id }} canCreate onPlan={planIdea} title={polls.data?.length ? 'Avstemninger' : 'Hva gjør vi neste gang?'} emptyHint="Foreslå noen ideer – gjengen stemmer, vinneren blir neste plan" />
           </View>
+
+          <GroupJoinRequests group={g} style={{ marginTop: spacing.xxl }} />
 
           <GroupInviteCard group={g} style={{ marginTop: spacing.xxl }} />
 

@@ -25,7 +25,7 @@ export const SHARE_CHANNELS: { id: ShareChannel; label: string; color: string }[
 export const LINK_ONLY_CHANNELS: ShareChannel[] = ['snapchat', 'instagram', 'messenger'];
 
 export function inviteMessage(title: string, url: string, organizerFirstName?: string, toFirstName?: string) {
-  return `Hei${toFirstName ? ` ${toFirstName}` : ''}! ${organizerFirstName ? `${organizerFirstName} vil` : 'Vi vil'} invitere deg til ${title} 🎉 Trykk på lenken og si hvilke dager du kan – du trenger ikke appen: ${url}`;
+  return `Hei${toFirstName ? ` ${toFirstName}` : ''}! ${organizerFirstName ? `${organizerFirstName} vil` : 'Vi vil'} invitere deg til ${title} 🎉 Trykk på lenken og marker dagene du ikke kan – det tar ti sekunder: ${url}`;
 }
 
 /**
@@ -38,7 +38,7 @@ export function eventInviteMessage(e: Pick<PlannerEvent, 'title' | 'status' | 's
   const what = e.activityTheme ? `${e.title} (tema: ${e.activityTheme})` : e.title;
   if (e.status === 'polling' || !e.selectedDate) return inviteMessage(what, url, org, toFirstName);
   const when = eventWhenLong(e);
-  return `${hi} ${org} inviterer deg til ${what}${when ? ` ${when.charAt(0).toLowerCase()}${when.slice(1)}` : ''} 🎉 Trykk på lenken og si om du kommer – du trenger ikke appen: ${url}`;
+  return `${hi} ${org} inviterer deg til ${what}${when ? ` ${when.charAt(0).toLowerCase()}${when.slice(1)}` : ''} 🎉 Trykk på lenken og si om du kommer – det tar ti sekunder: ${url}`;
 }
 
 /** To the key person: «Hei Ola! Hvilke av disse dagene passer for «Badstu»? Kryss av her …» */
