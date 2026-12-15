@@ -9,7 +9,7 @@ import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { MinimumSetting } from '@/components/event/PlanningSettings';
 import { PriceSetting } from '@/components/event/PriceSetting';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
-import { canChangeActivity, kitActivity } from '@/lib/activities';
+import { canChangeActivity, kitActivity, placesLimit } from '@/lib/activities';
 import { priceToOrganizer } from '@/lib/payments';
 import { TimePicker } from '@/components/create/TimePicker';
 import { BottomBar, Button, Card, Divider, Header, Icon, Input, ListRow, PageSkeleton, PressableScale, Screen, ScreenScroll, Sheet, Text, Toggle, useToast } from '@/components/ui';
@@ -104,6 +104,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   };
 
   const free = kit?.kit.free && !e.price;
+  const limit = placesLimit(e);
   const showMinimum = e.status !== 'completed' && e.status !== 'cancelled' && !e.minReached;
 
   return (
@@ -154,7 +155,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
 
           <Section title="Folk og plasser">
             <Card style={{ paddingVertical: spacing.xs }}>
-              <PlacesSetting value={maxParticipants} onChange={setMaxParticipants} defaultPlaces={kit?.defaultPlaces} />
+              <PlacesSetting value={maxParticipants} onChange={setMaxParticipants} defaultPlaces={kit?.defaultPlaces} max={limit?.max} maxNote={limit?.note} />
               <Divider />
               <GuestsCanInviteSetting value={guestsCanInvite} onChange={setGuestsCanInvite} />
               {showMinimum ? (

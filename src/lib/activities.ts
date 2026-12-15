@@ -823,6 +823,17 @@ export function venueIn<V extends { name: string }>(text: string, venues: V[]): 
  * The most participants the venue allows when the roles also need room (null: unknown or no limit).
  * 12 in the sauna and a sauna master → 11 participants.
  */
+/** The cap on places for an event at a venue, and why: «Badstua har plass til 6 – én er badstumesteren». */
+export function placesLimit(e: { activityType?: string | null; venueCapacity?: number | null; rolePlaces?: number | null }): { max: number; note: string } | null {
+  const max = maxParticipantsFor(e.venueCapacity, e.rolePlaces ?? 0);
+  if (max == null) return null;
+  const type = roleActivity(e.activityType);
+  const where = type?.venue ? type.venue.definite.replace(/^./, (c) => c.toUpperCase()) : 'Stedet';
+  const roles = e.rolePlaces ?? 0;
+  const who = roles && type?.role ? (roles === 1 ? ` – én er ${type.role.definite}` : ` – ${roles} er ${type.role.lower}e`) : '';
+  return { max, note: `${where} har plass til ${e.venueCapacity}${who}` };
+}
+
 export function maxParticipantsFor(venueCapacity: number | null | undefined, rolePlaces: number): number | null {
   if (!venueCapacity) return null;
   return Math.max(1, venueCapacity - rolePlaces);
