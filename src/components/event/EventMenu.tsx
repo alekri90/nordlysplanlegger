@@ -7,7 +7,7 @@ import { canRemind, useSendReminder } from '@/components/event/RemindButton';
 import { Card, Divider, Icon, ListRow, PressableScale, Text, Toggle, useToast, type IconName } from '@/components/ui';
 import { useUpdateEvent } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
-import { kitActivity } from '@/lib/activities';
+import { kitActivity, placesLimit } from '@/lib/activities';
 import { repeatSummary } from '@/lib/recurrence';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -110,14 +110,17 @@ function QuickSettings({ event: e, theme, onTheme }: { event: PlannerEvent; them
   const update = useUpdateEvent(e.id);
   const toast = useToast();
   const kit = kitActivity(e.activityType);
+  const limit = placesLimit(e);
   const [places, setPlaces] = useState<number | null>(e.maxParticipants ?? null);
   const [guestsCanInvite, setGuestsCanInvite] = useState(!!e.guestsCanInvite);
   const [pending, setPending] = useState(!!e.location?.detailsPending);
 
-  const save = async (patch: Parameters<typeof update.mutateAsync>[0]) => {
+  /** Saves; if it fails, the switch goes back to what is saved. */
+  const save = async (patch: Parameters<typeof update.mutateAsync>[0], undo?: () => void) => {
     try {
       await update.mutateAsync(patch);
     } catch {
+      undo?.();
       toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
     }
   };
@@ -131,7 +134,10 @@ function QuickSettings({ event: e, theme, onTheme }: { event: PlannerEvent; them
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timer.current = null;
-      if (latest.current !== (e.maxParticipants ?? null)) void save({ maxParticipants: latest.current });
+      if (latest.current !== (e.maxParticipants ?? null)) void save({ maxParticipants: latest.current }, () => {
+        latest.current = e.maxParticipants ?? null;
+        setPlaces(latest.current);
+      });
     }, 700);
   };
   // Closing the sheet mid-tap still saves.
@@ -150,13 +156,13 @@ function QuickSettings({ event: e, theme, onTheme }: { event: PlannerEvent; them
     <MenuGroup title="Hurtiginnstillinger" note="Lagres med en gang">
       {[
         // A series sets its places for every round, under «Medarrangører og faste plasser».
-        e.series ? null : <PlacesSetting key="places" value={places} onChange={changePlaces} defaultPlaces={kit?.defaultPlaces} />,
+        e.series ? null : <PlacesSetting key="places" value={places} onChange={changePlaces} defaultPlaces={kit?.defaultPlaces} max={limit?.max} maxNote={limit ? `${limit.note}. Større? Endre under Alle innstillinger` : undefined} />,
         <GuestsCanInviteSetting
           key="invite"
           value={guestsCanInvite}
           onChange={(v) => {
             setGuestsCanInvite(v);
-            void save({ guestsCanInvite: v });
+            void save({ guestsCanInvite: v }, () => setGuestsCanInvite(!v));
           }}
         />,
         e.location ? (
@@ -170,7 +176,7 @@ function QuickSettings({ event: e, theme, onTheme }: { event: PlannerEvent; them
                 value={pending}
                 onValueChange={(v) => {
                   setPending(v);
-                  void save({ location: { name: e.location!.name, address: e.location!.address ?? null, detailsPending: v } });
+                  void save({ location: { name: e.location!.name, address: e.location!.address ?? null, detailsPending: v } }, () => setPending(!v));
                 }}
                 accessibilityLabel="Detaljer om stedet kommer"
               />

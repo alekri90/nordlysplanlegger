@@ -9,7 +9,7 @@ import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { MinimumSetting } from '@/components/event/PlanningSettings';
 import { PriceSetting } from '@/components/event/PriceSetting';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
-import { canChangeActivity, kitActivity } from '@/lib/activities';
+import { canChangeActivity, kitActivity, placesLimit, roleActivity } from '@/lib/activities';
 import { priceToOrganizer } from '@/lib/payments';
 import { TimePicker } from '@/components/create/TimePicker';
 import { BottomBar, Button, Card, Divider, Header, Icon, Input, ListRow, PageSkeleton, PressableScale, Screen, ScreenScroll, Sheet, Text, Toggle, useToast } from '@/components/ui';
@@ -43,6 +43,14 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   const inSeries = !!e.series && e.series.status !== 'ended' && (e.series.organizerId ?? e.organizer.id) === me?.id;
   const [scope, setScope] = useState<'this' | 'series'>('this');
   const [maxParticipants, setMaxParticipants] = useState<number | null>(e.maxParticipants ?? null);
+  // A bigger sauna: how many it holds in all (the sauna master included) sets the cap on places.
+  const venueType = roleActivity(e.activityType);
+  const [venueCapacity, setVenueCapacity] = useState<number | null>(e.venueCapacity ?? null);
+  const changeVenueCapacity = (cap: number) => {
+    setVenueCapacity(cap);
+    const most = Math.max(1, cap - (e.rolePlaces ?? 0));
+    if (maxParticipants != null && maxParticipants > most) setMaxParticipants(most);
+  };
   const [guestsCanInvite, setGuestsCanInvite] = useState(!!e.guestsCanInvite);
   const [minParticipants, setMinParticipants] = useState<number | null>(e.minParticipants ?? null);
   const [price, setPrice] = useState<Price | null>(e.price ?? null);
@@ -78,6 +86,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
         location: place.trim() ? { name: place.trim(), address: address.trim() || null, detailsPending: pending } : null,
         ...(coverChanged && !forSeries && { coverImageUrl: cover }),
         ...(maxParticipants !== (e.maxParticipants ?? null) && { maxParticipants }),
+        ...(venueCapacity !== (e.venueCapacity ?? null) && { venueCapacity }),
         ...(guestsCanInvite !== !!e.guestsCanInvite && { guestsCanInvite }),
         ...(minParticipants !== (e.minParticipants ?? null) && { minParticipants }),
         ...(priceChanged && { price }),
@@ -104,6 +113,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   };
 
   const free = kit?.kit.free && !e.price;
+  const limit = placesLimit({ ...e, venueCapacity });
   const showMinimum = e.status !== 'completed' && e.status !== 'cancelled' && !e.minReached;
 
   return (
@@ -154,7 +164,19 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
 
           <Section title="Folk og plasser">
             <Card style={{ paddingVertical: spacing.xs }}>
-              <PlacesSetting value={maxParticipants} onChange={setMaxParticipants} defaultPlaces={kit?.defaultPlaces} />
+              {venueType && venueCapacity != null ? (
+                <>
+                  <VenueCapacity
+                    label={`Plass i ${venueType.venue.definite}`}
+                    note={(e.rolePlaces ?? 0) ? `Totalt, ${venueType.role.definite} medregnet` : 'Totalt'}
+                    value={venueCapacity}
+                    min={(e.rolePlaces ?? 0) + Math.max(1, e.placesTaken ?? 0)}
+                    onChange={changeVenueCapacity}
+                  />
+                  <Divider />
+                </>
+              ) : null}
+              <PlacesSetting value={maxParticipants} onChange={setMaxParticipants} defaultPlaces={kit?.defaultPlaces} max={limit?.max} maxNote={limit?.note} />
               <Divider />
               <GuestsCanInviteSetting value={guestsCanInvite} onChange={setGuestsCanInvite} />
               {showMinimum ? (
@@ -234,5 +256,32 @@ function CoverRow({ cover, onPress }: { cover: string; onPress: () => void }) {
       </View>
       <Icon name="chevron-right" size={18} color="textTertiary" />
     </PressableScale>
+  );
+}
+
+/** How many the venue holds in all, with − and +. */
+function VenueCapacity({ label, note, value, min, onChange }: { label: string; note: string; value: number; min: number; onChange: (cap: number) => void }) {
+  const colors = useColors();
+  const step = (d: number) => onChange(Math.min(1000, Math.max(min, value + d)));
+  const round = { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceMuted, alignItems: 'center' as const, justifyContent: 'center' as const };
+  return (
+    <ListRow
+      icon="home"
+      title={label}
+      subtitle={note}
+      trailing={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <PressableScale onPress={() => step(-1)} disabled={value <= min} accessibilityLabel="Mindre plass" style={[round, { opacity: value <= min ? 0.35 : 1 }]}>
+            <Icon name="minus" size={16} />
+          </PressableScale>
+          <Text variant="headline" style={{ minWidth: 28, textAlign: 'center' }} accessibilityLabel={`${value} plasser totalt`}>
+            {value}
+          </Text>
+          <PressableScale onPress={() => step(1)} accessibilityLabel="Mer plass" style={round}>
+            <Icon name="plus" size={16} />
+          </PressableScale>
+        </View>
+      }
+    />
   );
 }
