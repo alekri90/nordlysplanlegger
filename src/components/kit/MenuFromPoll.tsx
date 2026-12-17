@@ -1,86 +1,158 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Icon, Text, useToast } from '@/components/ui';
-import type { EventKit, PlannerEvent } from '@/data/types';
+import { Button, Card, Chip, Icon, Input, PressableScale, Text, useToast } from '@/components/ui';
+import type { EventKit, PlannerEvent, Poll } from '@/data/types';
 import { useKitActions, usePolls, useSetActivityDetails } from '@/data/hooks';
-import { menuFor, type KitActivityType } from '@/lib/activities';
+import { menuFor, menuQuestion, type BringSuggestion, type KitActivityType } from '@/lib/activities';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
 
 import { kitError } from './kitShared';
 
 /**
- * When a menu question is decided («Ribbe» won), the organizer gets one tap to put what belongs to
- * it on the bring list — or to leave it.
+ * When a food question is decided («Taco» won, also one a guest suggested), the organizer gets what
+ * usually goes into it — kjøttdeig, avocado, rømme … — to tick off, add to, and put on the list
+ * under «Til taco», so everyone can take a part (or be asked).
  */
 export function MenuFromPoll({ type, event, kit }: { type: KitActivityType; event: PlannerEvent; kit: EventKit }) {
-  const colors = useColors();
-  const toast = useToast();
   const polls = usePolls({ eventId: event.id });
-  const actions = useKitActions({ eventId: event.id });
-  const save = useSetActivityDetails();
   const details = event.activityDetails ?? kit.details ?? {};
   const done = new Set(details.menuDone ?? []);
   const onList = new Set(kit.bring.map((b) => b.label.toLowerCase()));
 
   const ready = (polls.data ?? [])
-    .filter((p) => p.closed && p.winnerOptionId && !done.has(p.id))
+    .filter((p) => p.closed && p.winnerOptionId && !done.has(p.id) && menuQuestion(type, p.question))
     .map((p) => {
       const winner = p.options.find((o) => o.id === p.winnerOptionId)?.label ?? '';
       return { poll: p, winner, items: menuFor(type, p.question, winner).filter((i) => !onList.has(i.label.toLowerCase())) };
     })
-    .filter((x) => x.items.length);
+    .filter((x) => x.winner);
   if (!ready.length) return null;
-
-  const mark = (pollId: string) => save.mutateAsync({ eventId: event.id, type: type.id, details: { ...details, menuDone: [...done, pollId] } });
 
   return (
     <>
-      {ready.map(({ poll, winner, items }) => (
-        <Card key={poll.id} style={{ gap: spacing.md, backgroundColor: colors.successSoft, borderColor: colors.successSoft }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <Icon name="award" size={18} tint={colors.success} />
-            <Text variant="headline" style={{ flex: 1 }}>
-              {winner} vant!
-            </Text>
-          </View>
-          <Text variant="callout">Legg det som hører til på lista, så kan gjestene ta på seg hver sin del: {items.map((i) => i.label.toLowerCase()).join(', ')}.</Text>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button
-              title="Ikke nå"
-              variant="ghost"
-              size="sm"
-              fullWidth={false}
-              disabled={save.isPending || actions.addItems.isPending}
-              onPress={async () => {
-                try {
-                  await mark(poll.id);
-                } catch (e) {
-                  toast({ message: kitError(e), tone: 'error' });
-                }
-              }}
-            />
-            <View style={{ flex: 1 }} />
-            <Button
-              title={`Legg til ${items.length} ting`}
-              size="sm"
-              variant="ink"
-              fullWidth={false}
-              loading={actions.addItems.isPending || save.isPending}
-              onPress={async () => {
-                try {
-                  await actions.addItems.mutateAsync(items.map((i) => ({ label: i.label, category: i.category, amount: i.amount, unit: i.unit })));
-                  await mark(poll.id);
-                  haptics.success();
-                  toast({ message: `${items.length} ting lagt til på lista`, tone: 'success', icon: 'check' });
-                } catch (e) {
-                  toast({ message: kitError(e), tone: 'error' });
-                }
-              }}
-            />
-          </View>
-        </Card>
+      {ready.map((r) => (
+        <MenuCard key={r.poll.id} {...r} type={type} event={event} kit={kit} done={[...done]} />
       ))}
     </>
+  );
+}
+
+type CardProps = { poll: Poll; winner: string; items: BringSuggestion[]; type: KitActivityType; event: PlannerEvent; kit: EventKit; done: string[] };
+
+function MenuCard({ poll, winner, items, type, event, kit, done }: CardProps) {
+  const colors = useColors();
+  const toast = useToast();
+  const actions = useKitActions({ eventId: event.id });
+  const save = useSetActivityDetails();
+  const [off, setOff] = useState<string[]>([]);
+  const [own, setOwn] = useState<string[]>([]);
+  const [text, setText] = useState('');
+  const onList = new Set(kit.bring.map((b) => b.label.toLowerCase()));
+  const all = [...items.map((i) => i.label), ...own];
+  const picked = all.filter((l) => !off.includes(l));
+  // The dish is its own thing («Pavlova»): no heading «Til pavlova» over one line.
+  const single = items.length <= 1 && !own.length;
+
+  const mark = () => save.mutateAsync({ eventId: event.id, type: type.id, details: { ...(event.activityDetails ?? kit.details ?? {}), menuDone: [...done, poll.id] } });
+
+  const toggle = (label: string) => {
+    haptics.light();
+    setOff((x) => (x.includes(label) ? x.filter((y) => y !== label) : [...x, label]));
+  };
+  const addOwn = () => {
+    const label = text.trim().slice(0, 80);
+    if (!label) return;
+    setText('');
+    if (all.some((l) => l.toLowerCase() === label.toLowerCase()) || onList.has(label.toLowerCase())) return;
+    haptics.light();
+    setOwn((x) => [...x, label]);
+  };
+  const put = async () => {
+    try {
+      const list = picked.map((label) => {
+        const s = items.find((i) => i.label === label);
+        return { label, category: s?.category ?? 'food', amount: s?.amount, unit: s?.unit, dish: single ? null : winner };
+      });
+      if (list.length) await actions.addItems.mutateAsync(list);
+      await mark();
+      haptics.success();
+      toast({ message: list.length ? `${list.length} ting lagt på lista – nå kan gjestene ta hver sin del` : 'Lagret', tone: 'success', icon: 'check' });
+    } catch (e) {
+      toast({ message: kitError(e), tone: 'error' });
+    }
+  };
+
+  return (
+    <Card style={{ gap: spacing.md, backgroundColor: colors.successSoft, borderColor: colors.successSoft }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <Icon name="award" size={18} tint={colors.success} />
+        <Text variant="headline" style={{ flex: 1 }}>
+          {winner} vant! Hvem lager hva?
+        </Text>
+      </View>
+      <Text variant="callout">
+        {items.length
+          ? `Velg det som trengs til ${winner.toLowerCase()}. Det havner på lista, så kan gjestene ta hver sin del – eller du spør noen.`
+          : `Hva trengs til ${winner.toLowerCase()}? Skriv det inn, så kan gjestene ta hver sin del.`}
+      </Text>
+
+      {all.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+          {all.map((l) => (
+            <Chip key={l} label={l} selected={!off.includes(l)} onPress={() => toggle(l)} />
+          ))}
+        </View>
+      ) : null}
+
+      <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+        <Input
+          containerStyle={{ flex: 1 }}
+          placeholder={items.length ? 'Noe mer? F.eks. jalapeños' : 'F.eks. kjøtt, saus, salat'}
+          value={text}
+          onChangeText={(t) => setText(t.slice(0, 80))}
+          returnKeyType="done"
+          onSubmitEditing={addOwn}
+          accessibilityLabel={`Legg til noe til ${winner.toLowerCase()}`}
+        />
+        <PressableScale
+          onPress={addOwn}
+          disabled={!text.trim()}
+          accessibilityRole="button"
+          accessibilityLabel="Legg til"
+          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', opacity: text.trim() ? 1 : 0.5 }}
+        >
+          <Icon name="plus" size={18} />
+        </PressableScale>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <Button
+          title="Ikke nå"
+          variant="ghost"
+          size="sm"
+          fullWidth={false}
+          disabled={save.isPending || actions.addItems.isPending}
+          onPress={async () => {
+            try {
+              await mark();
+            } catch (e) {
+              toast({ message: kitError(e), tone: 'error' });
+            }
+          }}
+        />
+        <View style={{ flex: 1 }} />
+        <Button
+          title={picked.length ? `Legg ${picked.length} på lista` : 'Velg noe først'}
+          size="sm"
+          variant="ink"
+          fullWidth={false}
+          disabled={!picked.length}
+          loading={actions.addItems.isPending || save.isPending}
+          onPress={put}
+        />
+      </View>
+    </Card>
   );
 }

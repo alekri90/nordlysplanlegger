@@ -7,6 +7,7 @@ import { KitBring } from '@/components/kit/KitBring';
 import { KitCinema } from '@/components/kit/KitCinema';
 import { KitDiet } from '@/components/kit/KitDiet';
 import { KitFieldsForm } from '@/components/kit/KitFieldsForm';
+import { KitParty } from '@/components/kit/KitParty';
 import { KitPoker } from '@/components/kit/KitPoker';
 import { KitProgram } from '@/components/kit/KitProgram';
 import { KitRides } from '@/components/kit/KitRides';
@@ -73,6 +74,7 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
           details={shownDetails}
         />
       ) : null}
+      {k && type.kit.party ? <KitParty kit={k} kitRef={ref} /> : null}
 
       {lines.length || (isOrganizer && fields.length) ? (
         <Card style={{ gap: spacing.md }}>

@@ -131,6 +131,45 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     } catch {
       // No card evening in this demo state.
     }
+    try {
+      // Nyttårsaften: Maja suggested taco and it won; dessert is still open.
+      const e = d.findEvent('ev-nyttar');
+      const voters = e.members.filter((m) => m.status === 'attending');
+      const base = { eventId: e.id, groupId: null, createdBy: e.organizer.id, createdByName: first(e.organizer.name), subtitle: null, kind: 'general' as const, multiple: false, guestsCanAdd: true, closesAt: null, createdAt: d.now() };
+      const dinner: DemoPoll = {
+        ...base,
+        id: 'poll-ny-middag',
+        question: 'Hva skal vi ha til middag?',
+        closedAt: d.now(),
+        winnerOptionId: 'po-ny-taco',
+        options: [
+          { id: 'po-ny-kalkun', label: 'Kalkun', addedByName: null },
+          { id: 'po-ny-indrefilet', label: 'Indrefilet', addedByName: null },
+          { id: 'po-ny-skalldyr', label: 'Skalldyr', addedByName: null },
+          { id: 'po-ny-lam', label: 'Lam', addedByName: null },
+          { id: 'po-ny-taco', label: 'Taco', addedByName: 'Maja' },
+        ],
+        votes: [],
+      };
+      voters.forEach((m, i) => dinner.votes.push({ optionId: i % 3 === 2 ? 'po-ny-indrefilet' : 'po-ny-taco', voter: m.id, name: first(m.person.name), at: i }));
+      const dessert: DemoPoll = {
+        ...base,
+        id: 'poll-ny-dessert',
+        question: 'Hva skal vi ha til dessert?',
+        closedAt: null,
+        winnerOptionId: null,
+        options: [
+          { id: 'po-ny-pavlova', label: 'Pavlova', addedByName: null },
+          { id: 'po-ny-mousse', label: 'Sjokolademousse', addedByName: null },
+          { id: 'po-ny-is', label: 'Is og bær', addedByName: null },
+        ],
+        votes: [],
+      };
+      voters.slice(1, 4).forEach((m, i) => dessert.votes.push({ optionId: i ? 'po-ny-pavlova' : 'po-ny-is', voter: m.id, name: first(m.person.name), at: i }));
+      polls.push(dinner, dessert);
+    } catch {
+      // No nyttårsaften in this demo state.
+    }
   }
 
   const findPoll = (id: string) => {
@@ -148,6 +187,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     | 'closePoll'
     | 'reopenPoll'
     | 'deletePoll'
+    | 'removePollOption'
     | 'getEventExpenses'
     | 'expenseAction'
     | 'listMessageReactions'
@@ -272,6 +312,16 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       const p = findPoll(pollId);
       if (!canManage(p)) throw new Error('Det har du ikke lov til');
       polls.splice(polls.indexOf(p), 1);
+    },
+
+    async removePollOption(optionId) {
+      await d.wait(200);
+      const p = polls.find((x) => x.options.some((o) => o.id === optionId));
+      if (!p) return;
+      if (!canManage(p)) throw new Error('Det har du ikke lov til');
+      if (p.closedAt) throw new Error('Avstemningen er avsluttet');
+      p.options = p.options.filter((o) => o.id !== optionId);
+      p.votes = p.votes.filter((v) => v.optionId !== optionId);
     },
 
     async getEventExpenses(ref) {

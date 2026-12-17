@@ -197,7 +197,27 @@ describe('julaften og nyttårsaften', () => {
     const ribbe = menuFor(jul, q, 'Ribbe');
     assert.ok(ribbe.length > 0);
     assert.deepEqual(menuFor(jul, q, ' ribbe '), ribbe);
-    assert.deepEqual(menuFor(jul, q, 'Taco'), []);
+  });
+
+  it('knows what goes into a dish someone suggested, but not for an activity', () => {
+    const ny = kitActivity('new_year')!;
+    const middag = ny.kit.polls![0].question;
+    const taco = menuFor(ny, middag, 'Taco');
+    assert.ok(taco.some((i) => i.label === 'Kjøttdeig'));
+    assert.ok(taco.some((i) => i.label.startsWith('Avocado')));
+    assert.deepEqual(menuFor(ny, middag, 'Tacos'), taco);
+    assert.deepEqual(menuFor(ny, middag, ' TACO '), taco);
+    assert.deepEqual(menuFor(ny, middag, 'Mormors suppe'), []);
+    assert.equal(menuFor(ny, middag, 'Kalkun')[0].label, 'Kalkun', 'the template menu first');
+    assert.deepEqual(menuFor(ny, 'Hva skal vi finne på?', 'Pizza'), [], 'an activity question gets no menu');
+    assert.ok(menuFor(null, 'Hva skal vi spise?', 'Pizza').length > 0, 'a question of your own about food');
+  });
+
+  it('lets everyone bring rockets', () => {
+    const ny = kitActivity('new_year')!;
+    const [rak, bobler] = holidayItems(ny, ['Raketter', 'Bobler']);
+    assert.equal(rak.open, true);
+    assert.equal(bobler.open, undefined);
   });
 
   it('keeps the program in time order, after midnight last', () => {

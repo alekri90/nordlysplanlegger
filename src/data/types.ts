@@ -308,6 +308,29 @@ export interface KitBringItem {
   asked: { memberId: string; name: string; declined: boolean }[];
   /** I have been asked about it and haven't answered. */
   askMe: { note: string | null; by: string | null } | null;
+  /** Anyone can bring some («Raketter»): never full; `parts` are those bringing. */
+  open: boolean;
+  /** The dish it belongs to («Taco»): the list groups by it. */
+  dish: string | null;
+}
+
+/** Those who come together (a couple both invited, with their children). */
+export interface KitHousehold {
+  members: { memberId: string; name: string; attending: boolean }[];
+  /** Counted: those who said yes, and adults without an invitation of their own. */
+  adults: number;
+  /** As said, also those in it who haven't answered yet. */
+  declaredAdults: number;
+  children: number;
+  /** Someone has said how many they are. */
+  set: boolean;
+}
+
+export interface KitParty {
+  /** Every household with someone who has said yes. */
+  households: KitHousehold[];
+  /** Everyone who hasn't said no, to pick «Kommer sammen med». */
+  people: { memberId: string; name: string; attending: boolean; household: string }[];
 }
 
 /** Someone the organizer can ask (not the organizer, not those who said no to the event). */
@@ -349,6 +372,8 @@ export interface EventKit {
   people: KitPerson[] | null;
   rides: KitRide[];
   poker: KitPokerRow[];
+  /** Adults and children per household; null for someone who hasn't answered (or an old server). */
+  party: KitParty | null;
 }
 
 /** A thing for the list, several at once. */
@@ -357,6 +382,17 @@ export interface BringItemInput {
   category?: BringCategory | null;
   amount?: number;
   unit?: string | null;
+  open?: boolean;
+  dish?: string | null;
+}
+
+/** How many come in a household: all adults (me included), children, and those invited who come along. */
+export interface PartyInput {
+  adults: number;
+  children: number;
+  withMemberIds: string[];
+  /** The organizer setting it for someone else. */
+  memberId?: string | null;
 }
 
 // ---------------------------------------------------------------------------

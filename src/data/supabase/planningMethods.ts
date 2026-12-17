@@ -65,6 +65,7 @@ export const planningMethods: Pick<
   | 'closePoll'
   | 'reopenPoll'
   | 'deletePoll'
+  | 'removePollOption'
   | 'getEventExpenses'
   | 'expenseAction'
   | 'listMessageReactions'
@@ -122,6 +123,11 @@ export const planningMethods: Pick<
 
   async deletePoll(pollId) {
     const { error } = await getSupabase().rpc('delete_poll', { p_poll_id: pollId });
+    fail(error);
+  },
+
+  async removePollOption(optionId) {
+    const { error } = await getSupabase().rpc('remove_poll_option', { p_option_id: optionId });
     fail(error);
   },
 

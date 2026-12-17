@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, Divider, Icon, Input, PressableScale, Segmented, Text, useToast } from '@/components/ui';
+import { confirmDestructive } from '@/components/people/PersonSheet';
+import { Button, Card, Chip, Divider, Icon, Input, ListRow, PressableScale, Segmented, Sheet, Text, Toggle, useToast } from '@/components/ui';
 import type { BringCategory, EventKit, KitBringItem, KitRef } from '@/data/types';
 import { useKitActions } from '@/data/hooks';
 import { amountText, BRING_CATEGORIES } from '@/lib/activities';
 import { haptics } from '@/lib/haptics';
+import { namesText } from '@/lib/planning';
 import { spacing, useColors } from '@/theme';
 
 import { AskSheet } from './AskSheet';
@@ -21,7 +23,10 @@ type Props = {
 
 type Tab = 'all' | 'open' | 'mine';
 
-const isFull = (b: KitBringItem) => b.taken >= b.amount;
+/** Everything needed is taken (one anyone can bring some of never is). */
+const isFull = (b: KitBringItem) => !b.open && b.taken >= b.amount;
+/** Nobody has it yet (or not all of it). */
+const needsSomeone = (b: KitBringItem) => (b.open ? b.taken === 0 : b.taken < b.amount);
 const waiting = (b: KitBringItem) => b.asked.filter((a) => !a.declined);
 
 /**
@@ -36,9 +41,11 @@ export function KitBring({ kit, kitRef, rich, title }: Props) {
   const [category, setCategory] = useState<BringCategory>('food');
   const [tab, setTab] = useState<Tab>('all');
   const [asking, setAsking] = useState<KitBringItem | null>(null);
+  const [managing, setManaging] = useState<KitBringItem | null>(null);
+  const [askNext, setAskNext] = useState<KitBringItem | null>(null);
   const canAct = !!kit.me || kit.organizer;
   const categorized = rich || kit.bring.some((b) => b.category || b.amount > 1);
-  const open = kit.bring.filter((b) => !isFull(b)).length;
+  const open = kit.bring.filter(needsSomeone).length;
   const done = kit.bring.length - open;
   const mine = kit.bring.filter((b) => b.myCount > 0);
   const askedMe = kit.bring.filter((b) => b.askMe);
@@ -59,6 +66,15 @@ export function KitBring({ kit, kitRef, rich, title }: Props) {
     try {
       haptics.light();
       await actions.take.mutateAsync({ itemId: item.id, count });
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const setOpen = async (item: KitBringItem, value: boolean) => {
+    try {
+      haptics.light();
+      await actions.setOpen.mutateAsync({ itemId: item.id, open: value });
+      toast({ message: value ? `Alle kan ta med ${item.label.toLowerCase()}` : `Bare én tar med ${item.label.toLowerCase()}`, tone: 'success', icon: 'check' });
     } catch (e) {
       fail(e);
     }
@@ -93,10 +109,15 @@ export function KitBring({ kit, kitRef, rich, title }: Props) {
     }
   };
 
-  const shown = kit.bring.filter((b) => tab === 'all' || (tab === 'open' ? !isFull(b) : b.myCount > 0));
+  const shown = kit.bring.filter((b) => tab === 'all' || (tab === 'open' ? needsSomeone(b) : b.myCount > 0));
+  // What belongs to a dish first («Taco: kjøttdeig, avocado …»), then the rest by kind.
+  const dishes = [...new Set(shown.map((b) => b.dish).filter((d): d is string => !!d))];
   const groups = categorized
-    ? BRING_CATEGORIES.map((c) => ({ id: c.id as string, label: c.label, items: shown.filter((b) => (b.category ?? 'other') === c.id) })).filter((g) => g.items.length)
-    : [{ id: 'all', label: '', items: shown }];
+    ? [
+        ...dishes.map((d) => ({ id: `dish-${d}`, label: d, dish: true, items: shown.filter((b) => b.dish === d) })),
+        ...BRING_CATEGORIES.map((c) => ({ id: c.id as string, label: c.label, dish: false, items: shown.filter((b) => !b.dish && (b.category ?? 'other') === c.id) })),
+      ].filter((g) => g.items.length)
+    : [{ id: 'all', label: '', dish: false, items: shown }];
 
   return (
     <View style={{ gap: spacing.md }}>
@@ -181,7 +202,17 @@ export function KitBring({ kit, kitRef, rich, title }: Props) {
 
         {groups.map((g) => (
           <View key={g.id}>
-            {g.label ? (
+            {g.label && g.dish ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.md, marginBottom: spacing.xs }}>
+                <Icon name="award" size={13} color="primary" />
+                <Text variant="overline" color="primary" style={{ flex: 1 }}>
+                  {`Til ${g.label}`.toUpperCase()}
+                </Text>
+                <Text variant="footnote" color="textSecondary">
+                  {g.items.filter((b) => !needsSomeone(b)).length} av {g.items.length} fordelt
+                </Text>
+              </View>
+            ) : g.label ? (
               <Text variant="overline" color="textSecondary" style={{ marginTop: spacing.md, marginBottom: spacing.xs }}>
                 {g.label.toUpperCase()}
               </Text>
@@ -200,6 +231,7 @@ export function KitBring({ kit, kitRef, rich, title }: Props) {
                   onUnclaim={() => simple('unclaim', b)}
                   onRemove={() => simple('remove', b)}
                   onAsk={() => setAsking(b)}
+                  onManage={() => setManaging(b)}
                 />
               </View>
             ))}
@@ -246,6 +278,31 @@ export function KitBring({ kit, kitRef, rich, title }: Props) {
       </Card>
 
       {kit.organizer ? <AskSheet item={asking} kit={kit} kitRef={kitRef} onClose={() => setAsking(null)} /> : null}
+      {kit.organizer ? (
+        <ItemSheet
+          item={managing ? (kit.bring.find((b) => b.id === managing.id) ?? null) : null}
+          canAsk={!!kit.people?.length}
+          busy={busy || actions.setOpen.isPending}
+          onClose={() => setManaging(null)}
+          onClosed={() => {
+            if (askNext) setAsking(askNext);
+            setAskNext(null);
+          }}
+          onOpen={(item, v) => setOpen(item, v)}
+          onAsk={(item) => {
+            setAskNext(item);
+            setManaging(null);
+          }}
+          onRemove={(item) => {
+            const go = () => {
+              setManaging(null);
+              simple('remove', item);
+            };
+            if (item.taken) confirmDestructive(`Fjerne ${item.label.toLowerCase()}?`, `${namesText(item.parts.length ? item.parts.map((x) => x.name) : item.claimedBy ? [item.claimedBy] : [])} har tatt den. Den forsvinner fra lista for alle.`, 'Fjern', go);
+            else go();
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -261,9 +318,10 @@ type RowProps = {
   onUnclaim: () => void;
   onRemove: () => void;
   onAsk: () => void;
+  onManage: () => void;
 };
 
-function Row({ item, canClaim, organizer, canAsk, busy, onClaim, onTake, onUnclaim, onRemove, onAsk }: RowProps) {
+function Row({ item, canClaim, organizer, canAsk, busy, onClaim, onTake, onUnclaim, onRemove, onAsk, onManage }: RowProps) {
   const colors = useColors();
   const full = isFull(item);
   const multi = item.amount > 1;
@@ -274,7 +332,12 @@ function Row({ item, canClaim, organizer, canAsk, busy, onClaim, onTake, onUncla
   let status: string;
   let tone: 'primary' | 'textSecondary' = 'textSecondary';
   let waitingNow = false;
-  if (multi) {
+  if (item.open) {
+    const names = [...item.parts.filter((x) => x.mine).map(() => 'Du'), ...item.parts.filter((x) => !x.mine).map((x) => x.name)];
+    status = names.length ? `${namesText(names)} tar med` : 'Alle kan ta med – ingen har sagt ja ennå';
+    if (pending.length) status += ` · spurt ${pending.map((a) => a.name).join(', ')}`;
+    if (!names.length) tone = 'primary';
+  } else if (multi) {
     const parts = item.parts.map((p) => (p.mine ? `du ${p.count}` : `${p.name} ${p.count}`)).join(', ');
     status = `${item.taken} av ${amountText(item.amount, item.unit)}${parts ? ` · ${parts}` : ''}${pending.length && !full ? ` · spurt ${pending.map((a) => a.name).join(', ')}` : ''}`;
     if (!item.taken && !pending.length) tone = 'primary';
@@ -292,8 +355,17 @@ function Row({ item, canClaim, organizer, canAsk, busy, onClaim, onTake, onUncla
   }
 
   // The organizer can both ask and take: the two buttons go under the name, so it isn't squeezed.
-  const both = !full && canClaim && canAsk && !pending.length && !(multi && item.myCount > 0);
-  const claimButton = <Button title={multi ? 'Ta 1' : 'Jeg tar det'} size="sm" variant="ink" fullWidth={false} disabled={busy} onPress={onClaim} />;
+  const both = !item.open && !full && canClaim && canAsk && !pending.length && !(multi && item.myCount > 0);
+  const claimButton = (
+    <Button
+      title={item.open ? (item.taken ? 'Jeg tar også med' : 'Jeg tar med') : multi ? 'Ta 1' : 'Jeg tar det'}
+      size="sm"
+      variant={item.open && item.taken ? 'secondary' : 'ink'}
+      fullWidth={false}
+      disabled={busy}
+      onPress={onClaim}
+    />
+  );
   const askButton = <Button title={pending.length ? 'Spør flere' : 'Spør'} size="sm" variant="secondary" fullWidth={false} disabled={busy} onPress={onAsk} />;
 
   return (
@@ -329,7 +401,17 @@ function Row({ item, canClaim, organizer, canAsk, busy, onClaim, onTake, onUncla
           ) : null}
         </View>
 
-        {both ? null : multi && item.myCount > 0 ? (
+        {item.open ? (
+          item.mine ? (
+            <PressableScale onPress={onUnclaim} disabled={busy} accessibilityRole="button" accessibilityLabel={`Angre ${item.label}`} style={{ padding: 6 }}>
+              <Text variant="footnote" color="textSecondary">
+                Angre
+              </Text>
+            </PressableScale>
+          ) : canClaim ? (
+            claimButton
+          ) : null
+        ) : both ? null : multi && item.myCount > 0 ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
             <Stepper icon="minus" label={`Ta én ${item.unit ?? ''} mindre`.trim()} disabled={busy} onPress={() => onTake(item.myCount - 1)} />
             <Text variant="headline" style={{ minWidth: 20, textAlign: 'center' }}>
@@ -348,7 +430,11 @@ function Row({ item, canClaim, organizer, canAsk, busy, onClaim, onTake, onUncla
             </Text>
           </PressableScale>
         ) : null}
-        {(organizer || item.addedByMe) && !item.taken ? (
+        {organizer ? (
+          <PressableScale onPress={onManage} disabled={busy} accessibilityRole="button" accessibilityLabel={`Mer for ${item.label}`} hitSlop={6} style={{ padding: 4 }}>
+            <Icon name="more-horizontal" size={18} color="textTertiary" />
+          </PressableScale>
+        ) : item.addedByMe && !item.taken ? (
           <PressableScale onPress={onRemove} disabled={busy} accessibilityRole="button" accessibilityLabel={`Fjern ${item.label}`} style={{ padding: 4 }}>
             <Icon name="x" size={16} color="textTertiary" />
           </PressableScale>
@@ -376,5 +462,41 @@ function Stepper({ icon, label, disabled, onPress }: { icon: 'plus' | 'minus'; l
     >
       <Icon name={icon} size={16} />
     </PressableScale>
+  );
+}
+
+type ItemSheetProps = {
+  item: KitBringItem | null;
+  canAsk: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onClosed: () => void;
+  onOpen: (item: KitBringItem, open: boolean) => void;
+  onAsk: (item: KitBringItem) => void;
+  onRemove: (item: KitBringItem) => void;
+};
+
+/** The organizer's choices for one thing: let everyone bring some, ask someone, take it off the list. */
+function ItemSheet({ item, canAsk, busy, onClose, onClosed, onOpen, onAsk, onRemove }: ItemSheetProps) {
+  const several = !!item?.open && item.taken > 1;
+  return (
+    <Sheet visible={!!item} onClose={onClose} onClosed={onClosed} title={item?.label ?? ''} subtitle={item?.dish ? `Til ${item.dish.toLowerCase()}` : undefined}>
+      {item ? (
+        <View>
+          <ListRow
+            icon="users"
+            title="Flere kan ta med"
+            subtitle={
+              several
+                ? `${item.taken} tar med nå – for å gjøre den til én persons, må de andre angre først`
+                : 'For det alle kan bidra med: raketter, snacks, drikke. Den blir aldri «tatt».'
+            }
+            trailing={<Toggle value={item.open} onValueChange={(v) => (several && !v ? null : onOpen(item, v))} accessibilityLabel="Flere kan ta med" />}
+          />
+          {canAsk && !isFull(item) ? <ListRow icon="send" title="Spør noen" subtitle="De får et varsel og svarer ja eller nei" chevron onPress={() => onAsk(item)} /> : null}
+          <ListRow icon="trash-2" title="Fjern fra lista" destructive onPress={busy ? undefined : () => onRemove(item)} />
+        </View>
+      ) : null}
+    </Sheet>
   );
 }

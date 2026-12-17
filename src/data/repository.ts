@@ -1,6 +1,6 @@
 import type { RepeatConfig } from '@/lib/recurrence';
 
-import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef,
+import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef, PartyInput,
   CreatePollInput,
   CinemaAction,
   CinemaView,
@@ -227,6 +227,10 @@ export interface Repository {
   kitBring(ref: KitRef, action: 'claim' | 'unclaim' | 'add' | 'remove', input: { itemId?: string; label?: string }): Promise<void>;
   /** How many parts of a thing I take (0 takes them back). */
   kitBringTake(ref: KitRef, itemId: string, count: number): Promise<void>;
+  /** The organizer: anyone can bring some of it («Raketter»), or back to one person. */
+  kitBringSetOpen(itemId: string, open: boolean): Promise<void>;
+  /** Adults and children in my household (or, for the organizer, anyone's). */
+  kitSetParty(ref: KitRef, input: PartyInput): Promise<void>;
   /** Several things at once; from a guest they are theirs. Same name twice is skipped. Returns how many were added. */
   kitBringAddItems(ref: KitRef, items: BringItemInput[]): Promise<number>;
   /** The organizer asks someone (or several) to bring a thing. */
@@ -250,6 +254,8 @@ export interface Repository {
   closePoll(pollId: string, winnerOptionId: string | null): Promise<void>;
   reopenPoll(pollId: string): Promise<void>;
   deletePoll(pollId: string): Promise<void>;
+  /** The organizer removes an option from an open poll (its votes go with it). */
+  removePollOption(optionId: string): Promise<void>;
 
   // --- Utlegg and reactions ----------------------------------------------------
   getEventExpenses(ref: KitRef): Promise<EventExpenses | null>;

@@ -557,7 +557,14 @@ type KitRow = {
     parts?: { name: string; count: number; mine: boolean }[];
     asked?: { member_id: string; name: string; declined: boolean }[];
     ask_me?: { note: string | null; by: string | null } | null;
+    open?: boolean;
+    dish?: string | null;
   }[];
+  // Missing before the nyttårsaften migration; null for someone who only looks.
+  party?: {
+    households: { members: { member_id: string; name: string; attending: boolean }[]; adults: number; declared_adults: number; children: number; set: boolean }[];
+    people: { member_id: string; name: string; attending: boolean; household: string }[];
+  } | null;
   people?: { member_id: string; name: string; attending: boolean; things: number }[] | null;
   rides: { id: string; driver: string; mine: boolean; seats: number; from: string | null; passengers: string[]; joined: boolean }[];
   poker: { member_id: string; name: string; buy_ins: number; cash_out_ore: number | null }[];
@@ -583,10 +590,24 @@ const toKit = (k: KitRow): EventKit => ({
     parts: b.parts ?? [],
     asked: (b.asked ?? []).map((a) => ({ memberId: a.member_id, name: a.name, declined: a.declined })),
     askMe: b.ask_me ?? null,
+    open: !!b.open,
+    dish: b.dish ?? null,
   })),
   people: k.people ? k.people.map((p) => ({ memberId: p.member_id, name: p.name, attending: p.attending, things: p.things })) : null,
   rides: (k.rides ?? []).map((r) => ({ id: r.id, driver: r.driver, mine: r.mine, seats: r.seats, from: r.from, passengers: r.passengers ?? [], joined: r.joined })),
   poker: (k.poker ?? []).map((p) => ({ memberId: p.member_id, name: p.name, buyIns: p.buy_ins, cashOutOre: p.cash_out_ore })),
+  party: k.party
+    ? {
+        households: k.party.households.map((h) => ({
+          members: h.members.map((m) => ({ memberId: m.member_id, name: m.name, attending: m.attending })),
+          adults: h.adults,
+          declaredAdults: h.declared_adults,
+          children: h.children,
+          set: h.set,
+        })),
+        people: k.party.people.map((x) => ({ memberId: x.member_id, name: x.name, attending: x.attending, household: x.household })),
+      }
+    : null,
 });
 
 /** After createEvent: time and days per option, deadline, minimum, and the place question. */
@@ -1255,12 +1276,31 @@ export const supabaseRepository: Repository = {
     const secret = ref.token ? await getGuestSecret() : null;
     const { data, error } = await getSupabase().rpc('kit_bring_add_items', {
       p_event_id: ref.eventId ?? null,
-      p_items: items.map((i) => ({ label: i.label.trim(), category: i.category ?? null, amount: i.amount ?? 1, unit: i.unit?.trim() || null })),
+      p_items: items.map((i) => ({ label: i.label.trim(), category: i.category ?? null, amount: i.amount ?? 1, unit: i.unit?.trim() || null, open: !!i.open, dish: i.dish?.trim() || null })),
       p_token: ref.token ?? null,
       p_secret: secret,
     });
     fail(error);
     return (data as number | null) ?? 0;
+  },
+
+  async kitBringSetOpen(itemId, open) {
+    const { error } = await getSupabase().rpc('kit_bring_set_open', { p_item_id: itemId, p_open: open });
+    fail(error);
+  },
+
+  async kitSetParty(ref, input) {
+    const secret = ref.token ? await getGuestSecret() : null;
+    const { error } = await getSupabase().rpc('kit_set_party', {
+      p_event_id: ref.eventId ?? null,
+      p_adults: input.adults,
+      p_children: input.children,
+      p_with: input.withMemberIds,
+      p_member_id: input.memberId ?? null,
+      p_token: ref.token ?? null,
+      p_secret: secret,
+    });
+    fail(error);
   },
 
   async kitBringAsk(itemId, memberIds, note) {

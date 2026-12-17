@@ -7,6 +7,7 @@
  * Self-contained so it runs in the Node test runner.
  */
 import type { BringCategory, CategoryId, ProgramItem } from '../data/types';
+import { dishItems, isFoodQuestion } from './dishes.ts';
 
 export type ActivityTypeId = 'sauna' | 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year';
 
@@ -62,6 +63,8 @@ export interface BringSuggestion {
   unit?: string;
   /** On the list from the start (the rest are a tap away). */
   on?: boolean;
+  /** Anyone can bring some (raketter): never «tatt», everyone who brings is shown. */
+  open?: boolean;
 }
 
 /** A question the type asks right away («Hva skal vi ha til middag?»). */
@@ -133,6 +136,8 @@ export interface KitSpec {
   polls?: PollTemplate[];
   /** The bring list with categories and amounts (the plain `bring.suggestions` is for the older types). */
   items?: BringSuggestion[];
+  /** «Hvem kommer?»: adults and children per household, couples counted together. */
+  party?: boolean;
 }
 
 interface BaseActivityType {
@@ -409,6 +414,7 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       detailsSubtitle: 'Velg hva som skal være med. Det som er av, synes ikke for gjestene – du kan endre det senere.',
       fields: [{ key: 'dress', label: 'Antrekk', kind: 'text', placeholder: 'F.eks. Pent – vi tar bilde ved treet' }],
       holiday: { month: 12, day: 24, time: '13:00' },
+      party: true,
       diet: true,
       rides: true,
       blocks: [
@@ -521,6 +527,7 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       detailsSubtitle: 'Velg hva som skal være med. Det som er av, synes ikke for gjestene – du kan endre det senere.',
       fields: [{ key: 'dress', label: 'Antrekk', kind: 'text', placeholder: 'F.eks. Glitter og pent' }],
       holiday: { month: 12, day: 31, time: '18:00' },
+      party: true,
       diet: true,
       rides: true,
       blocks: [
@@ -608,7 +615,7 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
         { label: 'Dekke bord', category: 'task', on: true },
         { label: 'Lage quiz', category: 'task' },
         { label: 'Oppvask', category: 'task', on: true },
-        { label: 'Raketter', category: 'other', on: true },
+        { label: 'Raketter', category: 'other', on: true, open: true },
         { label: 'Hatter og serpentiner', category: 'other' },
       ],
     },
@@ -703,9 +710,18 @@ export function nextHoliday(holiday: { month: number; day: number }, today: stri
 }
 
 /** What goes on the bring list when this answer wins («Ribbe» → ribbe, surkål, rødkål …). */
-export function menuFor(type: KitActivityType, question: string, winner: string): BringSuggestion[] {
-  const poll = type.kit.polls?.find((p) => p.question === question);
-  return poll?.menus?.[winner.trim().toLowerCase()] ?? [];
+export function menuFor(type: KitActivityType | null, question: string, winner: string): BringSuggestion[] {
+  const poll = type?.kit.polls?.find((p) => p.question === question);
+  const own = poll?.menus?.[winner.trim().toLowerCase()];
+  if (own) return own;
+  // A dish someone suggested («Taco»): what usually goes into it.
+  return menuQuestion(type, question) ? dishItems(winner) : [];
+}
+
+/** A question whose winner is food, so it gets «hvem lager hva» (not «Hva skal vi finne på?»). */
+export function menuQuestion(type: KitActivityType | null, question: string): boolean {
+  const poll = type?.kit.polls?.find((p) => p.question === question);
+  return poll ? !!poll.menus : isFoodQuestion(question);
 }
 
 /** Program points in time order; after midnight belongs at the end of the evening (00:30 after 23:45), untimed last. */
@@ -718,10 +734,11 @@ export function sortProgram(items: ProgramItem[]): ProgramItem[] {
 }
 
 /** The things chosen in the create flow, with their category and amount (own additions: no category). */
-export function holidayItems(type: KitActivityType, labels: string[]): { label: string; category: BringCategory | null; amount: number; unit: string | null }[] {
+export function holidayItems(type: KitActivityType, labels: string[]): { label: string; category: BringCategory | null; amount: number; unit: string | null; open?: boolean }[] {
   return labels.map((label) => {
     const s = type.kit.items?.find((i) => i.label.toLowerCase() === label.trim().toLowerCase());
-    return { label: label.trim(), category: s?.category ?? null, amount: s?.amount ?? 1, unit: s?.unit ?? null };
+    const base = { label: label.trim(), category: s?.category ?? null, amount: s?.amount ?? 1, unit: s?.unit ?? null };
+    return s?.open ? { ...base, open: true } : base;
   });
 }
 

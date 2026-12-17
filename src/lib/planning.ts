@@ -218,3 +218,8 @@ export function eventDays(e: { selectedDate?: string | null; endDate?: string | 
   for (let d = e.selectedDate; d <= e.endDate && out.length < 31; d = addDays(d, 1)) out.push(d);
   return out;
 }
+
+/** «Kari og Ola», «Kari, Ola og Per». */
+export function namesText(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} og ${names[names.length - 1]}`;
+}

@@ -2366,5 +2366,109 @@ console.log('\nThe invitation journey and groups friends can find');
   });
 }
 
+console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const vert = await newUser('nyttar-vert@example.com', { display_name: 'Nina Vert', username: 'ninavert' });
+  const kari = await newUser('nyttar-kari@example.com', { display_name: 'Kari Nyttår', username: 'karinyttar' });
+  const ola = await newUser('nyttar-ola@example.com', { display_name: 'Ola Nyttår', username: 'olanyttar' });
+  const per = await newUser('nyttar-per@example.com', { display_name: 'Per Nyttår', username: 'pernyttar' });
+  const befriend = async (x, y) => { await as(x); await q('select send_friend_request($1)', [y]); await as(y); await q('select send_friend_request($1)', [x]); };
+  for (const u of [kari, ola, per]) await befriend(vert, u);
+  const [{ r }] = await asUser(vert, `select create_event($1) r`, [{ title: 'Nyttårsaften', category: 'party', date_mode: 'fixed', fixed_date: '2031-12-31', member_user_ids: [kari, ola, per], guest_names: ['Lise'] }]);
+  const ev = r.event_id;
+  const lise = r.guests[0].token;
+  await as(null);
+  await q(`update event_members set status = 'attending', responded_at = now() where event_id = $1 and role <> 'organizer'`, [ev]);
+  const member = async (u) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0].id;
+  const liseId = (await q(`select m.id from event_members m join event_invites i on i.guest_profile_id = m.guest_id where i.token = $1`, [lise]))[0].id;
+  const kit = async (u) => (await asUser(u, `select get_event_kit($1) k`, [ev]))[0].k;
+
+  await check('the organizer removes an option from an open poll, votes and all; a guest cannot', async () => {
+    const [{ id: poll }] = await asUser(vert, `select create_poll($1) id`, [{ event_id: ev, question: 'Hva skal vi ha til middag?', options: ['Kalkun', 'Lam', 'Skalldyr'] }]);
+    const [{ l }] = await asUser(kari, `select list_polls($1) l`, [ev]);
+    const lam = l[0].options.find((o) => o.label === 'Lam');
+    await asUser(kari, `select vote_poll($1, $2)`, [poll, [lam.id]]);
+    await assert.rejects(asUser(kari, `select remove_poll_option($1)`, [lam.id]), /not_allowed/);
+    await asUser(vert, `select remove_poll_option($1)`, [lam.id]);
+    const [{ l: after }] = await asUser(kari, `select list_polls($1) l`, [ev]);
+    assert.deepEqual(after[0].options.map((o) => o.label), ['Kalkun', 'Skalldyr']);
+    assert.equal(after[0].voters, 0, 'the vote went with it');
+    await asUser(vert, `select close_poll($1, null)`, [poll]);
+    await assert.rejects(asUser(vert, `select remove_poll_option($1)`, [after[0].options[0].id]), /poll_ended/);
+  });
+
+  const households = async (u) => (await kit(u)).party.households;
+  const totals = (hs) => ({ families: hs.length, adults: hs.reduce((s, h) => s + h.adults, 0), children: hs.reduce((s, h) => s + h.children, 0) });
+
+  await check('a couple both invited counts once: «Kari og Ola + 2 barn», not 4 children', async () => {
+    await asUser(kari, `select kit_set_party($1, 2, 2, $2)`, [ev, [await member(ola)]]);
+    // Ola says the same thing from his side: still one household.
+    await asUser(ola, `select kit_set_party($1, 2, 2, $2)`, [ev, [await member(kari)]]);
+    const hs = await households(per);
+    const couple = hs.find((h) => h.members.length === 2);
+    assert.deepEqual(couple.members.map((m) => m.name).sort(), ['Kari', 'Ola']);
+    assert.deepEqual([couple.adults, couple.children, couple.set], [2, 2, true]);
+    // Organizer, Per and Lise on their own (not said yet), and the couple.
+    assert.deepEqual(totals(hs), { families: 4, adults: 5, children: 2 });
+  });
+
+  await check('a guest on a link sets their own household, not someone else\'s; the organizer can set anyone\'s', async () => {
+    await asAnon(`select kit_set_party(null, 2, 3, '{}', null, $1)`, [lise]);
+    let h = (await households(vert)).find((x) => x.members[0].member_id === liseId);
+    assert.deepEqual([h.adults, h.declared_adults, h.children], [2, 2, 3], 'Lise and a partner without an invitation, and 3 children');
+    await assert.rejects(asAnon(`select kit_set_party(null, 1, 0, '{}', $2, $1)`, [lise, await member(per)]), /not_allowed/);
+    await assert.rejects(asUser(per, `select kit_set_party($1, 1, 0, '{}', $2)`, [ev, liseId]), /not_allowed/);
+    await asUser(vert, `select kit_set_party($1, 1, 1, '{}', $2)`, [ev, liseId]);
+    h = (await households(vert)).find((x) => x.members[0].member_id === liseId);
+    assert.deepEqual([h.adults, h.children], [1, 1]);
+  });
+
+  await check('someone who says no is not counted; leaving the household asks them again', async () => {
+    await q(`update event_members set status = 'declined' where id = $1`, [await member(ola)]);
+    const couple = (await households(vert)).find((x) => x.members.some((m) => m.name === 'Kari'));
+    assert.deepEqual([couple.members.length, couple.adults, couple.children], [1, 1, 2], 'the children stay with Kari');
+    await q(`update event_members set status = 'attending' where id = $1`, [await member(ola)]);
+    await asUser(kari, `select kit_set_party($1, 1, 2, '{}')`, [ev]);
+    const olaAlone = (await households(vert)).find((x) => x.members.some((m) => m.name === 'Ola'));
+    assert.deepEqual([olaAlone.members.length, olaAlone.set, olaAlone.children], [1, false, 0]);
+  });
+
+  await check('an open thing: several bring rockets, it never fills up, and each can take it back', async () => {
+    await asUser(vert, `select kit_bring_add_items($1, $2)`, [ev, [{ label: 'Raketter', category: 'other', open: true }, { label: 'Kjøttdeig', category: 'food', dish: 'Taco' }]]);
+    let items = (await kit(kari)).bring;
+    const rak = items.find((b) => b.label === 'Raketter');
+    assert.equal(items.find((b) => b.label === 'Kjøttdeig').dish, 'Taco');
+    await asUser(kari, `select kit_bring($1, 'claim', $2)`, [ev, rak.id]);
+    await asUser(ola, `select kit_bring($1, 'claim', $2)`, [ev, rak.id]);
+    await asAnon(`select kit_bring(null, 'claim', $2, null, $1)`, [lise, rak.id]);
+    items = (await kit(per)).bring;
+    let r2 = items.find((b) => b.label === 'Raketter');
+    assert.deepEqual([r2.open, r2.taken, r2.parts.map((p) => p.name).sort()], [true, 3, ['Kari', 'Lise', 'Ola']]);
+    await asUser(vert, `select kit_bring_ask($1, $2)`, [rak.id, [await member(per)]]);
+    await asUser(per, `select kit_bring_answer($1, true)`, [rak.id]);
+    await asUser(ola, `select kit_bring($1, 'unclaim', $2)`, [ev, rak.id]);
+    r2 = (await kit(ola)).bring.find((b) => b.label === 'Raketter');
+    assert.deepEqual([r2.taken, r2.mine, r2.my_count], [3, false, 0]);
+  });
+
+  await check('«La flere ta med» keeps the one who had it; back to one person only when one has it', async () => {
+    await asUser(vert, `select kit_bring_add_items($1, $2)`, [ev, [{ label: 'Kransekake', category: 'food' }]]);
+    const kk = (await kit(kari)).bring.find((b) => b.label === 'Kransekake');
+    await asUser(kari, `select kit_bring($1, 'claim', $2)`, [ev, kk.id]);
+    await assert.rejects(asUser(kari, `select kit_bring_set_open($1, true)`, [kk.id]), /not_allowed/);
+    await asUser(vert, `select kit_bring_set_open($1, true)`, [kk.id]);
+    await asUser(per, `select kit_bring($1, 'claim', $2)`, [ev, kk.id]);
+    let now = (await kit(vert)).bring.find((b) => b.label === 'Kransekake');
+    assert.deepEqual(now.parts.map((p) => p.name), ['Kari', 'Per']);
+    await assert.rejects(asUser(vert, `select kit_bring_set_open($1, false)`, [kk.id]), /several/);
+    await asUser(per, `select kit_bring($1, 'unclaim', $2)`, [ev, kk.id]);
+    await asUser(vert, `select kit_bring_set_open($1, false)`, [kk.id]);
+    now = (await kit(vert)).bring.find((b) => b.label === 'Kransekake');
+    assert.deepEqual([now.open, now.claimed_by, now.taken], [false, 'Kari', 1]);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

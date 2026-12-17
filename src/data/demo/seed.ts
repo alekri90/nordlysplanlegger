@@ -92,6 +92,8 @@ function nextWeekday(from: string, wd: number, minGap = 1): string {
 const iso = (offsetMinutes: number) => new Date(Date.now() - offsetMinutes * 60_000).toISOString();
 
 const AUFGUSS_ID = 'ev-aufguss';
+/** The demo nyttårsaften (its bring list and households live with the kit, its polls with the planning). */
+export const NEW_YEAR_ID = 'ev-nyttar';
 /** The coming Tuesday (at least two days away). */
 const aufgussDay = (t: string) => nextWeekday(t, 1, 2);
 
@@ -259,6 +261,41 @@ export function createSeed(): DemoState {
     rolePlaces: 1,
     venueCapacity: 8,
     activityTheme: 'Fullmåne',
+  };
+
+  // --- Nyttårsaften: two families, the dinner decided (Taco won) ----------------
+  const newYearDate = `${t.slice(5) > '12-31' ? Number(t.slice(0, 4)) + 1 : t.slice(0, 4)}-12-31`;
+  const nyttar: PlannerEvent = {
+    id: NEW_YEAR_ID,
+    title: 'Nyttårsaften',
+    category: 'party',
+    coverImageUrl: defaultCoverFor('Nyttårsaften', 'party', 'new_year'),
+    status: 'confirmed',
+    dateMode: 'fixed',
+    organizer: ME,
+    groupId: null,
+    periodLabel: monthName(monthKey(newYearDate)),
+    timeHint: 'exact',
+    startTime: '18:00',
+    selectedDate: newYearDate,
+    location: { name: 'Hjemme hos Emma', address: 'Holteveien 4' },
+    description: 'Middag, quiz og raketter. Barna er velkomne – de får egen nedtelling kl. 19.',
+    options: [],
+    members: [
+      member(NEW_YEAR_ID, ME, 'attending', { organizer: true }),
+      member(NEW_YEAR_ID, P.maja, 'attending'),
+      member(NEW_YEAR_ID, P.marius, 'attending'),
+      member(NEW_YEAR_ID, P.sofie, 'attending'),
+      member(NEW_YEAR_ID, P.jonas, 'attending'),
+      member(NEW_YEAR_ID, P.nora, 'attending'),
+      member(NEW_YEAR_ID, P.ida, 'invited'),
+      member(NEW_YEAR_ID, P.erik, 'declined'),
+    ],
+    inviteToken: 'nyttar-demo',
+    photos: [],
+    createdAt: iso(60 * 24 * 10),
+    activityType: 'new_year',
+    activityDetails: { blocks: ['program', 'polls', 'bring', 'diet'] },
   };
 
   // --- Kortkveld: polling, 5 of 8 answered ----------------------------------
@@ -537,7 +574,7 @@ export function createSeed(): DemoState {
     signedIn: false,
     me: { ...ME },
     friendships: seedFriendships(),
-    events: [padel, aufguss, badstu, poker, middag, pokerPast, familyPast],
+    events: [padel, aufguss, nyttar, badstu, poker, middag, pokerPast, familyPast],
     groups,
     notifications,
     guestName: null,
