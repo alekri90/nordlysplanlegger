@@ -460,7 +460,7 @@ function seedNewYearKit(k: DemoKit) {
 }
 
 /** Households among those who haven't said no, those with someone coming first (mirrors get_event_kit). */
-function partyOf(e: PlannerEvent, k: DemoKit) {
+function partyOf(e: PlannerEvent, k: DemoKit, org: boolean) {
   const live = e.members.filter((x) => x.status !== 'declined');
   const key = (id: string) => k.party.get(id)?.household ?? id;
   const groups = new Map<string, EventMember[]>();
@@ -482,7 +482,11 @@ function partyOf(e: PlannerEvent, k: DemoKit) {
     .sort((a, b) => [...a.members.map((x) => x.name)].sort()[0].localeCompare([...b.members.map((x) => x.name)].sort()[0]));
   return {
     households,
-    people: live.map((x) => ({ memberId: x.id, name: kitFirst(e, x.id), attending: x.status === 'attending', household: key(x.id) })).sort((a, b) => a.name.localeCompare(b.name)),
+    // Who hasn't answered only for the organizer, as on the invitation.
+    people: live
+      .filter((x) => org || x.status === 'attending')
+      .map((x) => ({ memberId: x.id, name: kitFirst(e, x.id), attending: x.status === 'attending', household: key(x.id) }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
@@ -1521,7 +1525,7 @@ export const demoRepository: Repository = {
         joined: !!me && r.passengers.includes(me.id),
       })),
       poker: me || org ? [...k.poker].map(([memberId, p]) => ({ memberId, name: kitFirst(e, memberId), buyIns: p.buyIns, cashOutOre: p.cashOutOre })).sort((a, b) => a.name.localeCompare(b.name)) : [],
-      party: me || org ? partyOf(e, k) : null,
+      party: me || org ? partyOf(e, k, org) : null,
     };
   },
 

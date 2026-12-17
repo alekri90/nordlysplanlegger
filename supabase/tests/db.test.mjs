@@ -2414,6 +2414,14 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
     assert.deepEqual(totals(hs), { families: 4, adults: 5, children: 2 });
   });
 
+  await check('who hasn\'t answered is only in the organizer\'s picker, as on the invitation', async () => {
+    await q(`update event_members set status = 'invited' where id = $1`, [await member(per)]);
+    const perId = await member(per);
+    assert.ok(!(await kit(kari)).party.people.some((p) => p.member_id === perId));
+    assert.ok((await kit(vert)).party.people.some((p) => p.member_id === perId));
+    await q(`update event_members set status = 'attending' where id = $1`, [perId]);
+  });
+
   await check('a guest on a link sets their own household, not someone else\'s; the organizer can set anyone\'s', async () => {
     await asAnon(`select kit_set_party(null, 2, 3, '{}', null, $1)`, [lise]);
     let h = (await households(vert)).find((x) => x.members[0].member_id === liseId);

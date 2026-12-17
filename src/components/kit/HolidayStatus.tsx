@@ -31,7 +31,8 @@ export function HolidayStatus({ event, kit, bringOn, onShareLinks }: Props) {
   const free = bringOn ? kit.bring.filter((b) => b.taken < b.amount && !b.asked.some((a) => !a.declined)) : [];
   const waiting = bringOn ? kit.bring.filter((b) => b.taken < b.amount && b.asked.some((a) => !a.declined)).length : 0;
   const diets = kit.diets ?? [];
-  const party = kit.party ? partyTotals(kit.party.households) : null;
+  // Your own household has its own «Hvor mange blir dere?» under «Hvem kommer».
+  const party = kit.party ? partyTotals(kit.party.households.filter((h) => !h.members.some((m) => m.memberId === kit.me))) : null;
 
   const lines: { icon: 'users' | 'bar-chart-2' | 'check-square' | 'alert-circle'; text: string; action?: React.ReactNode }[] = [];
   if (pending.length) {

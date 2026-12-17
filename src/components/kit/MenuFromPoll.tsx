@@ -25,15 +25,17 @@ export function MenuFromPoll({ type, event, kit }: { type: KitActivityType; even
     .filter((p) => p.closed && p.winnerOptionId && !done.has(p.id) && menuQuestion(type, p.question))
     .map((p) => {
       const winner = p.options.find((o) => o.id === p.winnerOptionId)?.label ?? '';
-      return { poll: p, winner, items: menuFor(type, p.question, winner).filter((i) => !onList.has(i.label.toLowerCase())) };
+      const menu = menuFor(type, p.question, winner);
+      return { poll: p, winner, known: menu.length > 0, items: menu.filter((i) => !onList.has(i.label.toLowerCase())) };
     })
-    .filter((x) => x.winner);
+    // A known dish that is all on the list already is done; an unknown one asks what it needs.
+    .filter((x) => x.winner && (x.items.length || !x.known));
   if (!ready.length) return null;
 
   return (
     <>
       {ready.map((r) => (
-        <MenuCard key={r.poll.id} {...r} type={type} event={event} kit={kit} done={[...done]} />
+        <MenuCard key={r.poll.id} poll={r.poll} winner={r.winner} items={r.items} type={type} event={event} kit={kit} done={[...done]} />
       ))}
     </>
   );

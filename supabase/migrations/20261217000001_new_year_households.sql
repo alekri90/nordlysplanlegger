@@ -419,7 +419,7 @@ begin
       where m.event_id = v_event and m.status <> 'declined' and m.user_id is distinct from auth.uid()), '[]'::jsonb) end,
     -- Who comes, per household: those who have said yes, the adults and children they bring.
     -- adults: those who said yes + adults without their own invitation; declared: as said (also those
-    -- who haven't answered yet). Everyone who has answered sees it; to the organizer it can be changed.
+    -- who haven't answered yet). Every member sees it; the organizer can change it.
     'party', case when v_me.id is not null or v_org then jsonb_build_object(
       'households', coalesce((
         select jsonb_agg(h.j order by h.name)
@@ -441,7 +441,9 @@ begin
         select jsonb_agg(jsonb_build_object('member_id', m.id, 'name', kit_name(m), 'attending', m.status = 'attending',
                                             'household', coalesce(m.household_id, m.id))
                order by kit_name(m))
-        from event_members m where m.event_id = v_event and m.status <> 'declined'), '[]'::jsonb)) end,
+        -- To pick «Kommer sammen med»: the organizer sees everyone invited, the others only those
+        -- who have said yes (as on the invitation; who hasn't answered stays with the organizer).
+        from event_members m where m.event_id = v_event and m.status <> 'declined' and (v_org or m.status = 'attending')), '[]'::jsonb)) end,
     'rides', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', r.id, 'driver', kit_name(dm), 'mine', r.driver_id = v_me.id, 'seats', r.seats, 'from', r.from_text,
