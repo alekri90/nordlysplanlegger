@@ -31,6 +31,9 @@ describe('nyttår countdown', () => {
     assert.equal(leftText(2 * 3600 * 1000), '2 t');
     assert.equal(leftText(12 * 60 * 1000 - 500), '12 min');
     assert.equal(leftText(45 * 1000), '45 sek');
+    assert.equal(leftText(90 * 1000), '1 min 30 sek');
+    assert.equal(leftText(60 * 1000), '1 min');
+    assert.equal(leftText(121 * 1000), '3 min');
     assert.equal(clockText((5 * 3600 + 12 * 60 + 9) * 1000), '05:12:09');
     assert.equal(clockText((12 * 60 + 9) * 1000), '12:09');
     assert.equal(kidsTime([{ time: '18:00' }, { time: '21:30' }]), '19:00');

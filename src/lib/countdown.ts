@@ -54,6 +54,8 @@ export function newYearCountdown(date: string | null | undefined, program: Count
 export function leftText(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
   if (s < 60) return `${s} sek`;
+  // The last two minutes count seconds too, as the big countdown does.
+  if (s < 120) return s === 60 ? '1 min' : `1 min ${s - 60} sek`;
   const min = Math.ceil(s / 60);
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);

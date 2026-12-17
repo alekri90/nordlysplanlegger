@@ -32,7 +32,7 @@ function shareLine(splitBy: SplitBy, perOre: number, units: number): string {
 function myShareLine(splitBy: SplitBy, weight: number, shares: boolean): string | null {
   if (!shares) return null;
   if (splitBy === 'adult' && weight > 1) return `Du betaler for ${weight} voksne – deg og dem som er med deg uten egen invitasjon.`;
-  if (splitBy === 'family' && weight === 0) return 'Familien deres deler én andel, og den står på den av dere som ble invitert først.';
+  if (splitBy === 'family' && weight === 0) return 'Familien deres deler én andel, og den står på en av de andre i familien.';
   return null;
 }
 

@@ -8,14 +8,23 @@ import { clockText, leftText, newYearCountdown } from '@/lib/countdown';
 import { haptics } from '@/lib/haptics';
 import { fonts, radius, spacing, useColors } from '@/theme';
 
-/** A clock that ticks: every second while it matters, else twice a minute. */
-function useNow(everyMs: number) {
+/** A clock that ticks; `every` says how long until the next tick, from the time it is now. */
+function useNow(every: (now: Date) => number) {
   const [now, setNow] = useState(() => new Date());
+  const ms = every(now);
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), everyMs);
-    return () => clearInterval(id);
-  }, [everyMs]);
+    const id = setTimeout(() => setNow(new Date()), ms);
+    return () => clearTimeout(id);
+  }, [now, ms]);
   return now;
+}
+
+/** Every second in the last two minutes (the card counts seconds then), else every 20 seconds. */
+function cardTick(date: string | null | undefined, program: ProgramItem[], now: Date): number {
+  const c = newYearCountdown(date, program, now);
+  if (!c || c.phase !== 'day') return 20_000;
+  const soon = c.toMidnight < 120_000 || (c.kids != null && c.kids.ms > -60_000 && c.kids.ms < 120_000);
+  return soon ? 1000 : 20_000;
 }
 
 type Target = { label: string; at: number; done: string };
@@ -28,7 +37,7 @@ type Target = { label: string; at: number; done: string };
 export function NewYearCountdown({ date, program }: { date: string | null | undefined; program: ProgramItem[] }) {
   const colors = useColors();
   const [target, setTarget] = useState<Target | null>(null);
-  const now = useNow(20_000);
+  const now = useNow((n) => cardTick(date, program, n));
   const c = newYearCountdown(date, program, now);
   if (!c) return null;
 
@@ -90,7 +99,7 @@ export function NewYearCountdown({ date, program }: { date: string | null | unde
 function BigCountdown({ target, onClose }: { target: Target | null; onClose: () => void }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const now = useNow(target ? 250 : 60_000);
+  const now = useNow(() => (target ? 250 : 60_000));
   const left = target ? target.at - now.getTime() : 0;
   const done = !!target && left <= 0;
   const last = left > 0 && left <= 10_000;

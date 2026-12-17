@@ -2546,6 +2546,25 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
     const rak = (await kit(vert)).bring.find((b) => b.label === 'Raketter');
     await assert.rejects(asUser(vert, `select kit_bring_set_amount($1, 4)`, [rak.id]), /bad_amount/, 'anyone brings some of an open thing');
   });
+
+  await check('quiz teams, the children\'s point and «Ikke nå» are saved with the split, and leave collected money alone', async () => {
+    const [{ d: before }] = await q(`select activity_details d from events where id = $1`, [ev]);
+    const save = (d) => asUser(vert, `select set_activity_details($1, 'new_year', $2)`, [ev, d]);
+    await save({ ...before, splitBy: 'adult' });
+    await q(`update events set payments_collected_at = now(), payments_stale = false where id = $1`, [ev]);
+    // What the app sends: everything it has, with the new part on top.
+    const full = {
+      ...before, splitBy: 'adult', kidsOffered: true,
+      program: [{ time: '20:00', title: 'Barnas nyttår', kids: true }, { time: '21:30', title: 'Quiz' }],
+      teams: [{ name: 'Rakettene', people: [{ id: await member(kari), name: 'Kari' }, { name: 'Petter' }] }, { name: 'Boblene', people: [{ id: await member(per), name: 'Per' }] }],
+    };
+    await save(full);
+    const [row] = await q(`select activity_details d, payments_stale s from events where id = $1`, [ev]);
+    assert.deepEqual(row.d, full);
+    assert.equal(row.s, false, 'the split did not change');
+    await q(`update events set payments_collected_at = null, payments_stale = false where id = $1`, [ev]);
+    await save(before);
+  });
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
