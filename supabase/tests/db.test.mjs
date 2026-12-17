@@ -2476,6 +2476,76 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
     now = (await kit(vert)).bring.find((b) => b.label === 'Kransekake');
     assert.deepEqual([now.open, now.claimed_by, now.taken], [false, 'Kari', 1]);
   });
+
+  console.log('\nNyttårsaften, del 2: påminnelse, spleis og mengder');
+
+  await check('the day before says what you bring, also on a Monday when the weekly overview came', async () => {
+    await asUser(vert, `select kit_bring_add_items($1, $2)`, [ev, [{ label: 'Bobler', category: 'drink', amount: 6, unit: 'flasker' }]]);
+    const bob = (await kit(kari)).bring.find((b) => b.label === 'Bobler');
+    await asUser(kari, `select kit_bring($1, 'claim', $2)`, [ev, bob.id]);
+    await asUser(kari, `select kit_bring($1, 'claim', $2)`, [ev, bob.id]);
+    // A Tuesday event: Monday 08:00 sends the week, 10:00 the day before.
+    await q(`update events set selected_date = '2031-12-30', status = 'confirmed' where id = $1`, [ev]);
+    await q(`select send_event_reminders('2031-12-29 07:05+00')`);
+    await q(`select send_event_reminders('2031-12-29 09:05+00')`);
+    const dayBefore = async (u) => (await q(`select body from notifications where user_id = $1 and event_id = $2 and data ->> 'kind' = 'day_before'`, [u, ev]))[0]?.body ?? null;
+    assert.match(await dayBefore(kari), /Husk: du tar med raketter, kransekake og 2 flasker bobler$/);
+    assert.equal(await dayBefore(ola), null, 'nothing to bring: the weekly overview was enough');
+    assert.match(await dayBefore(per), /Husk: du tar med raketter$/);
+    await q(`update events set selected_date = '2031-12-31' where id = $1`, [ev]);
+  });
+
+  await check('spleis per person as before, per adult (the partner without an invitation counts) or per family; children free', async () => {
+    await asUser(kari, `select kit_set_party($1, 3, 2, $2)`, [ev, [await member(ola)]]);
+    await asUser(vert, `select event_expense($1, 'add', $2)`, [ev, { label: 'Mat', amount_ore: 120000 }]);
+    const weights = async () => {
+      const [{ x }] = await asUser(kari, `select get_event_expenses($1) x`, [ev]);
+      return [x.split_by, Object.fromEntries(x.members.map((m) => [m.name, Number(m.weight)]))];
+    };
+    const plan = async () => Object.fromEntries((await q(`select m.id, p.amount_ore from event_payment_plan($1) p join event_members m on m.id = p.from_member`, [ev])).map((r) => [r.id, r.amount_ore]));
+    const ids = { kari: await member(kari), ola: await member(ola), per: await member(per) };
+    // The household's share is on the one invited first: Kari, a moment before Ola.
+    await q(`update event_members set created_at = (select created_at from event_members where id = $1) + interval '1 second' where id = $2`, [ids.kari, ids.ola]);
+    assert.deepEqual(await weights(), ['person', { Nina: 1, Kari: 1, Ola: 1, Per: 1, Lise: 1 }]);
+    assert.equal((await plan())[ids.per], 24000);
+
+    const setSplit = (s) => asUser(vert, `select set_activity_details($1, 'new_year', $2)`, [ev, { splitBy: s }]);
+    await setSplit('adult');
+    assert.deepEqual(await weights(), ['adult', { Nina: 1, Kari: 2, Ola: 1, Per: 1, Lise: 1 }]);
+    let p = await plan();
+    assert.deepEqual([p[ids.kari], p[ids.ola], p[ids.per]], [40000, 20000, 20000], '1 200 kr / 6 voksne');
+
+    await setSplit('family');
+    assert.deepEqual(await weights(), ['family', { Nina: 1, Kari: 1, Ola: 0, Per: 1, Lise: 1 }]);
+    p = await plan();
+    assert.deepEqual([p[ids.kari], p[ids.ola], p[ids.per]], [30000, undefined, 30000], '1 200 kr / 4 familier');
+
+    // Collected money is worked out again when the split or a household changes.
+    await q(`update events set payments_collected_at = now(), payments_stale = false where id = $1`, [ev]);
+    await asUser(kari, `select kit_set_party($1, 2, 2, $2)`, [ev, [await member(ola)]]);
+    assert.equal((await q(`select payments_stale from events where id = $1`, [ev]))[0].payments_stale, true);
+    await q(`update events set payments_stale = false where id = $1`, [ev]);
+    await setSplit('person');
+    assert.equal((await q(`select payments_stale from events where id = $1`, [ev]))[0].payments_stale, true);
+    await q(`update events set payments_collected_at = null, payments_stale = false where id = $1`, [ev]);
+  });
+
+  await check('the organizer changes how much is needed, never below what is taken', async () => {
+    const kk = (await kit(vert)).bring.find((b) => b.label === 'Kransekake');
+    await assert.rejects(asUser(kari, `select kit_bring_set_amount($1, 3, 'stk')`, [kk.id]), /not_allowed/);
+    await assert.rejects(asUser(vert, `select kit_bring_set_amount($1, 0)`, [kk.id]), /bad_amount/);
+    await asUser(vert, `select kit_bring_set_amount($1, 3, 'stk')`, [kk.id]);
+    let now = (await kit(kari)).bring.find((b) => b.label === 'Kransekake');
+    assert.deepEqual([now.amount, now.unit, now.taken, now.my_count], [3, 'stk', 1, 1], 'Kari still has one');
+    await asUser(per, `select kit_bring($1, 'claim', $2)`, [ev, kk.id]);
+    await assert.rejects(asUser(vert, `select kit_bring_set_amount($1, 1)`, [kk.id]), /below_taken/);
+    await asUser(per, `select kit_bring($1, 'unclaim', $2)`, [ev, kk.id]);
+    await asUser(vert, `select kit_bring_set_amount($1, 1)`, [kk.id]);
+    now = (await kit(vert)).bring.find((b) => b.label === 'Kransekake');
+    assert.deepEqual([now.amount, now.claimed_by, now.taken], [1, 'Kari', 1]);
+    const rak = (await kit(vert)).bring.find((b) => b.label === 'Raketter');
+    await assert.rejects(asUser(vert, `select kit_bring_set_amount($1, 4)`, [rak.id]), /bad_amount/, 'anyone brings some of an open thing');
+  });
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');

@@ -295,7 +295,16 @@ export function createSeed(): DemoState {
     photos: [],
     createdAt: iso(60 * 24 * 10),
     activityType: 'new_year',
-    activityDetails: { blocks: ['program', 'polls', 'bring', 'diet'] },
+    activityDetails: {
+      blocks: ['program', 'polls', 'bring', 'diet', 'split'],
+      program: [
+        { time: '18:00', title: 'Oppmøte og bobler' },
+        { time: '19:00', title: 'Middag' },
+        { time: '21:30', title: 'Quiz', text: 'Lagene trekkes på kvelden.' },
+        { time: '23:45', title: 'Ut og se rakettene' },
+        { time: '00:00', title: 'Godt nytt år!' },
+      ],
+    },
   };
 
   // --- Kortkveld: polling, 5 of 8 answered ----------------------------------

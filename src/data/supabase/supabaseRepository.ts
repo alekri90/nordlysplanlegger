@@ -1289,6 +1289,11 @@ export const supabaseRepository: Repository = {
     fail(error);
   },
 
+  async kitBringSetAmount(itemId, amount, unit) {
+    const { error } = await getSupabase().rpc('kit_bring_set_amount', { p_item_id: itemId, p_amount: amount, p_unit: unit ?? null });
+    fail(error);
+  },
+
   async kitSetParty(ref, input) {
     const secret = ref.token ? await getGuestSecret() : null;
     const { error } = await getSupabase().rpc('kit_set_party', {

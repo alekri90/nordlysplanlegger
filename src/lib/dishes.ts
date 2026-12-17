@@ -46,3 +46,55 @@ export function dishItems(dish: string): BringSuggestion[] {
 export function isFoodQuestion(question: string): boolean {
   return /middag|mat\b|spise|dessert|meny|rett|forrett|lunsj|frokost|grill|kake|bake|lage/i.test(question);
 }
+
+/**
+ * How much of a thing people eat, so «Kjøttdeig» becomes «7 pk à 400 g» for 10 adults and 12
+ * children: per adult, per child, in the size it is bought in. Only what really scales; the rest
+ * (tacokrydder, salat) stays one thing for one person.
+ */
+const QUANTITIES: Record<string, { adult: number; child: number; pack: number; unit: string }> = {
+  kjøttdeig: { adult: 150, child: 80, pack: 400, unit: 'pk à 400 g' },
+  tortillalefser: { adult: 3, child: 2, pack: 8, unit: 'pk à 8' },
+  tacoskjell: { adult: 3, child: 2, pack: 12, unit: 'pk à 12' },
+  'avocado / guacamole': { adult: 0.5, child: 0.25, pack: 1, unit: 'avocadoer' },
+  avocado: { adult: 0.5, child: 0.25, pack: 1, unit: 'stk' },
+  rømme: { adult: 1 / 8, child: 1 / 12, pack: 1, unit: 'beger' },
+  'revet ost': { adult: 50, child: 30, pack: 400, unit: 'pk à 400 g' },
+  salsa: { adult: 1 / 6, child: 1 / 10, pack: 1, unit: 'glass' },
+  nachochips: { adult: 1 / 5, child: 1 / 6, pack: 1, unit: 'poser' },
+  mais: { adult: 1 / 6, child: 1 / 6, pack: 1, unit: 'bokser' },
+  pizzadeig: { adult: 0.5, child: 0.3, pack: 1, unit: 'stk' },
+  racletteost: { adult: 200, child: 100, pack: 400, unit: 'pk à 400 g' },
+  småpoteter: { adult: 250, child: 150, pack: 1000, unit: 'kg' },
+  poteter: { adult: 250, child: 150, pack: 1000, unit: 'kg' },
+  'ovnsbakte poteter': { adult: 250, child: 150, pack: 1000, unit: 'kg' },
+  burgere: { adult: 1.5, child: 1, pack: 1, unit: 'stk' },
+  hamburgerbrød: { adult: 1.5, child: 1, pack: 6, unit: 'pk à 6' },
+  grillpølser: { adult: 2, child: 2, pack: 10, unit: 'pk à 10' },
+  pølsebrød: { adult: 2, child: 2, pack: 10, unit: 'pk à 10' },
+  pasta: { adult: 125, child: 70, pack: 500, unit: 'pk à 500 g' },
+  ris: { adult: 75, child: 50, pack: 1000, unit: 'kg' },
+  sushiris: { adult: 100, child: 60, pack: 1000, unit: 'kg' },
+  kylling: { adult: 175, child: 100, pack: 1000, unit: 'kg' },
+  naanbrød: { adult: 1, child: 0.5, pack: 4, unit: 'pk à 4' },
+  ribbe: { adult: 450, child: 250, pack: 1000, unit: 'kg' },
+  pinnekjøtt: { adult: 450, child: 250, pack: 1000, unit: 'kg' },
+  medisterkaker: { adult: 2, child: 1, pack: 10, unit: 'pk à 10' },
+  kalkun: { adult: 400, child: 200, pack: 1000, unit: 'kg' },
+  indrefilet: { adult: 200, child: 100, pack: 500, unit: 'pk à 500 g' },
+  lammecarré: { adult: 250, child: 150, pack: 500, unit: 'pk à 500 g' },
+  is: { adult: 0.2, child: 0.2, pack: 1, unit: 'liter' },
+  krem: { adult: 1 / 6, child: 1 / 8, pack: 1, unit: 'beger' },
+  vaffelrøre: { adult: 0.25, child: 0.2, pack: 1, unit: 'liter' },
+};
+
+/** «Kjøttdeig» for 10 adults and 12 children: 7 pk à 400 g (never more than 50, never 0). */
+export function withAmounts(items: BringSuggestion[], people: { adults: number; children: number }): BringSuggestion[] {
+  if (people.adults + people.children <= 0) return items;
+  return items.map((item) => {
+    const q = QUANTITIES[norm(item.label)];
+    if (!q || item.open) return item;
+    const amount = Math.min(50, Math.max(1, Math.ceil((people.adults * q.adult + people.children * q.child) / q.pack - 1e-9)));
+    return amount > 1 ? { ...item, amount, unit: q.unit } : item;
+  });
+}

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { canChangeActivity } from '@/lib/activities';
 import { addDays, periodLabelFor, today } from '@/lib/dates';
+import { expenseWeights } from '@/lib/payments';
 import { dateStatus } from '@/lib/roleRequest';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
@@ -437,6 +438,19 @@ function bringSetShare(b: DemoBring, member: string, count: number) {
     if (bringFull(b)) for (const [m, a] of [...(b.asks ?? new Map())]) if (!a.declined) b.asks!.delete(m);
   }
 }
+/** Shares of «Utlegg» per member, as expense_weight() on the server. */
+function weightsOf(e: PlannerEvent): Map<string, number> {
+  const k = kitOf(e.id);
+  return expenseWeights(
+    e.members.map((m) => ({
+      id: m.id,
+      sharing: m.status === 'attending' && m.paysShare !== false,
+      household: k.party.get(m.id)?.household ?? null,
+      extraAdults: k.party.get(m.id)?.extraAdults ?? 0,
+    })),
+    e.activityDetails?.splitBy,
+  );
+}
 const kitOf = (eventId: string): DemoKit => {
   let k = kits.get(eventId);
   if (!k) kits.set(eventId, (k = { diets: new Map(), bring: [], rides: [], poker: new Map(), party: new Map() }));
@@ -524,6 +538,7 @@ const planning = createDemoPlanning({
   kitResolve: (ref) => kitResolve(ref),
   notify: (userId, n) => notify(userId, n),
   messageEvent: (id) => messages.find((m) => m.id === id)?.eventId ?? null,
+  weightsOf: (e) => weightsOf(e),
 });
 
 const payments = createDemoPayments({
@@ -537,6 +552,7 @@ const payments = createDemoPayments({
   kitResolve: (ref) => kitResolve(ref),
   notify: (userId, n) => notify(userId, n),
   expensesOf: (eventId) => planning.expensesOf(eventId),
+  weightsOf: (e) => weightsOf(e),
   // Me: what I typed in. The others: a made-up number, so the demo shows the Vipps part.
   phoneOf: (userId) => (userId === meId() ? demoPhone.phone : `+47 9${String(Math.abs([...userId].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)) % 10000000).padStart(7, '0')}`.replace(/\s/g, '')),
 });
@@ -1562,6 +1578,30 @@ export const demoRepository: Repository = {
         if ((item.claims?.size ?? 0) > 1) throw new Error('several');
         Object.assign(item, { open: false, claimedBy: [...(item.claims ?? new Map()).keys()][0] ?? null, claims: new Map() });
       }
+      return;
+    }
+    throw new Error('not_found');
+  },
+
+  async kitBringSetAmount(itemId, amount, unit) {
+    await wait(100);
+    for (const [eventId, k] of kits) {
+      const item = k.bring.find((b) => b.id === itemId);
+      if (!item) continue;
+      const e = findEvent(eventId);
+      if (!(e.organizer.id === meId() || e.members.some((m) => m.userId === meId() && m.isCohost))) throw new Error('not_allowed');
+      if (item.open || !Number.isInteger(amount) || amount < 1 || amount > 50) throw new Error('bad_amount');
+      if (amount < bringTaken(item)) throw new Error('below_taken');
+      const nextUnit = unit === undefined || unit === null ? (item.unit ?? null) : unit.trim().slice(0, 20) || null;
+      const was = item.amount ?? 1;
+      if (was <= 1 && amount > 1) {
+        const claims = new Map<string, number>();
+        if (item.claimedBy) claims.set(item.claimedBy, 1);
+        Object.assign(item, { amount, unit: nextUnit, claimedBy: null, claims });
+      } else if (was > 1 && amount <= 1) {
+        Object.assign(item, { amount: 1, unit: nextUnit, claimedBy: [...(item.claims ?? new Map()).keys()][0] ?? null, claims: new Map() });
+      } else Object.assign(item, { amount, unit: nextUnit });
+      if (bringFull(item)) for (const [m, a] of [...(item.asks ?? new Map())]) if (!a.declined) item.asks!.delete(m);
       return;
     }
     throw new Error('not_found');

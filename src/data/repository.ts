@@ -229,6 +229,8 @@ export interface Repository {
   kitBringTake(ref: KitRef, itemId: string, count: number): Promise<void>;
   /** The organizer: anyone can bring some of it («Raketter»), or back to one person. */
   kitBringSetOpen(itemId: string, open: boolean): Promise<void>;
+  /** How much is needed (organizer): never below what is taken. */
+  kitBringSetAmount(itemId: string, amount: number, unit?: string | null): Promise<void>;
   /** Adults and children in my household (or, for the organizer, anyone's). */
   kitSetParty(ref: KitRef, input: PartyInput): Promise<void>;
   /** Several things at once; from a guest they are theirs. Same name twice is skipped. Returns how many were added. */

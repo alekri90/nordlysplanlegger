@@ -555,6 +555,7 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       program: [
         { time: '18:00', title: 'Oppmøte og bobler' },
         { time: '19:00', title: 'Middag' },
+        { time: '20:00', title: 'Barnas nyttår', text: 'Nedtelling og barnerakett for de minste.', kids: true },
         { time: '21:30', title: 'Quiz', text: 'Lagene trekkes på kvelden.' },
         { time: '23:15', title: 'Kle på dere', text: 'Ull under – det kan bli kaldt.' },
         { time: '23:45', title: 'Ut og se rakettene' },
@@ -671,6 +672,9 @@ export interface ActivityDetails {
   blocks?: string[];
   program?: ProgramItem[];
   menuDone?: string[];
+  splitBy?: 'person' | 'adult' | 'family';
+  teams?: { name: string; people: { id?: string; name: string }[] }[];
+  kidsOffered?: boolean;
 }
 
 /** The questions asked with the invitation unless the organizer changes it. */

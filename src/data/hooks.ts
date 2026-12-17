@@ -664,7 +664,12 @@ export function useKitActions(ref: KitRef) {
     bring: useMutation({ mutationFn: ({ action, itemId, label }: { action: 'claim' | 'unclaim' | 'add' | 'remove'; itemId?: string; label?: string }) => repo.kitBring(ref, action, { itemId, label }), onSuccess: done }),
     take: useMutation({ mutationFn: ({ itemId, count }: { itemId: string; count: number }) => repo.kitBringTake(ref, itemId, count), onSuccess: done }),
     setOpen: useMutation({ mutationFn: ({ itemId, open }: { itemId: string; open: boolean }) => repo.kitBringSetOpen(itemId, open), onSuccess: done }),
-    party: useMutation({ mutationFn: (input: PartyInput) => repo.kitSetParty(ref, input), onSuccess: done }),
+    setAmount: useMutation({ mutationFn: ({ itemId, amount, unit }: { itemId: string; amount: number; unit?: string | null }) => repo.kitBringSetAmount(itemId, amount, unit), onSuccess: done }),
+    // A household can change what each one pays when the expenses are shared per adult or family.
+    party: useMutation({
+      mutationFn: (input: PartyInput) => repo.kitSetParty(ref, input),
+      onSuccess: () => Promise.all([done(), qc.invalidateQueries({ queryKey: ['expenses'] }), qc.invalidateQueries({ queryKey: ['payments'] })]),
+    }),
     addItems: useMutation({ mutationFn: (items: BringItemInput[]) => repo.kitBringAddItems(ref, items), onSuccess: done }),
     ask: useMutation({ mutationFn: ({ itemId, memberIds, note }: { itemId: string; memberIds: string[]; note?: string | null }) => repo.kitBringAsk(itemId, memberIds, note), onSuccess: done }),
     cancelAsk: useMutation({ mutationFn: ({ itemId, memberId }: { itemId: string; memberId: string }) => repo.kitBringCancelAsk(itemId, memberId), onSuccess: done }),

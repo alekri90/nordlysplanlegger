@@ -4,10 +4,12 @@ import { View } from 'react-native';
 import { Button, Card, Chip, Icon, Input, PressableScale, Text, useToast } from '@/components/ui';
 import type { EventKit, PlannerEvent, Poll } from '@/data/types';
 import { useKitActions, usePolls, useSetActivityDetails } from '@/data/hooks';
-import { menuFor, menuQuestion, type BringSuggestion, type KitActivityType } from '@/lib/activities';
+import { amountText, menuFor, menuQuestion, type BringSuggestion, type KitActivityType } from '@/lib/activities';
+import { withAmounts } from '@/lib/dishes';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
 
+import { partyTotals } from './KitParty';
 import { kitError } from './kitShared';
 
 /**
@@ -43,8 +45,22 @@ export function MenuFromPoll({ type, event, kit }: { type: KitActivityType; even
 
 type CardProps = { poll: Poll; winner: string; items: BringSuggestion[]; type: KitActivityType; event: PlannerEvent; kit: EventKit; done: string[] };
 
-function MenuCard({ poll, winner, items, type, event, kit, done }: CardProps) {
+/** «10 voksne og 12 barn»: from «Hvem kommer», or those who said yes while no one has said. */
+function headcount(event: PlannerEvent, kit: EventKit) {
+  const t = kit.party ? partyTotals(kit.party.households) : null;
+  if (t && t.adults > 0) return { adults: t.adults, children: t.children };
+  return { adults: event.members.filter((m) => m.status === 'attending').length, children: 0 };
+}
+
+const peopleText = (p: { adults: number; children: number }) =>
+  `${p.adults} ${p.adults === 1 ? 'voksen' : 'voksne'}${p.children ? ` og ${p.children} barn` : ''}`;
+
+function MenuCard({ poll, winner, items: plain, type, event, kit, done }: CardProps) {
   const colors = useColors();
+  // How much is needed, for the people coming: «Kjøttdeig · 7 pk à 400 g».
+  const people = headcount(event, kit);
+  const items = withAmounts(plain, people);
+  const sized = items.some((i) => (i.amount ?? 1) > 1);
   const toast = useToast();
   const actions = useKitActions({ eventId: event.id });
   const save = useSetActivityDetails();
@@ -102,9 +118,21 @@ function MenuCard({ poll, winner, items, type, event, kit, done }: CardProps) {
 
       {all.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-          {all.map((l) => (
-            <Chip key={l} label={l} selected={!off.includes(l)} onPress={() => toggle(l)} />
-          ))}
+          {all.map((l) => {
+            const s = items.find((i) => i.label === l);
+            const amount = s?.amount ? amountText(s.amount, s.unit) : '';
+            return <Chip key={l} label={amount ? `${l} · ${amount}` : l} selected={!off.includes(l)} onPress={() => toggle(l)} />;
+          })}
+        </View>
+      ) : null}
+      {sized ? (
+        <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
+          <View style={{ marginTop: 3 }}>
+            <Icon name="users" size={14} color="textSecondary" />
+          </View>
+          <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
+            {`Mengdene er regnet for ${peopleText(people)}. Det som trengs mye av, kan deles – og du kan endre mengden i lista etterpå.`}
+          </Text>
         </View>
       ) : null}
 

@@ -7,10 +7,11 @@ import { KitBring } from '@/components/kit/KitBring';
 import { KitCinema } from '@/components/kit/KitCinema';
 import { KitDiet } from '@/components/kit/KitDiet';
 import { KitFieldsForm } from '@/components/kit/KitFieldsForm';
-import { KitParty } from '@/components/kit/KitParty';
+import { KitParty, partyTotals } from '@/components/kit/KitParty';
 import { KitPoker } from '@/components/kit/KitPoker';
 import { KitProgram } from '@/components/kit/KitProgram';
 import { KitRides } from '@/components/kit/KitRides';
+import { KitTeams } from '@/components/kit/KitTeams';
 import { MenuFromPoll } from '@/components/kit/MenuFromPoll';
 import { Button, Card, Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import type { ActivityDetailsData, KitRef, PlannerEvent } from '@/data/types';
@@ -72,9 +73,11 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
           event={isOrganizer ? event : null}
           typeId={type.id}
           details={shownDetails}
+          kidsComing={k?.party ? partyTotals(k.party.households).children : 0}
         />
       ) : null}
       {k && type.kit.party ? <KitParty kit={k} kitRef={ref} /> : null}
+      {k && holiday ? <KitTeams kit={k} event={isOrganizer ? event : null} typeId={type.id} details={shownDetails} gamesOn={on('games')} /> : null}
 
       {lines.length || (isOrganizer && fields.length) ? (
         <Card style={{ gap: spacing.md }}>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Divider, Icon, Input, PressableScale, Text } from '@/components/ui';
+import { Button, Divider, Icon, Input, PressableScale, Text, Toggle } from '@/components/ui';
 import type { ProgramItem } from '@/data/types';
 import { normalizeTime, sortProgram } from '@/lib/activities';
 import { haptics } from '@/lib/haptics';
@@ -86,6 +86,7 @@ function PointForm({ initial, onDone, onRemove, isNew }: { initial: ProgramItem;
   const [title, setTitle] = useState(initial.title);
   const [text, setText] = useState(initial.text ?? '');
   const [owner, setOwner] = useState(initial.owner ?? '');
+  const [kids, setKids] = useState(!!initial.kids);
   const timeOk = !time.trim() || !!normalizeTime(time);
 
   return (
@@ -105,6 +106,12 @@ function PointForm({ initial, onDone, onRemove, isNew }: { initial: ProgramItem;
       </View>
       <Input placeholder="En linje til (valgfritt)" value={text} onChangeText={(t) => setText(t.slice(0, 120))} accessibilityLabel="Mer om punktet" />
       <Input placeholder="Hvem har ansvaret? (valgfritt)" value={owner} onChangeText={(t) => setOwner(t.slice(0, 40))} accessibilityLabel="Hvem har ansvaret" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40 }}>
+        <Text variant="callout" style={{ flex: 1 }}>
+          For barna
+        </Text>
+        <Toggle value={kids} onValueChange={setKids} accessibilityLabel="For barna" />
+      </View>
       {!timeOk ? (
         <Text variant="footnote" color="danger">
           Skriv klokkeslettet som 14:00
@@ -119,7 +126,7 @@ function PointForm({ initial, onDone, onRemove, isNew }: { initial: ProgramItem;
           size="sm"
           fullWidth={false}
           disabled={!title.trim() || !timeOk}
-          onPress={() => onDone({ time: normalizeTime(time), title: title.trim(), ...(text.trim() && { text: text.trim() }), ...(owner.trim() && { owner: owner.trim() }) })}
+          onPress={() => onDone({ time: normalizeTime(time), title: title.trim(), ...(text.trim() && { text: text.trim() }), ...(owner.trim() && { owner: owner.trim() }), ...(kids && { kids: true }) })}
         />
       </View>
     </View>

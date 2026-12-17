@@ -13,6 +13,8 @@ export type DemoPlanningDeps = {
   kitResolve: (ref: KitRef) => { e: PlannerEvent; me: EventMember | undefined; org: boolean };
   notify: (userId: string, n: Omit<AppNotification, 'id' | 'createdAt'>) => void;
   messageEvent: (messageId: string) => string | null;
+  /** Shares of the expenses per member (per person, adult or family). */
+  weightsOf: (e: PlannerEvent) => Map<string, number>;
 };
 
 type DemoPoll = {
@@ -167,6 +169,13 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       };
       voters.slice(1, 4).forEach((m, i) => dessert.votes.push({ optionId: i ? 'po-ny-pavlova' : 'po-ny-is', voter: m.id, name: first(m.person.name), at: i }));
       polls.push(dinner, dessert);
+      // Spleis: Emma bought the taco, Sofie the rockets.
+      const org = e.members.find((m) => m.role === 'organizer');
+      const sofie = e.members.find((m) => m.person.name.startsWith('Sofie'));
+      expenses.set(e.id, [
+        ...(org ? [{ id: 'x-ny-mat', paidBy: org.id, label: 'Taco til alle', amountOre: 240000 }] : []),
+        ...(sofie ? [{ id: 'x-ny-rak', paidBy: sofie.id, label: 'Raketter', amountOre: 90000 }] : []),
+      ]);
     } catch {
       // No nyttårsaften in this demo state.
     }
@@ -326,6 +335,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
 
     async getEventExpenses(ref) {
       await d.wait(160);
+      seed();
       let r: ReturnType<DemoPlanningDeps['kitResolve']>;
       try {
         r = d.kitResolve(ref);
@@ -335,13 +345,15 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       const { e, me, org } = r;
       if (!me && !org) return null;
       const list = expenses.get(e.id) ?? [];
+      const weights = d.weightsOf(e);
       const out: EventExpenses = {
         me: me?.id ?? null,
         organizer: org,
+        splitBy: e.activityDetails?.splitBy ?? 'person',
         members: e.members
           .filter((m) => m.status === 'attending' || list.some((x) => x.paidBy === m.id))
           .sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'))
-          .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false })),
+          .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false, weight: weights.get(m.id) ?? 0 })),
         expenses: list.map((x) => ({ ...x, mine: x.paidBy === me?.id })),
         settled: [...(settled.get(e.id) ?? [])],
       };
@@ -397,5 +409,10 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     },
   };
 
-  return Object.assign(methods, { expensesOf: (eventId: string) => (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre })) });
+  return Object.assign(methods, {
+    expensesOf: (eventId: string) => {
+      seed();
+      return (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre }));
+    },
+  });
 }

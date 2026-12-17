@@ -5,9 +5,12 @@ import { Button, Card, Icon, PressableScale, Sheet, Text, useToast } from '@/com
 import type { ActivityDetailsData, PlannerEvent, ProgramItem } from '@/data/types';
 import { useSetActivityDetails } from '@/data/hooks';
 import { sortProgram } from '@/lib/activities';
+import { isKidsPoint, kidsTime } from '@/lib/countdown';
 import { today } from '@/lib/dates';
+import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
 
+import { NewYearCountdown } from './NewYearCountdown';
 import { ProgramEditor } from './ProgramEditor';
 
 type Props = {
@@ -18,6 +21,8 @@ type Props = {
   event?: PlannerEvent | null;
   typeId?: string;
   details?: ActivityDetailsData | null;
+  /** Children coming («Hvem kommer»): the organizer is offered the children's own countdown. */
+  kidsComing?: number;
 };
 
 /** The point going on now: the last one that has started, on the day itself (after midnight counts too). */
@@ -44,13 +49,34 @@ function nowIndex(items: ProgramItem[], date: string | null | undefined): number
 }
 
 /** «Dagsprogram»: a timeline from the first point to the last, with what is going on now. */
-export function KitProgram({ program, date, event, typeId, details }: Props) {
+export function KitProgram({ program, date, event, typeId, details, kidsComing = 0 }: Props) {
   const colors = useColors();
+  const toast = useToast();
+  const save = useSetActivityDetails();
   const [editOpen, setEditOpen] = useState(false);
   const items = sortProgram(program);
   const now = nowIndex(items, date);
   const canEdit = !!event && !!typeId;
+  const newYear = typeId === 'new_year';
+  // Children are coming and the evening has nothing for them yet: one tap adds their own countdown.
+  const offerKids = canEdit && newYear && kidsComing > 0 && !items.some(isKidsPoint) && !details?.kidsOffered;
   if (!items.length && !canEdit) return null;
+
+  const saveDetails = async (next: ActivityDetailsData, message: string) => {
+    try {
+      haptics.light();
+      await save.mutateAsync({ eventId: event!.id, type: typeId!, details: next });
+      toast({ message, tone: 'success', icon: 'check' });
+    } catch {
+      toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
+    }
+  };
+  const base = details ?? event?.activityDetails ?? {};
+  const addKids = () => {
+    const time = kidsTime(items);
+    const point: ProgramItem = { time, title: 'Barnas nyttår', text: 'Nedtelling og barnerakett for de minste.', kids: true };
+    return saveDetails({ ...base, program: sortProgram([...items, point]) }, `Barnas nyttår kl. ${time} er lagt til`);
+  };
 
   return (
     <Card style={{ gap: spacing.md }}>
@@ -67,6 +93,29 @@ export function KitProgram({ program, date, event, typeId, details }: Props) {
           </PressableScale>
         ) : null}
       </View>
+
+      {newYear ? <NewYearCountdown date={date} program={items} /> : null}
+
+      {offerKids ? (
+        <View style={{ gap: spacing.sm, backgroundColor: colors.surfaceMuted, borderRadius: 14, padding: spacing.md }}>
+          <Text variant="callout">{`${kidsComing} barn kommer. Vil du gi dem sin egen nedtelling?`}</Text>
+          <Text variant="footnote" color="textSecondary">
+            {`«Barnas nyttår» kl. ${kidsTime(items)}: nedtelling og barnerakett for de minste, før de skal legge seg. På selve kvelden får dere en stor nedtelling på skjermen.`}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button
+              title="Ikke nå"
+              variant="ghost"
+              size="sm"
+              fullWidth={false}
+              disabled={save.isPending}
+              onPress={() => saveDetails({ ...base, kidsOffered: true }, 'Greit')}
+            />
+            <View style={{ flex: 1 }} />
+            <Button title="Legg til" variant="ink" size="sm" icon="plus" fullWidth={false} loading={save.isPending} onPress={addKids} />
+          </View>
+        </View>
+      ) : null}
 
       {!items.length ? (
         <Text variant="footnote" color="textSecondary">
@@ -102,6 +151,13 @@ export function KitProgram({ program, date, event, typeId, details }: Props) {
                     <Text variant="headline" color={past ? 'textSecondary' : 'text'}>
                       {p.title}
                     </Text>
+                    {p.kids ? (
+                      <View style={{ backgroundColor: colors.surfaceMuted, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}>
+                        <Text variant="caption" color="textSecondary">
+                          For barna
+                        </Text>
+                      </View>
+                    ) : null}
                     {current ? (
                       <View style={{ backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}>
                         <Text variant="caption" style={{ color: '#FFFFFF', fontWeight: '800' }}>

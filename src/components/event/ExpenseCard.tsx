@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePayPhoneRequired } from '@/components/payments/PhonePrompt';
-import { Button, Card, Divider, Icon, Input, PressableScale, Text, useToast } from '@/components/ui';
-import { useEventExpenses, useEventPayments, useExpenseAction } from '@/data/hooks';
-import type { KitRef } from '@/data/types';
+import { Button, Card, Divider, Icon, Input, PressableScale, Segmented, Text, useToast } from '@/components/ui';
+import { useEventExpenses, useEventPayments, useExpenseAction, useSetActivityDetails } from '@/data/hooks';
+import type { KitRef, PlannerEvent } from '@/data/types';
 import { haptics } from '@/lib/haptics';
+import type { SplitBy } from '@/lib/payments';
 import { settleExpenses } from '@/lib/planning';
 import { formatKr, parseKr } from '@/lib/price';
 import { radius, spacing, useColors } from '@/theme';
@@ -14,9 +15,35 @@ import { radius, spacing, useColors } from '@/theme';
  * «Utlegg»: who paid for what, and who owes whom so that everyone who is coming pays the same.
  * Once the money is collected, «Betaling» takes over the settling (Vipps number, reminders).
  */
-export function ExpenseCard({ kitRef, style }: { kitRef: KitRef; style?: StyleProp<ViewStyle> }) {
+const SPLITS: { id: SplitBy; label: string }[] = [
+  { id: 'person', label: 'Per person' },
+  { id: 'adult', label: 'Per voksen' },
+  { id: 'family', label: 'Per familie' },
+];
+
+/** «450 kr per voksen · 10 voksne deler · barna er gratis». */
+function shareLine(splitBy: SplitBy, perOre: number, units: number): string {
+  if (splitBy === 'adult') return `${formatKr(perOre)} per voksen · ${units} ${units === 1 ? 'voksen' : 'voksne'} deler · barna er gratis`;
+  if (splitBy === 'family') return `${formatKr(perOre)} per familie · ${units} ${units === 1 ? 'familie' : 'familier'} deler · barna er gratis`;
+  return `${formatKr(perOre)} per person · ${units} deler`;
+}
+
+/** Mine, when it isn't simply one share: «Du betaler for 2 voksne», or the family's share is on someone else. */
+function myShareLine(splitBy: SplitBy, weight: number, shares: boolean): string | null {
+  if (!shares) return null;
+  if (splitBy === 'adult' && weight > 1) return `Du betaler for ${weight} voksne – deg og dem som er med deg uten egen invitasjon.`;
+  if (splitBy === 'family' && weight === 0) return 'Familien deres deler én andel, og den står på den av dere som ble invitert først.';
+  return null;
+}
+
+/**
+ * Utlegg. On a holiday the organizer chooses how it is shared (`split`): per person, per adult or
+ * per family – children are free. Everyone sees which.
+ */
+export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const toast = useToast();
+  const setDetails = useSetActivityDetails();
   const q = useEventExpenses(kitRef);
   const act = useExpenseAction(kitRef);
   const payments = useEventPayments(kitRef);
@@ -49,6 +76,18 @@ export function ExpenseCard({ kitRef, style }: { kitRef: KitRef; style?: StylePr
     });
   };
   const mineOwed = summary.transfers.filter((t) => t.from === data.me && !t.settled);
+  const mine = data.members.find((m) => m.id === data.me);
+  const myLine = mine ? myShareLine(data.splitBy, mine.weight, mine.shares) : null;
+  const chooseSplit = async (splitBy: SplitBy) => {
+    if (!split || splitBy === data.splitBy) return;
+    try {
+      haptics.light();
+      await setDetails.mutateAsync({ eventId: split.event.id, type: split.typeId, details: { ...(split.event.activityDetails ?? {}), splitBy } });
+      toast({ message: splitBy === 'person' ? 'Delt likt på alle' : splitBy === 'adult' ? 'Delt per voksen – barna er gratis' : 'Delt per familie – barna er gratis', tone: 'success', icon: 'check' });
+    } catch {
+      toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
+    }
+  };
 
   return (
     <Card style={[{ gap: spacing.md }, style]}>
@@ -63,6 +102,19 @@ export function ExpenseCard({ kitRef, style }: { kitRef: KitRef; style?: StylePr
           </Text>
         ) : null}
       </View>
+
+      {split ? (
+        <View style={{ gap: spacing.xs }}>
+          <Segmented items={SPLITS} value={data.splitBy} onChange={chooseSplit} />
+          <Text variant="caption" color="textSecondary">
+            {data.splitBy === 'person'
+              ? 'Alle som kommer betaler like mye. Per voksen eller per familie gjør barna gratis.'
+              : data.splitBy === 'adult'
+                ? 'Hver voksen betaler like mye, også de uten egen invitasjon. Barna er gratis.'
+                : 'Hver familie betaler like mye, uansett hvor mange de er. Barna er gratis.'}
+          </Text>
+        </View>
+      ) : null}
 
       {!data.expenses.length ? (
         <Text variant="footnote" color="textSecondary">
@@ -95,8 +147,13 @@ export function ExpenseCard({ kitRef, style }: { kitRef: KitRef; style?: StylePr
       {summary.totalOre && summary.sharers ? (
         <View style={{ gap: spacing.sm, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: spacing.md }}>
           <Text variant="footnote" color="textSecondary">
-            {`${formatKr(summary.perPersonOre)} per person · ${summary.sharers} deler`}
+            {shareLine(data.splitBy, summary.perPersonOre, summary.sharers)}
           </Text>
+          {myLine ? (
+            <Text variant="footnote" color="textSecondary">
+              {myLine}
+            </Text>
+          ) : null}
           {collected ? (
             <Text variant="callout" color="textSecondary">
               Pengene er krevd inn. Hvem som skylder hvem, står under Betaling.

@@ -70,6 +70,16 @@ export function KitBring({ kit, kitRef, rich, title }: Props) {
       fail(e);
     }
   };
+  const setAmount = async (item: KitBringItem, amount: number) => {
+    try {
+      haptics.light();
+      await actions.setAmount.mutateAsync({ itemId: item.id, amount });
+      toast({ message: `Det trengs ${amountText(amount, item.unit) || 'én'} ${item.label.toLowerCase()}`, tone: 'success', icon: 'check' });
+    } catch (e) {
+      toast({ message: kitError(e), tone: 'error' });
+    }
+  };
+
   const setOpen = async (item: KitBringItem, value: boolean) => {
     try {
       haptics.light();
@@ -282,7 +292,8 @@ export function KitBring({ kit, kitRef, rich, title }: Props) {
         <ItemSheet
           item={managing ? (kit.bring.find((b) => b.id === managing.id) ?? null) : null}
           canAsk={!!kit.people?.length}
-          busy={busy || actions.setOpen.isPending}
+          busy={busy || actions.setOpen.isPending || actions.setAmount.isPending}
+          onAmount={setAmount}
           onClose={() => setManaging(null)}
           onClosed={() => {
             if (askNext) setAsking(askNext);
@@ -450,6 +461,38 @@ function Row({ item, canClaim, organizer, canAsk, busy, onClaim, onTake, onUncla
   );
 }
 
+/** «Hvor mye trengs?»: more than one can be shared, never below what is taken. */
+function AmountRow({ item, busy, onSave }: { item: KitBringItem; busy: boolean; onSave: (amount: number) => Promise<void> }) {
+  const colors = useColors();
+  const [n, setN] = useState(item.amount);
+  const min = Math.max(1, item.taken);
+  const step = (d: number) => {
+    haptics.light();
+    setN((x) => Math.min(50, Math.max(min, x + d)));
+  };
+  return (
+    <View style={{ gap: spacing.sm, paddingVertical: spacing.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 }}>
+        <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="package" size={16} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text variant="callout">Hvor mye trengs?</Text>
+          <Text variant="footnote" color="textSecondary">
+            {item.taken > 1 && n <= min ? `${item.taken} er tatt – lavere går ikke` : n > 1 ? `${amountText(n, item.unit)} – hver kan ta en del` : 'Én ting, én person'}
+          </Text>
+        </View>
+        <Stepper icon="minus" label="Trengs mindre" disabled={busy || n <= min} onPress={() => step(-1)} />
+        <Text variant="headline" style={{ minWidth: 28, textAlign: 'center' }}>
+          {n}
+        </Text>
+        <Stepper icon="plus" label="Trengs mer" disabled={busy || n >= 50} onPress={() => step(1)} />
+      </View>
+      {n !== item.amount ? <Button title="Lagre mengden" size="sm" variant="ink" loading={busy} onPress={() => onSave(n)} /> : null}
+    </View>
+  );
+}
+
 function Stepper({ icon, label, disabled, onPress }: { icon: 'plus' | 'minus'; label: string; disabled: boolean; onPress: () => void }) {
   const colors = useColors();
   return (
@@ -472,12 +515,13 @@ type ItemSheetProps = {
   onClose: () => void;
   onClosed: () => void;
   onOpen: (item: KitBringItem, open: boolean) => void;
+  onAmount: (item: KitBringItem, amount: number) => Promise<void>;
   onAsk: (item: KitBringItem) => void;
   onRemove: (item: KitBringItem) => void;
 };
 
 /** The organizer's choices for one thing: let everyone bring some, ask someone, take it off the list. */
-function ItemSheet({ item, canAsk, busy, onClose, onClosed, onOpen, onAsk, onRemove }: ItemSheetProps) {
+function ItemSheet({ item, canAsk, busy, onClose, onClosed, onOpen, onAmount, onAsk, onRemove }: ItemSheetProps) {
   const several = !!item?.open && item.taken > 1;
   return (
     <Sheet visible={!!item} onClose={onClose} onClosed={onClosed} title={item?.label ?? ''} subtitle={item?.dish ? `Til ${item.dish.toLowerCase()}` : undefined}>
@@ -493,6 +537,7 @@ function ItemSheet({ item, canAsk, busy, onClose, onClosed, onOpen, onAsk, onRem
             }
             trailing={<Toggle value={item.open} onValueChange={(v) => (several && !v ? null : onOpen(item, v))} accessibilityLabel="Flere kan ta med" />}
           />
+          {!item.open ? <AmountRow key={`${item.id}-${item.amount}`} item={item} busy={busy} onSave={(n) => onAmount(item, n)} /> : null}
           {canAsk && !isFull(item) ? <ListRow icon="send" title="Spør noen" subtitle="De får et varsel og svarer ja eller nei" chevron onPress={() => onAsk(item)} /> : null}
           <ListRow icon="trash-2" title="Fjern fra lista" destructive onPress={busy ? undefined : () => onRemove(item)} />
         </View>

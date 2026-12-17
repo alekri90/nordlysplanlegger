@@ -7,6 +7,44 @@
 
 export type PricePaidTo = 'organizer' | 'venue';
 
+/** How «Utlegg» is shared: the same for everyone, per adult or per family (children free). */
+export type SplitBy = 'person' | 'adult' | 'family';
+
+export interface WeightMember {
+  id: string;
+  /** Coming and pays a share. */
+  sharing: boolean;
+  /** Members who come together share one (null: on their own). */
+  household?: string | null;
+  /** Adults in the household without their own invitation. */
+  extraAdults?: number;
+}
+
+/**
+ * How many shares of the expenses each one carries – the same as expense_weight() on the server.
+ * person: 1 each. adult: 1 each, and the first in a household also carries the adults without an
+ * invitation. family: 1 per household, carried by the first in it. Members in the order they joined.
+ */
+export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null | undefined): Map<string, number> {
+  const out = new Map<string, number>();
+  const firstOf = new Map<string, string>();
+  for (const m of members) {
+    const key = m.household ?? m.id;
+    if (m.sharing && !firstOf.has(key)) firstOf.set(key, m.id);
+  }
+  for (const m of members) {
+    const first = firstOf.get(m.household ?? m.id) === m.id;
+    let w = 0;
+    if (m.sharing) {
+      if (splitBy === 'family') w = first ? 1 : 0;
+      else if (splitBy === 'adult') w = 1 + (first ? (m.extraAdults ?? 0) : 0);
+      else w = 1;
+    }
+    out.set(m.id, w);
+  }
+  return out;
+}
+
 export interface PlanMember {
   id: string;
   name: string;
@@ -15,6 +53,8 @@ export interface PlanMember {
   /** Has a place (coming, or the organizer / co-host). */
   hasPlace: boolean;
   paysShare: boolean;
+  /** Shares of the expenses (expenseWeights); missing: 1 for those coming who pay a share. */
+  weight?: number;
 }
 
 export interface PlanInput {
@@ -57,16 +97,17 @@ export function paymentPlan(input: PlanInput): PlannedPayment[] {
   const add = (id: string, n: number) => bal.has(id) && bal.set(id, bal.get(id)! + n);
 
   const total = input.expenses.reduce((s, x) => s + x.amountOre, 0);
-  const sharers = members.filter((m) => m.attending && m.paysShare);
+  const weight = (m: PlanMember) => m.weight ?? (m.attending && m.paysShare ? 1 : 0);
+  const units = members.reduce((s, m) => s + weight(m), 0);
   if (total > 0) {
-    const share = sharers.length ? total / sharers.length : 0;
+    const share = units ? total / units : 0;
     for (const m of members) {
       const out = input.expenses.filter((x) => x.paidBy === m.id).reduce((s, x) => s + x.amountOre, 0);
       add(m.id, out);
       if (out > 0) part(m.id, { paidOutOre: out });
-      if (m.attending && m.paysShare && sharers.length) {
-        add(m.id, -share);
-        part(m.id, { expensesOre: Math.round(share) });
+      if (weight(m) > 0 && units) {
+        add(m.id, -share * weight(m));
+        part(m.id, { expensesOre: Math.round(share * weight(m)) });
       }
     }
   }
