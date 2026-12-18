@@ -2,12 +2,13 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { confirmDestructive } from '@/components/people/PersonSheet';
 import { Button, Card, Icon, IconButton, Input, PressableScale, Sheet, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { usePollActions } from '@/data/hooks';
 import type { Poll, PollRef } from '@/data/types';
 import { haptics } from '@/lib/haptics';
 import { canChangeActivity, changeableFromText, type KitActivityType } from '@/lib/activities';
-import { deadlineText, pollLeaders, pollSummary } from '@/lib/planning';
+import { deadlineText, namesText, pollLeaders, pollSummary } from '@/lib/planning';
 import { radius, spacing, useColors } from '@/theme';
 
 const KIND_ICON: Record<Poll['kind'], IconName> = { general: 'bar-chart-2', place: 'map-pin', idea: 'zap' };
@@ -29,12 +30,15 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
   const [menu, setMenu] = useState(false);
   const [closing, setClosing] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
+  // «Rediger alternativene»: the organizer takes options away (the ones the poll started with too).
+  const [editing, setEditing] = useState(false);
   // iOS can't open one sheet while another is still closing: the next waits for the first.
   const afterMenu = useRef<(() => void) | null>(null);
   const total = Math.max(1, ...poll.options.map((o) => o.votes));
   const leaders = new Set(pollLeaders(poll));
   const mine = poll.options.filter((o) => o.mine).map((o) => o.id);
   const open = !poll.closed;
+  const editNow = editing && open && poll.canManage;
   const winner = poll.options.find((o) => o.id === poll.winnerOptionId);
   const busy = actions.vote.isPending || actions.add.isPending;
   // «Badstu» won: the event can become Badstu (if it isn't already, and can be changed).
@@ -42,7 +46,7 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
   const convert = becomes && becomes.id !== activity?.current ? becomes : null;
 
   const vote = async (optionId: string) => {
-    if (!open || !poll.canVote || busy) return;
+    if (!open || !poll.canVote || busy || editNow) return;
     haptics.light();
     const next = mine.includes(optionId) ? mine.filter((x) => x !== optionId) : poll.multiple ? [...mine, optionId] : [optionId];
     try {
@@ -62,6 +66,22 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
     } catch (e) {
       toast({ message: pollError(e), tone: 'error' });
     }
+  };
+
+  const removeOption = (o: Poll['options'][number]) => {
+    const go = async () => {
+      try {
+        haptics.light();
+        await actions.removeOption.mutateAsync(o.id);
+        toast({ message: `«${o.label}» er fjernet`, tone: 'success', icon: 'check' });
+      } catch (e) {
+        toast({ message: pollError(e), tone: 'error' });
+      }
+    };
+    if (o.votes) {
+      const who = o.voters.length ? namesText(o.voters) : `${o.votes} ${o.votes === 1 ? 'person' : 'personer'}`;
+      confirmDestructive(`Fjerne «${o.label}»?`, `${who} har stemt på den. Stemmene forsvinner, og de kan stemme på noe annet.`, 'Fjern', go);
+    } else go();
   };
 
   const close = async () => {
@@ -99,8 +119,17 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
             {open ? meta.join(' · ') : pollSummary(poll)}
           </Text>
         </View>
-        {poll.canManage ? <IconButton icon="more-horizontal" size={32} onPress={() => setMenu(true)} accessibilityLabel="Valg for avstemningen" /> : null}
+        {poll.canManage && !editNow ? <IconButton icon="more-horizontal" size={32} onPress={() => setMenu(true)} accessibilityLabel="Valg for avstemningen" /> : null}
       </View>
+
+      {editNow ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, paddingLeft: spacing.md, paddingVertical: spacing.xs }}>
+          <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
+            Trykk på <Text variant="footnote" color="danger">–</Text> for å fjerne et alternativ.
+          </Text>
+          <Button title="Ferdig" size="sm" variant="ink" fullWidth={false} onPress={() => setEditing(false)} />
+        </View>
+      ) : null}
 
       <View style={{ gap: spacing.sm }}>
         {poll.options.map((o) => {
@@ -112,7 +141,7 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
             <PressableScale
               key={o.id}
               onPress={() => vote(o.id)}
-              disabled={!open || !poll.canVote}
+              disabled={!open || !poll.canVote || editNow}
               accessibilityRole={poll.multiple ? 'checkbox' : 'radio'}
               accessibilityState={{ checked: o.mine, disabled: !open || !poll.canVote }}
               accessibilityLabel={`${o.label}, ${o.votes} ${o.votes === 1 ? 'stemme' : 'stemmer'}${isWinner ? ', vinner' : ''}`}
@@ -125,7 +154,7 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
             >
               <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.round(share * 100)}%`, backgroundColor: isWinner ? colors.successSoft : o.mine ? colors.primarySoft : colors.surfaceMuted }} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2 }}>
-                {open && poll.canVote ? (
+                {editNow ? null : open && poll.canVote ? (
                   <View
                     style={{
                       width: 20,
@@ -153,10 +182,22 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
                     </Text>
                   ) : null}
                 </View>
-                {lead && open ? <Tag label="Leder" tone="primary" /> : null}
+                {lead && open && !editNow ? <Tag label="Leder" tone="primary" /> : null}
                 <Text variant="headline" color={o.votes ? 'text' : 'textTertiary'} style={{ minWidth: 20, textAlign: 'right' }}>
                   {o.votes}
                 </Text>
+                {editNow ? (
+                  <PressableScale
+                    onPress={() => removeOption(o)}
+                    disabled={actions.removeOption.isPending}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Fjern ${o.label}`}
+                    style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Icon name="minus" size={16} tint="#fff" />
+                  </PressableScale>
+                ) : null}
               </View>
             </PressableScale>
           );
@@ -168,11 +209,11 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
         ) : null}
       </View>
 
-      {open && poll.guestsCanAdd && (poll.canVote || poll.canManage) ? (
+      {open && ((poll.guestsCanAdd && (poll.canVote || poll.canManage)) || editNow) ? (
         <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
           <Input
             containerStyle={{ flex: 1 }}
-            placeholder="Foreslå noe annet"
+            placeholder={editNow ? 'Legg til et alternativ' : 'Foreslå noe annet'}
             value={adding}
             onChangeText={(t) => setAdding(t.slice(0, 80))}
             returnKeyType="done"
@@ -205,6 +246,17 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
         title={poll.question}
       >
         <View style={{ gap: spacing.sm }}>
+          {open ? (
+            <Button
+              title="Rediger alternativene"
+              icon="edit-2"
+              variant="secondary"
+              onPress={() => {
+                afterMenu.current = () => setEditing(true);
+                setMenu(false);
+              }}
+            />
+          ) : null}
           {open ? (
             <Button
               title="Avslutt og velg vinner"

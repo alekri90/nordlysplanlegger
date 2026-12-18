@@ -1,5 +1,5 @@
 import type { TicketCounts, TicketRow } from '@/lib/cinema';
-import type { PaymentBreakdown } from '@/lib/payments';
+import type { PaymentBreakdown, SplitBy } from '@/lib/payments';
 import type { Price } from '@/lib/price';
 import type { RepeatConfig } from '@/lib/recurrence';
 
@@ -266,6 +266,18 @@ export interface ActivityDetailsData {
   program?: ProgramItem[];
   /** Menus already added to the bring list from a poll (poll ids), or turned down. */
   menuDone?: string[];
+  /** How «Utlegg» is shared (missing: the same for everyone). */
+  splitBy?: SplitBy;
+  /** Quiz teams drawn among those coming. */
+  teams?: QuizTeam[];
+  /** The organizer has answered «Barnas nyttår?» (added it or said not now). */
+  kidsOffered?: boolean;
+}
+
+/** One team: «Rakettene: Kari, Per og Lise». People without an id were typed in by the organizer. */
+export interface QuizTeam {
+  name: string;
+  people: { id?: string; name: string }[];
 }
 
 /** One point in the day's program: «14:00 Risengrynsgrøt». */
@@ -276,6 +288,8 @@ export interface ProgramItem {
   text?: string;
   /** Who takes care of it: «Erik», «Jonas tar med raketter». */
   owner?: string;
+  /** For the children («Barnas nyttår»): marked so in the program. */
+  kids?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -308,6 +322,29 @@ export interface KitBringItem {
   asked: { memberId: string; name: string; declined: boolean }[];
   /** I have been asked about it and haven't answered. */
   askMe: { note: string | null; by: string | null } | null;
+  /** Anyone can bring some («Raketter»): never full; `parts` are those bringing. */
+  open: boolean;
+  /** The dish it belongs to («Taco»): the list groups by it. */
+  dish: string | null;
+}
+
+/** Those who come together (a couple both invited, with their children). */
+export interface KitHousehold {
+  members: { memberId: string; name: string; attending: boolean }[];
+  /** Counted: those who said yes, and adults without an invitation of their own. */
+  adults: number;
+  /** As said, also those in it who haven't answered yet. */
+  declaredAdults: number;
+  children: number;
+  /** Someone has said how many they are. */
+  set: boolean;
+}
+
+export interface KitParty {
+  /** Every household with someone who has said yes. */
+  households: KitHousehold[];
+  /** Everyone who hasn't said no, to pick «Kommer sammen med». */
+  people: { memberId: string; name: string; attending: boolean; household: string }[];
 }
 
 /** Someone the organizer can ask (not the organizer, not those who said no to the event). */
@@ -349,6 +386,8 @@ export interface EventKit {
   people: KitPerson[] | null;
   rides: KitRide[];
   poker: KitPokerRow[];
+  /** Adults and children per household; null for someone who hasn't answered (or an old server). */
+  party: KitParty | null;
 }
 
 /** A thing for the list, several at once. */
@@ -357,6 +396,17 @@ export interface BringItemInput {
   category?: BringCategory | null;
   amount?: number;
   unit?: string | null;
+  open?: boolean;
+  dish?: string | null;
+}
+
+/** How many come in a household: all adults (me included), children, and those invited who come along. */
+export interface PartyInput {
+  adults: number;
+  children: number;
+  withMemberIds: string[];
+  /** The organizer setting it for someone else. */
+  memberId?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -885,6 +935,8 @@ export interface ExpenseMember {
   name: string;
   /** Shares the cost (coming, and pays a share). */
   shares: boolean;
+  /** How many shares they carry: 1, or per adult / per family (children free). */
+  weight: number;
 }
 
 export interface Expense {
@@ -929,6 +981,7 @@ export interface EventExpenses {
   /** My member id; null for the organizer side looking without being a member. */
   me: string | null;
   organizer: boolean;
+  splitBy: SplitBy;
   members: ExpenseMember[];
   expenses: Expense[];
   /** Transfers marked as done. */

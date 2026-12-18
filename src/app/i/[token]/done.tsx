@@ -5,9 +5,11 @@ import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withDelay, with
 
 import { AppleIcon } from '@/components/brand/BrandIcons';
 import { AppLogo } from '@/components/brand/AppLogo';
+import { KitParty } from '@/components/kit/KitParty';
 import { PollCard } from '@/components/poll/PollCard';
 import { BottomBar, Button, Card, Icon, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
-import { useInvite, usePolls } from '@/data/hooks';
+import { useEventKit, useInvite, usePolls } from '@/data/hooks';
+import { kitActivity } from '@/lib/activities';
 import { APP_STORE_URL, inviteUrl, PLAY_STORE_URL } from '@/lib/config';
 import { firstName } from '@/lib/eventText';
 import { getGuestSecret } from '@/lib/guestIdentity';
@@ -55,6 +57,9 @@ export default function Done() {
   // On an iPhone the app is the main way on; elsewhere (Android, a computer, already in the app) a profile.
   const appFirst = iosWeb && !!APP_STORE_URL;
   const polls = usePolls({ token });
+  // Julaften, nyttårsaften: how many adults and children they bring, asked while they're here.
+  const partyKit = !!kitActivity(invite.data?.activity?.activityType)?.kit.party;
+  const kit = useEventKit({ token: partyKit && attending === '1' ? token : null });
   const [secret, setSecret] = useState<string | null>(null);
   useEffect(() => {
     getGuestSecret().then(setSecret);
@@ -110,6 +115,12 @@ export default function Done() {
             {body}
           </Text>
         </Animated.View>
+
+        {partyKit && kit.data && attending === '1' && !waitlisted ? (
+          <Animated.View entering={FadeInDown.delay(220).duration(380)} style={{ marginTop: spacing.xxxl }}>
+            <KitParty kit={kit.data} kitRef={{ token }} compact />
+          </Animated.View>
+        ) : null}
 
         {openPolls.length ? (
           <Animated.View entering={FadeInDown.delay(250).duration(380)} style={{ marginTop: spacing.xxxl, gap: spacing.md }}>

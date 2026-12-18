@@ -132,7 +132,8 @@ export function pollSummary(poll: Pick<Poll, 'options' | 'closed' | 'winnerOptio
 // ---------------------------------------------------------------------------
 
 export interface ExpenseInput {
-  members: { id: string; name: string; shares: boolean }[];
+  /** weight: shares each carries (per adult, per family); missing = 1 for those who share. */
+  members: { id: string; name: string; shares: boolean; weight?: number }[];
   expenses: { paidBy: string; amountOre: number }[];
   settled: { from: string; to: string; amountOre: number }[];
 }
@@ -148,8 +149,9 @@ export interface ExpenseTransfer {
 
 export interface ExpenseSummary {
   totalOre: number;
-  /** What each who shares pays, rounded up to whole kroner. */
+  /** What one share is (a person, an adult or a family), rounded up to whole kroner. */
   perPersonOre: number;
+  /** Shares in all: people, adults or families. */
   sharers: number;
   /** Paid − share: positive gets money back. */
   balances: { id: string; name: string; paidOre: number; balanceOre: number }[];
@@ -163,9 +165,12 @@ export interface ExpenseSummary {
  */
 export function settleExpenses({ members, expenses, settled }: ExpenseInput): ExpenseSummary {
   const totalOre = expenses.reduce((s, x) => s + x.amountOre, 0);
-  const sharers = members.filter((m) => m.shares);
-  const n = sharers.length;
-  const shareOf = (id: string) => (n && sharers.some((m) => m.id === id) ? totalOre / n : 0);
+  const weight = (m: ExpenseInput['members'][number]) => m.weight ?? (m.shares ? 1 : 0);
+  const n = members.reduce((s, m) => s + weight(m), 0);
+  const shareOf = (id: string) => {
+    const m = members.find((x) => x.id === id);
+    return n && m ? (totalOre * weight(m)) / n : 0;
+  };
   const balances = members.map((m) => {
     const paidOre = expenses.filter((x) => x.paidBy === m.id).reduce((s, x) => s + x.amountOre, 0);
     return { id: m.id, name: m.name, paidOre, balanceOre: Math.round(paidOre - shareOf(m.id)) };
@@ -217,4 +222,9 @@ export function eventDays(e: { selectedDate?: string | null; endDate?: string | 
   const out: string[] = [];
   for (let d = e.selectedDate; d <= e.endDate && out.length < 31; d = addDays(d, 1)) out.push(d);
   return out;
+}
+
+/** «Kari og Ola», «Kari, Ola og Per». */
+export function namesText(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} og ${names[names.length - 1]}`;
 }

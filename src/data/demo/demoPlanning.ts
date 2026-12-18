@@ -13,6 +13,8 @@ export type DemoPlanningDeps = {
   kitResolve: (ref: KitRef) => { e: PlannerEvent; me: EventMember | undefined; org: boolean };
   notify: (userId: string, n: Omit<AppNotification, 'id' | 'createdAt'>) => void;
   messageEvent: (messageId: string) => string | null;
+  /** Shares of the expenses per member (per person, adult or family). */
+  weightsOf: (e: PlannerEvent) => Map<string, number>;
 };
 
 type DemoPoll = {
@@ -131,6 +133,52 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     } catch {
       // No card evening in this demo state.
     }
+    try {
+      // Nyttårsaften: Maja suggested taco and it won; dessert is still open.
+      const e = d.findEvent('ev-nyttar');
+      const voters = e.members.filter((m) => m.status === 'attending');
+      const base = { eventId: e.id, groupId: null, createdBy: e.organizer.id, createdByName: first(e.organizer.name), subtitle: null, kind: 'general' as const, multiple: false, guestsCanAdd: true, closesAt: null, createdAt: d.now() };
+      const dinner: DemoPoll = {
+        ...base,
+        id: 'poll-ny-middag',
+        question: 'Hva skal vi ha til middag?',
+        closedAt: d.now(),
+        winnerOptionId: 'po-ny-taco',
+        options: [
+          { id: 'po-ny-kalkun', label: 'Kalkun', addedByName: null },
+          { id: 'po-ny-indrefilet', label: 'Indrefilet', addedByName: null },
+          { id: 'po-ny-skalldyr', label: 'Skalldyr', addedByName: null },
+          { id: 'po-ny-lam', label: 'Lam', addedByName: null },
+          { id: 'po-ny-taco', label: 'Taco', addedByName: 'Maja' },
+        ],
+        votes: [],
+      };
+      voters.forEach((m, i) => dinner.votes.push({ optionId: i % 3 === 2 ? 'po-ny-indrefilet' : 'po-ny-taco', voter: m.id, name: first(m.person.name), at: i }));
+      const dessert: DemoPoll = {
+        ...base,
+        id: 'poll-ny-dessert',
+        question: 'Hva skal vi ha til dessert?',
+        closedAt: null,
+        winnerOptionId: null,
+        options: [
+          { id: 'po-ny-pavlova', label: 'Pavlova', addedByName: null },
+          { id: 'po-ny-mousse', label: 'Sjokolademousse', addedByName: null },
+          { id: 'po-ny-is', label: 'Is og bær', addedByName: null },
+        ],
+        votes: [],
+      };
+      voters.slice(1, 4).forEach((m, i) => dessert.votes.push({ optionId: i ? 'po-ny-pavlova' : 'po-ny-is', voter: m.id, name: first(m.person.name), at: i }));
+      polls.push(dinner, dessert);
+      // Spleis: Emma bought the taco, Sofie the rockets.
+      const org = e.members.find((m) => m.role === 'organizer');
+      const sofie = e.members.find((m) => m.person.name.startsWith('Sofie'));
+      expenses.set(e.id, [
+        ...(org ? [{ id: 'x-ny-mat', paidBy: org.id, label: 'Taco til alle', amountOre: 240000 }] : []),
+        ...(sofie ? [{ id: 'x-ny-rak', paidBy: sofie.id, label: 'Raketter', amountOre: 90000 }] : []),
+      ]);
+    } catch {
+      // No nyttårsaften in this demo state.
+    }
   }
 
   const findPoll = (id: string) => {
@@ -148,6 +196,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     | 'closePoll'
     | 'reopenPoll'
     | 'deletePoll'
+    | 'removePollOption'
     | 'getEventExpenses'
     | 'expenseAction'
     | 'listMessageReactions'
@@ -274,8 +323,19 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       polls.splice(polls.indexOf(p), 1);
     },
 
+    async removePollOption(optionId) {
+      await d.wait(200);
+      const p = polls.find((x) => x.options.some((o) => o.id === optionId));
+      if (!p) return;
+      if (!canManage(p)) throw new Error('Det har du ikke lov til');
+      if (p.closedAt) throw new Error('Avstemningen er avsluttet');
+      p.options = p.options.filter((o) => o.id !== optionId);
+      p.votes = p.votes.filter((v) => v.optionId !== optionId);
+    },
+
     async getEventExpenses(ref) {
       await d.wait(160);
+      seed();
       let r: ReturnType<DemoPlanningDeps['kitResolve']>;
       try {
         r = d.kitResolve(ref);
@@ -285,13 +345,15 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       const { e, me, org } = r;
       if (!me && !org) return null;
       const list = expenses.get(e.id) ?? [];
+      const weights = d.weightsOf(e);
       const out: EventExpenses = {
         me: me?.id ?? null,
         organizer: org,
+        splitBy: e.activityDetails?.splitBy ?? 'person',
         members: e.members
           .filter((m) => m.status === 'attending' || list.some((x) => x.paidBy === m.id))
           .sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'))
-          .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false })),
+          .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false, weight: weights.get(m.id) ?? 0 })),
         expenses: list.map((x) => ({ ...x, mine: x.paidBy === me?.id })),
         settled: [...(settled.get(e.id) ?? [])],
       };
@@ -347,5 +409,10 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     },
   };
 
-  return Object.assign(methods, { expensesOf: (eventId: string) => (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre })) });
+  return Object.assign(methods, {
+    expensesOf: (eventId: string) => {
+      seed();
+      return (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre }));
+    },
+  });
 }

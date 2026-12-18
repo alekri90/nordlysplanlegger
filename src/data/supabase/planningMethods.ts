@@ -1,4 +1,5 @@
 import { getGuestSecret } from '@/lib/guestIdentity';
+import type { SplitBy } from '@/lib/payments';
 import type { Repository } from '../repository';
 import type { EventExpenses, MessageReaction, Poll, PollRef, ReactionEmoji } from '../types';
 import { getSupabase } from './client';
@@ -50,7 +51,8 @@ const secretFor = async (ref: { token?: string | null }) => (ref.token ? await g
 type ExpensesRow = {
   me: string | null;
   organizer: boolean;
-  members: { id: string; name: string; shares: boolean }[];
+  split_by: SplitBy | null;
+  members: { id: string; name: string; shares: boolean; weight: number | string | null }[];
   expenses: { id: string; paid_by: string; label: string; amount_ore: number; mine: boolean }[];
   settled: { from: string; to: string; amount_ore: number }[];
 };
@@ -65,6 +67,7 @@ export const planningMethods: Pick<
   | 'closePoll'
   | 'reopenPoll'
   | 'deletePoll'
+  | 'removePollOption'
   | 'getEventExpenses'
   | 'expenseAction'
   | 'listMessageReactions'
@@ -125,6 +128,11 @@ export const planningMethods: Pick<
     fail(error);
   },
 
+  async removePollOption(optionId) {
+    const { error } = await getSupabase().rpc('remove_poll_option', { p_option_id: optionId });
+    fail(error);
+  },
+
   async getEventExpenses(ref) {
     const { data, error } = await getSupabase().rpc('get_event_expenses', { p_event_id: ref.eventId ?? null, p_token: ref.token ?? null, p_guest_secret: await secretFor(ref) });
     fail(error);
@@ -133,7 +141,8 @@ export const planningMethods: Pick<
     const out: EventExpenses = {
       me: x.me,
       organizer: x.organizer,
-      members: x.members ?? [],
+      splitBy: x.split_by ?? 'person',
+      members: (x.members ?? []).map((m) => ({ id: m.id, name: m.name, shares: m.shares, weight: Number(m.weight ?? (m.shares ? 1 : 0)) })),
       expenses: (x.expenses ?? []).map((e) => ({ id: e.id, paidBy: e.paid_by, label: e.label, amountOre: e.amount_ore, mine: e.mine })),
       settled: (x.settled ?? []).map((s) => ({ from: s.from, to: s.to, amountOre: s.amount_ore })),
     };

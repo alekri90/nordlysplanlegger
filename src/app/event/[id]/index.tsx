@@ -494,7 +494,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
                   <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
                 </Card>
                 {isOrganizer ? <Button title="Legg til detaljer" variant="secondary" icon="edit-2" onPress={() => router.push(`/event/${e.id}/edit`)} /> : null}
-                {e.status !== 'cancelled' && e.status !== 'draft' && (!kit || blockOn(kit, e.activityDetails, 'split')) ? <ExpenseCard kitRef={{ eventId: e.id }} /> : null}
+                {e.status !== 'cancelled' && e.status !== 'draft' && (!kit || blockOn(kit, e.activityDetails, 'split')) ? (
+                  <ExpenseCard kitRef={{ eventId: e.id }} split={kit?.kit.party && isOrganizer ? { event: e, typeId: kit.id } : null} />
+                ) : null}
               </View>
             ) : null}
             {tab === 'photos' && canAddPhotos ? (

@@ -5,6 +5,8 @@ import { Card, Divider, Icon, Text } from '@/components/ui';
 import type { EventKit, PlannerEvent } from '@/data/types';
 import { usePolls } from '@/data/hooks';
 import { deadlineText } from '@/lib/planning';
+
+import { partyTotals } from './KitParty';
 import { spacing, useColors } from '@/theme';
 
 type Props = {
@@ -29,6 +31,8 @@ export function HolidayStatus({ event, kit, bringOn, onShareLinks }: Props) {
   const free = bringOn ? kit.bring.filter((b) => b.taken < b.amount && !b.asked.some((a) => !a.declined)) : [];
   const waiting = bringOn ? kit.bring.filter((b) => b.taken < b.amount && b.asked.some((a) => !a.declined)).length : 0;
   const diets = kit.diets ?? [];
+  // Your own household has its own «Hvor mange blir dere?» under «Hvem kommer».
+  const party = kit.party ? partyTotals(kit.party.households.filter((h) => !h.members.some((m) => m.memberId === kit.me))) : null;
 
   const lines: { icon: 'users' | 'bar-chart-2' | 'check-square' | 'alert-circle'; text: string; action?: React.ReactNode }[] = [];
   if (pending.length) {
@@ -37,6 +41,9 @@ export function HolidayStatus({ event, kit, bringOn, onShareLinks }: Props) {
       text: `${coming} kommer · ${pending.length} har ikke svart`,
       action: <RemindButton event={event} onShareLinks={onShareLinks} />,
     });
+  }
+  if (party?.unknown) {
+    lines.push({ icon: 'users', text: `${party.unknown === 1 ? '1 familie' : `${party.unknown} familier`} har ikke sagt hvor mange de blir. Trykk på dem under «Hvem kommer» for å sette det selv.` });
   }
   for (const p of openPolls) {
     const top = [...p.options].sort((a, b) => b.votes - a.votes)[0];

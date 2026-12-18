@@ -11,6 +11,8 @@ export type DemoPaymentsDeps = {
   kitResolve: (ref: KitRef) => { e: PlannerEvent; me: EventMember | undefined; org: boolean };
   notify: (userId: string, n: Omit<AppNotification, 'id' | 'createdAt'>) => void;
   expensesOf: (eventId: string) => { paidBy: string; amountOre: number }[];
+  /** Shares of the expenses per member (per person, adult or family). */
+  weightsOf: (e: PlannerEvent) => Map<string, number>;
   /** The profile's number (me), or a made-up one for the other demo people. */
   phoneOf: (userId: string) => string | null;
 };
@@ -28,6 +30,7 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
   const planFor = (e: PlannerEvent) => {
     const paid = (rows.get(e.id) ?? []).filter((r) => r.paidAt);
     const owner = e.members.find((m) => m.role === 'organizer') ?? e.members.find((m) => m.userId === e.organizer.id);
+    const weights = d.weightsOf(e);
     return paymentPlan({
       ownerId: owner?.id ?? null,
       members: e.members.map((m) => ({
@@ -36,6 +39,7 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
         attending: m.status === 'attending',
         hasPlace: m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || !!m.isCohost),
         paysShare: m.paysShare !== false,
+        weight: weights.get(m.id) ?? 0,
       })),
       expenses: d.expensesOf(e.id),
       price: e.price ?? null,
@@ -43,7 +47,7 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
     });
   };
   const snapshot = (e: PlannerEvent) =>
-    JSON.stringify([e.price ?? null, d.expensesOf(e.id), e.members.map((m) => [m.id, m.status, m.paysShare !== false])]);
+    JSON.stringify([e.price ?? null, d.expensesOf(e.id), e.members.map((m) => [m.id, m.status, m.paysShare !== false]), [...d.weightsOf(e)]]);
   const phoneOfMember = (e: PlannerEvent, memberId: string) => {
     const m = e.members.find((x) => x.id === memberId);
     return (m?.userId ? d.phoneOf(m.userId) : null) ?? guestPhones.get(memberId) ?? null;
