@@ -5,7 +5,7 @@ import { Button, Card, Icon, PressableScale, Sheet, Text, useToast } from '@/com
 import type { ActivityDetailsData, PlannerEvent, ProgramItem } from '@/data/types';
 import { useSetActivityDetails } from '@/data/hooks';
 import { sortProgram } from '@/lib/activities';
-import { isKidsPoint, kidsTime } from '@/lib/countdown';
+import { isKidsPoint, kidsTime, kidsTimePassed } from '@/lib/countdown';
 import { today } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
@@ -58,8 +58,9 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
   const now = nowIndex(items, date);
   const canEdit = !!event && !!typeId;
   const newYear = typeId === 'new_year';
-  // Children are coming and the evening has nothing for them yet: one tap adds their own countdown.
-  const offerKids = canEdit && newYear && kidsComing > 0 && !items.some(isKidsPoint) && !details?.kidsOffered;
+  // Children are coming and the evening has nothing for them yet: one tap adds their own countdown
+  // (while there's still time for it).
+  const offerKids = canEdit && newYear && kidsComing > 0 && !items.some(isKidsPoint) && !details?.kidsOffered && !kidsTimePassed(date, items);
   if (!items.length && !canEdit) return null;
 
   const saveDetails = async (next: ActivityDetailsData, message: string) => {

@@ -279,7 +279,7 @@ export function createSeed(): DemoState {
     startTime: '18:00',
     selectedDate: newYearDate,
     location: { name: 'Hjemme hos Emma', address: 'Holteveien 4' },
-    description: 'Middag, quiz og raketter. Barna er velkomne – de får egen nedtelling kl. 19.',
+    description: 'Middag, quiz og raketter. Barna er velkomne – de får sin egen nedtelling.',
     options: [],
     members: [
       member(NEW_YEAR_ID, ME, 'attending', { organizer: true }),
