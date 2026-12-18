@@ -166,7 +166,7 @@ describe('widget pictures stay small enough to draw', () => {
     assert.equal(PICTURE_WIDTH, 480);
     const own = event('o', 'Aufguss', '2026-12-12', { coverImageUrl: 'https://nordlysplanlegger.vercel.app/covers/aufguss.jpg' } as Partial<PlannerEvent>);
     const p = widgetProps({ planned: [own], deciding: [], invitations: 0 }, at('2026-12-10'), 6);
-    assert.equal(p.next?.image, 'https://nordlysplanlegger.vercel.app/covers/aufguss-480.jpg');
+    assert.equal(p.next?.image, 'https://samlegjengen.no/covers/aufguss-480.jpg');
     assert.match(widgetProps({ planned: [], deciding: [], invitations: 0 }, at('2026-12-10'), 6).gatherImage ?? '', /-480\.jpg$/);
   });
 
