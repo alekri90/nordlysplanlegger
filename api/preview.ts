@@ -34,7 +34,7 @@ async function groupCard(token: string): Promise<Card | null> {
   return {
     title: `${v.inviter?.name ?? 'Noen'} inviterer deg til ${name}`,
     description: others ? `${v.inviter?.name ?? 'Noen'} og ${others} ${others === 1 ? 'annen' : 'andre'} er med. Trykk for å bli med i gjengen.` : 'Trykk for å bli med i gjengen.',
-    image: v.group.image_url || FALLBACK_IMAGE,
+    image: moved(v.group.image_url) || FALLBACK_IMAGE,
   };
 }
 
