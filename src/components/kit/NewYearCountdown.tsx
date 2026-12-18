@@ -41,10 +41,17 @@ export function NewYearCountdown({ date, program }: { date: string | null | unde
   const c = newYearCountdown(date, program, now);
   if (!c) return null;
 
+  // The big countdown keeps its place in both states, so it stays open past midnight for the confetti.
+  const big = <BigCountdown target={target} onClose={() => setTarget(null)} />;
   if (c.phase === 'after') {
     return (
-      <View style={{ backgroundColor: colors.primarySoft, borderRadius: radius.md, padding: spacing.md, alignItems: 'center' }}>
-        <Text variant="title3">Godt nytt år! 🎆</Text>
+      <View style={{ gap: spacing.sm }}>
+        <View style={{ backgroundColor: colors.primarySoft, borderRadius: radius.md, padding: spacing.md, alignItems: 'center' }}>
+          <Text variant="title3">Godt nytt år! 🎆</Text>
+        </View>
+        {/* In place of the children's card, so the big countdown keeps its slot. */}
+        {null}
+        {big}
       </View>
     );
   }
@@ -90,7 +97,7 @@ export function NewYearCountdown({ date, program }: { date: string | null | unde
           <Icon name="maximize-2" size={16} color="textSecondary" />
         </PressableScale>
       ) : null}
-      <BigCountdown target={target} onClose={() => setTarget(null)} />
+      {big}
     </View>
   );
 }

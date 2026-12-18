@@ -6,7 +6,9 @@
  */
 
 const SITE = 'Samle gjengen';
-const FALLBACK_IMAGE = 'https://nordlysplanlegger.vercel.app/icon-512.png';
+const FALLBACK_IMAGE = 'https://samlegjengen.no/icon-512.png';
+/** Our own photos moved from the old address, which no longer answers; events still store it. */
+const moved = (url: string | null | undefined) => url?.replace('https://nordlysplanlegger.vercel.app/', 'https://samlegjengen.no/');
 
 type Card = { title: string; description: string; image: string };
 
@@ -44,7 +46,7 @@ async function eventCard(token: string): Promise<Card | null> {
   return {
     title: `${v.organizer?.name ?? 'Noen'} inviterer deg til ${v.event.title}`,
     description: `${theme ? `Tema: ${theme}. ` : ''}${v.event.status === 'polling' ? 'Trykk og marker dagene du ikke kan.' : `${v.event.selected_date ? `${day(v.event.selected_date)}. ` : ''}Trykk og si om du kommer.`}`,
-    image: v.event.cover_image_url || FALLBACK_IMAGE,
+    image: moved(v.event.cover_image_url) || FALLBACK_IMAGE,
   };
 }
 
@@ -74,7 +76,7 @@ async function clearanceCard(token: string): Promise<Card | null> {
   return {
     title: `${org} lurer på hvilke dager som passer for ${v.title}`,
     description: `${dates.length ? `${daysLine(dates)}. ` : ''}Kryss av dagene som passer – du trenger ikke appen.`,
-    image: v.cover_image_url || FALLBACK_IMAGE,
+    image: moved(v.cover_image_url) || FALLBACK_IMAGE,
   };
 }
 

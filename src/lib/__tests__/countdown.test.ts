@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { clockText, kidsTime, leftText, newYearCountdown } from '../countdown.ts';
+import { clockText, kidsTime, kidsTimePassed, leftText, newYearCountdown } from '../countdown.ts';
 
 const program = [
   { time: '19:00', title: 'Middag' },
@@ -39,5 +39,12 @@ describe('nyttår countdown', () => {
     assert.equal(kidsTime([{ time: '18:00' }, { time: '21:30' }]), '19:00');
     assert.equal(kidsTime(program), '18:30', 'dinner at 19 and something at 20');
     assert.equal(kidsTime([{ time: '19:00' }]), '20:00');
+  });
+  it('stops offering the children\'s countdown once its time has passed', () => {
+    const p = [{ time: '19:00' }];
+    assert.equal(kidsTimePassed('2031-12-31', p, at('2031-12-31T19:59:00')), false);
+    assert.equal(kidsTimePassed('2031-12-31', p, at('2031-12-31T20:00:00')), true);
+    assert.equal(kidsTimePassed('2031-12-31', p, at('2032-01-01T00:30:00')), true);
+    assert.equal(kidsTimePassed(null, p, at('2031-12-31T23:00:00')), false, 'no date: still offered');
   });
 });

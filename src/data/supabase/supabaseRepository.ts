@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
-import { defaultCover } from '@/lib/categories';
+import { coverUrl, defaultCover } from '@/lib/categories';
 import { addDays, periodLabelFor } from '@/lib/dates';
 import { clearGuestSecret, getGuestSecret, getPendingClaimToken, setGuestName, setGuestSecret, setPendingClaimToken } from '@/lib/guestIdentity';
 import type { PriceMode } from '@/lib/price';
@@ -287,7 +287,7 @@ function toEvent(r: EventRow): PlannerEvent {
     id: r.id,
     title: r.title,
     category,
-    coverImageUrl: r.cover_image_url ?? defaultCover(category),
+    coverImageUrl: r.cover_image_url ? coverUrl(r.cover_image_url) : defaultCover(category),
     status: r.status,
     dateMode: r.date_mode,
     organizer: toPerson(r.organizer),
@@ -402,7 +402,7 @@ function toGroup(r: GroupRow, meId: string | null): Group {
     name: r.name,
     emoji: r.emoji,
     description: r.description,
-    coverImageUrl: r.image_url ?? defaultCover((r.default_category as CategoryId) ?? 'hangout'),
+    coverImageUrl: r.image_url ? coverUrl(r.image_url) : defaultCover((r.default_category as CategoryId) ?? 'hangout'),
     createdBy: r.created_by,
     visibility: r.visibility ?? 'private',
     myRole: r.members.find((m) => m.user_id === meId)?.role ?? null,
@@ -1080,7 +1080,7 @@ export const supabaseRepository: Repository = {
       token,
       title: data.title,
       category,
-      coverImageUrl: data.cover_image_url ?? defaultCover(category),
+      coverImageUrl: data.cover_image_url ? coverUrl(data.cover_image_url) : defaultCover(category),
       timeHint: data.time_hint ?? 'evening',
       startTime: toTime(data.start_time),
       placeName: data.place_name,
@@ -1399,7 +1399,7 @@ export const supabaseRepository: Repository = {
         id: e.id,
         title: e.title,
         category,
-        coverImageUrl: e.cover_image_url ?? defaultCover(category),
+        coverImageUrl: e.cover_image_url ? coverUrl(e.cover_image_url) : defaultCover(category),
         status: e.status,
         dateMode: e.date_mode,
         periodLabel: e.period_label,
@@ -1592,7 +1592,7 @@ export const supabaseRepository: Repository = {
         name: g.name,
         emoji: g.emoji,
         description: g.description,
-        coverImageUrl: g.image_url ?? defaultCover((g.default_category as CategoryId) ?? 'hangout'),
+        coverImageUrl: g.image_url ? coverUrl(g.image_url) : defaultCover((g.default_category as CategoryId) ?? 'hangout'),
       },
       inviter: { id: data.inviter?.id ?? '', name: data.inviter?.name ?? 'Noen', avatarUrl: data.inviter?.avatar_url ?? null },
       memberCount: data.member_count ?? 0,

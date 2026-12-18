@@ -77,3 +77,10 @@ export function clockText(ms: number): string {
 export function kidsTime(program: { time: string }[]): string {
   return ['19:00', '20:00', '18:30'].find((t) => !program.some((p) => p.time === t)) ?? '19:30';
 }
+
+/** The time a children's countdown would get has passed (on the day, or the day is over): no use offering it. */
+export function kidsTimePassed(date: string | null | undefined, program: { time: string }[], now: Date = new Date()): boolean {
+  if (!date) return false;
+  const at = new Date(`${date}T${kidsTime(program)}:00`);
+  return !Number.isNaN(at.getTime()) && now.getTime() >= at.getTime();
+}

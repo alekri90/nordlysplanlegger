@@ -298,10 +298,15 @@ const themeOf = (category: CategoryId) => CATEGORIES[category] ?? CATEGORIES.han
 /**
  * Our own photos, served with the web app from public/covers: «name.jpg» (1600 px) and
  * «name-480.jpg» for thumbnails. A full address, so it also works in the app and in link previews.
- * It stays on the old address (samlegjengen.no serves the same files): events store these URLs, and
- * `thumb()` recognises our photos by this prefix.
  */
-export const OWN_PHOTOS = 'https://nordlysplanlegger.vercel.app/covers/';
+export const OWN_PHOTOS = 'https://samlegjengen.no/covers/';
+/** Where they used to be. Events still store these URLs, but the old address no longer answers. */
+const OLD_OWN_PHOTOS = 'https://nordlysplanlegger.vercel.app/covers/';
+
+/** A stored cover URL as it can be shown: our own photos moved from the old address to samlegjengen.no. */
+export function coverUrl(url: string): string {
+  return url.startsWith(OLD_OWN_PHOTOS) ? OWN_PHOTOS + url.slice(OLD_OWN_PHOTOS.length) : url;
+}
 
 /** A photo in a list: an Unsplash id, or «own:name» for one of our own in public/covers. */
 export function photoUrl(entry: string, width = 1200): string {
@@ -318,6 +323,7 @@ export function defaultCover(category: CategoryId): string {
 
 /** Smaller variant of a cover URL for thumbnails. Leaves other URLs (uploads) untouched. */
 export function thumb(url: string, width = 400): string {
+  url = coverUrl(url);
   if (url.startsWith(OWN_PHOTOS)) return url.replace(/(-480)?\.jpg$/, width <= 480 ? '-480.jpg' : '.jpg');
   return url.includes('images.unsplash.com') ? url.replace(/w=\d+/, `w=${width}`) : url;
 }

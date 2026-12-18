@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { coverOptionsFor, defaultCover, defaultCoverFor, PHOTO_SETS, photoSetFor, photoUrl, suggestCategory, thumb } from '../categories.ts';
+import { coverOptionsFor, coverUrl, defaultCover, defaultCoverFor, PHOTO_SETS, photoSetFor, photoUrl, suggestCategory, thumb } from '../categories.ts';
 import { easterSunday, seasonalIdeas, suggestIdeas } from '../ideas.ts';
 import { activitiesFor, activity, ALL_ACTIVITIES, INSPIRATION_GROUPS, searchActivities } from '../inspiration.ts';
 import { addDays, countWeekends, dateRange, formatDayMonth, formatLong, periodLabelFor, weekday } from '../dates.ts';
@@ -185,8 +185,12 @@ describe('photos for ideas', () => {
       assert.ok(existsSync(`public/covers/${name}-480.jpg`), `public/covers/${name}-480.jpg`);
     }
     const full = photoUrl('own:aufguss');
-    assert.equal(full, 'https://nordlysplanlegger.vercel.app/covers/aufguss.jpg');
-    assert.equal(thumb(full, 200), 'https://nordlysplanlegger.vercel.app/covers/aufguss-480.jpg');
+    assert.equal(full, 'https://samlegjengen.no/covers/aufguss.jpg');
+    assert.equal(thumb(full, 200), 'https://samlegjengen.no/covers/aufguss-480.jpg');
+    // Events made before the move store the old address, which no longer answers.
+    assert.equal(thumb('https://nordlysplanlegger.vercel.app/covers/aufguss.jpg', 200), 'https://samlegjengen.no/covers/aufguss-480.jpg');
+    assert.equal(coverUrl('https://nordlysplanlegger.vercel.app/covers/aufguss.jpg'), 'https://samlegjengen.no/covers/aufguss.jpg');
+    assert.equal(coverUrl('https://images.unsplash.com/photo-1?w=1200'), 'https://images.unsplash.com/photo-1?w=1200');
     assert.equal(thumb(thumb(full, 200), 900), full);
   });
 
