@@ -2780,9 +2780,28 @@ console.log('\nPersonal links end; «Krev inn på nytt»; «Om 2 timer»; innsik
     assert.equal(Number(rows[0].gjest_til_konto), (await q(`select count(*)::int n from guest_profiles where claimed_at is not null`))[0].n);
   });
 
+  await check('innsikt: a notification is «ikke fram» only if the phone was registered before it', async () => {
+    const tall = async () => (await q(`select varsler_uten_telefon::int u, varsler_ikke_fram::int f from innsikt.nokkeltall`))[0];
+    const before = await tall();
+    const late = await newUser('sentelefon@example.com', { display_name: 'Sen Telefon', username: 'sentelefon' });
+    const early = await newUser('tidligtelefon@example.com', { display_name: 'Tidlig Telefon', username: 'tidligtelefon' });
+    await q(`insert into push_tokens (user_id, token, platform, created_at) values ($1, 'ExponentPushToken[tidlig]', 'android', now() - interval '3 hours')`, [early]);
+    for (const u of [late, early]) await q(`insert into notifications (user_id, type, title, created_at) values ($1, 'friend_accepted', 'Test', now() - interval '1 hour')`, [u]);
+    // Registered after the notification was made.
+    await q(`insert into push_tokens (user_id, token, platform) values ($1, 'ExponentPushToken[senere]', 'ios')`, [late]);
+    const after = await tall();
+    assert.equal(after.u - before.u, 1, 'the phone came later: it had no phone then');
+    assert.equal(after.f - before.f, 1, 'the phone was there and nothing was sent: it did not arrive');
+    await q(`update notifications set pushed_at = now() where user_id = $1`, [early]);
+    assert.equal((await tall()).f, before.f, 'sent once pushed_at is set');
+  });
+
   await check('innsikt: only the owner can read it, and it holds no names, contact details, tokens or text', async () => {
     for (const role of ['anon', 'authenticated']) {
       assert.equal((await q(`select has_schema_privilege($1, 'innsikt', 'usage') u`, [role]))[0].u, false, role);
+      for (const v of ['nokkeltall', 'ukentlig_varsler', 'ukentlig_trakt', 'push_enheter']) {
+        assert.equal((await q(`select has_table_privilege($1, $2, 'select') s`, [role, `innsikt.${v}`]))[0].s, false, `${role} ${v}`);
+      }
       await db.exec(`set role ${role}`);
       try {
         await assert.rejects(q(`select * from innsikt.nokkeltall`), /permission denied/);
