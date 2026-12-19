@@ -41,17 +41,22 @@ function saveSoon(step: string, ownerId: string | null) {
 /** The saved plan, if it may be offered to this person now. One that may not is thrown away. */
 export async function loadSavedDraft(ownerId: string | null): Promise<SavedDraft | null> {
   await queue;
+  let text: string | null = null;
   let raw: unknown = null;
   try {
-    const text = await AsyncStorage.getItem(KEY);
+    text = await AsyncStorage.getItem(KEY);
     raw = text ? JSON.parse(text) : null;
   } catch {
     raw = null;
   }
   const saved = usableSaved(raw, ownerId, new Date());
-  // Someone else's plan stays for them; an old or broken one goes.
+  // Someone else's plan stays for them; an old or broken one goes, unless a new plan was saved meanwhile.
   const foreign = !!raw && typeof raw === 'object' && (raw as SavedDraft).ownerId !== null && (raw as SavedDraft).ownerId !== ownerId;
-  if (raw && !saved && !foreign) forgetSavedDraft();
+  if (text && !saved && !foreign) {
+    void inOrder(async () => {
+      if ((await AsyncStorage.getItem(KEY)) === text) await AsyncStorage.removeItem(KEY);
+    });
+  }
   return saved;
 }
 
@@ -137,12 +142,14 @@ export function useSavedDraftOffer() {
   return { saved: fresh ? saved : null, resume, discard };
 }
 
-/** Mounted once at the root: signing out takes the plan with it, on screen and on the device. */
+/** Mounted once at the root: signing out (or into another account) takes the plan with it, on screen and on the device. */
 export function useForgetDraftOnSignOut() {
   useEffect(
     () =>
       useSession.subscribe((s, prev) => {
-        if (prev.status === 'signedIn' && s.status === 'signedOut') {
+        const signedOut = prev.status === 'signedIn' && s.status === 'signedOut';
+        const otherAccount = !!prev.profile?.id && !!s.profile?.id && prev.profile.id !== s.profile.id;
+        if (signedOut || otherAccount) {
           forgetSavedDraft();
           useCreateDraft.getState().reset();
         }
