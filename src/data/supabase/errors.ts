@@ -19,6 +19,8 @@ export function friendlyError(message: string) {
   if (message.includes('not_member')) return 'Du er ikke med på dette';
   if (message.includes('not_allowed')) return 'Det har du ikke lov til';
   if (message.includes('invite_not_found')) return 'Invitasjonen finnes ikke lenger';
+  if (message.includes('invite_expired')) return 'Invitasjonen er utløpt';
+  if (message.includes('event_cancelled')) return 'Arrangementet er avlyst';
   if (message.includes('name_required')) return 'Skriv navnet ditt først';
   if (message.includes('not_authenticated')) return 'Du må logge inn først';
   if (message.includes('username_') || message.includes('profiles_username_normalized_key')) return 'Brukernavnet er ikke tilgjengelig';
