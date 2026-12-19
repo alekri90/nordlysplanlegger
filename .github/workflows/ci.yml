@@ -1,0 +1,52 @@
+# Runs the checks on every pull request and on main: types, lint, the app's own tests, and the
+# database tests (all migrations run on a real Postgres in memory, then the RLS and RPC checks).
+# No secrets and no deploys here: it only reads the code.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Types, lint and app tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Expo writes this file when the dev server starts; it is not in git, and tsc wants it.
+      - name: Expo type shim
+        run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: App tests
+        run: npm test
+
+  database:
+    name: Database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Database tests
+        run: npm run test:db
