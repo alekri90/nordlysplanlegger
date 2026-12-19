@@ -12,6 +12,8 @@ import { suggestDatesForWeekdays, suggestedMonth, type Period } from '@/lib/peri
 /**
  * The event being created. Lives outside the screens so the user can sign in
  * halfway through without losing anything, and so groups can prefill it in one tap.
+ * While planning it is also kept on the device (state/savedDraft.ts), so closing the app or
+ * reloading the page doesn't lose it either.
  */
 export type CreateDraft = {
   title: string;
@@ -96,7 +98,10 @@ export type CreateDraft = {
 };
 
 type Actions = {
+  /** Empties the plan on screen. The copy on the device stays until the plan is sent or thrown away. */
   reset: () => void;
+  /** Puts a saved plan back: its fields on top of an empty plan, so fields added since get their defaults. */
+  restore: (saved: Partial<CreateDraft>) => void;
   set: (patch: Partial<CreateDraft>) => void;
   setTitle: (title: string) => void;
   /** Choose (or drop) a concrete activity type, keeping what was typed. */
@@ -160,9 +165,17 @@ const initial = (): CreateDraft => ({
   placeOptions: null,
 });
 
+/** An empty plan: what «Planlegg noe» starts from. */
+export const blankDraft = initial;
+
 export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
   ...initial(),
   reset: () => set(initial()),
+  restore: (saved) => {
+    const blank = initial();
+    const known = Object.fromEntries(Object.entries(saved).filter(([k, v]) => k in blank && v !== undefined));
+    set({ ...blank, ...known });
+  },
   set: (patch) => set(patch),
   chooseActivity: (id) => {
     const { title: typed, coverTouched, coverImageUrl, maxParticipants, activityType: previousType } = get();
