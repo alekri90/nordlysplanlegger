@@ -2567,5 +2567,71 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
   });
 }
 
+console.log('\nMember rows: the app itself changes only the answer and «betaler andel»');
+{
+  const org = await newUser('las-org@example.com', { display_name: 'Lars Lås', username: 'larslas' });
+  const mia = await newUser('las-1@example.com', { display_name: 'Mia Lås', username: 'las1x' });
+  const ole = await newUser('las-2@example.com', { display_name: 'Ole Lås', username: 'las2x' });
+  const stranger = await newUser('las-3@example.com', { display_name: 'Ukjent', username: 'las3x' });
+  for (const u of [mia, ole]) { await as(org); await q(`select send_friend_request($1)`, [u]); await as(u); await q(`select send_friend_request($1)`, [org]); }
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const row = async (ev, u) => (await q(`select * from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0];
+
+  await as(org);
+  const [{ r: open }] = await q(`select create_event($1) r`, [{ title: 'Badstu', category: 'dinner', date_mode: 'fixed', fixed_date: '2027-03-05', time_hint: 'evening', member_user_ids: [mia] }]);
+  const [{ r: hidden }] = await q(`select create_event($1) r`, [{ title: 'Hemmelig', category: 'dinner', date_mode: 'fixed', fixed_date: '2027-03-06', time_hint: 'evening', member_user_ids: [ole] }]);
+  const ev = open.event_id;
+  const miaRow = await row(ev, mia);
+
+  await check('a member can\'t move their row into another event, and so can\'t read it', async () => {
+    await assert.rejects(asUser(mia, `update event_members set event_id = $1 where id = $2`, [hidden.event_id, miaRow.id]), /member_fields_locked/);
+    assert.equal((await row(ev, mia)).event_id, ev);
+    const seen = await asUser(mia, `select count(*)::int n from event_members where event_id = $1`, [hidden.event_id]);
+    assert.equal(seen[0].n, 0);
+    await assert.rejects(asUser(mia, `update event_members set user_id = $1 where id = $2`, [ole, miaRow.id]), /member_fields_locked/);
+  });
+
+  await check('a member can\'t make themselves organizer, move up the waiting list or rename themselves', async () => {
+    await assert.rejects(asUser(mia, `update event_members set role = 'organizer' where id = $1`, [miaRow.id]), /member_fields_locked/);
+    await assert.rejects(asUser(mia, `update event_members set waitlisted_at = '2020-01-01' where id = $1`, [miaRow.id]), /member_fields_locked/);
+    await assert.rejects(asUser(mia, `update event_members set display_name = 'Sjefen' where id = $1`, [miaRow.id]), /member_fields_locked/);
+    const now = await row(ev, mia);
+    assert.deepEqual([now.role, now.waitlisted_at, now.display_name], ['guest', null, miaRow.display_name]);
+  });
+
+  await check('nobody adds members directly; the function that checks friends still does', async () => {
+    await assert.rejects(asUser(org, `insert into event_members (event_id, user_id, display_name) values ($1, $2, 'Ukjent')`, [ev, stranger]), /members_added_by_functions/);
+    const [{ n }] = await asUser(org, `select add_event_members($1, $2) n`, [ev, [ole, stranger]]);
+    assert.equal(n, 1, 'Ole is a friend; the stranger is not');
+    assert.ok(await row(ev, ole));
+  });
+
+  await check('the answer still works, on the server\'s clock, and a full event still puts you on the waiting list', async () => {
+    await as(org);
+    await q(`update events set max_participants = 2 where id = $1`, [ev]);
+    // What the app sends (setRsvp), with a clock that is wrong.
+    await asUser(mia, `update event_members set status = 'attending', responded_at = '2020-01-01' where event_id = $1 and user_id = $2`, [ev, mia]);
+    const m = await row(ev, mia);
+    assert.equal(m.status, 'attending');
+    assert.ok(new Date(m.responded_at) > new Date('2026-01-01'), 'the server sets the time');
+    await asUser(ole, `update event_members set status = 'attending', responded_at = now() where event_id = $1 and user_id = $2`, [ev, ole]);
+    const o = await row(ev, ole);
+    assert.equal(o.status, 'waitlisted', 'organizer + Mia = 2, so full');
+    assert.ok(o.waitlisted_at, 'the capacity trigger still sets the place in line');
+    await asUser(mia, `update event_members set status = 'declined', responded_at = now() where event_id = $1 and user_id = $2`, [ev, mia]);
+    assert.equal((await row(ev, ole)).status, 'attending', 'a free place still goes to the first in line');
+  });
+
+  await check('the organizer still sets «betaler andel» directly; functions still change the rest', async () => {
+    await asUser(org, `update event_members set pays_share = false where id = $1`, [miaRow.id]);
+    assert.equal((await row(ev, mia)).pays_share, false);
+    await assert.rejects(asUser(mia, `update event_members set pays_share = true where id = $1`, [miaRow.id]), /only_organizer_sets_share/);
+    await asUser(mia, `select mark_event_messages_seen($1)`, [ev]);
+    assert.ok((await row(ev, mia)).messages_seen_at, 'messages seen, through its function');
+    await asUser(org, `select set_member_answer($1, 'attending')`, [miaRow.id]);
+    assert.ok(['attending', 'waitlisted'].includes((await row(ev, mia)).status));
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
