@@ -10,6 +10,8 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { readTickets, type TicketSummary } from './tickets.ts';
+
 type NotificationRow = {
   id: string;
   user_id: string;
@@ -84,23 +86,30 @@ Deno.serve(async (req) => {
   const expoToken = Deno.env.get('EXPO_ACCESS_TOKEN');
   if (expoToken) headers.authorization = `Bearer ${expoToken}`;
 
-  const res = await fetch('https://exp.host/--/api/v2/push/send', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(messages),
-  });
-  const result = await res.json();
+  let summary: TicketSummary;
+  try {
+    const res = await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(messages),
+    });
+    const result = await res.json().catch(() => null);
+    summary = readTickets(res.ok, result, tokens.map((t) => t.token));
+  } catch {
+    summary = { accepted: 0, stale: [], errors: ['expo_unreachable'] };
+  }
 
   // Remove tokens Expo reports as no longer registered.
-  const tickets: Array<{ status: string; details?: { error?: string } }> = result?.data ?? [];
-  const stale = tickets
-    .map((t, i) => (t.status === 'error' && t.details?.error === 'DeviceNotRegistered' ? tokens[i].token : null))
-    .filter((t): t is string => !!t);
-  if (stale.length) await supabase.from('push_tokens').delete().in('token', stale);
+  if (summary.stale.length) await supabase.from('push_tokens').delete().in('token', summary.stale);
+  if (summary.errors.length) console.error(`push-dispatch ${n.id} (${n.type}): ${summary.accepted}/${messages.length} accepted; ${summary.errors.join(', ')}`);
 
-  await supabase.from('notifications').update({ pushed_at: new Date().toISOString() }).eq('id', n.id);
+  // Pushed only when Expo took it for at least one phone. A refused push stays unmarked, so the numbers
+  // show what actually went out.
+  if (summary.accepted > 0) {
+    await supabase.from('notifications').update({ pushed_at: new Date().toISOString() }).eq('id', n.id);
+  }
 
-  return new Response(JSON.stringify({ sent: messages.length, stale: stale.length }), {
+  return new Response(JSON.stringify({ sent: messages.length, accepted: summary.accepted, stale: summary.stale.length }), {
     headers: { 'content-type': 'application/json' },
   });
 });
