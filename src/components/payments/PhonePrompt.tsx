@@ -1,45 +1,67 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSegments } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 
 import { Button, Input, Sheet, Text, Toggle, useToast } from '@/components/ui';
 import { useEventPayments, useMyPhone, usePaymentActions, useSetMyPhone } from '@/data/hooks';
 import type { KitRef } from '@/data/types';
 import { formatPhone, normalizePhone } from '@/lib/phone';
+import { isPhonePromptSnoozed, parseSnoozedAt, phoneSnoozeKey } from '@/lib/phonePrompt';
 import { useSession } from '@/state/session';
 import { spacing } from '@/theme';
 
-/** Away at least this long (not just over in Vipps or the contacts) → ask again when back. */
-const AWAY_MS = 15 * 60 * 1000;
 /** Screens where a sheet on top would be in the way. */
 const QUIET = new Set(['profile-setup', 'signup', 'auth', 'auth-otp', 'auth-password', 'welcome', 'i', 'a', 'r', 'personvern', 'vilkar', 'support', 'barnesikkerhet', 'create']);
 
 /**
  * Once signed in (and set up): no mobile number yet → ask for it. It is the Vipps number the
- * people who owe you money see. «Senere» closes it until the next time the app is opened (or
- * comes back after a while), so it keeps asking until the number is there.
+ * people who owe you money see. It is voluntary: «Senere» (or closing it) keeps it away for a week
+ * on this phone. Asking for the number to get paid is the payment gate (usePhoneRequired), never quiet.
  */
 export function PhonePrompt() {
   const ready = useSession((s) => s.status === 'signedIn' && !!s.profile?.onboarded);
+  const userId = useSession((s) => s.profile?.id ?? null);
   const myPhone = useMyPhone();
   const segment = useSegments()[0] as string | undefined;
-  const [closed, setClosed] = useState(false);
-  const leftAt = useRef<number | null>(null);
+  // When this person last said «Senere», read from the phone before the popup may open.
+  const [snooze, setSnooze] = useState<{ userId: string; at: number | null } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    AsyncStorage.getItem(phoneSnoozeKey(userId))
+      .catch(() => null)
+      .then((raw) => {
+        if (!alive) return;
+        setNow(Date.now());
+        setSnooze((cur) => (cur?.userId === userId && cur.at !== null ? cur : { userId, at: parseSnoozedAt(raw) }));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  // Back in the app: look again, so a week that has passed brings the question back.
+  useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') leftAt.current = Date.now();
-      else if (state === 'active' && leftAt.current !== null) {
-        if (Date.now() - leftAt.current >= AWAY_MS) setClosed(false);
-        leftAt.current = null;
-      }
+      if (state === 'active') setNow(Date.now());
     });
     return () => sub.remove();
   }, []);
 
+  const known = !!userId && snooze?.userId === userId;
+  const quiet = !known || isPhonePromptSnoozed(snooze.at, now);
   const missing = ready && myPhone.isSuccess && !myPhone.data?.phone;
-  const open = missing && !closed && !QUIET.has(segment ?? '');
-  const later = () => setClosed(true);
+  const open = missing && !quiet && !QUIET.has(segment ?? '');
+  const later = () => {
+    if (!userId) return;
+    const at = Date.now();
+    setNow(at);
+    setSnooze({ userId, at });
+    AsyncStorage.setItem(phoneSnoozeKey(userId), String(at)).catch(() => {});
+  };
 
   return (
     <Sheet visible={open} onClose={later} scroll title="Legg inn mobilnummeret ditt" subtitle="Det er Vipps-nummeret ditt i appen.">
