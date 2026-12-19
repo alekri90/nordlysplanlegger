@@ -20,6 +20,7 @@ import { queryClient } from '@/data/hooks';
 import { usePendingGroupJoin } from '@/lib/pendingJoin';
 import { useCalendarSync } from '@/lib/calendarSync';
 import { useNotificationRouting, usePushRegistration } from '@/lib/push';
+import { useForgetDraftOnSignOut } from '@/state/savedDraft';
 import { useSession, useSessionBootstrap } from '@/state/session';
 import { useAppearance } from '@/state/appearance';
 import { ThemeProvider, useColors, useTheme } from '@/theme';
@@ -78,6 +79,7 @@ function AppStack() {
   useWidgetSync(widgetUser);
   useLiveActivity(widgetUser);
   usePendingGroupJoin();
+  useForgetDraftOnSignOut();
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync().catch(() => {});

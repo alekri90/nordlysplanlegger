@@ -10,6 +10,7 @@ import { formatShort } from '@/lib/dates';
 import { firstName, timeHintLabel } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { useCreateDraft } from '@/state/createDraft';
+import { forgetSentDraft } from '@/state/savedDraft';
 import { useIsSignedIn } from '@/state/session';
 import { spacing } from '@/theme';
 
@@ -66,6 +67,7 @@ export default function CreateClear() {
         },
       });
       haptics.success();
+      forgetSentDraft(draft);
       draft.reset();
       router.dismissAll();
       router.push({ pathname: '/avklaring/[id]', params: { id: r.id, fresh: '1' } });

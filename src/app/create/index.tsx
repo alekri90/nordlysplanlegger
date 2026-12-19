@@ -8,13 +8,15 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { ActivitySuggestions } from '@/components/create/ActivitySuggestions';
 import { CoverPicker } from '@/components/create/CoverPicker';
 import { StepHeader } from '@/components/create/StepHeader';
-import { BottomBar, Button, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, Sheet, Text } from '@/components/ui';
+import { BottomBar, Button, Card, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, Sheet, Text } from '@/components/ui';
 import { useEvents } from '@/data/hooks';
 import { coverOptionsFor, defaultCoverFor, thumb } from '@/lib/categories';
 import { formatLong, today } from '@/lib/dates';
+import { savedDraftLine } from '@/lib/savedDraft';
 import { eventDateLine } from '@/lib/eventText';
 import { earlierPlans } from '@/lib/tempting';
 import { useCreateDraft } from '@/state/createDraft';
+import { useSavedDraftOffer } from '@/state/savedDraft';
 import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -34,6 +36,10 @@ export default function CreateWhat() {
   const [againOpen, setAgainOpen] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
 
+  // A plan left halfway (closed app, reload, signing in): offered when starting a new one from scratch.
+  const offer = useSavedDraftOffer();
+  const leftHalfway = offer.saved ? savedDraftLine(offer.saved, new Date()) : null;
+
   // Four pictures that fit; the chosen one is always among them.
   const options = coverOptionsFor(draft.title, draft.category, draft.activityType);
   const four = options.slice(0, 4).includes(draft.coverImageUrl) ? options.slice(0, 4) : [draft.coverImageUrl, ...options.slice(0, 3)];
@@ -42,6 +48,32 @@ export default function CreateWhat() {
     <Screen>
       <StepHeader step={0} />
       <ScreenScroll>
+        {offer.saved && leftHalfway ? (
+          <Animated.View entering={FadeIn.duration(250)} style={{ marginBottom: spacing.lg }}>
+            <Card muted>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                {offer.saved.draft.coverImageUrl ? (
+                  <Image source={{ uri: thumb(offer.saved.draft.coverImageUrl, 160) }} style={{ width: 52, height: 52, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted }} contentFit="cover" />
+                ) : null}
+                <View style={{ flex: 1 }}>
+                  <Text variant="footnote" color="textSecondary">
+                    Fortsett der du slapp
+                  </Text>
+                  <Text variant="headline" numberOfLines={1}>
+                    {leftHalfway.title}
+                  </Text>
+                  <Text variant="footnote" color="textSecondary" numberOfLines={1}>
+                    {leftHalfway.meta}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
+                <Button title="Fortsett" size="sm" variant="ink" fullWidth={false} onPress={offer.resume} accessibilityHint={`Fortsett med ${leftHalfway.title}`} />
+                <Button title="Forkast" size="sm" variant="ghost" fullWidth={false} onPress={offer.discard} accessibilityHint="Slett utkastet og start på nytt" />
+              </View>
+            </Card>
+          </Animated.View>
+        ) : null}
         <PageTitle title="Hva skal dere gjøre?" />
         <Input
           size="lg"

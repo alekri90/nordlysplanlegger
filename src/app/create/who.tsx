@@ -26,6 +26,7 @@ import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { useCreateDraft } from '@/state/createDraft';
+import { forgetSentDraft } from '@/state/savedDraft';
 import { useIsSignedIn, useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -150,6 +151,7 @@ export default function CreateWho() {
         note: draft.roleNote.trim() || null,
       });
       haptics.success();
+      forgetSentDraft(draft);
       draft.reset();
       router.dismissAll();
       router.push({ pathname: '/rolle/[id]', params: { id: r.requestId, fresh: '1' } });
@@ -231,6 +233,7 @@ export default function CreateWho() {
         }
       }
       haptics.success();
+      forgetSentDraft(draft);
       router.replace({
         pathname: '/create/sent',
         params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) },

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 
 import { ShareGrid } from '@/components/event/ShareSheet';
@@ -37,11 +37,25 @@ export default function CreateSent() {
   const isPoll = e?.status === 'polling';
   const notified = (e?.members ?? []).filter((m) => m.role === 'guest' && m.userId).map((m) => m.person.name);
 
-  const finish = () => {
+  const finish = useCallback(() => {
     resetDraft();
     router.dismissAll();
     router.push(`/event/${id}`);
-  };
+  }, [resetDraft, id]);
+
+  // The plan is out: empty it now, so going back can neither keep it as a draft nor send it twice.
+  useEffect(() => {
+    resetDraft();
+  }, [resetDraft]);
+
+  // Android's back button does what the swipe can't here: on to the event, not back into the flow.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      finish();
+      return true;
+    });
+    return () => sub.remove();
+  }, [finish]);
 
   return (
     <Screen>

@@ -8,13 +8,20 @@ export const ACTIVITY_STEPS = 6;
 /** A building-block type (poker, dinner …): what, when, days, its details, participants. */
 export const KIT_STEPS = 5;
 
+/** Back a step; on the first step out of the flow. Opened straight on a step (a reload on the web) there is nothing under it, so home. */
+function leave() {
+  if (router.canGoBack()) router.back();
+  else if (router.canDismiss()) router.dismissAll();
+  else router.replace('/');
+}
+
 /** Back on every step, close on the first; progress dots in the middle. */
 export function StepHeader({ step, total = CREATE_STEPS }: { step: number; total?: number }) {
   const first = step === 0 || !router.canGoBack();
   return (
     <Header
       back={first ? 'close' : 'back'}
-      onBack={() => (router.canGoBack() ? router.back() : router.dismissAll())}
+      onBack={leave}
       center={<ProgressDots count={total} index={step} />}
     />
   );
