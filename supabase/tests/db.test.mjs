@@ -2852,7 +2852,7 @@ console.log('\nNotification settings by content; cancelling tells the members; t
     assert.equal((await cancelled(ev)).length, 3, 'saying it again tells nobody twice');
   });
 
-  await check('a co-host cancelling tells the organizer; a cancel with nobody logged in tells everyone', async () => {
+  await check('the trigger: a cancel by someone other than the organizer tells the organizer; a cancel with nobody logged in tells everyone', async () => {
     const ev = await make('Felles tur', [people.ada, people.bo]);
     await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, people.ada]);
     await as(people.ada);
@@ -2880,6 +2880,10 @@ console.log('\nNotification settings by content; cancelling tells the members; t
     const poll = await asUser(host, `select create_event($1) r`, [{ title: 'Uten dato', category: 'other', date_mode: 'poll', option_dates: ['2099-01-10'], time_hint: 'any', member_user_ids: [people.ada] }]);
     await asUser(host, `update events set status = 'cancelled' where id = $1`, [poll[0].r.event_id]);
     assert.deepEqual((await cancelled(poll[0].r.event_id)).map((n) => n.title), ['Uten dato er avlyst'], 'no date, no date in the title');
+    const stale = await asUser(host, `select create_event($1) r`, [{ title: 'Glemt avstemning', category: 'other', date_mode: 'poll', option_dates: ['2099-01-10'], time_hint: 'any', member_user_ids: [people.ada] }]);
+    await q(`update event_date_options set date = current_date - 30 where event_id = $1`, [stale[0].r.event_id]);
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [stale[0].r.event_id]);
+    assert.equal((await cancelled(stale[0].r.event_id)).length, 0, 'a poll whose options are all long gone is old news too');
   });
 
   await check('someone with a role gets the role message only, once', async () => {
@@ -2915,6 +2919,19 @@ console.log('\nNotification settings by content; cancelling tells the members; t
     }
   });
 
+  await check('the backfill keeps chat off for those who had «Datoer og beskjeder» off', async () => {
+    const file = readFileSync(new URL('20261219000008_notification_categories.sql', MIG), 'utf8');
+    const backfill = file.split('\n').find((l) => /^update public\.notification_preferences set messages/.test(l));
+    assert.ok(backfill, 'the migration has the backfill');
+    const off = await newUser('avlys-stilt@example.com', { display_name: 'Stilt Stian', username: 'stiltstian' });
+    const on = await newUser('avlys-pa@example.com', { display_name: 'Pa Petter', username: 'papetter' });
+    await q(`update notification_preferences set date_locked = false, messages = true where user_id = $1`, [off]);
+    await q(`update notification_preferences set date_locked = true, messages = false where user_id = $1`, [on]);
+    await q(backfill);
+    assert.equal((await q(`select messages from notification_preferences where user_id = $1`, [off]))[0].messages, false, 'dates off, so chat off');
+    assert.equal((await q(`select messages from notification_preferences where user_id = $1`, [on]))[0].messages, true, 'the backfill copies date_locked');
+  });
+
   await check('the setting for chat starts on, and is its own; the helper is not for the app', async () => {
     const [p] = await q(`select messages, date_locked from notification_preferences where user_id = $1`, [host]);
     assert.deepEqual([p.messages, p.date_locked], [true, true]);
@@ -2947,30 +2964,31 @@ console.log('\nNotification settings by content; cancelling tells the members; t
 
   const STEPS = ['run_event_series', 'send_event_reminders', 'remind_seen_unanswered', 'run_answer_deadlines', 'close_due_polls', 'run_event_payments'];
 
-  await check('the 15-minute job: one step that fails is logged, rolled back, and the others still run', async () => {
+  await check('the 15-minute job: whichever step fails is logged, rolled back, and the other five still run', async () => {
     const defs = {};
     for (const n of STEPS) {
       const [d] = await q(`select pg_get_functiondef(p.oid) d, pg_get_function_result(p.oid) r from pg_proc p where p.proname = $1 and p.pronamespace = 'public'::regnamespace`, [n]);
       defs[n] = d.d;
       assert.equal(d.r, 'void', `${n} returns void`);
     }
+    const stub = (n, breaks) =>
+      db.exec(`create or replace function public.${n}(p_now timestamptz default now()) returns void language plpgsql as $$ begin insert into probe values ('${n}'); ${breaks ? `raise exception 'boom %', 'x' using errcode = 'P0001';` : ''} end $$`);
     try {
       await db.exec(`create table probe (step text)`);
-      for (const n of STEPS) {
-        const boom = n === 'remind_seen_unanswered' ? `raise exception 'boom %', 'x' using errcode = 'P0001';` : '';
-        await db.exec(`create or replace function public.${n}(p_now timestamptz default now()) returns void language plpgsql as $$ begin insert into probe values ('${n}'); ${boom} end $$`);
+      for (const broken of STEPS) {
+        await db.exec(`delete from probe`);
+        for (const n of STEPS) await stub(n, n === broken);
+        const before = (await q(`select count(*)::int n from cron_errors where step = $1`, [broken]))[0].n;
+        await q(`select send_event_reminders_with_series(now())`);
+        assert.deepEqual((await q(`select step from probe`)).map((r) => r.step).sort(), STEPS.filter((x) => x !== broken).sort(), `${broken} fails: the other five ran, and its own writes were rolled back`);
+        const [e] = await q(`select step, sqlstate, message from cron_errors where step = $1 order by id desc limit 1`, [broken]);
+        assert.deepEqual(e, { step: broken, sqlstate: 'P0001', message: 'boom x' });
+        assert.equal((await q(`select count(*)::int n from cron_errors where step = $1`, [broken]))[0].n, before + 1, broken);
       }
-      const before = (await q(`select count(*)::int n from cron_errors`))[0].n;
-      const stepBefore = (await q(`select count(*)::int n from cron_errors where step = 'remind_seen_unanswered'`))[0].n;
-      await q(`select send_event_reminders_with_series(now())`);
-      assert.deepEqual((await q(`select step from probe order by step`)).map((r) => r.step).sort(), STEPS.filter((s) => s !== 'remind_seen_unanswered').sort(), 'the five others ran; the broken one was rolled back');
-      const errs = await q(`select step, sqlstate, message from cron_errors order by id desc limit 1`);
-      assert.deepEqual(errs[0], { step: 'remind_seen_unanswered', sqlstate: 'P0001', message: 'boom x' });
-      assert.equal((await q(`select count(*)::int n from cron_errors`))[0].n, before + 1);
-      // A second failing run is a second row; the view counts them.
-      await q(`select send_event_reminders_with_series(now())`);
-      const [v] = await q(`select coalesce(sum(antall), 0)::int n from innsikt.cron_feil where steg = 'remind_seen_unanswered'`);
-      assert.equal(v.n, stepBefore + 2, 'innsikt.cron_feil counts them per week and step');
+      // innsikt counts them per week and step, and the key figures show the last seven days.
+      const perStep = await q(`select steg, sum(antall)::int n from innsikt.cron_feil group by steg order by steg`);
+      assert.deepEqual(perStep.map((r) => r.steg), [...STEPS].sort());
+      assert.equal((await q(`select cron_feil_7d::int n from innsikt.nokkeltall`))[0].n, (await q(`select count(*)::int n from cron_errors`))[0].n);
     } finally {
       await db.exec(`drop table if exists probe`);
       for (const n of STEPS) await db.exec(defs[n]);

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ALWAYS_SENT_KINDS, kindOf, preferenceFor } from '../../../supabase/functions/push-dispatch/preferences.ts';
+import { ALWAYS_SENT_KINDS, kindOf, mutedBy, preferenceFor } from '../../../supabase/functions/push-dispatch/preferences.ts';
 
 describe('push preferences: which setting can mute a push', () => {
   it('a cancellation is never muted, whatever it is about', () => {
@@ -55,5 +55,39 @@ describe('push preferences: which setting can mute a push', () => {
     assert.equal(kindOf({}), null);
     assert.equal(kindOf(null), null);
     assert.equal(kindOf(undefined), null);
+  });
+});
+
+describe('push preferences: the decision index.ts makes', () => {
+  const allOff = { invites: false, responses: false, date_locked: false, reminders: false, group_nudges: false, messages: false };
+
+  it('someone who switched everything off still gets cancellations and money', () => {
+    assert.equal(mutedBy(allOff, 'event_cancelled', 'cancelled'), false);
+    assert.equal(mutedBy(allOff, 'event_cancelled', 'role_cancelled'), false);
+    for (const kind of ALWAYS_SENT_KINDS) assert.equal(mutedBy(allOff, 'event_updated', kind), false, kind);
+  });
+
+  it('a switch that is off mutes what it controls, and only that', () => {
+    assert.equal(mutedBy({ date_locked: false }, 'event_updated', 'poll_started'), true);
+    assert.equal(mutedBy({ date_locked: false }, 'date_locked'), true);
+    assert.equal(mutedBy({ date_locked: false, messages: true }, 'event_message'), false, 'dates off does not mute chat');
+    assert.equal(mutedBy({ messages: false }, 'event_message'), true);
+    assert.equal(mutedBy({ messages: false }, 'event_updated', 'poll_started'), false, 'chat off does not mute dates');
+    assert.equal(mutedBy({ invites: false }, 'invited'), true);
+    assert.equal(mutedBy({ reminders: false }, 'event_reminder', 'soon'), true);
+    assert.equal(mutedBy({ group_nudges: false }, 'group_nudge'), true);
+  });
+
+  it('no row, a missing column or a value that is not false mutes nothing', () => {
+    assert.equal(mutedBy(null, 'event_message'), false);
+    assert.equal(mutedBy(undefined, 'event_message'), false);
+    assert.equal(mutedBy({}, 'event_message'), false, 'the messages column does not exist yet');
+    assert.equal(mutedBy({ messages: null }, 'event_message'), false);
+    assert.equal(mutedBy({ messages: 0 }, 'event_message'), false);
+  });
+
+  it('a type with no setting is never muted', () => {
+    assert.equal(mutedBy(allOff, 'friend_request'), false);
+    assert.equal(mutedBy(allOff, 'something_new', 'payment_due'), false);
   });
 });

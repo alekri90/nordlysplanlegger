@@ -191,7 +191,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
       router.back();
     };
     if (Platform.OS === 'web') return run();
-    Alert.alert('Avlyse arrangementet?', 'Alle som er invitert får beskjed.', [
+    Alert.alert('Avlyse arrangementet?', 'Alle som er invitert får beskjed, og det kan ikke angres.', [
       { text: 'Nei', style: 'cancel' },
       { text: 'Avlys', style: 'destructive', onPress: run },
     ]);

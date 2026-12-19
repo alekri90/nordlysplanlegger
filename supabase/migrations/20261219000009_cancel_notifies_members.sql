@@ -6,14 +6,18 @@
 --   * not the person who cancelled (auth.uid()), not someone who had already said no;
 --   * not someone who holds a role: they get «Du trenger ikke stille som …» from events_cancelled_roles;
 --   * not when the event was still a draft (nobody had been asked) or was already over;
---   * not when the date passed more than a day ago (an old event tidied away is not news).
+--   * not when the date passed more than a day ago (an old event tidied away is not news). A poll with
+--     no date counts by its last option: all of them more than a day ago, and it is just as old.
 -- It is sent as event_cancelled, which is never muted (push-dispatch/preferences.ts).
 -- Guests without an account have no phone to reach: their personal link shows «Arrangementet er avlyst».
 
 create or replace function public.events_cancelled_notify()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_last date;
 begin
-  if new.selected_date is not null and new.selected_date < (now() at time zone 'Europe/Oslo')::date - 1 then
+  v_last := coalesce(new.selected_date, (select max(coalesce(o.end_date, o.date)) from event_date_options o where o.event_id = new.id));
+  if v_last is not null and v_last < (now() at time zone 'Europe/Oslo')::date - 1 then
     return null;
   end if;
   insert into notifications (user_id, type, event_id, actor_id, title, body, data)

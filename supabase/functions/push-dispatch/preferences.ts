@@ -38,6 +38,15 @@ export function preferenceFor(type: string, kind?: string | null): PreferenceCol
   return BY_TYPE[type] ?? null;
 }
 
+/**
+ * Is this push switched off by the person's settings? `prefs` is their row in notification_preferences,
+ * or null when they have none (nobody is muted then). Only an explicit false mutes.
+ */
+export function mutedBy(prefs: Record<string, unknown> | null | undefined, type: string, kind?: string | null): boolean {
+  const column = preferenceFor(type, kind);
+  return column !== null && prefs?.[column] === false;
+}
+
 /** `data.kind` of a notification, if it has one. */
 export function kindOf(data: unknown): string | null {
   const kind = (data as { kind?: unknown } | null | undefined)?.kind;

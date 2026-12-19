@@ -10,7 +10,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { kindOf, preferenceFor } from './preferences.ts';
+import { kindOf, mutedBy } from './preferences.ts';
 import { readTickets, type TicketSummary } from './tickets.ts';
 
 type NotificationRow = {
@@ -42,18 +42,10 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
 
-  // Cancellations and money are never muted; the rest follows the setting in preferences.ts.
-  const prefColumn = preferenceFor(n.type, kindOf(n.data));
-  if (prefColumn) {
-    const { data: prefs } = await supabase
-      .from('notification_preferences')
-      .select(prefColumn)
-      .eq('user_id', n.user_id)
-      .maybeSingle();
-    if (prefs && (prefs as Record<string, boolean>)[prefColumn] === false) {
-      return new Response('muted', { status: 200 });
-    }
-  }
+  // Cancellations and money are never muted; the rest follows the setting (see preferences.ts).
+  const { data: prefs, error: prefsError } = await supabase.from('notification_preferences').select('*').eq('user_id', n.user_id).maybeSingle();
+  if (prefsError) console.error(`push-dispatch ${n.id} (${n.type}): could not read the settings, sending anyway: ${prefsError.message}`);
+  if (mutedBy(prefs, n.type, kindOf(n.data))) return new Response('muted', { status: 200 });
 
   const { data: tokens } = await supabase.from('push_tokens').select('token').eq('user_id', n.user_id);
   if (!tokens?.length) return new Response('no tokens', { status: 200 });
