@@ -1,6 +1,7 @@
 -- «Krev inn på nytt» (P-23a): unpaid claims are updated in place instead of deleted and made again.
--- The same amount sends nothing new, and the reminder count and the reminder schedule are kept, so
--- the cap of reminders holds. A changed amount says «Endret: du skylder …». Paid rows are never touched.
+-- The same amount keeps the claim, its reminders and its schedule, and sends nothing new. A changed
+-- amount keeps the claim, starts its reminders over and says «Endret: du skylder …».
+-- Paid rows are never touched.
 
 create or replace function public.collect_event_payments_core(p_event_id uuid, p_notify boolean, p_actor uuid)
 returns int language plpgsql security definer set search_path = public as $$
@@ -22,14 +23,23 @@ begin
     where p.event_id = p_event_id and p.from_member = r.from_member and p.to_member = r.to_member
       and p.paid_at is null and p.id <> all (v_keep)
     order by (p.amount_ore = r.amount_ore) desc, p.created_at, p.id
-    limit 1;
+    limit 1
+    for update;
+    if v_row is not null then
+      -- A changed amount is a new claim: its reminders start over. Never a row that has been paid.
+      update event_payments
+      set amount_ore = r.amount_ore, breakdown = r.breakdown,
+          created_at = case when amount_ore = r.amount_ore then created_at else now() end,
+          payer_reminders = case when amount_ore = r.amount_ore then payer_reminders else 0 end,
+          last_reminded_at = case when amount_ore = r.amount_ore then last_reminded_at end
+      where id = v_row and paid_at is null;
+      if not found then v_row := null; end if;
+    end if;
     v_new := v_row is null;
     if v_new then
       insert into event_payments (event_id, from_member, to_member, amount_ore, breakdown)
       values (p_event_id, r.from_member, r.to_member, r.amount_ore, r.breakdown)
       returning id into v_row;
-    else
-      update event_payments set amount_ore = r.amount_ore, breakdown = r.breakdown where id = v_row;
     end if;
     v_keep := v_keep || v_row;
     v_n := v_n + 1;

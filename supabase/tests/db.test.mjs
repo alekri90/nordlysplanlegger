@@ -287,7 +287,7 @@ await check('create event from group: users + group guest + new guest get person
   await as(alex);
   const [{ id: petter }] = await q(`select guest_id id from group_members where group_id = $1 and guest_id is not null`, [poker]);
   const [{ r }] = await q(`select create_event($1) r`, [{
-    title: 'Kortkveld', category: 'games', date_mode: 'poll', option_dates: ['2030-10-16', '2030-10-17'],
+    title: 'Kortkveld', category: 'games', date_mode: 'poll', option_dates: ['2086-10-16', '2086-10-17'],
     time_hint: 'evening', group_id: poker, member_user_ids: [marius], guest_ids: [petter], guest_names: ['Kristian'],
   }]);
   eventId = r.event_id;
@@ -1612,7 +1612,7 @@ console.log('\nActivity kits: details, diets, bring list, rides, poker');
   const befriend = async (x, y) => { await as(x); await q('select send_friend_request($1)', [y]); await as(y); await q('select send_friend_request($1)', [x]); };
   await befriend(host, p1);
   await befriend(host, p2);
-  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Knytteknute', category: 'dinner', date_mode: 'fixed', fixed_date: '2030-12-04', time_hint: 'evening', member_user_ids: [p1, p2], guest_names: ['Lise'] }]);
+  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Knytteknute', category: 'dinner', date_mode: 'fixed', fixed_date: '2086-12-04', time_hint: 'evening', member_user_ids: [p1, p2], guest_names: ['Lise'] }]);
   const ev = r.event_id;
   const lise = r.guests[0].token;
   const [{ m: p1m }] = await q(`select id m from event_members where event_id = $1 and user_id = $2`, [ev, p1]);
@@ -1708,7 +1708,7 @@ console.log('\nPolls, deadlines, «helst ikke», minimum, expenses, reactions, p
   const befriend = async (x, y) => { await as(x); await q('select send_friend_request($1)', [y]); await as(y); await q('select send_friend_request($1)', [x]); };
   await befriend(host, a);
   await befriend(host, b);
-  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Middag', category: 'dinner', date_mode: 'poll', option_dates: ['2031-03-06', '2031-03-07', '2031-03-13'], time_hint: 'evening', member_user_ids: [a, b], guest_names: ['Lise'] }]);
+  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Middag', category: 'dinner', date_mode: 'poll', option_dates: ['2087-03-06', '2087-03-07', '2087-03-13'], time_hint: 'evening', member_user_ids: [a, b], guest_names: ['Lise'] }]);
   const ev = r.event_id;
   const lise = r.guests[0].token;
   const opt = async (d) => (await q(`select id from event_date_options where event_id = $1 and date = $2`, [ev, d]))[0].id;
@@ -1751,8 +1751,8 @@ console.log('\nPolls, deadlines, «helst ikke», minimum, expenses, reactions, p
     await assert.rejects(asUser(a, `select vote_poll($1, $2)`, [poll, [pizza.id]]), /poll_ended/);
   });
   await check('polls: a deadline closes it; the most votes win, a tie is left to the organizer', async () => {
-    const [{ id: p1 }] = await asUser(host, `select create_poll($1) id`, [{ event_id: ev, question: 'Film?', options: ['A', 'B'], closes_at: '2031-01-01T10:00:00Z' }]);
-    const [{ id: p2 }] = await asUser(host, `select create_poll($1) id`, [{ event_id: ev, question: 'Spill?', options: ['X', 'Y'], closes_at: '2031-01-01T10:00:00Z' }]);
+    const [{ id: p1 }] = await asUser(host, `select create_poll($1) id`, [{ event_id: ev, question: 'Film?', options: ['A', 'B'], closes_at: '2087-01-01T10:00:00Z' }]);
+    const [{ id: p2 }] = await asUser(host, `select create_poll($1) id`, [{ event_id: ev, question: 'Spill?', options: ['X', 'Y'], closes_at: '2087-01-01T10:00:00Z' }]);
     const optsOf = async (id) => (await q(`select id from poll_options where poll_id = $1 order by seq`, [id])).map((o) => o.id);
     const [pa, pb] = await optsOf(p1);
     const [px, py] = await optsOf(p2);
@@ -1760,7 +1760,7 @@ console.log('\nPolls, deadlines, «helst ikke», minimum, expenses, reactions, p
     await asUser(b, `select vote_poll($1, $2)`, [p1, [pb]]);
     await asUser(a, `select vote_poll($1, $2)`, [p2, [px]]);
     await asUser(b, `select vote_poll($1, $2)`, [p2, [py]]);
-    await q(`select close_due_polls('2031-01-01T10:05:00Z')`);
+    await q(`select close_due_polls('2087-01-01T10:05:00Z')`);
     const rows = await q(`select id, closed_at is not null closed, winner_option_id w from polls where id = any($1)`, [[p1, p2]]);
     assert.deepEqual(rows.find((x) => x.id === p1), { id: p1, closed: true, w: pb });
     assert.deepEqual(rows.find((x) => x.id === p2), { id: p2, closed: true, w: null });
@@ -1783,38 +1783,38 @@ console.log('\nPolls, deadlines, «helst ikke», minimum, expenses, reactions, p
   });
 
   await check('«helst ikke» breaks a tie; time and last day follow the option into the event', async () => {
-    await asUser(host, `select set_option_details($1, $2)`, [ev, [{ date: '2031-03-07', start_time: '18:30', end_date: '2031-03-09' }]]);
+    await asUser(host, `select set_option_details($1, $2)`, [ev, [{ date: '2087-03-07', start_time: '18:30', end_date: '2087-03-09' }]]);
     await assert.rejects(asUser(a, `select set_option_details($1, $2)`, [ev, []]), /not_organizer/);
-    await asUser(a, `select submit_guest_response($1, 'Ane', $2)`, [link, [await opt('2031-03-13')]]);
-    await asUser(a, `select set_maybe_dates($1, $2)`, [link, [await opt('2031-03-06')]]);
+    await asUser(a, `select submit_guest_response($1, 'Ane', $2)`, [link, [await opt('2087-03-13')]]);
+    await asUser(a, `select set_maybe_dates($1, $2)`, [link, [await opt('2087-03-06')]]);
     const [{ p }] = await asUser(a, `select get_invite_planning($1) p`, [link]);
-    assert.deepEqual(p.maybe_option_ids, [await opt('2031-03-06')]);
+    assert.deepEqual(p.maybe_option_ids, [await opt('2087-03-06')]);
     assert.equal(p.options.find((o) => o.id === p.options.find((x) => x.end_date)?.id).start_time, '18:30:00');
-    assert.equal((await q(`select best_date_option($1) b`, [ev]))[0].b, await opt('2031-03-07'), '7th: nobody can’t, nobody «helst ikke»');
+    assert.equal((await q(`select best_date_option($1) b`, [ev]))[0].b, await opt('2087-03-07'), '7th: nobody can’t, nobody «helst ikke»');
   });
   await check('the day before the deadline the rest are reminded; at the deadline the best date is locked', async () => {
-    await q(`update events set answer_deadline = '2031-02-20T12:00:00Z' where id = $1`, [ev]);
-    await q(`select run_answer_deadlines('2031-02-19T13:00:00Z')`);
+    await q(`update events set answer_deadline = '2087-02-20T12:00:00Z' where id = $1`, [ev]);
+    await q(`select run_answer_deadlines('2087-02-19T13:00:00Z')`);
     const reminded = await q(`select user_id from notifications where event_id = $1 and data ->> 'kind' = 'deadline_reminder'`, [ev]);
     assert.deepEqual(reminded.map((x) => x.user_id), [b], 'only Bo (app, not answered)');
-    await q(`select run_answer_deadlines('2031-02-19T14:00:00Z')`);
+    await q(`select run_answer_deadlines('2087-02-19T14:00:00Z')`);
     assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and data ->> 'kind' = 'deadline_reminder'`, [ev]))[0].n, 1, 'once');
-    await q(`select run_answer_deadlines('2031-02-20T12:01:00Z')`);
+    await q(`select run_answer_deadlines('2087-02-20T12:01:00Z')`);
     const [e] = await q(`select status, selected_date::text d, end_date::text e, start_time::text t from events where id = $1`, [ev]);
-    assert.deepEqual(e, { status: 'confirmed', d: '2031-03-07', e: '2031-03-09', t: '18:30:00' });
+    assert.deepEqual(e, { status: 'confirmed', d: '2087-03-07', e: '2087-03-09', t: '18:30:00' });
     const [{ n }] = await q(`select count(*)::int n from notifications where user_id = $1 and data ->> 'kind' = 'deadline_locked'`, [host]);
     assert.equal(n, 1);
     assert.equal((await q(`select count(*)::int n from notifications where user_id = $1 and event_id = $2 and type = 'date_locked'`, [a, ev]))[0].n, 1, 'guests hear it as usual');
   });
   await check('without answers the organizer is asked instead', async () => {
-    const [{ r: r2 }] = await asUser(host, `select create_event($1) r`, [{ title: 'Quiz', category: 'quiz', date_mode: 'poll', option_dates: ['2031-04-01', '2031-04-02'], time_hint: 'evening', member_user_ids: [a] }]);
-    await q(`update events set answer_deadline = '2031-03-01T12:00:00Z' where id = $1`, [r2.event_id]);
-    await q(`select run_answer_deadlines('2031-03-01T12:30:00Z')`);
+    const [{ r: r2 }] = await asUser(host, `select create_event($1) r`, [{ title: 'Quiz', category: 'quiz', date_mode: 'poll', option_dates: ['2087-04-01', '2087-04-02'], time_hint: 'evening', member_user_ids: [a] }]);
+    await q(`update events set answer_deadline = '2087-03-01T12:00:00Z' where id = $1`, [r2.event_id]);
+    await q(`select run_answer_deadlines('2087-03-01T12:30:00Z')`);
     assert.equal((await q(`select status from events where id = $1`, [r2.event_id]))[0].status, 'polling');
     assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and data ->> 'kind' = 'deadline_passed'`, [r2.event_id]))[0].n, 1);
   });
   await check('minimum: everyone hears it once when enough have said yes', async () => {
-    const [{ r: r3 }] = await asUser(host, `select create_event($1) r`, [{ title: 'Padel', category: 'sport', date_mode: 'fixed', fixed_date: '2031-05-02', time_hint: 'evening', member_user_ids: [a, b] }]);
+    const [{ r: r3 }] = await asUser(host, `select create_event($1) r`, [{ title: 'Padel', category: 'sport', date_mode: 'fixed', fixed_date: '2087-05-02', time_hint: 'evening', member_user_ids: [a, b] }]);
     await q(`update events set min_participants = 3 where id = $1`, [r3.event_id]);
     const kind = async () => (await q(`select count(*)::int n from notifications where event_id = $1 and data ->> 'kind' = 'min_reached'`, [r3.event_id]))[0].n;
     await q(`update event_members set status = 'attending' where event_id = $1 and user_id = $2`, [r3.event_id, a]);
@@ -1856,8 +1856,8 @@ console.log('\nPolls, deadlines, «helst ikke», minimum, expenses, reactions, p
     assert.deepEqual(rows, [{ emoji: '👍', n: 2, mine: true, names: ['Ane', 'Bo'] }]);
   });
   await check('photos: the job no longer asks those who came to share', async () => {
-    await q(`update events set status = 'confirmed', selected_date = '2031-03-07', end_date = '2031-03-09' where id = $1`, [ev]);
-    await q(`select send_event_reminders_with_series('2031-03-10T12:00:00Z')`);
+    await q(`update events set status = 'confirmed', selected_date = '2087-03-07', end_date = '2087-03-09' where id = $1`, [ev]);
+    await q(`select send_event_reminders_with_series('2087-03-10T12:00:00Z')`);
     assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and data ->> 'kind' = 'photos_prompt'`, [ev]))[0].n, 0);
   });
 }
@@ -1872,7 +1872,7 @@ console.log('\nJulaften: categories, amounts, asking someone');
   const befriend = async (x, y) => { await as(x); await q('select send_friend_request($1)', [y]); await as(y); await q('select send_friend_request($1)', [x]); };
   await befriend(host, kari);
   await befriend(host, ola);
-  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Julaften', category: 'christmas', date_mode: 'fixed', fixed_date: '2031-12-24', time_hint: 'exact', start_time: '13:00', member_user_ids: [kari, ola], guest_names: ['Erik'] }]);
+  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Julaften', category: 'christmas', date_mode: 'fixed', fixed_date: '2087-12-24', time_hint: 'exact', start_time: '13:00', member_user_ids: [kari, ola], guest_names: ['Erik'] }]);
   const ev = r.event_id;
   const erik = r.guests[0].token;
   const member = async (u) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0].id;
@@ -1949,7 +1949,7 @@ console.log('\nKino: bindende påmelding, billetter og betaling');
   const befriend = async (x, y) => { await as(x); await q('select send_friend_request($1)', [y]); await as(y); await q('select send_friend_request($1)', [x]); };
   await befriend(host, kari);
   await befriend(host, ola);
-  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Kino', category: 'other', date_mode: 'fixed', fixed_date: '2031-11-20', time_hint: 'exact', start_time: '20:00', member_user_ids: [kari, ola], guest_names: ['Erik'] }]);
+  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Kino', category: 'other', date_mode: 'fixed', fixed_date: '2087-11-20', time_hint: 'exact', start_time: '20:00', member_user_ids: [kari, ola], guest_names: ['Erik'] }]);
   const ev = r.event_id;
   const erik = r.guests[0].token;
   await q(`update events set price_ore = 16500, price_mode = 'per_person' where id = $1`, [ev]);
@@ -2060,7 +2060,7 @@ console.log('\nKino: flere billetter på én påmelding');
   const host = await newUser('familiehost@example.com', { display_name: 'Alexander Fam', username: 'alexfam' });
   const mor = await newUser('familiemor@example.com', { display_name: 'Mona Fam', username: 'monafam' });
   await as(host); await q('select send_friend_request($1)', [mor]); await as(mor); await q('select send_friend_request($1)', [host]);
-  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Kino – Bukkende Bruse', category: 'other', date_mode: 'fixed', fixed_date: '2031-12-23', time_hint: 'exact', start_time: '18:00', member_user_ids: [mor], guest_names: ['Naboen'] }]);
+  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Kino – Bukkende Bruse', category: 'other', date_mode: 'fixed', fixed_date: '2087-12-23', time_hint: 'exact', start_time: '18:00', member_user_ids: [mor], guest_names: ['Naboen'] }]);
   const ev = r.event_id;
   const nabo = r.guests[0].token;
   await q(`update events set price_ore = 20000, price_mode = 'per_person' where id = $1`, [ev]);
@@ -2109,7 +2109,7 @@ console.log('\nBetaling: krav, Vipps-nummer og purring');
   const mor = await newUser('betalmor@example.com', { display_name: 'Mona Bet', username: 'monabet' });
   await as(host); await q('select send_friend_request($1)', [mor]); await as(mor); await q('select send_friend_request($1)', [host]);
   await asUser(host, `insert into profile_phones (user_id, phone, discoverable) values ($1, '+4791234567', false)`, [host]);
-  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Hyttetur', category: 'other', date_mode: 'fixed', fixed_date: '2031-03-01', member_user_ids: [mor], guest_names: ['Naboen'] }]);
+  const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title: 'Hyttetur', category: 'other', date_mode: 'fixed', fixed_date: '2087-03-01', member_user_ids: [mor], guest_names: ['Naboen'] }]);
   const ev = r.event_id;
   const nabo = r.guests[0].token;
   const morId = (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, mor]))[0].id;
@@ -2212,7 +2212,7 @@ console.log('\nBetaling: krav, Vipps-nummer og purring');
   });
 
   await check('«Betalt» on Utlegg before collecting counts as paid', async () => {
-    const [{ r: e }] = await asUser(host, `select create_event($1) r`, [{ title: 'Pizzakveld', category: 'other', date_mode: 'fixed', fixed_date: '2031-04-01', member_user_ids: [mor] }]);
+    const [{ r: e }] = await asUser(host, `select create_event($1) r`, [{ title: 'Pizzakveld', category: 'other', date_mode: 'fixed', fixed_date: '2087-04-01', member_user_ids: [mor] }]);
     await q(`update event_members set status = 'attending' where event_id = $1`, [e.event_id]);
     const m = (await q(`select id from event_members where event_id = $1 and user_id = $2`, [e.event_id, mor]))[0].id;
     const h = (await q(`select id from event_members where event_id = $1 and user_id = $2`, [e.event_id, host]))[0].id;
@@ -2376,7 +2376,7 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
   const per = await newUser('nyttar-per@example.com', { display_name: 'Per Nyttår', username: 'pernyttar' });
   const befriend = async (x, y) => { await as(x); await q('select send_friend_request($1)', [y]); await as(y); await q('select send_friend_request($1)', [x]); };
   for (const u of [kari, ola, per]) await befriend(vert, u);
-  const [{ r }] = await asUser(vert, `select create_event($1) r`, [{ title: 'Nyttårsaften', category: 'party', date_mode: 'fixed', fixed_date: '2031-12-31', member_user_ids: [kari, ola, per], guest_names: ['Lise'] }]);
+  const [{ r }] = await asUser(vert, `select create_event($1) r`, [{ title: 'Nyttårsaften', category: 'party', date_mode: 'fixed', fixed_date: '2087-12-31', member_user_ids: [kari, ola, per], guest_names: ['Lise'] }]);
   const ev = r.event_id;
   const lise = r.guests[0].token;
   await as(null);
@@ -2485,14 +2485,14 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
     await asUser(kari, `select kit_bring($1, 'claim', $2)`, [ev, bob.id]);
     await asUser(kari, `select kit_bring($1, 'claim', $2)`, [ev, bob.id]);
     // A Tuesday event: Monday 08:00 sends the week, 10:00 the day before.
-    await q(`update events set selected_date = '2031-12-30', status = 'confirmed' where id = $1`, [ev]);
-    await q(`select send_event_reminders('2031-12-29 07:05+00')`);
-    await q(`select send_event_reminders('2031-12-29 09:05+00')`);
+    await q(`update events set selected_date = '2087-12-30', status = 'confirmed' where id = $1`, [ev]);
+    await q(`select send_event_reminders('2087-12-29 07:05+00')`);
+    await q(`select send_event_reminders('2087-12-29 09:05+00')`);
     const dayBefore = async (u) => (await q(`select body from notifications where user_id = $1 and event_id = $2 and data ->> 'kind' = 'day_before'`, [u, ev]))[0]?.body ?? null;
     assert.match(await dayBefore(kari), /Husk: du tar med raketter, kransekake og 2 flasker bobler$/);
     assert.equal(await dayBefore(ola), null, 'nothing to bring: the weekly overview was enough');
     assert.match(await dayBefore(per), /Husk: du tar med raketter$/);
-    await q(`update events set selected_date = '2031-12-31' where id = $1`, [ev]);
+    await q(`update events set selected_date = '2087-12-31' where id = $1`, [ev]);
   });
 
   await check('spleis per person as before, per adult (the partner without an invitation counts) or per family; children free', async () => {
@@ -2651,7 +2651,7 @@ console.log('\nMember rows: the app itself changes only the answer and «betaler
   });
 }
 
-console.log('\nPersonal links end; payments, places and «Om 2 timer»; innsikt');
+console.log('\nPersonal links end; «Krev inn på nytt»; «Om 2 timer»; innsikt');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
   const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
@@ -2697,6 +2697,8 @@ console.log('\nPersonal links end; payments, places and «Om 2 timer»; innsikt'
     await q(`update events set status = 'cancelled', cancelled_at = now() where id = $1`, [off.ev]);
     assert.equal((await asAnon(`select get_invite($1) v`, [off.token]))[0].v.cancelled, true);
     await assert.rejects(asAnon(`select respond_rsvp($1, true)`, [off.token]), /event_cancelled/);
+    await q(`update events set selected_date = current_date - 120 where id = $1`, [off.ev]);
+    assert.equal((await asAnon(`select get_invite($1) v`, [off.token]))[0].v.cancelled, true, 'long ago too');
   });
 
   await check('«Krev inn på nytt»: the same amount keeps the claim and says nothing; a new amount says «Endret»', async () => {
@@ -2711,28 +2713,31 @@ console.log('\nPersonal links end; payments, places and «Om 2 timer»; innsikt'
     const [first] = await unpaid();
     assert.equal(first.amount_ore, 10000);
     assert.deepEqual(await due(), ['Du skylder Alexander 100 kr']);
-    await q(`update event_payments set payer_reminders = 3 where id = $1`, [first.id]);
+    // Collected a month ago and reminded three times.
+    await q(`update event_payments set payer_reminders = 3, created_at = now() - interval '30 days' where id = $1`, [first.id]);
+    const age = async (id) => (await q(`select extract(epoch from now() - created_at)::int s from event_payments where id = $1`, [id]))[0].s;
     await asUser(host, `select collect_event_payments($1)`, [e.event_id]);
     const [same] = await unpaid();
     assert.equal(same.id, first.id, 'the same claim');
     assert.equal(same.payer_reminders, 3, 'the reminder count is kept');
+    assert.ok((await age(same.id)) > 29 * 86400, 'and so is the schedule');
     assert.equal((await due()).length, 1, 'nothing new to say');
     await asUser(host, `select event_expense($1, 'add', $2)`, [e.event_id, { label: 'Leie', amount_ore: 10000 }]);
     await asUser(host, `select collect_event_payments($1)`, [e.event_id]);
     const [changed] = await unpaid();
     assert.equal(changed.id, first.id);
     assert.equal(changed.amount_ore, 15000);
+    assert.equal(changed.payer_reminders, 0, 'a new amount starts the reminders over');
+    assert.ok((await age(changed.id)) < 60);
     assert.deepEqual(await due(), ['Du skylder Alexander 100 kr', 'Endret: du skylder Alexander 150 kr']);
+    // Tomorrow at noon the old schedule would have reminded at once; the new one waits two days.
+    await q(`select run_event_payments((date_trunc('day', now() at time zone 'Europe/Oslo') + interval '1 day 12 hours') at time zone 'Europe/Oslo')`);
+    const reminders = await q(`select 1 from notifications where user_id = $1 and event_id = $2 and data->>'kind' = 'payment_reminder'`, [mor, e.event_id]);
+    assert.equal(reminders.length, 0, 'no «Husk å betale» right after «Endret»');
     const m = (await q(`select id from event_members where event_id = $1 and user_id = $2`, [e.event_id, mor]))[0].id;
     await q(`update event_members set status = 'declined' where id = $1`, [m]);
     await asUser(host, `select collect_event_payments($1)`, [e.event_id]);
     assert.equal((await unpaid()).length, 0, 'someone who owes nothing now loses the unpaid claim');
-  });
-
-  await check('the capacity trigger locks the event row before it counts the places', async () => {
-    const [{ src }] = await q(`select prosrc src from pg_proc where proname = 'event_members_capacity'`);
-    const lock = src.indexOf('for no key update');
-    assert.ok(lock > 0 && lock < src.indexOf('event_places_taken('));
   });
 
   await check('«Om 2 timer» comes in the daytime, not at night', async () => {

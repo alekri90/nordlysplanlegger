@@ -2,7 +2,7 @@
 -- working when the event is cancelled, and 90 days after the event ended. While a poll has no chosen
 -- date, the end is the last date option. An event with no date at all ends only when cancelled.
 -- Open links (shared in group chats) are unchanged. Reads of an ended link look like a link that is
--- gone (get_invite returns null); writes raise invite_expired or event_cancelled.
+-- gone (get_invite returns null); answering raises invite_expired or event_cancelled.
 -- CREATE OR REPLACE keeps the grants and revokes the functions already have.
 
 create or replace function public.personal_link_ended(p_event_id uuid, p_days int default 90)
@@ -187,10 +187,10 @@ begin
   select * into v_invite from event_invites
   where token = p_token and revoked_at is null and (expires_at is null or expires_at > now());
   if not found then return null; end if;
-  if v_invite.guest_profile_id is not null and personal_link_ended(v_invite.event_id) then return null; end if;
 
   select * into v_event from events where id = v_invite.event_id;
   if v_event.status = 'cancelled' then return jsonb_build_object('cancelled', true, 'title', v_event.title); end if;
+  if v_invite.guest_profile_id is not null and personal_link_ended(v_event.id) then return null; end if;
 
   if auth.uid() is not null then
     select * into v_member from event_members where event_id = v_event.id and user_id = auth.uid();
