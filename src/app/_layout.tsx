@@ -9,7 +9,7 @@ import { router, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform, useWindowDimensions, View } from 'react-native';
+import { Platform, Text, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PhonePrompt } from '@/components/payments/PhonePrompt';
 import { ToastProvider } from '@/components/ui';
 import { queryClient } from '@/data/hooks';
+import { configMissing } from '@/lib/config';
 import { usePendingGroupJoin } from '@/lib/pendingJoin';
 import { useCalendarSync } from '@/lib/calendarSync';
 import { useNotificationRouting, usePushRegistration } from '@/lib/push';
@@ -34,6 +35,9 @@ export default function RootLayout() {
 
   const appearanceReady = useAppearance((s) => s.ready);
 
+  // A release build without a server connection says so, instead of showing demo data that is not saved.
+  if (configMissing) return <ConfigMissing />;
+
   return (
     <ThemeProvider>
       <Root>
@@ -46,6 +50,21 @@ export default function RootLayout() {
         </SafeAreaProvider>
       </Root>
     </ThemeProvider>
+  );
+}
+
+/** Plain on purpose: it must work with nothing set up (no theme, no data, no fonts). */
+function ConfigMissing() {
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: '#FBF8F6' }}>
+      <Text style={{ fontSize: 20, fontWeight: '700', color: '#2B2220', textAlign: 'center' }}>Appen mangler oppsett</Text>
+      <Text style={{ marginTop: 12, fontSize: 16, lineHeight: 22, color: '#5C5250', textAlign: 'center' }}>
+        Denne versjonen ble bygget uten tilkobling til serveren, så den kan ikke lagre noe. Last ned appen på nytt, eller si fra til oss på samlegjengen.no/support.
+      </Text>
+    </View>
   );
 }
 
