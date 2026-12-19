@@ -7,7 +7,7 @@ export const LEGAL = {
   /** Shown as the contact address on both pages. Empty → the line is hidden. */
   contactEmail: 'alekri90@gmail.com',
   owner: 'Alexander Kristensen',
-  updated: '22. november 2026',
+  updated: '19. desember 2026',
 };
 
 export type LegalSection = { title: string; paragraphs: string[] };
@@ -41,8 +41,10 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'Hvem som ser hva',
     paragraphs: [
-      'Visningsnavn, brukernavn og profilbilde kan sees av andre etter innstillingen du velger under Personvern: alle, venners venner eller ingen. E-postadressen din vises aldri. Mobilnummeret ser bare de som skylder deg penger for et arrangement.',
-      'Svarene dine på et arrangement, og bilder som deles der, kan sees av arrangøren og de andre som er invitert til det samme arrangementet.',
+      'Visningsnavn, brukernavn, profilbilde og kort beskrivelse kan sees av andre etter innstillingen du velger under Profil → Personvern: «Alle», «Venner av venner» eller «Ingen». Til du velger noe annet, står den på «Alle». Da kan alle som bruker appen finne profilen din, og alle som får en lenke med brukernavnet ditt, kan åpne den. Vennene dine og de du deler et arrangement eller en gjeng med, ser profilen din uansett. E-postadressen din vises aldri. Mobilnummeret ser bare de som skylder deg penger for et arrangement.',
+      'Svarene dine på et arrangement kan sees av arrangøren og de andre som er invitert til det samme arrangementet. Det samme gjelder bildene som deles der, inne i appen.',
+      'Selve bildefilene (profilbilder, forsidebilder og bilder fra arrangementer) ligger på lange adresser som ikke krever innlogging. Adressen vises bare til dem som får se bildet i appen, men den som har adressen kan åpne bildet, også uten å være invitert. Del derfor ikke bilder du ikke vil at andre skal kunne videresende.',
+      'Når noen deler en invitasjon som lenke, viser forhåndsvisningen i meldingsappen navnet ditt som arrangør, tittelen, datoen når den er satt og forsidebildet til arrangementet (for en gjeng: navnet og bildet til gjengen). Det ser alle som får lenken, også de som ikke bruker appen. Svar og deltakerliste vises ikke der.',
       'Arrangøren og medarrangørene ser om du har åpnet invitasjonen.',
     ],
   },
