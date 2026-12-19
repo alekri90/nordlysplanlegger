@@ -2692,6 +2692,17 @@ console.log('\nPersonal links end; «Krev inn på nytt»; «Om 2 timer»; innsik
     await assert.rejects(asAnon(`select submit_guest_response($1, '', '{}')`, [poll.token]), /invite_expired/);
   });
 
+  await check('a trip over several days ends on its last day', async () => {
+    const trip = await made('Lang tur', 'Tur Gjest');
+    await q(`update events set status = 'confirmed', selected_date = current_date - 100, end_date = current_date - 85 where id = $1`, [trip.ev]);
+    assert.ok((await asAnon(`select respond_rsvp($1, true) r`, [trip.token]))[0].r.member_id, 'the last day was 85 days ago');
+    await q(`update events set end_date = current_date - 95 where id = $1`, [trip.ev]);
+    await assert.rejects(asAnon(`select respond_rsvp($1, true)`, [trip.token]), /invite_expired/);
+    const poll = await made('Lang avstemning', 'Lang Gjest');
+    await q(`update event_date_options set date = current_date - 100, end_date = current_date - 85 where event_id = $1`, [poll.ev]);
+    assert.ok((await asAnon(`select submit_guest_response($1, '', '{}') r`, [poll.token]))[0].r.guest_secret, 'a poll option over several days too');
+  });
+
   await check('a cancelled event: the personal link shows the notice but takes no answer', async () => {
     const off = await made('Avlyst fest', 'Avlyst Gjest');
     await q(`update events set status = 'cancelled', cancelled_at = now() where id = $1`, [off.ev]);

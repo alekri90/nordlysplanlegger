@@ -1,18 +1,20 @@
 -- Personal links end (P-5, rest). A personal guest link (event_invites.guest_profile_id is set) stops
--- working when the event is cancelled, and 90 days after the event ended. While a poll has no chosen
--- date, the end is the last date option. An event with no date at all ends only when cancelled.
--- Open links (shared in group chats) are unchanged. Reads of an ended link look like a link that is
--- gone (get_invite returns null); answering raises invite_expired or event_cancelled.
+-- working when the event is cancelled, and 90 days after the event ended (its last day, when it has
+-- one). While a poll has no chosen date, the end is the last date option. An event with no date at all
+-- ends only when cancelled. Open links (shared in group chats) are unchanged.
+-- An ended link reads as gone (get_invite returns null) and takes over nothing when signing in.
+-- Answering (respond_rsvp, submit_guest_response) raises invite_expired or event_cancelled; the other
+-- token actions (kit, polls, expenses, cinema) no longer find the guest.
 -- CREATE OR REPLACE keeps the grants and revokes the functions already have.
 
 create or replace function public.personal_link_ended(p_event_id uuid, p_days int default 90)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from events e
-    left join lateral (select max(o.date) as last_day from event_date_options o where o.event_id = e.id) opt on true
+    left join lateral (select max(greatest(o.date, o.end_date)) as last_day from event_date_options o where o.event_id = e.id) opt on true
     where e.id = p_event_id and coalesce(
-      (e.selected_date + coalesce(e.start_time, time '23:59:59') + make_interval(mins => coalesce(e.duration_minutes, 0)))
-        at time zone e.timezone,
+      greatest(e.selected_date + coalesce(e.start_time, time '23:59:59') + make_interval(mins => coalesce(e.duration_minutes, 0)),
+               e.end_date + time '23:59:59') at time zone e.timezone,
       case when e.status = 'polling' then (opt.last_day + time '23:59:59') at time zone e.timezone end
     ) < now() - make_interval(days => p_days)
   );
