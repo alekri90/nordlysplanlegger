@@ -1518,7 +1518,7 @@ export const supabaseRepository: Repository = {
       id: g.id,
       name: g.name,
       emoji: g.emoji,
-      imageUrl: g.image_url,
+      imageUrl: g.image_url ? coverUrl(g.image_url) : null,
       description: g.description,
       memberCount: Number(g.member_count) || 0,
       requested: !!g.requested,
@@ -1685,7 +1685,7 @@ export const supabaseRepository: Repository = {
       groupCount: data.group_count,
       mutualFriends: (data.mutual_friends as Mini[]).map((m) => ({ id: m.id, name: m.name, avatarUrl: m.avatar_url })),
       mutualFriendCount: data.mutual_friend_count ?? 0,
-      mutualGroups: (data.mutual_groups as Mini[]).map((g) => ({ id: g.id, name: g.name, emoji: g.emoji, imageUrl: g.image_url })),
+      mutualGroups: (data.mutual_groups as Mini[]).map((g) => ({ id: g.id, name: g.name, emoji: g.emoji, imageUrl: g.image_url ? coverUrl(g.image_url) : g.image_url })),
     };
     return profile;
   },
