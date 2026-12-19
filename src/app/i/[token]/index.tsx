@@ -214,7 +214,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
           <EventFacts
             onDark
             when={whenLine}
-            place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Detaljer kommer' : null, address: e.location.address } : null}
+            place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : null, address: e.location.address } : null}
             price={price ? { view: price, title: kit?.kit.price?.label ?? 'Pris' } : null}
             notes={notes}
             style={{ marginTop: spacing.sm }}

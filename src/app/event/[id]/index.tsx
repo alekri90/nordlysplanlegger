@@ -372,7 +372,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
               onAddToCalendar={canAddToCalendar ? calendar : undefined}
               inCalendar={inCalendar}
               whenAction={isOrganizer && !e.startTime && e.selectedDate && !isPast && e.status !== 'cancelled' ? { label: 'Sett tid', onPress: () => router.push(`/event/${e.id}/edit`) } : undefined}
-              place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Detaljer kommer' : null, address: e.location.address } : null}
+              place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : null, address: e.location.address } : null}
               price={price ? { view: price, title: kit?.kit.price?.label ?? 'Pris', exempt: mine?.paysShare === false } : null}
               notes={[
                 ...(minNote ? [{ icon: minNote.reached ? ('check-circle' as const) : ('users' as const), text: minNote.text }] : []),
@@ -444,7 +444,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
               {e.description ? <Text variant="body">{e.description}</Text> : null}
               <Card style={{ paddingVertical: spacing.xs }}>
                 <ListRow icon="calendar" title={when} subtitle={time ?? undefined} />
-                {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Detaljer kommer' : e.location!.address ?? undefined} /> : null}
+                {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
                 <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
                 {e.activityRole?.token ? (
                   <ListRow
@@ -490,7 +490,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
                 {e.description ? <Text variant="body">{e.description}</Text> : <Text variant="body" color="textSecondary">Ingen detaljer ennå.</Text>}
                 <Card style={{ paddingVertical: spacing.xs }}>
                   <ListRow icon="calendar" title={when} subtitle={time ?? undefined} />
-                  {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Detaljer kommer' : e.location!.address ?? undefined} /> : null}
+                  {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
                   <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
                 </Card>
                 {isOrganizer ? <Button title="Legg til detaljer" variant="secondary" icon="edit-2" onPress={() => router.push(`/event/${e.id}/edit`)} /> : null}
