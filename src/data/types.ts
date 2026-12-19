@@ -633,7 +633,10 @@ export interface NotificationPreferences {
   responses: boolean;
   /** «Kari er med» to the organizer when someone says yes to a set date. */
   yesResponses: boolean;
+  /** Dates and other changes to an event. Payments and cancellations are not under it: they are always sent. */
   dateLocked: boolean;
+  /** New messages in an event's chat. */
+  messages: boolean;
   reminders: boolean;
   groupNudges: boolean;
 }

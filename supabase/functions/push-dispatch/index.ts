@@ -10,6 +10,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { kindOf, preferenceFor } from './preferences.ts';
 import { readTickets, type TicketSummary } from './tickets.ts';
 
 type NotificationRow = {
@@ -24,20 +25,6 @@ type NotificationRow = {
 };
 
 type WebhookPayload = { type: 'INSERT'; table: string; record: NotificationRow };
-
-// Which preference column controls which notification type.
-const PREFERENCE_FOR_TYPE: Record<string, string> = {
-  invited: 'invites',
-  response_received: 'responses',
-  all_can: 'responses',
-  reminder_respond: 'reminders',
-  event_reminder: 'reminders',
-  date_locked: 'date_locked',
-  event_updated: 'date_locked',
-  event_cancelled: 'date_locked',
-  event_message: 'date_locked',
-  group_nudge: 'group_nudges',
-};
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get('PUSH_WEBHOOK_SECRET');
@@ -55,7 +42,8 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
 
-  const prefColumn = PREFERENCE_FOR_TYPE[n.type];
+  // Cancellations and money are never muted; the rest follows the setting in preferences.ts.
+  const prefColumn = preferenceFor(n.type, kindOf(n.data));
   if (prefColumn) {
     const { data: prefs } = await supabase
       .from('notification_preferences')

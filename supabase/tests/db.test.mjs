@@ -2799,7 +2799,7 @@ console.log('\nPersonal links end; «Krev inn på nytt»; «Om 2 timer»; innsik
   await check('innsikt: only the owner can read it, and it holds no names, contact details, tokens or text', async () => {
     for (const role of ['anon', 'authenticated']) {
       assert.equal((await q(`select has_schema_privilege($1, 'innsikt', 'usage') u`, [role]))[0].u, false, role);
-      for (const v of ['nokkeltall', 'ukentlig_varsler', 'ukentlig_trakt', 'push_enheter']) {
+      for (const v of ['nokkeltall', 'ukentlig_varsler', 'ukentlig_trakt', 'push_enheter', 'cron_feil']) {
         assert.equal((await q(`select has_table_privilege($1, $2, 'select') s`, [role, `innsikt.${v}`]))[0].s, false, `${role} ${v}`);
       }
       await db.exec(`set role ${role}`);
@@ -2810,10 +2810,185 @@ console.log('\nPersonal links end; «Krev inn på nytt»; «Om 2 timer»; innsik
       }
     }
     const views = await q(`select c.relname, c.reloptions::text opts from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'innsikt' and c.relkind = 'v'`);
-    assert.equal(views.length, 4);
+    assert.equal(views.length, 5);
     for (const v of views) assert.match(v.opts, /security_invoker=true/, v.relname);
     const cols = (await q(`select column_name from information_schema.columns where table_schema = 'innsikt'`)).map((r) => r.column_name);
     for (const c of cols) assert.doesNotMatch(c, /name|mail|phone|token|body|title|text|secret|display/, c);
+  });
+}
+
+console.log('\nNotification settings by content; cancelling tells the members; the 15-minute job isolates its steps');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('avlys-host@example.com', { display_name: 'Hanne Avlys', username: 'hanneavlys' });
+  const people = {};
+  for (const [key, name] of [['ada', 'Ada'], ['bo', 'Bo'], ['cid', 'Cid'], ['dag', 'Dag']]) {
+    const u = await newUser(`avlys-${key}@example.com`, { display_name: `${name} Avlys`, username: `${key}avlys` });
+    people[key] = u;
+    await as(host); await q(`select send_friend_request($1)`, [u]);
+    await as(u); await q(`select send_friend_request($1)`, [host]);
+  }
+  const make = async (title, members) =>
+    (await asUser(host, `select create_event($1) r`, [{ title, category: 'other', date_mode: 'fixed', fixed_date: '2031-06-12', time_hint: 'evening', member_user_ids: members }]))[0].r.event_id;
+  const setStatus = (ev, u, status) => q(`update event_members set status = $3 where event_id = $1 and user_id = $2`, [ev, u, status]);
+  const cancelled = (ev) => q(`select user_id, title, body, actor_id, data from notifications where event_id = $1 and type = 'event_cancelled' order by user_id`, [ev]);
+  const who = async (ev) => (await cancelled(ev)).map((n) => n.user_id).sort();
+
+  await check('cancelling tells the ones who were asked, not the one who cancelled and not those who said no', async () => {
+    const ev = await make('Sommerfest', [people.ada, people.bo, people.cid, people.dag]);
+    await setStatus(ev, people.ada, 'attending');
+    await setStatus(ev, people.cid, 'declined');
+    await setStatus(ev, people.dag, 'waitlisted');
+    await asUser(host, `update events set status = 'cancelled', cancelled_at = now() where id = $1`, [ev]);
+    assert.deepEqual(await who(ev), [people.ada, people.bo, people.dag].sort(), 'yes, not answered, and waiting; not Cid (said no), not the organizer');
+    const [n] = await cancelled(ev);
+    assert.equal(n.title, 'Sommerfest 12.06 er avlyst');
+    assert.equal(n.body, 'Du trenger ikke svare eller stille opp.');
+    assert.equal(n.actor_id, host);
+    assert.deepEqual(n.data, { kind: 'cancelled', url: `/event/${ev}` });
+    await asUser(host, `update events set title = 'Sommerfest 2' where id = $1`, [ev]);
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.equal((await cancelled(ev)).length, 3, 'saying it again tells nobody twice');
+  });
+
+  await check('a co-host cancelling tells the organizer; a cancel with nobody logged in tells everyone', async () => {
+    const ev = await make('Felles tur', [people.ada, people.bo]);
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, people.ada]);
+    await as(people.ada);
+    await q(`update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.deepEqual(await who(ev), [host, people.bo].sort(), 'the co-host knows; the organizer and Bo are told');
+    const ev2 = await make('Maskinell tur', [people.ada]);
+    await as(null);
+    await q(`update events set status = 'cancelled' where id = $1`, [ev2]);
+    assert.deepEqual(await who(ev2), [host, people.ada].sort());
+  });
+
+  await check('a draft, an event that is over, and one long gone stay quiet; one still ahead does not', async () => {
+    const draft = await make('Utkast', [people.ada]);
+    await q(`update events set status = 'draft' where id = $1`, [draft]);
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [draft]);
+    assert.equal((await cancelled(draft)).length, 0, 'nobody was asked');
+    const done = await make('Ferdig', [people.ada]);
+    await q(`update events set status = 'completed' where id = $1`, [done]);
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [done]);
+    assert.equal((await cancelled(done)).length, 0, 'it already happened');
+    const old = await make('Gammel', [people.ada]);
+    await q(`update events set selected_date = current_date - 10 where id = $1`, [old]);
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [old]);
+    assert.equal((await cancelled(old)).length, 0, 'tidying away an old event is not news');
+    const poll = await asUser(host, `select create_event($1) r`, [{ title: 'Uten dato', category: 'other', date_mode: 'poll', option_dates: ['2099-01-10'], time_hint: 'any', member_user_ids: [people.ada] }]);
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [poll[0].r.event_id]);
+    assert.deepEqual((await cancelled(poll[0].r.event_id)).map((n) => n.title), ['Uten dato er avlyst'], 'no date, no date in the title');
+  });
+
+  await check('someone with a role gets the role message only, once', async () => {
+    const ev = await make('Aufguss', [people.ada, people.dag]);
+    await q(`update events set activity_type = 'aufguss' where id = $1`, [ev]);
+    const [{ id: req }] = await q(`insert into role_requests (organizer_id, activity_type, role_key, role_label, title, mode) values ($1, 'aufguss', 'badstumester', 'badstumester', 'Aufguss', 'each') returning id`, [host]);
+    const [{ id: cand }] = await q(`insert into role_request_candidates (request_id, user_id, name) values ($1, $2, 'Dag') returning id`, [req, people.dag]);
+    await q(`insert into role_request_dates (request_id, date, event_id, assigned_candidate_id) values ($1, '2031-06-12', $2, $3)`, [req, ev, cand]);
+    // The role message has no event on it (events_cancelled_roles); the general one does.
+    const count = async (u, kind) => (await q(`select count(*)::int n from notifications where user_id = $1 and type = 'event_cancelled' and data ->> 'kind' = $2`, [u, kind]))[0].n;
+    const was = { dagGeneral: await count(people.dag, 'cancelled'), dagRole: await count(people.dag, 'role_cancelled'), adaGeneral: await count(people.ada, 'cancelled') };
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.equal(await count(people.dag, 'role_cancelled') - was.dagRole, 1, 'Dag: «Du trenger ikke stille som …»');
+    assert.equal(await count(people.dag, 'cancelled') - was.dagGeneral, 0, 'and not the general message as well');
+    assert.equal((await q(`select count(*)::int n from notifications where user_id = $1 and event_id = $2 and type = 'event_cancelled'`, [people.dag, ev]))[0].n, 0, 'no cancellation on the event itself');
+    assert.equal(await count(people.ada, 'cancelled') - was.adaGeneral, 1, 'Ada: the general message');
+  });
+
+  await check('the push function and the database agree on which setting mutes what', async () => {
+    const { preferenceFor } = await import('../functions/push-dispatch/preferences.ts');
+    const types = [...(await q(`select unnest(enum_range(null::notification_type))::text t`)).map((r) => r.t), 'something_new'];
+    const kinds = new Set([null, 'something_new']);
+    for (const f of readdirSync(MIG).filter((x) => x.endsWith('.sql'))) {
+      for (const m of readFileSync(new URL(f, MIG), 'utf8').matchAll(/'kind',\s*'([a-z_]+)'/g)) kinds.add(m[1]);
+    }
+    assert.ok(kinds.size > 30, 'the kinds in the migrations were found');
+    for (const kind of ['payment_due', 'tickets_booked', 'waitlist_promoted']) assert.ok(kinds.has(kind), kind);
+    for (const type of types) {
+      for (const kind of kinds) {
+        const [{ c }] = await q(`select notification_pref_column($1, $2) c`, [type, kind]);
+        assert.equal(c, preferenceFor(type, kind), `${type} / ${kind}`);
+      }
+    }
+  });
+
+  await check('the setting for chat starts on, and is its own; the helper is not for the app', async () => {
+    const [p] = await q(`select messages, date_locked from notification_preferences where user_id = $1`, [host]);
+    assert.deepEqual([p.messages, p.date_locked], [true, true]);
+    await q(`update notification_preferences set date_locked = false where user_id = $1`, [host]);
+    assert.equal((await q(`select messages from notification_preferences where user_id = $1`, [host]))[0].messages, true, 'dates off does not turn chat off');
+    await q(`update notification_preferences set date_locked = true where user_id = $1`, [host]);
+    for (const role of ['anon', 'authenticated']) {
+      assert.equal((await q(`select has_function_privilege($1, 'public.notification_pref_column(text, text)', 'execute') x`, [role]))[0].x, false, role);
+    }
+  });
+
+  await check('innsikt: money and cancellations are never «av i innstillinger»; chat and dates are, when switched off', async () => {
+    const tall = async () => (await q(`select coalesce(sum(av_i_innstillinger), 0)::int a, coalesce(sum(uten_telefon), 0)::int u from innsikt.ukentlig_varsler`))[0];
+    const muted = await newUser('avlys-stille@example.com', { display_name: 'Stille Stine', username: 'stillestine' });
+    await q(`update notification_preferences set date_locked = false, messages = false where user_id = $1`, [muted]);
+    const before = await tall();
+    const make1 = (type, kind) => q(`insert into notifications (user_id, type, title, data, created_at) values ($1, $2, 'T', $3, now() - interval '2 hours')`, [muted, type, kind ? { kind } : {}]);
+    await make1('event_updated', 'payment_due');
+    await make1('event_updated', 'payment_reminder');
+    await make1('event_cancelled', 'cancelled');
+    const alwaysSent = await tall();
+    assert.equal(alwaysSent.a - before.a, 0, 'money and cancellations count as not delivered, not as muted');
+    assert.equal(alwaysSent.u - before.u, 3);
+    await make1('event_updated', 'poll_started');
+    await make1('event_message', null);
+    const mutedNow = await tall();
+    assert.equal(mutedNow.a - alwaysSent.a, 2, 'a date change and chat were switched off');
+    assert.equal(mutedNow.u - alwaysSent.u, 0);
+  });
+
+  const STEPS = ['run_event_series', 'send_event_reminders', 'remind_seen_unanswered', 'run_answer_deadlines', 'close_due_polls', 'run_event_payments'];
+
+  await check('the 15-minute job: one step that fails is logged, rolled back, and the others still run', async () => {
+    const defs = {};
+    for (const n of STEPS) {
+      const [d] = await q(`select pg_get_functiondef(p.oid) d, pg_get_function_result(p.oid) r from pg_proc p where p.proname = $1 and p.pronamespace = 'public'::regnamespace`, [n]);
+      defs[n] = d.d;
+      assert.equal(d.r, 'void', `${n} returns void`);
+    }
+    try {
+      await db.exec(`create table probe (step text)`);
+      for (const n of STEPS) {
+        const boom = n === 'remind_seen_unanswered' ? `raise exception 'boom %', 'x' using errcode = 'P0001';` : '';
+        await db.exec(`create or replace function public.${n}(p_now timestamptz default now()) returns void language plpgsql as $$ begin insert into probe values ('${n}'); ${boom} end $$`);
+      }
+      const before = (await q(`select count(*)::int n from cron_errors`))[0].n;
+      const stepBefore = (await q(`select count(*)::int n from cron_errors where step = 'remind_seen_unanswered'`))[0].n;
+      await q(`select send_event_reminders_with_series(now())`);
+      assert.deepEqual((await q(`select step from probe order by step`)).map((r) => r.step).sort(), STEPS.filter((s) => s !== 'remind_seen_unanswered').sort(), 'the five others ran; the broken one was rolled back');
+      const errs = await q(`select step, sqlstate, message from cron_errors order by id desc limit 1`);
+      assert.deepEqual(errs[0], { step: 'remind_seen_unanswered', sqlstate: 'P0001', message: 'boom x' });
+      assert.equal((await q(`select count(*)::int n from cron_errors`))[0].n, before + 1);
+      // A second failing run is a second row; the view counts them.
+      await q(`select send_event_reminders_with_series(now())`);
+      const [v] = await q(`select coalesce(sum(antall), 0)::int n from innsikt.cron_feil where steg = 'remind_seen_unanswered'`);
+      assert.equal(v.n, stepBefore + 2, 'innsikt.cron_feil counts them per week and step');
+    } finally {
+      await db.exec(`drop table if exists probe`);
+      for (const n of STEPS) await db.exec(defs[n]);
+    }
+  });
+
+  await check('the 15-minute job: when every step works nothing is logged; the log is private and trimmed', async () => {
+    const before = (await q(`select count(*)::int n from cron_errors`))[0].n;
+    await q(`select send_event_reminders_with_series(now())`);
+    assert.equal((await q(`select count(*)::int n from cron_errors`))[0].n, before);
+    for (const role of ['anon', 'authenticated']) {
+      assert.equal((await q(`select has_table_privilege($1, 'public.cron_errors', 'select') s`, [role]))[0].s, false, role);
+      assert.equal((await q(`select has_function_privilege($1, 'public.log_cron_error(text, text, text)', 'execute') s`, [role]))[0].s, false, role);
+    }
+    await q(`insert into cron_errors (at, step, sqlstate, message) values (now() - interval '40 days', 'old', 'P0001', 'old')`);
+    await q(`select log_cron_error('new', 'P0001', $1)`, ['x'.repeat(900)]);
+    assert.equal((await q(`select count(*)::int n from cron_errors where step = 'old'`))[0].n, 0, 'rows older than 30 days go');
+    assert.equal((await q(`select char_length(message)::int n from cron_errors where step = 'new'`))[0].n, 500, 'the message is cut');
   });
 }
 
