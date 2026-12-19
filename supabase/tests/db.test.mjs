@@ -2629,7 +2629,25 @@ console.log('\nMember rows: the app itself changes only the answer and «betaler
     await asUser(mia, `select mark_event_messages_seen($1)`, [ev]);
     assert.ok((await row(ev, mia)).messages_seen_at, 'messages seen, through its function');
     await asUser(org, `select set_member_answer($1, 'attending')`, [miaRow.id]);
-    assert.ok(['attending', 'waitlisted'].includes((await row(ev, mia)).status));
+    assert.equal((await row(ev, mia)).status, 'waitlisted', 'organizer + Ole = 2, so Mia waits');
+  });
+
+  await check('what the app writes itself still reaches member rows through the triggers', async () => {
+    // Ole puts himself on the list: his place goes to Mia, who was first in line, and he waits.
+    await asUser(ole, `update event_members set status = 'waitlisted' where event_id = $1 and user_id = $2`, [ev, ole]);
+    assert.equal((await row(ev, mia)).status, 'attending', 'Mia was first in line');
+    assert.equal((await row(ev, ole)).status, 'waitlisted');
+    // The organizer adds a place in the app: the waiting list moves up.
+    await asUser(org, `update events set max_participants = 3 where id = $1`, [ev]);
+    assert.equal((await row(ev, ole)).status, 'attending');
+    // A new name in the profile follows into the member rows.
+    await asUser(mia, `update profiles set display_name = 'Mia Ny' where id = $1`, [mia]);
+    assert.equal((await row(ev, mia)).display_name, 'Mia Ny');
+    // A poll that starts asks those who said yes again.
+    await asUser(org, `update events set status = 'polling' where id = $1`, [hidden.event_id]);
+    // Cancelling, as the app does.
+    await asUser(org, `update events set status = 'cancelled', cancelled_at = now() where id = $1`, [ev]);
+    assert.equal((await q(`select status::text s from events where id = $1`, [ev]))[0].s, 'cancelled');
   });
 }
 
