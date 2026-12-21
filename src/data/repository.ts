@@ -282,6 +282,8 @@ export interface Repository {
   getInvite(token: string): Promise<InviteView | null>;
   submitAvailability(token: string, input: GuestResponseInput): Promise<void>;
   submitRsvp(token: string, attending: boolean, name?: string): Promise<void>;
+  /** Counts this invitation as opened or answered under the channel its link came through. Numbers only. */
+  recordInviteChannel(token: string, kind: 'opened' | 'answered'): Promise<void>;
 
   // --- People & friends ----------------------------------------------------
   /** People you have planned something with, most recent first ("Nylig"). */

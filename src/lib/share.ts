@@ -3,6 +3,7 @@ import { Linking, Platform, Share } from 'react-native';
 
 import type { PlannerEvent } from '@/data/types';
 import { eventWhenLong, firstName } from '@/lib/eventText';
+import { tagInviteMessage, tagInviteUrl } from '@/lib/inviteChannel';
 
 export type ShareChannel = 'sms' | 'messenger' | 'whatsapp' | 'snapchat' | 'instagram' | 'email' | 'copy' | 'more';
 
@@ -76,7 +77,10 @@ type ShareInput = {
  * Shares an invitation through a specific app when possible, otherwise the system share sheet.
  * Returns `'copied'` when only the link was copied so the UI can confirm it.
  */
-export async function shareTo(channel: ShareChannel, { url, message, title, onTextCopied }: ShareInput): Promise<'opened' | 'copied' | 'shared'> {
+export async function shareTo(channel: ShareChannel, { url: plainUrl, message: plainMessage, title, onTextCopied }: ShareInput): Promise<'opened' | 'copied' | 'shared'> {
+  // The link carries the channel (?c=whatsapp), so we can see which channels people answer through.
+  const url = tagInviteUrl(plainUrl, channel);
+  const message = tagInviteMessage(plainMessage, plainUrl, channel);
   const text = encodeURIComponent(message);
   if (LINK_ONLY_CHANNELS.includes(channel)) {
     await Clipboard.setStringAsync(message);

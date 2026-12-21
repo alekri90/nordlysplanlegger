@@ -1889,6 +1889,8 @@ export const demoRepository: Repository = {
     notify(e.organizer.id, { type: 'response_received', title: `${m.person.name.split(' ')[0]} har svart på ${e.title}`, url: `/event/${e.id}`, actor: m.person });
   },
 
+  async recordInviteChannel() {},
+
   async submitRsvp(token, attending, name) {
     await wait(400);
     const resolved = resolveToken(token);
