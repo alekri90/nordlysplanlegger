@@ -7,16 +7,16 @@ import { transientTicketIndexes } from '../../../supabase/functions/push-dispatc
 
 const msgs = (n: number) => Array.from({ length: n }, (_, i) => ({ to: `ExponentPushToken[${'abc'[i]}]` }));
 const ok = (n: number): ExpoAnswer => ({ ok: true, status: 200, body: { data: Array.from({ length: n }, () => ({ status: 'ok' })) } });
-const tickets = (...t: Array<'ok' | string>): ExpoAnswer => ({ ok: true, status: 200, body: { data: t.map((x) => (x === 'ok' ? { status: 'ok' } : { status: 'error', details: { error: x } })) } });
+const tickets = (...t: ('ok' | string)[]): ExpoAnswer => ({ ok: true, status: 200, body: { data: t.map((x) => (x === 'ok' ? { status: 'ok' } : { status: 'error', details: { error: x } })) } });
 
 /** A fake Expo: gives the answers in order, and remembers what it was asked and how long we waited. */
-function fake(...answers: Array<ExpoAnswer | Error>) {
+function fake(...answers: (ExpoAnswer | Error)[]) {
   const asked: string[][] = [];
   const waited: number[] = [];
   return {
     asked,
     waited,
-    send: async (batch: Array<{ to: string }>) => {
+    send: async (batch: { to: string }[]) => {
       asked.push(batch.map((m) => m.to));
       const a = answers.shift();
       if (a === undefined) throw new Error('more calls than answers');
