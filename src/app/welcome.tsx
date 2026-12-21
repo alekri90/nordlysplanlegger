@@ -60,6 +60,9 @@ export default function Welcome() {
             }}
             accessibilityHint="Lag et arrangement og finn en dato som passer alle"
           />
+          <Text variant="footnote" align="center" style={{ color: 'rgba(255,255,255,0.75)' }}>
+            Du trenger ikke konto før du sender invitasjonen
+          </Text>
           <PressableScale onPress={() => router.push('/auth')} style={{ alignSelf: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.xl }} accessibilityLabel="Logg inn">
             <Text variant="headline" style={{ color: '#fff' }}>
               Logg inn

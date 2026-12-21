@@ -5,6 +5,7 @@ import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withDelay, with
 
 import { AppleIcon } from '@/components/brand/BrandIcons';
 import { AppLogo } from '@/components/brand/AppLogo';
+import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { KitParty } from '@/components/kit/KitParty';
 import { PollCard } from '@/components/poll/PollCard';
 import { BottomBar, Button, Card, Icon, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
@@ -115,6 +116,12 @@ export default function Done() {
             {body}
           </Text>
         </Animated.View>
+
+        {attending === '1' && !waitlisted && invite.data && !undecided && invite.data.event.selectedDate ? (
+          <Animated.View entering={FadeInDown.delay(200).duration(380)} style={{ marginTop: spacing.xl }}>
+            <AddToCalendarButton event={invite.data.event} token={invite.data.personal ? null : token} />
+          </Animated.View>
+        ) : null}
 
         {partyKit && kit.data && attending === '1' && !waitlisted ? (
           <Animated.View entering={FadeInDown.delay(220).duration(380)} style={{ marginTop: spacing.xxxl }}>

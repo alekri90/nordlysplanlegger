@@ -1902,7 +1902,7 @@ export const demoRepository: Repository = {
       const me = state.me;
       m = {
         id: uid('m'),
-        person: state.signedIn ? { id: me.id, name: me.name, avatarUrl: me.avatarUrl, username: me.username } : { id: uid('guest'), name: (name ?? 'Gjest').trim(), avatarUrl: null, isGuest: true },
+        person: state.signedIn ? { id: me.id, name: me.name, avatarUrl: me.avatarUrl, username: me.username } : { id: uid('guest'), name: (name ?? (attending ? 'Gjest' : 'Noen')).trim() || (attending ? 'Gjest' : 'Noen'), avatarUrl: null, isGuest: true },
         userId: state.signedIn ? me.id : null,
         role: 'guest',
         status: 'invited',

@@ -8,6 +8,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppLogo } from '@/components/brand/AppLogo';
+import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { AttendeesSheet } from '@/components/event/AttendeesSheet';
 import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
@@ -148,8 +149,10 @@ function InvitationView({ invite }: { invite: InviteView }) {
   };
 
   const sendRsvp = async (attending: boolean, guestName?: string) => {
-    if (!me && !guestName && !knownName && !invite.myResponse) {
-      setNameSheet(attending);
+    // Only «Kommer» needs a name: the organizer has to know who is coming. «Kan ikke» goes without one
+    // (the organizer sees «Noen»).
+    if (attending && !me && !guestName && !knownName && !invite.myResponse) {
+      setNameSheet(true);
       return;
     }
     try {
@@ -288,6 +291,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
                     />
                   </View>
                 )}
+                {invite.myResponse?.status === 'attending' ? <AddToCalendarButton event={e} token={invite.personal ? null : invite.token} style={{ marginTop: spacing.sm }} /> : null}
               </>
             ) : (
               <>
@@ -381,9 +385,9 @@ function InvitationView({ invite }: { invite: InviteView }) {
         />
       ) : null}
 
-      <Sheet visible={nameSheet !== null} onClose={() => setNameSheet(null)} title="Hva heter du?" subtitle="Så vet de hvem som svarer. Du trenger ingen konto.">
+      <Sheet visible={nameSheet !== null} onClose={() => setNameSheet(null)} title="Hva heter du?" subtitle="Arrangøren ser navnet ditt, så de vet hvem som kommer. Du trenger ingen konto.">
         <Input size="lg" autoFocus value={name} onChangeText={setName} placeholder="Fornavn" autoCapitalize="words" maxLength={60} />
-        <Button title="Send svar" variant="ink" disabled={!name.trim()} loading={rsvp.isPending} onPress={() => sendRsvp(!!nameSheet, name.trim())} style={{ marginTop: spacing.lg }} />
+        <Button title="Send svar" variant="ink" disabled={!name.trim()} loading={rsvp.isPending} onPress={() => sendRsvp(true, name.trim())} style={{ marginTop: spacing.lg }} />
       </Sheet>
     </View>
   );

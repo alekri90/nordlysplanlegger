@@ -63,6 +63,8 @@ export function usableSaved(raw: unknown, ownerId: string | null, now: Date): Sa
 
 /** Where «Fortsett» goes: the step the user was on. Null: stay on the first step. */
 export function resumeStep(step: string): string | null {
+  // The preview of the invitation is a look at the last step, not a step of its own.
+  if (step === '/create/preview') return '/create/who';
   if (!step.startsWith('/create/') || step === '/create/sent' || step === '/create/inspiration') return null;
   return /^\/create\/[a-z]+$/.test(step) ? step : null;
 }

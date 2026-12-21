@@ -72,6 +72,13 @@ Prøv:
    ```
 5. **Påminnelser:** slå på `pg_cron` og kjør linjen som er kommentert ut nederst i migrasjonen
    (`generate_nudges()` daglig kl. 09).
+   **Varsel når en jobb feiler:** 15-minuttersjobben logger feil i `public.cron_errors`. Sett hvem som skal ha
+   et varsel (maks ett per steg i døgnet) med brukerens id, helst fra SQL-editoren:
+   ```sql
+   insert into public.ops_settings (key, value) values ('alert_user', '<brukerens id>')
+     on conflict (key) do update set value = excluded.value;
+   ```
+   Uten innstilling sendes ingenting, og loggen fylles som før (migrasjon `20261222000002`).
 6. `npx eas-cli init` og legg `EXPO_PUBLIC_EAS_PROJECT_ID` i `.env.local` (trengs for Expo push-tokens).
 
 ## Invitasjonslenker og web

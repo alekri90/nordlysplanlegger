@@ -72,7 +72,7 @@ App Store Connect → **App-informasjon** → Aldersgrense → Rediger. Svar **N
 | Moderering: kan brukere rapportere og blokkere? | **Ja** |
 | Ubegrenset nettilgang | **Nei** |
 
-Resultatet blir vanligvis 12+ (vilkårene sier minst 13 år, og det er greit).
+Aldersgrensen er **13+** overalt: vilkårene, personvernerklæringen, påloggingen i appen, nettsiden og butikkene sier det samme. Etter svarene over skal App Store Connect vise 13+. Viser den noe annet (for eksempel 12+ fra en eldre vurdering), åpne Aldersgrense igjen, svar på alle spørsmålene på nytt og lagre, så utgaven som sendes inn har 13+. Appen har ikke innkjøp eller åpne meldinger mellom fremmede.
 
 ## 4. Personvern i App Store («App Privacy»)
 

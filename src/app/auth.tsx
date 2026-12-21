@@ -89,7 +89,7 @@ export default function Auth() {
         </Animated.View>
 
         <Text variant="caption" align="center" style={{ color: 'rgba(255,255,255,0.6)', marginTop: spacing.md }}>
-          Ved å fortsette godtar du{' '}
+          Ved å fortsette bekrefter du at du er minst 13 år og godtar{' '}
           <Text variant="caption" style={{ color: 'rgba(255,255,255,0.85)', textDecorationLine: 'underline' }} onPress={() => Linking.openURL(`${env.webUrl}/vilkar`)}>
             vilkårene
           </Text>{' '}

@@ -92,6 +92,9 @@ export function SeriesDateSheet({ item: s, onClose }: { item: SeriesDate | null;
             ) : (
               <>
                 <Button title="Avlys denne datoen" icon="x" variant="secondary" loading={skip.isPending} disabled={busy} onPress={() => toggle(true)} />
+                <Text variant="footnote" color="textSecondary">
+                  De som er med i serien får beskjed om at datoen er avlyst.
+                </Text>
                 <Button title="Avslutt serien herfra" icon="x-circle" variant="ghost" disabled={busy} onPress={endHere} />
               </>
             )

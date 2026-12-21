@@ -68,9 +68,9 @@ Play Console → appen → **Vekst → Butikkoppføring → Hovedoppføring**. S
 - Brukere kan samhandle / utveksle innhold (bilder og tekst med venner og inviterte)
 - Brukere kan dele innhold med hverandre
 
-Svar **Nei** på deling av fysisk posisjon og kjøp i appen. Resultatet blir vanligvis PEGI 12 / «Tenåring».
+Svar **Nei** på deling av fysisk posisjon og kjøp i appen. Resultatet blir vanligvis PEGI 12 / «Tenåring». Det er innholdsvurderingen, og den er en annen ting enn målgruppen under: målgruppen sier hvem appen er for, og den skal si 13 år og eldre.
 
-**Målgruppe:** kryss av for **16–17** og **18 og eldre**. Ikke velg under 13 år. Da gjelder Googles familieregler, og vilkårene sier minst 13 år. Svar **Nei** på «Kan appen tiltrekke barn?».
+**Målgruppe:** kryss av for **13–15**, **16–17** og **18 og eldre**. Ikke velg under 13 år. Da gjelder Googles familieregler, og vilkårene sier minst 13 år (App Store: 13+). Svar **Nei** på «Kan appen tiltrekke barn?».
 
 **Nyhetsapp:** Nei. **Helse-, finans- og offentlige apper:** Nei. **Covid-19:** Nei.
 
