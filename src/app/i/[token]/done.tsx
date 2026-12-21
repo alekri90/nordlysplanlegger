@@ -119,7 +119,7 @@ export default function Done() {
 
         {attending === '1' && !waitlisted && invite.data && !undecided && invite.data.event.selectedDate ? (
           <Animated.View entering={FadeInDown.delay(200).duration(380)} style={{ marginTop: spacing.xl }}>
-            <AddToCalendarButton event={invite.data.event} token={token} />
+            <AddToCalendarButton event={invite.data.event} token={invite.data.personal ? null : token} />
           </Animated.View>
         ) : null}
 

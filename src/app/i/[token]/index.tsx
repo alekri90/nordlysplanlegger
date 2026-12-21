@@ -291,7 +291,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
                     />
                   </View>
                 )}
-                {invite.myResponse?.status === 'attending' ? <AddToCalendarButton event={e} token={invite.token} style={{ marginTop: spacing.sm }} /> : null}
+                {invite.myResponse?.status === 'attending' ? <AddToCalendarButton event={e} token={invite.personal ? null : invite.token} style={{ marginTop: spacing.sm }} /> : null}
               </>
             ) : (
               <>

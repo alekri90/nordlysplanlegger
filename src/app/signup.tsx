@@ -173,6 +173,17 @@ export default function SignUp() {
         </PressableScale>
       </ScreenScroll>
       <BottomBar>
+        <Text variant="caption" color="textSecondary" align="center" style={{ marginBottom: spacing.sm }}>
+          Ved å fortsette bekrefter du at du er minst 13 år og godtar{' '}
+          <Text variant="caption" color="textSecondary" style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/vilkar')}>
+            vilkårene
+          </Text>{' '}
+          og{' '}
+          <Text variant="caption" color="textSecondary" style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/personvern')}>
+            personvernreglene
+          </Text>
+          .
+        </Text>
         <Button title="Send kode" variant="ink" disabled={!canSubmit} loading={busy} onPress={submit} />
       </BottomBar>
     </Screen>

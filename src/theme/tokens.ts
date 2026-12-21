@@ -11,8 +11,9 @@ const palette = {
   coral100: '#FFE3E4',
   coral200: '#FFC9CC',
   coral400: '#FF7F86',
-  // Light-mode contrast (22.12.2026): white on the button 2.95 → 3.24, the red text on its soft pink 3.92 → 4.68, and
-  // the third text level 2.6 → 4.8 on the page and 4.5 on a muted card. The dark palette below is untouched.
+  // Light-mode contrast (22.12.2026): white on the main button's gradient 2.55–2.68 → 3.3 (gradientStart and
+  // gradientEnd in lightColors), the solid coral 2.95 → 3.24, the red text on its soft pink 3.92 → 4.68, and the third
+  // text level 2.6 → 4.8 on the page and 4.5 on a muted card. The dark palette below is untouched.
   coral500: '#F85565',
   coral600: '#F2475A',
   coral700: '#C22B3F',
@@ -95,8 +96,8 @@ export const lightColors: ColorTokens = {
   primaryPressed: palette.coral600,
   primarySoft: palette.coral100,
   primaryOnSoft: palette.coral700,
-  gradientStart: '#FF7A6B',
-  gradientEnd: palette.pink500,
+  gradientStart: '#F25A4B',
+  gradientEnd: '#E85C8A',
   ink: palette.sand900,
   inkPressed: '#2B2521',
   textOnInk: '#FFFFFF',

@@ -7,7 +7,11 @@ import { addEventToCalendar, type CalendarEventSource } from '@/lib/eventActions
  * «Legg i kalender» for a guest who is coming to an event with a date. The calendar entry is made on the
  * phone from what the page already shows, so nothing goes to the server. Nothing without a fixed date.
  */
-export function AddToCalendarButton({ event, token, style }: { event: Omit<CalendarEventSource, 'inviteToken'>; token: string; style?: StyleProp<ViewStyle> }) {
+/**
+ * `token` is the link to put in the entry: the open link of the event. Never a personal link: it is the guest's
+ * own seat, and calendars get synced and shared (pass null for those).
+ */
+export function AddToCalendarButton({ event, token, style }: { event: Omit<CalendarEventSource, 'inviteToken'>; token: string | null; style?: StyleProp<ViewStyle> }) {
   const toast = useToast();
   if (!event.selectedDate) return null;
   const add = async () => {
