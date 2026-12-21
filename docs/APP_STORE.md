@@ -115,6 +115,20 @@ Påkrevd: iPhone 6,9" (1320 × 2868), 3–10 bilder. Ta dem på en iPhone 15/16/
 
 Har du ikke en så stor iPhone, si fra, så lager jeg dem fra simulator/nettversjonen.
 
+## Versjon 1.5.5 (desember 2026)
+
+Lim inn i App Store Connect → versjon 1.5.5:
+
+- **Undertittel:** Finn en dag som passer alle
+- **Hva er nytt i denne versjonen:**
+
+> Hva er nytt:
+> - Gjester svarer på invitasjonen rett i nettleseren. Henter de appen fra invitasjonen, kan de lime den inn når appen åpnes første gang.
+> - Velg selv hva du vil få varsel om, under Profil → Varsler.
+> - Ingen kan svare på en plan som er avlyst.
+> - Appen er for alle fra 13 år.
+> - Mange små forbedringer og rettelser.
+
 ## 7. Send til vurdering
 
 Versjonen → **Bygg** → velg siste bygg. Eksportspørsmålet er allerede besvart i appen (ingen kryptering ut over standard). Trykk **Legg til for vurdering** → **Send til vurdering**. Vanligvis 1–3 dager.
