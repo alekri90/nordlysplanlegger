@@ -24,10 +24,10 @@ Sertifikater og App Store Connect-nøkkel ligger hos EAS, så det går uten spø
 App Store Connect → appen → **App Store** → versjon 1.0.
 
 **Undertittel** (maks 30 tegn)
-> Få gjengen samlet
+> Finn en dag som passer alle
 
 **Reklametekst** (maks 170 tegn)
-> Finn en dato som passer alle – uten endeløse meldingstråder. Gjestene trykker på dagene de ikke kan, og du ser med en gang hvilken dag som fungerer.
+> Finn en dag som passer alle – uten endeløse meldingstråder. Gjestene trykker på dagene de ikke kan, og du ser med en gang hvilken dag som fungerer.
 
 **Beskrivelse**
 > Det er alltid noen som ikke kan. Samle gjengen finner dagen der flest kan – på sekunder.

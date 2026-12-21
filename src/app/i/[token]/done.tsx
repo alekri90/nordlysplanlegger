@@ -151,8 +151,9 @@ export default function Done() {
                 <Text variant="title3" align="center">
                   {appFirst ? 'Få med deg resten i appen' : 'Lag en profil, så slipper du lenker'}
                 </Text>
+                {/* A profile on the web takes the answer along; the app from the store does not yet (see below). */}
                 <Text variant="subhead" color="textSecondary" align="center">
-                  Gratis, og svaret ditt følger med.
+                  {appFirst ? 'Gratis å bruke.' : 'Gratis, og svaret ditt følger med.'}
                 </Text>
               </View>
               <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
@@ -167,7 +168,22 @@ export default function Done() {
               </View>
               {appFirst ? (
                 <>
-                  <Button title="Hent Samle gjengen" icon="download" variant="ink" style={{ marginTop: spacing.sm }} onPress={getApp} />
+                  <Button
+                    title="Hent Samle gjengen"
+                    icon="download"
+                    variant="ink"
+                    style={{ marginTop: spacing.sm }}
+                    onPress={getApp}
+                    accessibilityHint="Kopierer invitasjonen og åpner App Store"
+                  />
+                  {/*
+                    What the tap does, said before it is done: the copy holds what lets you change the answer.
+                    It says nothing about the app picking it up: the paste prompt (ClipboardInvite) is not in the
+                    store build 1.5.4, and a fresh install runs that build's own code first.
+                  */}
+                  <Text variant="caption" color="textSecondary" align="center">
+                    Trykket kopierer også invitasjonen din. Den er bare for deg, så ikke del den videre.
+                  </Text>
                   <PressableScale onPress={toSignup} accessibilityLabel="Opprett profil på nett i stedet" style={{ alignSelf: 'center', padding: spacing.sm }}>
                     <Text variant="footnote" color="textSecondary" style={{ textDecorationLine: 'underline' }}>
                       Eller opprett profil på nett

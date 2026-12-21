@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppLogo } from '@/components/brand/AppLogo';
+import { AppLogo, BRAND } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { AttendeesSheet } from '@/components/event/AttendeesSheet';
 import { CalendarConflict } from '@/components/event/CalendarConflict';
@@ -335,6 +335,12 @@ function InvitationView({ invite }: { invite: InviteView }) {
           ) : null}
           {!isOrganizer && member && isDated && !cinema ? <PaymentCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
           {!isOrganizer && member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split')) ? <ExpenseCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
+          {/* Someone who got a link from a friend: what this is, in one line. */}
+          {!me ? (
+            <Text variant="caption" align="center" style={{ color: 'rgba(255,255,255,0.65)', marginTop: spacing.xxl }}>
+              Sendt med Samle gjengen. {BRAND.tagline} Du trenger ikke app eller konto for å svare.
+            </Text>
+          ) : null}
         </Animated.View>
       </ScrollView>
 

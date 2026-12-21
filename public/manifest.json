@@ -1,7 +1,7 @@
 {
   "name": "Samle gjengen",
   "short_name": "Samle gjengen",
-  "description": "Få gjengen samlet. Finn en dato som passer alle.",
+  "description": "Finn en dag som passer alle. Gjestene svarer uten app eller konto.",
   "lang": "nb",
   "start_url": "/",
   "scope": "/",
