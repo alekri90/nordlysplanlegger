@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { MAX_ATTEMPTS, retryableStatus, retryDelayMs, sendWithRetry, type ExpoAnswer } from '../../../supabase/functions/push-dispatch/retry.ts';
+import { MAX_ATTEMPTS, replyWithin, retryableStatus, retryDelayMs, sendWithRetry, type ExpoAnswer } from '../../../supabase/functions/push-dispatch/retry.ts';
 import { transientTicketIndexes } from '../../../supabase/functions/push-dispatch/tickets.ts';
 
 const msgs = (n: number) => Array.from({ length: n }, (_, i) => ({ to: `ExponentPushToken[${'abc'[i]}]` }));
@@ -120,5 +120,29 @@ describe('push retry: sending', () => {
   it('nothing to send is nothing sent', async () => {
     const f = fake();
     assert.deepEqual(await sendWithRetry([], f.send, f.sleep), { accepted: 0, stale: [], errors: [], attempts: 0 });
+  });
+});
+
+describe('push retry: answering the webhook in time', () => {
+  const later = <T>(ms: number, value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
+
+  it('answers with the real result when the work is quick', async () => {
+    assert.equal(await replyWithin(later(5, 'done'), 200, 'continuing'), 'done');
+  });
+
+  it('answers with the fallback when the work is slow, and the work still finishes', async () => {
+    let finished = false;
+    const work = later(60, 'done').then((v) => {
+      finished = true;
+      return v;
+    });
+    assert.equal(await replyWithin(work, 10, 'continuing'), 'continuing');
+    assert.equal(finished, false, 'still going when we answered');
+    assert.equal(await work, 'done');
+    assert.equal(finished, true);
+  });
+
+  it('passes on a failure that comes before the deadline', async () => {
+    await assert.rejects(replyWithin(Promise.reject(new Error('db down')), 200, 'continuing'), /db down/);
   });
 });

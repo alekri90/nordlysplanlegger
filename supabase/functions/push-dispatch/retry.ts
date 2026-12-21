@@ -73,3 +73,24 @@ export async function sendWithRetry(
 
   return { accepted, stale, errors, attempts };
 }
+
+/**
+ * Answers with `fallback` if `work` takes longer than `ms`; `work` itself is not stopped. The Database
+ * Webhook that calls push-dispatch gives up after 5 s, so the answer goes out in time while the sending
+ * (and its retries) carries on in the background (EdgeRuntime.waitUntil in index.ts).
+ */
+export function replyWithin<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
