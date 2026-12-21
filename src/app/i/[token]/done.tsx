@@ -175,9 +175,13 @@ export default function Done() {
                     onPress={getApp}
                     accessibilityHint="Kopierer invitasjonen og åpner App Store"
                   />
-                  {/* What the tap does, said before it is done: the copy holds what lets you change the answer. */}
+                  {/*
+                    What the tap does, said before it is done: the copy holds what lets you change the answer.
+                    It says nothing about the app picking it up: the paste prompt (ClipboardInvite) is not in the
+                    store build 1.5.4, and a fresh install runs that build's own code first.
+                  */}
                   <Text variant="caption" color="textSecondary" align="center">
-                    Vi kopierer også invitasjonen din, så svaret ditt kan følge med inn i appen. Den er bare for deg, så ikke del den videre.
+                    Trykket kopierer også invitasjonen din. Den er bare for deg, så ikke del den videre.
                   </Text>
                   <PressableScale onPress={toSignup} accessibilityLabel="Opprett profil på nett i stedet" style={{ alignSelf: 'center', padding: spacing.sm }}>
                     <Text variant="footnote" color="textSecondary" style={{ textDecorationLine: 'underline' }}>

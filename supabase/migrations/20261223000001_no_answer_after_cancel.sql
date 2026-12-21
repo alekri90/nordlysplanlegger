@@ -6,9 +6,9 @@
 --      guest's answer on an open link in respond_rsvp (a personal link was already stopped). The poll answer
 --      (submit_guest_response) already refuses anything that is not polling. The app shows «Arrangementet
 --      er avlyst» (friendlyError).
---   2. «Jeg har betalt» locks the event before the claim, the same order as «Krev inn på nytt»
---      (collect_event_payments_core). Pressed at the same moment, one waits for the other instead of one of
---      them failing with a deadlock.
+--   2. «Jeg har betalt» (and «Bekreft») locks the event before the claim, the same order as «Krev inn på
+--      nytt» (collect_event_payments_core). Pressed at the same moment, one waits for the other instead of
+--      one of them failing with a deadlock. Saving the phone number takes no such lock.
 -- The functions are copied from 20261219000001, 20261222000003 and 20261212000004 with only those lines added.
 
 -- 1. The app's own answer.
@@ -99,9 +99,7 @@ begin
   if v_event is null then raise exception 'not_member' using errcode = '42501'; end if;
   v_org := auth.uid() is not null and is_event_organizer(v_event);
   if v_me.id is null and not v_org then raise exception 'not_member' using errcode = '42501'; end if;
-  -- The event first, then the claim: the same order as «Krev inn på nytt», so the two wait for each other
-  -- instead of deadlocking.
-  select * into v_e from events where id = v_event for update;
+  select * into v_e from events where id = v_event;
 
   if p_action = 'my_phone' then
     if v_me.id is null then raise exception 'not_member' using errcode = '42501'; end if;
@@ -112,6 +110,10 @@ begin
     return;
   end if;
 
+  -- The event first, then the claim: the same order as «Krev inn på nytt», so the two wait for each other
+  -- instead of deadlocking. Not for the phone number above: that changes a member row, whose triggers may
+  -- go on to the event, so locking the event first there would make a new deadlock instead.
+  perform 1 from events where id = v_event for update;
   select * into v_p from event_payments where id = nullif(p_input ->> 'payment_id', '')::uuid and event_id = v_event;
   if v_p.id is null then raise exception 'not_found' using errcode = '22023'; end if;
 
