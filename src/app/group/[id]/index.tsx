@@ -13,7 +13,7 @@ import { PollList } from '@/components/poll/PollCard';
 import { confirmDestructive, PersonSheet } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
 import { BottomBar, Button, Card, Divider, ErrorState, IconButton, ListRow, PageSkeleton, Screen, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
-import { useEvent, useGroup, useLeaveGroup, usePolls, useRemoveGroupMember, useSetGroupMemberRole } from '@/data/hooks';
+import { useEvent, useGangPlan, useGroup, useLeaveGroup, usePolls, useRemoveGroupMember, useSetGroupMemberRole } from '@/data/hooks';
 import type { GroupMember } from '@/data/types';
 import { daysBetween, formatDayMonth, today } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
@@ -31,9 +31,10 @@ export default function GroupScreen() {
   const toast = useToast();
   const me = useMe();
   const group = useGroup(id);
+  const gang = useGangPlan(group.data);
   const polls = usePolls({ groupId: id });
   // What the group did last time, for «Sist gang» (only fetched when nothing is coming up).
-  const lastId = group.data && !group.data.nextEvent ? group.data.lastEvent?.id : undefined;
+  const lastId = gang && !gang.nextEvent ? gang.lastEvent?.id : undefined;
   const last = useEvent(lastId);
   const prefillFromGroup = useCreateDraft((s) => s.prefillFromGroup);
   const prefillFromGroupRepeat = useCreateDraft((s) => s.prefillFromGroupRepeat);
@@ -47,9 +48,9 @@ export default function GroupScreen() {
   const [selected, setSelected] = useState<GroupMember | null>(null);
 
   if (group.isLoading) return <Screen><PageSkeleton /></Screen>;
-  if (!group.data) return <Screen><ErrorState title="Fant ikke gjengen" onRetry={() => group.refetch()} /></Screen>;
+  if (!gang) return <Screen><ErrorState title="Fant ikke gjengen" onRetry={() => group.refetch()} /></Screen>;
 
-  const g = group.data;
+  const g = gang;
   const isAdmin = g.myRole === 'owner' || g.myRole === 'admin';
   const registered = g.members.filter((m) => !m.isGuest).length;
   const guests = g.members.length - registered;

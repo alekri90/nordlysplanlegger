@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { useIsSignedIn } from '@/state/session';
 import { repo } from './index';
@@ -7,9 +7,10 @@ import type { GuestResponseInput, PollSetup, ProfilePatch, SeriesBasics } from '
 import { roleActivity, type ActivityTypeId } from '@/lib/activities';
 import { firstEventInput, nextEventInput, okDates, type ClearanceInviteMode } from '@/lib/clearance';
 import { periodLabelFor } from '@/lib/dates';
+import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { BringItemInput, PartyInput, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringItemInput, PartyInput, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -79,6 +80,18 @@ export function useGroups() {
 
 export function useGroup(id: string | undefined) {
   return useQuery({ queryKey: keys.group(id ?? ''), queryFn: () => repo.getGroup(id!), enabled: !!id });
+}
+
+/** Gangs, with plans most of the gang is in counted as theirs (see withGangPlans). */
+export function useGangPlans(groups: Group[] | undefined): Group[] | undefined {
+  const events = useEvents();
+  return useMemo(() => groups?.map((g) => withGangPlans(g, events.data)), [groups, events.data]);
+}
+
+/** One gang, the same way as useGangPlans. */
+export function useGangPlan(group: Group | undefined): Group | undefined {
+  const events = useEvents();
+  return useMemo(() => (group ? withGangPlans(group, events.data) : undefined), [group, events.data]);
 }
 
 /** People you've planned with, most recent first. */
