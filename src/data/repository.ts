@@ -1,3 +1,4 @@
+import type { InviteChannel } from '@/lib/inviteChannel';
 import type { RepeatConfig } from '@/lib/recurrence';
 
 import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef, PartyInput,
@@ -282,6 +283,11 @@ export interface Repository {
   getInvite(token: string): Promise<InviteView | null>;
   submitAvailability(token: string, input: GuestResponseInput): Promise<void>;
   submitRsvp(token: string, attending: boolean, name?: string): Promise<void>;
+  /**
+   * Counts an invitation as shared, opened or answered under a channel. Opened and answered use the channel
+   * the link came through; shared names the app the organizer used. Numbers only, nothing about who.
+   */
+  recordInviteChannel(token: string, kind: 'shared' | 'opened' | 'answered', channel?: InviteChannel): Promise<void>;
 
   // --- People & friends ----------------------------------------------------
   /** People you have planned something with, most recent first ("Nylig"). */

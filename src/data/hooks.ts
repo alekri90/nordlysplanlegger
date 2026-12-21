@@ -7,6 +7,7 @@ import type { GuestResponseInput, PollSetup, ProfilePatch, SeriesBasics } from '
 import { roleActivity, type ActivityTypeId } from '@/lib/activities';
 import { firstEventInput, nextEventInput, okDates, type ClearanceInviteMode } from '@/lib/clearance';
 import { periodLabelFor } from '@/lib/dates';
+import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
 import type { BringItemInput, PartyInput, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
@@ -362,6 +363,12 @@ export function useDeleteEvent(eventId: string) {
 export function useSubmitAvailability(token: string) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (input: GuestResponseInput) => repo.submitAvailability(token, input), onSuccess: () => invalidateAll(qc) });
+}
+
+/** The invitation was opened through this channel (the link's ?c=…): remembered for the answer, and counted once. */
+export function trackInviteOpened(token: string, rawChannel: unknown) {
+  rememberInviteChannel(token, parseInviteChannel(rawChannel));
+  void repo.recordInviteChannel(token, 'opened');
 }
 
 export function useSubmitRsvp(token: string) {

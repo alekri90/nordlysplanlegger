@@ -2799,7 +2799,7 @@ console.log('\nPersonal links end; «Krev inn på nytt»; «Om 2 timer»; innsik
   await check('innsikt: only the owner can read it, and it holds no names, contact details, tokens or text', async () => {
     for (const role of ['anon', 'authenticated']) {
       assert.equal((await q(`select has_schema_privilege($1, 'innsikt', 'usage') u`, [role]))[0].u, false, role);
-      for (const v of ['nokkeltall', 'ukentlig_varsler', 'ukentlig_trakt', 'push_enheter', 'cron_feil']) {
+      for (const v of ['nokkeltall', 'ukentlig_varsler', 'ukentlig_trakt', 'push_enheter', 'cron_feil', 'kanaler']) {
         assert.equal((await q(`select has_table_privilege($1, $2, 'select') s`, [role, `innsikt.${v}`]))[0].s, false, `${role} ${v}`);
       }
       await db.exec(`set role ${role}`);
@@ -2810,7 +2810,7 @@ console.log('\nPersonal links end; «Krev inn på nytt»; «Om 2 timer»; innsik
       }
     }
     const views = await q(`select c.relname, c.reloptions::text opts from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'innsikt' and c.relkind = 'v'`);
-    assert.equal(views.length, 5);
+    assert.equal(views.length, 6);
     for (const v of views) assert.match(v.opts, /security_invoker=true/, v.relname);
     const cols = (await q(`select column_name from information_schema.columns where table_schema = 'innsikt'`)).map((r) => r.column_name);
     for (const c of cols) assert.doesNotMatch(c, /name|mail|phone|token|body|title|text|secret|display/, c);
@@ -3007,6 +3007,81 @@ console.log('\nNotification settings by content; cancelling tells the members; t
     await q(`select log_cron_error('new', 'P0001', $1)`, ['x'.repeat(900)]);
     assert.equal((await q(`select count(*)::int n from cron_errors where step = 'old'`))[0].n, 0, 'rows older than 30 days go');
     assert.equal((await q(`select char_length(message)::int n from cron_errors where step = 'new'`))[0].n, 500, 'the message is cut');
+  });
+}
+
+console.log('\nInvitation channels: counted as numbers only');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('kanal-host@example.com', { display_name: 'Kari Kanal', username: 'karikanal' });
+  const made = await asUser(host, `select create_event($1) r`, [{ title: 'Kanaltest', category: 'other', date_mode: 'poll', option_dates: ['2099-02-10'], time_hint: 'any' }]);
+  const token = made[0].r.invite_token;
+  const count = async (channel, kind) => Number((await q(`select coalesce(sum(n), 0) n from invite_channel_counts where channel = $1 and kind = $2`, [channel, kind]))[0].n);
+
+  await check('a valid link adds one under its channel, for anyone, with or without an account', async () => {
+    const before = await count('whatsapp', 'opened');
+    await asAnon(`select record_invite_channel($1, 'whatsapp', 'opened')`, [token]);
+    await asUser(host, `select record_invite_channel($1, 'whatsapp', 'opened')`, [token]);
+    assert.equal(await count('whatsapp', 'opened'), before + 2);
+    const a = await count('sms', 'answered');
+    await asAnon(`select record_invite_channel($1, 'sms', 'answered')`, [token]);
+    assert.equal(await count('sms', 'answered'), a + 1);
+    const s = await count('snapchat', 'shared');
+    await asUser(host, `select record_invite_channel($1, 'snapchat', 'shared')`, [token]);
+    assert.equal(await count('snapchat', 'shared'), s + 1);
+  });
+
+  await check('a channel we do not have, or none, is counted as unknown, and nothing else is stored', async () => {
+    const before = await count('unknown', 'opened');
+    await asAnon(`select record_invite_channel($1, 'tiktok', 'opened')`, [token]);
+    await asAnon(`select record_invite_channel($1, null, 'opened')`, [token]);
+    assert.equal(await count('unknown', 'opened'), before + 2);
+    assert.equal((await q(`select count(*)::int n from invite_channel_counts where channel not in ('sms','messenger','whatsapp','snapchat','instagram','email','copy','more','unknown')`))[0].n, 0);
+  });
+
+  await check('a made-up or revoked link, or a kind we do not have, adds nothing', async () => {
+    const total = async () => Number((await q(`select coalesce(sum(n), 0) n from invite_channel_counts`))[0].n);
+    const before = await total();
+    await asAnon(`select record_invite_channel('feil-token', 'sms', 'opened')`);
+    await asAnon(`select record_invite_channel($1, 'sms', 'clicked')`, [token]);
+    await asAnon(`select record_invite_channel($1, 'sms', 'Shared')`, [token]);
+    await asAnon(`select record_invite_channel(null, 'sms', 'opened')`);
+    await q(`update event_invites set revoked_at = now() where token = $1`, [token]);
+    await asAnon(`select record_invite_channel($1, 'sms', 'opened')`, [token]);
+    await q(`update event_invites set revoked_at = null where token = $1`, [token]);
+    assert.equal(await total(), before);
+  });
+
+  await check('one row per day, channel and kind, and the day is the Oslo day', async () => {
+    await q(`delete from invite_channel_counts`);
+    for (let i = 0; i < 3; i++) await asAnon(`select record_invite_channel($1, 'email', 'opened')`, [token]);
+    const rows = await q(`select day::text d, channel, kind, n from invite_channel_counts`);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].n, 3);
+    assert.equal(rows[0].d, (await q(`select (now() at time zone 'Europe/Oslo')::date::text d`))[0].d);
+  });
+
+  await check('the counter is private: no table access, and nothing in it points at a person, an event or a link', async () => {
+    for (const role of ['anon', 'authenticated']) {
+      for (const priv of ['select', 'insert', 'update', 'delete']) {
+        assert.equal((await q(`select has_table_privilege($1, 'public.invite_channel_counts', $2) s`, [role, priv]))[0].s, false, `${role} ${priv}`);
+      }
+      assert.equal((await q(`select has_function_privilege($1, 'public.record_invite_channel(text, text, text)', 'execute') s`, [role]))[0].s, true, `${role} may count`);
+    }
+    assert.equal((await q(`select relrowsecurity r from pg_class where oid = 'public.invite_channel_counts'::regclass`))[0].r, true);
+    const cols = (await q(`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'invite_channel_counts' order by ordinal_position`)).map((r) => r.column_name);
+    assert.deepEqual(cols, ['day', 'channel', 'kind', 'n']);
+  });
+
+  await check('innsikt.kanaler: per week and channel, shared, opened and answered', async () => {
+    await q(`delete from invite_channel_counts`);
+    for (const [channel, kind, times] of [['snapchat', 'shared', 4], ['snapchat', 'opened', 5], ['snapchat', 'answered', 2], ['sms', 'opened', 3]]) {
+      for (let i = 0; i < times; i++) await asAnon(`select record_invite_channel($1, $2, $3)`, [token, channel, kind]);
+    }
+    const rows = await q(`select kanal, delt::int d, apnet::int a, svart::int s from innsikt.kanaler order by kanal`);
+    assert.deepEqual(rows, [{ kanal: 'sms', d: 0, a: 3, s: 0 }, { kanal: 'snapchat', d: 4, a: 5, s: 2 }]);
+    for (const role of ['anon', 'authenticated']) assert.equal((await q(`select has_table_privilege($1, 'innsikt.kanaler', 'select') s`, [role]))[0].s, false, role);
   });
 }
 

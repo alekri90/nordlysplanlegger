@@ -6,6 +6,7 @@ import { addDays, periodLabelFor } from '@/lib/dates';
 import { clearGuestSecret, getGuestSecret, getPendingClaimToken, setGuestName, setGuestSecret, setPendingClaimToken } from '@/lib/guestIdentity';
 import type { PriceMode } from '@/lib/price';
 import type { RepeatConfig, RepeatDateMode, RepeatUnit } from '@/lib/recurrence';
+import { firstCount, inviteChannelFor } from '@/lib/inviteChannel';
 import { isLocalUri, readImageBytes } from '@/lib/upload';
 import type { Repository } from '../repository';
 import { fail } from './errors';
@@ -1455,6 +1456,7 @@ export const supabaseRepository: Repository = {
     // «Helst ikke» after the answer (which starts from scratch).
     const maybe = await getSupabase().rpc('set_maybe_dates', { p_token: token, p_option_ids: input.maybeOptionIds ?? [], p_guest_secret: data?.guest_secret ?? secret });
     fail(maybe.error);
+    void this.recordInviteChannel(token, 'answered');
   },
 
   async submitRsvp(token, attending, name) {
@@ -1463,6 +1465,15 @@ export const supabaseRepository: Repository = {
     fail(error);
     if (data?.guest_secret) await setGuestSecret(data.guest_secret);
     if (name) await setGuestName(name);
+    void this.recordInviteChannel(token, 'answered');
+  },
+
+  async recordInviteChannel(token, kind, channel) {
+    const used = kind === 'shared' ? (channel ?? null) : inviteChannelFor(token);
+    if (!firstCount(token, kind, kind === 'shared' ? used : null)) return;
+    await getSupabase()
+      .rpc('record_invite_channel', { p_token: token, p_channel: used ?? 'unknown', p_kind: kind })
+      .then(() => {}, () => {});
   },
 
   async listGroups() {

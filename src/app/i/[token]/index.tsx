@@ -18,7 +18,7 @@ import { PaymentCard } from '@/components/payments/PaymentCard';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { PollCard } from '@/components/poll/PollCard';
 import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, Input, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
-import { useCinema, useCinemaActions, useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
+import { trackInviteOpened, useCinema, useCinemaActions, useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
@@ -40,9 +40,14 @@ const INK = '#16120F';
  */
 export default function Invitation() {
   const colors = useColors();
-  const { token } = useLocalSearchParams<{ token: string }>();
+  const { token, c } = useLocalSearchParams<{ token: string; c?: string }>();
   const invite = useInvite(token);
   const insets = useSafeAreaInsets();
+  // Which channel the link came through (?c=whatsapp): counted once per invitation, numbers only.
+  const loaded = !!invite.data;
+  useEffect(() => {
+    if (token && loaded) trackInviteOpened(token, c);
+  }, [token, loaded, c]);
 
   if (invite.isLoading) {
     return (
