@@ -3027,6 +3027,9 @@ console.log('\nInvitation channels: counted as numbers only');
     const a = await count('sms', 'answered');
     await asAnon(`select record_invite_channel($1, 'sms', 'answered')`, [token]);
     assert.equal(await count('sms', 'answered'), a + 1);
+    const s = await count('snapchat', 'shared');
+    await asUser(host, `select record_invite_channel($1, 'snapchat', 'shared')`, [token]);
+    assert.equal(await count('snapchat', 'shared'), s + 1);
   });
 
   await check('a channel we do not have, or none, is counted as unknown, and nothing else is stored', async () => {
@@ -3042,6 +3045,7 @@ console.log('\nInvitation channels: counted as numbers only');
     const before = await total();
     await asAnon(`select record_invite_channel('feil-token', 'sms', 'opened')`);
     await asAnon(`select record_invite_channel($1, 'sms', 'clicked')`, [token]);
+    await asAnon(`select record_invite_channel($1, 'sms', 'Shared')`, [token]);
     await asAnon(`select record_invite_channel(null, 'sms', 'opened')`);
     await q(`update event_invites set revoked_at = now() where token = $1`, [token]);
     await asAnon(`select record_invite_channel($1, 'sms', 'opened')`, [token]);
@@ -3070,13 +3074,13 @@ console.log('\nInvitation channels: counted as numbers only');
     assert.deepEqual(cols, ['day', 'channel', 'kind', 'n']);
   });
 
-  await check('innsikt.kanaler: per week and channel, opened and answered', async () => {
+  await check('innsikt.kanaler: per week and channel, shared, opened and answered', async () => {
     await q(`delete from invite_channel_counts`);
-    for (const [channel, kind, times] of [['snapchat', 'opened', 5], ['snapchat', 'answered', 2], ['sms', 'opened', 3]]) {
+    for (const [channel, kind, times] of [['snapchat', 'shared', 4], ['snapchat', 'opened', 5], ['snapchat', 'answered', 2], ['sms', 'opened', 3]]) {
       for (let i = 0; i < times; i++) await asAnon(`select record_invite_channel($1, $2, $3)`, [token, channel, kind]);
     }
-    const rows = await q(`select kanal, apnet::int a, svart::int s from innsikt.kanaler order by kanal`);
-    assert.deepEqual(rows, [{ kanal: 'sms', a: 3, s: 0 }, { kanal: 'snapchat', a: 5, s: 2 }]);
+    const rows = await q(`select kanal, delt::int d, apnet::int a, svart::int s from innsikt.kanaler order by kanal`);
+    assert.deepEqual(rows, [{ kanal: 'sms', d: 0, a: 3, s: 0 }, { kanal: 'snapchat', d: 4, a: 5, s: 2 }]);
     for (const role of ['anon', 'authenticated']) assert.equal((await q(`select has_table_privilege($1, 'innsikt.kanaler', 'select') s`, [role]))[0].s, false, role);
   });
 }

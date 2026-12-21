@@ -2,8 +2,10 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { View } from 'react-native';
 
 import { Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
+import { repo } from '@/data';
 import type { PlannerEvent } from '@/data/types';
 import { inviteUrl } from '@/lib/config';
+import { inviteTokenOf } from '@/lib/inviteChannel';
 import { eventInviteMessage, LINK_ONLY_CHANNELS, SHARE_CHANNELS, shareTo, type ShareChannel } from '@/lib/share';
 import { spacing, useColors } from '@/theme';
 
@@ -44,6 +46,9 @@ export function useShareTo() {
         onTextCopied: () => toast({ message: 'Teksten er kopiert – lim den inn i chatten', tone: 'success', icon: 'clipboard' }),
       });
       if (result === 'copied' && !LINK_ONLY_CHANNELS.includes(channel)) toast({ message: 'Lenken er kopiert', tone: 'success', icon: 'link' });
+      // Counted as a number per channel (never who or what): invitations to an event only.
+      const token = inviteTokenOf(content.url);
+      if (token) void repo.recordInviteChannel(token, 'shared', channel);
       return true;
     } catch {
       toast({ message: 'Kunne ikke dele akkurat nå', tone: 'error' });

@@ -11,6 +11,11 @@ export function parseInviteChannel(raw: unknown): InviteChannel | null {
   return typeof value === 'string' && (INVITE_CHANNELS as readonly string[]).includes(value) ? (value as InviteChannel) : null;
 }
 
+/** The invitation token in a link to an event (`/i/<token>`), or null for any other link. */
+export function inviteTokenOf(url: string): string | null {
+  return /\/i\/([A-Za-z0-9_-]{6,})(?:[?#]|$)/.exec(url)?.[1] ?? null;
+}
+
 /** The link with the channel on it: `https://samlegjengen.no/i/abc` → `…/i/abc?c=whatsapp`. */
 export function tagInviteUrl(url: string, channel: InviteChannel): string {
   if (/[?#]/.test(url)) return url;
@@ -35,9 +40,14 @@ export function inviteChannelFor(token: string): InviteChannel | null {
   return channelByToken.get(token) ?? null;
 }
 
-/** True the first time for this invitation and kind in this session: reloads and edited answers count once. */
-export function firstCount(token: string, kind: 'opened' | 'answered'): boolean {
-  const key = `${kind}:${token}`;
+export type CountKind = 'shared' | 'opened' | 'answered';
+
+/**
+ * True the first time for this invitation, kind and channel in this session: reloads, edited answers and
+ * sharing again through the same app count once. Sharing through another app counts on its own.
+ */
+export function firstCount(token: string, kind: CountKind, channel: InviteChannel | null = null): boolean {
+  const key = `${kind}:${channel ?? ''}:${token}`;
   if (counted.has(key)) return false;
   counted.add(key);
   return true;

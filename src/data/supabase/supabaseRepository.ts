@@ -1468,10 +1468,11 @@ export const supabaseRepository: Repository = {
     void this.recordInviteChannel(token, 'answered');
   },
 
-  async recordInviteChannel(token, kind) {
-    if (!firstCount(token, kind)) return;
+  async recordInviteChannel(token, kind, channel) {
+    const used = kind === 'shared' ? (channel ?? null) : inviteChannelFor(token);
+    if (!firstCount(token, kind, kind === 'shared' ? used : null)) return;
     await getSupabase()
-      .rpc('record_invite_channel', { p_token: token, p_channel: inviteChannelFor(token) ?? 'unknown', p_kind: kind })
+      .rpc('record_invite_channel', { p_token: token, p_channel: used ?? 'unknown', p_kind: kind })
       .then(() => {}, () => {});
   },
 

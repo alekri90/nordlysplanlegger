@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { firstCount, INVITE_CHANNELS, inviteChannelFor, parseInviteChannel, rememberInviteChannel, tagInviteMessage, tagInviteUrl } from '../inviteChannel.ts';
+import { firstCount, INVITE_CHANNELS, inviteChannelFor, inviteTokenOf, parseInviteChannel, rememberInviteChannel, tagInviteMessage, tagInviteUrl } from '../inviteChannel.ts';
 
 describe('invitation channel: the link carries it', () => {
   it('reads only the channels the share menu has', () => {
@@ -26,6 +26,20 @@ describe('invitation channel: the link carries it', () => {
     assert.equal(tagInviteMessage(`Hei! Trykk her: ${url}`, url, 'snapchat'), `Hei! Trykk her: ${url}?c=snapchat`);
     assert.equal(tagInviteMessage('Ingen lenke her', url, 'snapchat'), 'Ingen lenke her');
     assert.equal(tagInviteMessage(`${url} og ${url}`, url, 'copy'), `${url}?c=copy og ${url}?c=copy`);
+  });
+});
+
+describe('invitation channel: which links count', () => {
+  it('finds the token in a link to an event, tagged or not', () => {
+    assert.equal(inviteTokenOf('https://samlegjengen.no/i/abc123'), 'abc123');
+    assert.equal(inviteTokenOf('https://samlegjengen.no/i/abc123?c=sms'), 'abc123');
+    assert.equal(inviteTokenOf('https://samlegjengen.no/i/abc_-123#x'), 'abc_-123');
+  });
+
+  it('ignores links to anything else', () => {
+    for (const url of ['https://samlegjengen.no/g/abc123', 'https://samlegjengen.no/a/abc123', 'https://samlegjengen.no/r/abc123', 'https://samlegjengen.no/i/ab', 'https://samlegjengen.no/', '']) {
+      assert.equal(inviteTokenOf(url), null, url);
+    }
   });
 });
 
@@ -53,5 +67,12 @@ describe('invitation channel: remembered per invitation, counted once', () => {
     assert.equal(firstCount('t3', 'answered'), true);
     assert.equal(firstCount('t3', 'answered'), false);
     assert.equal(firstCount('t4', 'opened'), true, 'another invitation counts on its own');
+  });
+
+  it('sharing counts once per app, and another app counts on its own', () => {
+    assert.equal(firstCount('t5', 'shared', 'whatsapp'), true);
+    assert.equal(firstCount('t5', 'shared', 'whatsapp'), false);
+    assert.equal(firstCount('t5', 'shared', 'snapchat'), true);
+    assert.equal(firstCount('t5', 'opened'), true, 'opening is its own kind');
   });
 });
