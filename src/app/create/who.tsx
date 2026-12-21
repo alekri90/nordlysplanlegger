@@ -428,6 +428,21 @@ export default function CreateWho() {
             ) : null}
           </View>
         ) : null}
+        {!type && !draft.clearance && !draft.existingEventId && draft.title.trim() ? (
+          <PressableScale
+            onPress={() => router.push('/create/preview')}
+            scaleTo={0.98}
+            accessibilityRole="button"
+            accessibilityHint="Åpner en visning av invitasjonen slik gjestene får den. Ingenting sendes."
+            style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md, marginTop: spacing.md }}
+          >
+            <Icon name="eye" size={17} color="textSecondary" />
+            <Text variant="callout" style={{ flex: 1 }}>
+              Se hvordan invitasjonen ser ut
+            </Text>
+            <Icon name="chevron-right" size={18} color="textTertiary" />
+          </PressableScale>
+        ) : null}
       </ScreenScroll>
       <BottomBar>
         {showPeople ? <SelectedSummary ids={[...draft.memberIds, ...draft.guestIds]} names={draft.guestNames} /> : null}

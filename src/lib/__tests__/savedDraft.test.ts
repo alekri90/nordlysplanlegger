@@ -75,6 +75,7 @@ describe('saved plan: what may be offered', () => {
     assert.equal(resumeStep('/create'), null);
     assert.equal(resumeStep('/create/sent'), null);
     assert.equal(resumeStep('/create/inspiration'), null);
+    assert.equal(resumeStep('/create/preview'), '/create/who', 'a look at the invitation resumes on the last step');
     assert.equal(resumeStep('/event/123'), null);
     assert.equal(resumeStep('/create/who/../../event'), null);
   });

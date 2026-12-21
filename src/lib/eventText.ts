@@ -1,7 +1,7 @@
 import type { InviteView, PlannerEvent, TimeHint } from '@/data/types';
-import { addDays, countWeekends, daysBetween, formatDayMonth, formatLong, formatShort, formatTime, today, weekday } from './dates';
-import { formatRange } from './planning';
-import { responseProgress } from './ranking';
+import { addDays, countWeekends, daysBetween, formatDayMonth, formatLong, formatShort, formatTime, today, weekday } from './dates.ts';
+import { formatRange } from './planning.ts';
+import { responseProgress } from './ranking.ts';
 
 /** Human copy for an event's time preference. */
 export function timeHintLabel(hint: TimeHint, startTime?: string | null): string {
