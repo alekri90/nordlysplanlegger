@@ -52,3 +52,8 @@ export function firstCount(token: string, kind: CountKind, channel: InviteChanne
   counted.add(key);
   return true;
 }
+
+/** The plan's open link: never a personal link made for one guest, never one taken back. '' when there is none. */
+export function openInviteToken(invites: readonly { token: string; revoked_at: string | null; guest_profile_id?: string | null }[] | null | undefined): string {
+  return invites?.find((i) => !i.revoked_at && !i.guest_profile_id)?.token ?? '';
+}

@@ -6,7 +6,7 @@ import { addDays, periodLabelFor } from '@/lib/dates';
 import { clearGuestSecret, getGuestSecret, getPendingClaimToken, setGuestName, setGuestSecret, setPendingClaimToken } from '@/lib/guestIdentity';
 import type { PriceMode } from '@/lib/price';
 import type { RepeatConfig, RepeatDateMode, RepeatUnit } from '@/lib/recurrence';
-import { firstCount, inviteChannelFor } from '@/lib/inviteChannel';
+import { firstCount, inviteChannelFor, openInviteToken } from '@/lib/inviteChannel';
 import { isLocalUri, readImageBytes } from '@/lib/upload';
 import type { Repository } from '../repository';
 import { fail } from './errors';
@@ -110,7 +110,7 @@ type EventRow = {
     profile: ProfileRow | null;
     availability: { date_option_id: string; status: string }[];
   }[];
-  invites: { token: string; revoked_at: string | null }[];
+  invites: { token: string; revoked_at: string | null; guest_profile_id: string | null }[];
   images: { url: string; kind: string }[];
   series: {
     id: string;
@@ -147,7 +147,7 @@ const EVENT_SELECT = `
   members:event_members!event_members_event_id_fkey(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by,
     profile:profiles(id, display_name, avatar_url, username),
     availability:event_availability(date_option_id, status)),
-  invites:event_invites(token, revoked_at),
+  invites:event_invites(token, revoked_at, guest_profile_id),
   images:event_images(url, kind),
   series:event_series(id, interval_unit, interval_count, date_mode, weekdays, requires_confirmation, confirmation_lead_days, auto_invite_group, status,
     organizer_id, anchor_date, end_date, title, time_hint, start_time, location_name, skips:event_series_skips(date))
@@ -333,7 +333,7 @@ function toEvent(r: EventRow): PlannerEvent {
     minReached: !!r.min_reached_at,
     endDate: r.end_date,
     spontaneous: r.spontaneous,
-    inviteToken: r.invites?.find((i) => !i.revoked_at)?.token ?? '',
+    inviteToken: openInviteToken(r.invites),
     photos: (r.images ?? []).filter((i) => i.kind === 'memory').map((i) => i.url),
     createdAt: r.created_at,
     lockedAt: r.locked_at,

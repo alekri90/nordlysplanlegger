@@ -3419,5 +3419,68 @@ console.log('\nInvitation channels: counted as numbers only');
   });
 }
 
+console.log('\nInvitation links: who sees which');
+{
+  const org = await newUser('lnkorg@example.com', { display_name: 'Lena Org', username: 'lenaorg' });
+  const [mem, co, out] = [
+    await newUser('lnkmem@example.com', { display_name: 'Mats Medlem', username: 'matsmedlem' }),
+    await newUser('lnkco@example.com', { display_name: 'Cato Co', username: 'catoco' }),
+    await newUser('lnkout@example.com', { display_name: 'Ola Utenfor', username: 'olautenfor' }),
+  ];
+  const befriend = async (a, b) => { await as(a); await q(`select send_friend_request($1)`, [b]); await as(b); await q(`select send_friend_request($1)`, [a]); };
+  for (const u of [mem, co]) await befriend(org, u);
+  await as(org);
+  const [{ r }] = await q(`select create_event($1) r`, [{ title: 'Quiz', category: 'food', date_mode: 'fixed', fixed_date: '2030-08-05', time_hint: 'evening', member_user_ids: [mem, co], guest_names: ['Hilde'] }]);
+  const ev = r.event_id;
+  const hilde = r.guests[0];
+  let tor;
+  await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, co]);
+  const asU = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const seen = async (u) => (await asU(u, `select token from event_invites where event_id = $1`, [ev])).map((x) => x.token);
+
+  await check('a member sees the open link, not the personal link made for a guest', async () => {
+    assert.ok(hilde.token);
+    assert.deepEqual(await seen(mem), [r.invite_token]);
+  });
+  await check('the organizer and a co-host see the personal link too', async () => {
+    for (const [u, who] of [[org, 'organizer'], [co, 'co-host']]) {
+      const tokens = await seen(u);
+      assert.ok(tokens.includes(hilde.token), who);
+      assert.ok(tokens.includes(r.invite_token), who);
+    }
+  });
+  await check('someone outside the plan sees no link', async () => {
+    assert.deepEqual(await seen(out), []);
+  });
+  await check('a member who may invite gets no link back for a guest already in the plan, but does for someone new', async () => {
+    await q(`update events set guests_can_invite = true where id = $1`, [ev]);
+    const [{ g }] = await asU(mem, `select add_event_guests($1, $2, '{}') g`, [ev, [hilde.guest_id]]);
+    assert.deepEqual(g, []);
+    const [{ g: fresh }] = await asU(mem, `select add_event_guests($1, '{}', $2) g`, [ev, ['Tor']]);
+    assert.equal(fresh.length, 1);
+    assert.ok(fresh[0].token);
+    assert.ok(!(await seen(mem)).includes(fresh[0].token), 'not readable afterwards either');
+    tor = fresh[0];
+  });
+  await check('in another plan, a member who may invite can bring only guests they invited themselves', async () => {
+    await as(org);
+    const [{ r: r2 }] = await q(`select create_event($1) r`, [{ title: 'Quiz 2', category: 'food', date_mode: 'fixed', fixed_date: '2030-08-12', time_hint: 'evening', member_user_ids: [mem] }]);
+    await q(`update events set guests_can_invite = true where id = $1`, [r2.event_id]);
+    const [{ g: other }] = await asU(mem, `select add_event_guests($1, $2, '{}') g`, [r2.event_id, [hilde.guest_id]]);
+    assert.deepEqual(other, [], 'a guest the organizer invited');
+    const [{ g: own }] = await asU(mem, `select add_event_guests($1, $2, '{}') g`, [r2.event_id, [tor.guest_id]]);
+    assert.equal(own.length, 1, 'a guest they invited themselves');
+    assert.ok(own[0].token);
+    const [{ g: byOrg }] = await asU(org, `select add_event_guests($1, $2, '{}') g`, [r2.event_id, [hilde.guest_id]]);
+    assert.equal(byOrg.length, 1, 'the organizer can bring anyone they know');
+  });
+  await check('the organizer and a co-host still get the link again for a guest already in the plan', async () => {
+    for (const u of [org, co]) {
+      const [{ g }] = await asU(u, `select add_event_guests($1, $2, '{}') g`, [ev, [hilde.guest_id]]);
+      assert.equal(g[0].token, hilde.token);
+    }
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
