@@ -108,7 +108,7 @@ Versjonsnotat (lim inn i Publiseringsoversikt → utgivelsen i lukket test, «nb
 
 > Hva er nytt:
 > - Gjester svarer på invitasjonen rett i nettleseren, uten app.
-> - Velg selv hva du vil få varsel om, under Profil → Varsler.
+> - Velg selv hva du vil få varsel om, i innstillingene under Profil.
 > - Ingen kan svare på en plan som er avlyst.
 > - Appen er for alle fra 13 år.
 > - Mange små forbedringer og rettelser.

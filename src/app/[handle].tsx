@@ -5,32 +5,27 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppLogo } from '@/components/brand/AppLogo';
-import { splitEvents } from '@/components/event/EventSections';
 import { GroupBubble } from '@/components/group/GroupBubble';
 import { VisibleGroups } from '@/components/group/VisibleGroups';
 import { DateRow } from '@/components/home/DateRow';
-import { AddToGroupList } from '@/components/people/AddToGroupList';
 import { useFriendAction } from '@/components/people/FriendButton';
-import { confirmDestructive } from '@/components/people/PersonSheet';
-import { ReportForm } from '@/components/people/ReportSheet';
+import { PersonActions, type PersonActionView, usePlanWith } from '@/components/people/PersonActions';
 import { ShareProfileSheet } from '@/components/people/ShareProfileSheet';
-import { Avatar, AvatarStack, Button, Card, Divider, EmptyState, Header, Icon, IconButton, ListRow, PageSkeleton, PressableScale, Screen, Sheet, Text, useToast } from '@/components/ui';
-import type { IconName } from '@/components/ui/Icon';
-import { useBlockUser, useEvents, usePublicProfile, useRemoveFriend } from '@/data/hooks';
+import { Avatar, AvatarStack, Button, Card, Divider, EmptyState, Header, IconButton, ListRow, PageSkeleton, Screen, Sheet, Text } from '@/components/ui';
+import { useEvents, useFriends, usePublicProfile } from '@/data/hooks';
 import type { PublicProfile } from '@/data/types';
-import { formatLong } from '@/lib/dates';
+import { formatLong, MONTHS } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
-import { useCreateDraft } from '@/state/createDraft';
+import { EVENTS_LOAD_LIMIT, together } from '@/lib/friendPlans';
 import { useMe, useSession } from '@/state/session';
-import { gutter, radius, spacing, useColors } from '@/theme';
+import { gutter, spacing } from '@/theme';
 
 /**
  * Profile link: samlegjengen.no/@alexk — in the app and as a mobile web page.
  * Shows only photo, name, @username, and what you have in common. Never e-mail or phone.
  *
- * Someone else: who they are, three quick actions (venn · inviter · gjeng), what you have coming
- * and have done together, shared groups and friends. The rest (fjern venn, rapporter, blokker) is
- * behind ⚙ — rarely needed, never in the way.
+ * Someone else: who they are, «Planlegg noe med …», what you have done and have coming together,
+ * shared groups and friends. The rest (legg til i gjeng, fjern venn, rapporter, blokker) is behind ⋯.
  */
 export default function ProfileByHandle() {
   const { handle = '' } = useLocalSearchParams<{ handle: string }>();
@@ -38,7 +33,7 @@ export default function ProfileByHandle() {
   const username = handle.slice(1);
   const status = useSession((s) => s.status);
   const profile = usePublicProfile(isHandle && status !== 'loading' ? { username } : null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
   const p = profile.data;
@@ -47,7 +42,7 @@ export default function ProfileByHandle() {
   const right = !p ? null : self ? (
     <IconButton icon="edit-2" onPress={() => router.push('/settings/profile')} accessibilityLabel="Rediger profilen" />
   ) : anonymous ? null : (
-    <IconButton icon="settings" onPress={() => setSettingsOpen(true)} accessibilityLabel={`Innstillinger for ${firstName(p.person.name)}`} />
+    <IconButton icon="more-horizontal" onPress={() => setMenuOpen(true)} accessibilityLabel={`Mer om ${firstName(p.person.name)}`} />
   );
   const back = router.canGoBack() ? <Header right={right} /> : <View style={{ height: 52, justifyContent: 'center', paddingHorizontal: gutter }}><AppLogo size={32} /></View>;
 
@@ -80,7 +75,7 @@ export default function ProfileByHandle() {
       {back}
       {self ? <SelfProfile profile={p} onShare={() => setShareOpen(true)} /> : anonymous ? <AnonymousProfile profile={p} /> : <OtherProfile profile={p} />}
       {self ? <ShareProfileSheet visible={shareOpen} onClose={() => setShareOpen(false)} /> : null}
-      {!self && !anonymous ? <PersonSettings profile={p} visible={settingsOpen} onClose={() => setSettingsOpen(false)} /> : null}
+      {!self && !anonymous ? <FriendMenu profile={p} visible={menuOpen} onClose={() => setMenuOpen(false)} /> : null}
     </Screen>
   );
 }
@@ -113,76 +108,78 @@ function Hero({ profile: p, line }: { profile: PublicProfile; line?: string | nu
 function OtherProfile({ profile: p }: { profile: PublicProfile }) {
   const insets = useSafeAreaInsets();
   const me = useMe();
-  const events = useEvents();
-  const resetDraft = useCreateDraft((s) => s.reset);
-  const setDraft = useCreateDraft((s) => s.set);
-  const [groupsOpen, setGroupsOpen] = useState(false);
+  const events = useEvents({ includeHeld: true });
+  const friends = useFriends();
+  const planWith = usePlanWith();
   const name = firstName(p.person.name);
   const friend = useFriendAction({ userId: p.person.id, state: p.friendship, requestId: p.requestId, name });
 
-  // What you have coming and have done together — from the plans you're both on.
-  const together = useMemo(() => {
-    const { upcoming, past } = splitEvents(events.data ?? [], me?.id);
-    const coming = upcoming.filter((e) => e.members.some((m) => m.userId === p.person.id && m.status !== 'declined'));
-    const done = past.filter((e) => e.members.some((m) => m.userId === p.person.id && (m.status === 'attending' || m.role === 'organizer')));
-    return { coming: coming.slice(0, 3), more: coming.length - 3, last: done[0] ?? null, count: done.length };
-  }, [events.data, me?.id, p.person.id]);
-
-  const relation =
-    friend.state === 'friends' ? 'Venner' : friend.state === 'incoming' ? `${name} vil bli venn med deg` : friend.state === 'outgoing' ? 'Venneforespørsel sendt' : null;
-  // «Dere var sammen på …» only when nothing below says it better (it's also used for plans still to come).
-  const context = together.coming.length || together.last ? null : p.context;
-  const line = [relation, together.count ? `${together.count} ${together.count === 1 ? 'avtale' : 'avtaler'} sammen` : null, context].filter(Boolean).join(' · ');
-
-  const invite = () => {
-    resetDraft();
-    setDraft({ memberIds: [p.person.id] });
-    router.push('/create');
-  };
+  // What you have done and have coming together, from the plans you're both on.
+  const t = useMemo(() => together(events.data, me?.id, p.person.id), [events.data, me?.id, p.person.id]);
+  const last = t.last;
+  const since = friends.data?.find((f) => f.id === p.person.id)?.since;
+  const sinceDate = since ? new Date(since) : null;
+  const line = friend.state === 'friends' && sinceDate ? `Venner siden ${MONTHS[sinceDate.getMonth()]} ${sinceDate.getFullYear()}` : null;
 
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: insets.bottom + spacing.huge }} showsVerticalScrollIndicator={false}>
       <Hero profile={p} line={line} />
 
       <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xl }}>
-        {friend.onPress ? (
-          <QuickAction icon={friend.icon} label={friend.title} onPress={friend.onPress} accessibilityLabel={friend.accessibilityLabel} strong />
-        ) : null}
-        <QuickAction icon="calendar" label="Inviter" onPress={invite} accessibilityLabel={`Inviter ${name} til noe`} strong={!friend.onPress} />
-        <QuickAction icon="users" label="Legg i gjeng" onPress={() => setGroupsOpen(true)} accessibilityLabel={`Legg ${name} til i en gjeng`} />
+        <View style={{ flex: 1 }}>
+          <Button title={`Planlegg noe med ${name}`} icon="calendar" variant="primary" fullWidth onPress={() => planWith(p.person.id)} />
+        </View>
+        {friend.onPress ? <Button title={friend.title} icon={friend.icon} variant="secondary" onPress={friend.onPress} accessibilityLabel={friend.accessibilityLabel} /> : null}
       </View>
 
-      {together.coming.length ? (
+      {/* Only once your plans are in; past the first 100 an older plan may be missing, so no «ingenting». */}
+      {events.data && (last || events.data.length < EVENTS_LOAD_LIMIT) ? (
+      <Section title="Sist sammen">
+        {last ? (
+          <Card style={{ paddingVertical: spacing.xs }}>
+            <View style={{ paddingVertical: spacing.sm }}>
+              <Text variant="headline" numberOfLines={2}>
+                {last.title}
+              </Text>
+              {last.selectedDate ? (
+                <Text variant="subhead" color="textSecondary">
+                  {formatLong(last.selectedDate)}
+                </Text>
+              ) : null}
+            </View>
+            <Divider />
+            <ListRow title="Se planen" chevron onPress={() => router.push(`/event/${last.id}`)} />
+          </Card>
+        ) : (
+          <Card muted>
+            <Text variant="subhead" color="textSecondary">
+              Dere har ikke planlagt noe sammen ennå.
+            </Text>
+          </Card>
+        )}
+      </Section>
+      ) : null}
+
+      {t.coming.length ? (
         <Section title="Neste gang dere ses">
           <Card style={{ paddingVertical: spacing.xs }}>
-            {together.coming.map((e, i) => (
+            {t.coming.slice(0, 3).map((e, i) => (
               <View key={e.id}>
                 {i ? <Divider /> : null}
                 <DateRow event={e} onPress={() => router.push(`/event/${e.id}`)} />
               </View>
             ))}
           </Card>
-          {together.more > 0 ? (
+          {t.coming.length > 3 ? (
             <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.sm }}>
-              + {together.more} til i kalenderen
+              + {t.coming.length - 3} til i kalenderen
             </Text>
           ) : null}
         </Section>
-      ) : (
-        <Section title="Sammen">
-          <Card muted style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <Icon name={together.last ? 'rotate-ccw' : 'calendar'} size={20} color="textSecondary" />
-            <Text variant="subhead" color="textSecondary" style={{ flex: 1 }}>
-              {together.last
-                ? `Sist: ${together.last.title}${together.last.selectedDate ? `, ${formatLong(together.last.selectedDate).toLowerCase()}` : ''}. Ingenting nytt planlagt ennå.`
-                : 'Ingenting planlagt sammen ennå.'}
-            </Text>
-          </Card>
-        </Section>
-      )}
+      ) : null}
 
       {p.mutualGroups.length ? (
-        <Section title="Felles gjenger">
+        <Section title="Gjenger dere er i">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.lg, paddingRight: spacing.lg }} style={{ marginHorizontal: -gutter, paddingHorizontal: gutter }}>
             {p.mutualGroups.map((g) => (
               <GroupBubble key={g.id} name={`${g.emoji ? `${g.emoji} ` : ''}${g.name}`} imageUrl={g.imageUrl ?? undefined} size={64} onPress={() => router.push(`/group/${g.id}`)} />
@@ -196,7 +193,7 @@ function OtherProfile({ profile: p }: { profile: PublicProfile }) {
       ) : null}
 
       {p.mutualFriendCount > 0 ? (
-        <Section title="Felles venner">
+        <Section title={`Felles venner (${p.mutualFriendCount})`}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             <AvatarStack people={p.mutualFriends} size={32} max={4} />
             <Text variant="subhead" color="textSecondary" style={{ flex: 1 }}>
@@ -206,10 +203,6 @@ function OtherProfile({ profile: p }: { profile: PublicProfile }) {
           </View>
         </Section>
       ) : null}
-
-      <Sheet visible={groupsOpen} onClose={() => setGroupsOpen(false)} title={`Legg ${name} til i …`} scroll>
-        <AddToGroupList person={p.person} onDone={() => setGroupsOpen(false)} />
-      </Sheet>
     </ScrollView>
   );
 }
@@ -246,92 +239,26 @@ function AnonymousProfile({ profile: p }: { profile: PublicProfile }) {
   );
 }
 
-/** ⚙ on someone's profile: what you rarely need — remove as friend, report, block. */
-function PersonSettings({ profile: p, visible, onClose }: { profile: PublicProfile; visible: boolean; onClose: () => void }) {
-  const toast = useToast();
-  const removeFriend = useRemoveFriend();
-  const block = useBlockUser();
-  const [reporting, setReporting] = useState(false);
-  const name = firstName(p.person.name);
+/** ⋯ on a friend's page: the rarer actions, in the same shared component as the people sheet. */
+function FriendMenu({ profile: p, visible, onClose }: { profile: PublicProfile; visible: boolean; onClose: () => void }) {
+  const [view, setView] = useState<PersonActionView>('menu');
   const close = () => {
-    setReporting(false);
+    setView('menu');
     onClose();
   };
-
   return (
-    <Sheet visible={visible} onClose={close} title={reporting ? `Rapporter ${name}` : p.person.name} subtitle={reporting ? undefined : `@${p.person.username}`} scroll>
-      {reporting ? (
-        <>
-          <ReportForm target={{ userId: p.person.id }} onDone={close} />
-          <ListRow icon="arrow-left" title="Tilbake" onPress={() => setReporting(false)} />
-        </>
-      ) : (
-        <>
-          {p.friendship === 'friends' ? (
-            <ListRow
-              icon="user-x"
-              title="Fjern som venn"
-              subtitle="Dere kan fortsatt være med i de samme gjengene"
-              onPress={() =>
-                confirmDestructive(`Fjerne ${name} som venn?`, 'Dere kan fortsatt være med i de samme gjengene.', 'Fjern', async () => {
-                  try {
-                    await removeFriend.mutateAsync(p.person.id);
-                    toast(`${name} er fjernet som venn`);
-                    close();
-                  } catch {
-                    toast({ message: 'Kunne ikke fjerne', tone: 'error' });
-                  }
-                })
-              }
-            />
-          ) : null}
-          <ListRow icon="flag" title={`Rapporter ${name}`} subtitle="Si fra om noe som ikke er greit" onPress={() => setReporting(true)} />
-          <ListRow
-            icon="slash"
-            title={`Blokker ${name}`}
-            subtitle="Dere ser ikke hverandre i appen lenger"
-            destructive
-            onPress={() =>
-              confirmDestructive(
-                `Blokkere ${name}?`,
-                `Dere ser ikke hverandres profil lenger, vennskapet avsluttes, og ${name} kan ikke legge deg til i noe. ${name} får ikke beskjed. Du kan oppheve det under Profil → Personvern.`,
-                'Blokker',
-                async () => {
-                  try {
-                    await block.mutateAsync(p.person.id);
-                    toast(`${name} er blokkert`);
-                    close();
-                    if (router.canGoBack()) router.back();
-                  } catch (e) {
-                    toast({ message: e instanceof Error ? e.message : 'Kunne ikke blokkere', tone: 'error' });
-                  }
-                },
-              )
-            }
-          />
-        </>
-      )}
+    <Sheet visible={visible} onClose={close} title={view === 'menu' ? p.person.name : undefined} subtitle={view === 'menu' ? `@${p.person.username}` : undefined} scroll>
+      <PersonActions
+        person={p.person}
+        view={view}
+        onView={setView}
+        onDone={close}
+        friendship={p.friendship}
+        isUser
+        showGroup
+        leaveOnBlock
+      />
     </Sheet>
-  );
-}
-
-/** One of the three round actions under the name. The first that matters is filled. */
-function QuickAction({ icon, label, onPress, accessibilityLabel, strong }: { icon: IconName; label: string; onPress: () => void; accessibilityLabel: string; strong?: boolean }) {
-  const colors = useColors();
-  return (
-    <PressableScale
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={{ flex: 1, alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
-    >
-      <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: strong ? colors.primary : colors.surfaceMuted }}>
-        <Icon name={icon} size={19} tint={strong ? colors.textOnPrimary : colors.text} />
-      </View>
-      <Text variant="footnote" numberOfLines={1}>
-        {label}
-      </Text>
-    </PressableScale>
   );
 }
 
