@@ -102,6 +102,17 @@ Ikke samlet inn: posisjon, kontakter, økonomi, helse, SMS/e-post, nettleserhist
 
 For hver datatype: **Samlet inn** ja, **Delt** nei, **Behandles midlertidig** nei.
 
+## Versjon 1.5.5 (desember 2026)
+
+Versjonsnotat (lim inn i Publiseringsoversikt → utgivelsen i lukket test, «nb-NO»):
+
+> Hva er nytt:
+> - Gjester svarer på invitasjonen rett i nettleseren, uten app.
+> - Velg selv hva du vil få varsel om, under Profil → Varsler.
+> - Ingen kan svare på en plan som er avlyst.
+> - Appen er for alle fra 13 år.
+> - Mange små forbedringer og rettelser.
+
 ## Lukket test (krav for personlige kontoer)
 
 1. **Testing → Lukket testing** → opprett et spor (f.eks. «Venner»).
