@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 
-import { Avatar, PressableScale, Text } from '@/components/ui';
+import { Avatar, Icon, PressableScale, Text } from '@/components/ui';
 import type { EventMember } from '@/data/types';
 import { shortNames } from '@/lib/names';
 import { spacing } from '@/theme';
@@ -19,15 +19,17 @@ type Props = {
   pendingAction?: ReactNode;
   /** Organizer side: split those who haven't answered into seen / not seen. */
   showSeen?: boolean;
+  /** Given when the viewer may invite: «Inviter flere» in the header of the first group. */
+  onInvite?: () => void;
 };
 
 type Press = (m: EventMember, e: GestureResponderEvent) => void;
 
-function Group({ title, members, names, dim, onPress, onLongPress, canHold, action }: { title: string; members: EventMember[]; names: Map<string, string>; dim?: boolean; onPress?: Press; onLongPress?: Press; canHold?: (m: EventMember) => boolean; action?: ReactNode }) {
-  if (!members.length) return null;
+function Group({ title, members, names, dim, onPress, onLongPress, canHold, action, keepEmpty }: { title: string; members: EventMember[]; names: Map<string, string>; dim?: boolean; onPress?: Press; onLongPress?: Press; canHold?: (m: EventMember) => boolean; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
+  if (!members.length && !keepEmpty) return null;
   return (
     <View style={{ marginBottom: spacing.xl }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: members.length ? spacing.md : 0 }}>
         <Text variant="headline">
           {title} ({members.length})
         </Text>
@@ -67,7 +69,7 @@ function Group({ title, members, names, dim, onPress, onLongPress, canHold, acti
 }
 
 /** Kommer · Kan ikke · Har ikke svart — status is in the heading text, never only colour. Tap someone for their profile, hold for actions. */
-export function GuestList({ members, onPressMember, onLongPressMember, canHold, interest, pendingAction, showSeen }: Props) {
+export function GuestList({ members, onPressMember, onLongPressMember, canHold, interest, pendingAction, showSeen, onInvite }: Props) {
   const coming = members.filter((m) => m.status === 'attending' || (m.role === 'organizer' && m.status !== 'declined'));
   const notComing = members.filter((m) => m.status === 'declined');
   // In line for a place, first first.
@@ -78,11 +80,32 @@ export function GuestList({ members, onPressMember, onLongPressMember, canHold, 
   const names = shortNames(members.map((m) => ({ id: m.id, name: m.person.name })));
   return (
     <View>
-      <Group title={interest ? 'Er med' : 'Kommer'} members={coming} names={names} onPress={onPressMember} onLongPress={onLongPressMember} canHold={canHold} />
+      <Group
+        title={interest ? 'Er med' : 'Kommer'}
+        members={coming}
+        names={names}
+        onPress={onPressMember}
+        onLongPress={onLongPressMember}
+        canHold={canHold}
+        keepEmpty={!!onInvite}
+        action={onInvite ? <InviteMore onPress={onInvite} /> : undefined}
+      />
       <Group title="Venteliste" members={waitlist} names={names} onPress={onPressMember} onLongPress={onLongPressMember} canHold={canHold} />
       <Group title={interest ? 'Ikke denne gangen' : 'Kan ikke'} members={notComing} names={names} dim onPress={onPressMember} onLongPress={onLongPressMember} canHold={canHold} />
       <Group title="Har sett, ikke svart" members={seen} names={names} dim onPress={onPressMember} onLongPress={onLongPressMember} canHold={canHold} action={pendingAction} />
       <Group title={showSeen ? 'Har ikke sett ennå' : 'Har ikke svart'} members={unseen} names={names} dim onPress={onPressMember} onLongPress={onLongPressMember} canHold={canHold} action={seen.length ? undefined : pendingAction} />
     </View>
+  );
+}
+
+/** «Inviter flere»: a text button, 44 pt high to tap, in the header of the first group. */
+function InviteMore({ onPress }: { onPress: () => void }) {
+  return (
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel="Inviter flere" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+      <Icon name="user-plus" size={16} color="primary" />
+      <Text variant="callout" color="primary">
+        Inviter flere
+      </Text>
+    </PressableScale>
   );
 }

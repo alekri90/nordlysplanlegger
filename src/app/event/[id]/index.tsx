@@ -24,6 +24,8 @@ import { useActivityChange } from '@/components/event/ChangeActivity';
 import { PollList, type PollActivity } from '@/components/poll/PollCard';
 import { GuestList } from '@/components/event/GuestList';
 import { EventFacts } from '@/components/event/EventFacts';
+import { InviteRightsCard } from '@/components/event/InviteRightsCard';
+import { datePassed, inviteRightView } from '@/lib/inviteRights';
 import { useMemberActions } from '@/components/event/MemberMenu';
 import { RemindButton } from '@/components/event/RemindButton';
 import { ResultsView } from '@/components/event/ResultsView';
@@ -221,7 +223,10 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
 
   const isPast = e.status === 'completed';
   const canAddToCalendar = !!e.selectedDate && !isPast && !inCalendar;
-  const canInvite = (isOrganizer || (!!e.guestsCanInvite && !!mine && mine.status !== 'declined')) && !isPast && e.status !== 'cancelled';
+  // Same rule as the server: organizers any time before it's over, guests only until the date has passed.
+  const canInvite = (isOrganizer || (!!e.guestsCanInvite && !!mine && mine.status !== 'declined' && !datePassed(e))) && !isPast && e.status !== 'cancelled';
+  // «Inviter flere» in the list: organizers, and the guests who also get the card (coming, may invite).
+  const inviteMore = canInvite && (isOrganizer || !!inviteRightView(e, meId));
   // Photos can be shared from the day it happens.
   const canAddPhotos = isPast || (!!e.selectedDate && e.selectedDate <= today() && e.status !== 'cancelled');
 
@@ -381,6 +386,17 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
             />
           </Animated.View>
 
+          {roleHolder ? null : (
+            <InviteRightsCard
+              event={e}
+              meId={meId}
+              isOwner={isOwner}
+              onInvite={() => router.push(`/event/${e.id}/invite`)}
+              onShareLink={() => setShareOpen(true)}
+              style={{ marginTop: spacing.md }}
+            />
+          )}
+
           {activity && e.status !== 'cancelled' && e.activityRole && e.activityRole.status !== 'confirmed' && !e.activityRole.mine ? (
             <ActivityRoleCard activity={e.activityType} role={e.activityRole} isOrganizer={isOrganizer} style={{ marginTop: spacing.xl }} />
           ) : null}
@@ -483,6 +499,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
                   onPressMember={people.onPress}
                   onLongPressMember={people.onLongPress}
                   canHold={people.canHold}
+                  onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined}
                 />
               ) : null}
             {tab === 'details' ? (
