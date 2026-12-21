@@ -181,7 +181,7 @@ Ikke bygget med vilje: feed, likes, følgere, stories, status, chat.
 ## 6. Varsler
 
 `notifications`-rader lages i databasen (låst dato, ny invitasjon, alle kan, påminnelser).
-En Database Webhook på `insert` kaller Edge Function `push-dispatch`, som slår opp
+En trigger på `insert` (`push_dispatch_notify`, med URL og nøkler i Vault) kaller Edge Function `push-dispatch`, som slår opp
 `push_tokens` + preferanser og sender via Expo Push API. `pg_cron` kjører
 `generate_nudges()` daglig for «3 personer mangler å svare» og «Kortklubben har ikke møttes
 på 7 uker». Maks én påminnelse per arrangement per 48 timer — nyttig, ikke masete.

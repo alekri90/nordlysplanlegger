@@ -3085,5 +3085,82 @@ console.log('\nInvitation channels: counted as numbers only');
   });
 }
 
+
+// ---------- the push webhook's secrets live in Vault (20261221000002) ----------
+// Stubs for what only Supabase has: Vault, pg_net and the dashboard's webhook function.
+{
+  console.log('\nPush webhook in Vault');
+  await db.exec(`
+    create schema vault; create schema net; create schema supabase_functions;
+    create table vault.secrets (name text primary key, secret text);
+    create view vault.decrypted_secrets as select name, secret as decrypted_secret from vault.secrets;
+    create function vault.create_secret(new_secret text, new_name text default null, new_description text default '') returns uuid language sql as $$ insert into vault.secrets values (new_name, new_secret) returning gen_random_uuid() $$;
+    create table net.calls (url text, body jsonb, headers jsonb, timeout_ms int);
+    create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000) returns bigint language plpgsql as $$ begin insert into net.calls values (url, body, headers, timeout_milliseconds); return 42; end $$;
+    create function supabase_functions.http_request() returns trigger language plpgsql as $$ begin return new; end $$;
+  `);
+  // The old webhook as the dashboard made it, with made-up values.
+  await db.exec(`
+    create trigger "push-dispatch" after insert on public.notifications for each row execute function supabase_functions.http_request(
+      'https://example.test/functions/v1/push-dispatch', 'POST',
+      '{"Content-type":"application/json","x-webhook-secret":"old-secret-123","Authorization":"Bearer old-bearer-456"}', '{}', '5000');
+  `);
+  const migration = readFileSync(new URL('20261221000002_push_webhook_in_vault.sql', MIG), 'utf8');
+  const hookDef = async () => (await q(`select pg_get_triggerdef(oid) d, tgfoid::regproc::text f from pg_trigger where tgrelid = 'public.notifications'::regclass and tgname = 'push-dispatch'`))[0];
+  const mia = await newUser('mia-vault@example.com', { display_name: 'Mia Vault', username: '@miavault' });
+  const note = async (title) => q(`insert into notifications (user_id, type, title) values ($1, 'event_updated', $2) returning id`, [mia, title]);
+
+  await check('moving: the values go into Vault, and the trigger no longer holds them', async () => {
+    await db.exec(migration);
+    const secrets = Object.fromEntries((await q(`select name, secret from vault.secrets`)).map((r) => [r.name, r.secret]));
+    assert.deepEqual(secrets, { push_webhook_url: 'https://example.test/functions/v1/push-dispatch', push_webhook_secret: 'old-secret-123', push_webhook_bearer: 'old-bearer-456' });
+    const hook = await hookDef();
+    assert.equal(hook.f, 'push_dispatch_notify');
+    assert.ok(!/old-secret|old-bearer|Bearer/.test(hook.d), 'the definition holds no secret');
+  });
+
+  await check('running it again changes nothing (the old webhook is gone)', async () => {
+    await db.exec(migration);
+    assert.equal((await q(`select count(*)::int n from vault.secrets`))[0].n, 3);
+  });
+
+  await check('a notification posts what push-dispatch expects, with the headers from Vault', async () => {
+    const [n] = await note('Vault-test');
+    const [call] = await q(`select url, body, headers, timeout_ms from net.calls`);
+    assert.equal(call.url, 'https://example.test/functions/v1/push-dispatch');
+    assert.equal(call.timeout_ms, 5000);
+    assert.equal(call.body.type, 'INSERT');
+    assert.equal(call.body.table, 'notifications');
+    assert.equal(call.body.record.id, n.id);
+    assert.equal(call.body.record.user_id, mia);
+    assert.equal(call.headers['x-webhook-secret'], 'old-secret-123');
+    assert.equal(call.headers.Authorization, 'Bearer old-bearer-456');
+    assert.equal(call.headers['Content-type'], 'application/json');
+  });
+
+  await check('missing Vault entries or a failing post never stop the notification from being saved', async () => {
+    await db.exec(`delete from vault.secrets where name = 'push_webhook_secret'`);
+    await note('uten hemmelighet');
+    await db.exec(`insert into vault.secrets values ('push_webhook_secret', 'old-secret-123'); alter table net.calls rename to calls_gone`);
+    await note('post feiler');
+    await db.exec(`alter table net.calls_gone rename to calls`);
+    assert.equal((await q(`select count(*)::int n from notifications where user_id = $1`, [mia]))[0].n, 3);
+    assert.equal((await q(`select count(*)::int n from net.calls`))[0].n, 1, 'neither of the two failures posted anything');
+  });
+
+  await check('nobody but the database owner can run the webhook functions', async () => {
+    for (const role of ['anon', 'authenticated']) {
+      for (const fn of ['public.push_dispatch_call(jsonb)', 'public.push_dispatch_notify()']) {
+        assert.equal((await q(`select has_function_privilege($1, $2, 'execute') s`, [role, fn]))[0].s, false, `${role} ${fn}`);
+      }
+    }
+    for (const fn of ['push_dispatch_call', 'push_dispatch_notify']) {
+      const [f] = await q(`select prosecdef, proconfig from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace`, [fn]);
+      assert.equal(f.prosecdef, true, `${fn} is security definer`);
+      assert.ok(f.proconfig.some((c) => c === 'search_path=""'), `${fn} has an empty search_path`);
+    }
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
