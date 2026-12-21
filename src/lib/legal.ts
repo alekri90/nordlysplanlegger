@@ -7,7 +7,7 @@ export const LEGAL = {
   /** Shown as the contact address on both pages. Empty → the line is hidden. */
   contactEmail: 'alekri90@gmail.com',
   owner: 'Alexander Kristensen',
-  updated: '19. desember 2026',
+  updated: '21. desember 2026',
 };
 
 export type LegalSection = { title: string; paragraphs: string[] };
@@ -35,6 +35,7 @@ export const PRIVACY: LegalSection[] = [
       'Kontaktlisten: hvis du trykker «Finn venner fra kontaktene», leser appen telefonnumrene i kontaktlisten din og sjekker dem mot mobilnumrene på profilene. Vi lagrer ikke kontaktlisten, navn eller numre fra den – du får bare se hvem som allerede bruker appen.',
       'Kalendersynk (valgfritt): slår du det på, legger appen arrangementene dine i kalenderen du velger, og endrer eller fjerner dem igjen. Det skjer bare på telefonen din, og ingenting fra kalenderen sendes til oss.',
       'Vis kollisjoner (valgfritt): slår du det på, leser appen tidspunkt, tittel og kalendernavn i kalenderne du har valgt, for å vise det under Kalender og si fra hvis du allerede er opptatt. Det leses bare på telefonen din, når det trengs. Det lagres ikke, sendes ikke til oss, og bare du ser det.',
+      'Telling av invitasjoner: vi teller anonymt hvor mange invitasjoner som deles, åpnes og besvares gjennom hver kanal (for eksempel Snapchat eller Melding), per dag. Tellingen inneholder ikke navn, nummer, lenke, arrangement eller noe annet som kan knyttes til deg eller til en bestemt invitasjon, og brukes bare til å se hvilke kanaler som fungerer. Lenkene som deles får et lite merke (?c=kanal) som viser hvilken app de ble delt fra.',
       'Blokkeringer og rapporter: hvem du har blokkert, og rapporter du sender om personer, arrangementer eller gjenger. Den som blir rapportert eller blokkert får ikke vite hvem det var.',
     ],
   },
