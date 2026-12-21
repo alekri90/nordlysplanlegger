@@ -3433,6 +3433,7 @@ console.log('\nInvitation links: who sees which');
   const [{ r }] = await q(`select create_event($1) r`, [{ title: 'Quiz', category: 'food', date_mode: 'fixed', fixed_date: '2030-08-05', time_hint: 'evening', member_user_ids: [mem, co], guest_names: ['Hilde'] }]);
   const ev = r.event_id;
   const hilde = r.guests[0];
+  let tor;
   await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, co]);
   const asU = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
   const seen = async (u) => (await asU(u, `select token from event_invites where event_id = $1`, [ev])).map((x) => x.token);
@@ -3459,6 +3460,19 @@ console.log('\nInvitation links: who sees which');
     assert.equal(fresh.length, 1);
     assert.ok(fresh[0].token);
     assert.ok(!(await seen(mem)).includes(fresh[0].token), 'not readable afterwards either');
+    tor = fresh[0];
+  });
+  await check('in another plan, a member who may invite can bring only guests they invited themselves', async () => {
+    await as(org);
+    const [{ r: r2 }] = await q(`select create_event($1) r`, [{ title: 'Quiz 2', category: 'food', date_mode: 'fixed', fixed_date: '2030-08-12', time_hint: 'evening', member_user_ids: [mem] }]);
+    await q(`update events set guests_can_invite = true where id = $1`, [r2.event_id]);
+    const [{ g: other }] = await asU(mem, `select add_event_guests($1, $2, '{}') g`, [r2.event_id, [hilde.guest_id]]);
+    assert.deepEqual(other, [], 'a guest the organizer invited');
+    const [{ g: own }] = await asU(mem, `select add_event_guests($1, $2, '{}') g`, [r2.event_id, [tor.guest_id]]);
+    assert.equal(own.length, 1, 'a guest they invited themselves');
+    assert.ok(own[0].token);
+    const [{ g: byOrg }] = await asU(org, `select add_event_guests($1, $2, '{}') g`, [r2.event_id, [hilde.guest_id]]);
+    assert.equal(byOrg.length, 1, 'the organizer can bring anyone they know');
   });
   await check('the organizer and a co-host still get the link again for a guest already in the plan', async () => {
     for (const u of [org, co]) {
