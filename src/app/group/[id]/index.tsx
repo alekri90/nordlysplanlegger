@@ -13,10 +13,11 @@ import { PollList } from '@/components/poll/PollCard';
 import { confirmDestructive, PersonSheet } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
 import { BottomBar, Button, Card, Divider, ErrorState, IconButton, ListRow, PageSkeleton, Screen, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
-import { useGroup, useLeaveGroup, usePolls, useRemoveGroupMember, useSetGroupMemberRole } from '@/data/hooks';
+import { useEvent, useGroup, useLeaveGroup, usePolls, useRemoveGroupMember, useSetGroupMemberRole } from '@/data/hooks';
 import type { GroupMember } from '@/data/types';
 import { daysBetween, formatDayMonth, today } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
+import { lastTimeLine } from '@/lib/lastTime';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
 import { gutter, spacing, useColors } from '@/theme';
@@ -31,7 +32,11 @@ export default function GroupScreen() {
   const me = useMe();
   const group = useGroup(id);
   const polls = usePolls({ groupId: id });
+  // What the group did last time, for «Sist gang» (only fetched when nothing is coming up).
+  const lastId = group.data && !group.data.nextEvent ? group.data.lastEvent?.id : undefined;
+  const last = useEvent(lastId);
   const prefillFromGroup = useCreateDraft((s) => s.prefillFromGroup);
+  const prefillFromGroupRepeat = useCreateDraft((s) => s.prefillFromGroupRepeat);
   const setDraft = useCreateDraft((s) => s.set);
   const setDraftTitle = useCreateDraft((s) => s.setTitle);
   const leave = useLeaveGroup(id);
@@ -48,11 +53,18 @@ export default function GroupScreen() {
   const isAdmin = g.myRole === 'owner' || g.myRole === 'admin';
   const registered = g.members.filter((m) => !m.isGuest).length;
   const guests = g.members.length - registered;
+  const lastTime = lastTimeLine(last.data);
   const weeksSince = g.lastEvent?.date ? Math.floor(daysBetween(g.lastEvent.date, today()) / 7) : null;
 
   const plan = () => {
     prefillFromGroup(g, me?.id);
     router.push('/create');
+  };
+  // «Sist gang» → the same again: same people as the group is now, the same weekday, the dates left to pick.
+  const repeat = () => {
+    if (!last.data) return;
+    prefillFromGroupRepeat(g, last.data, me?.id);
+    router.push('/create/dates');
   };
   // «Hva gjør vi neste gang?» → the winner becomes the plan: same people, the idea as the name.
   const planIdea = (label: string) => {
@@ -158,6 +170,25 @@ export default function GroupScreen() {
               </View>
             </Card>
           </Animated.View>
+
+          {lastTime && !g.nextEvent ? (
+            <Animated.View entering={FadeInDown.delay(60).duration(320)}>
+              <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
+                <View style={{ gap: 4 }}>
+                  <Text variant="overline" color="textTertiary">
+                    Sist gang
+                  </Text>
+                  <Text variant="headline" numberOfLines={2}>
+                    {lastTime.title}
+                  </Text>
+                  <Text variant="footnote" color="textSecondary">
+                    {lastTime.meta}
+                  </Text>
+                </View>
+                <Button title="Gjenta · finn neste dato" icon="refresh-cw" variant="ink" size="md" onPress={repeat} accessibilityHint={`Nytt arrangement med samme gjeng som ${lastTime.title}, så du velger dato`} />
+              </Card>
+            </Animated.View>
+          ) : null}
 
           {g.nextEvent ? (
             <Card style={{ marginTop: spacing.md, paddingVertical: spacing.xs }}>

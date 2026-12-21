@@ -2,8 +2,11 @@ import type { PlannerEvent } from '@/data/types';
 import { addToCalendar } from './calendar';
 import { inviteUrl } from './config';
 
+/** What a calendar entry is made from: an event, or what a guest sees of one on the invitation. */
+export type CalendarEventSource = Pick<PlannerEvent, 'title' | 'selectedDate' | 'endDate' | 'startTime' | 'timeHint' | 'location' | 'description'> & { inviteToken?: string | null };
+
 /** Add a dated event to the phone's calendar. Returns a short message for a toast, or null. */
-export async function addEventToCalendar(e: PlannerEvent): Promise<string | null> {
+export async function addEventToCalendar(e: CalendarEventSource): Promise<string | null> {
   if (!e.selectedDate) return null;
   const location = e.location ? [e.location.name, e.location.address].filter(Boolean).join(', ') : null;
   const result = await addToCalendar({

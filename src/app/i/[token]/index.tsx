@@ -8,6 +8,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppLogo } from '@/components/brand/AppLogo';
+import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { AttendeesSheet } from '@/components/event/AttendeesSheet';
 import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
@@ -290,6 +291,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
                     />
                   </View>
                 )}
+                {invite.myResponse?.status === 'attending' ? <AddToCalendarButton event={e} token={invite.token} style={{ marginTop: spacing.sm }} /> : null}
               </>
             ) : (
               <>

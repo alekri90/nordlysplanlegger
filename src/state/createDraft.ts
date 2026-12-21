@@ -108,6 +108,8 @@ type Actions = {
   chooseActivity: (id: ActivityTypeId | null) => void;
   toggleDate: (date: string) => void;
   prefillFromGroup: (group: Group, me?: string) => void;
+  /** «Gjenta» on a group page: the group as it is now, doing what it did last time, on the same weekday. */
+  prefillFromGroupRepeat: (group: Group, last: PlannerEvent, me?: string) => void;
   prefillFromEvent: (event: PlannerEvent, me?: string) => void;
   /** A new plan based on an earlier one (same picture, place, time and people), from step 1. */
   duplicateEvent: (event: PlannerEvent, me?: string) => void;
@@ -240,6 +242,20 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       memberIds: group.members.filter((m) => !m.isGuest && m.id !== me).map((m) => m.id),
       guestIds: group.members.filter((m) => m.isGuest).map((m) => m.id),
       source: 'group',
+    });
+  },
+  prefillFromGroupRepeat: (group, last, me) => {
+    get().prefillFromGroup(group, me);
+    set({
+      title: last.title,
+      category: last.category,
+      coverTouched: true,
+      coverImageUrl: last.coverImageUrl,
+      placeName: last.location?.name ?? '',
+      timeHint: last.timeHint,
+      startTime: last.startTime ?? null,
+      // Same rhythm as last time: the same weekday over the coming weeks.
+      ...(last.selectedDate ? { optionDates: suggestDatesForWeekdays([weekday(last.selectedDate)]) } : {}),
     });
   },
   prefillFromEvent: (event, me) => {
