@@ -32,6 +32,15 @@ declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 /** The Database Webhook gives up after 5 s. We answer within this, and keep sending in the background. */
 const ANSWER_WITHIN_MS = 4000;
 
+/**
+ * How long one request to Expo may take. Generous on purpose: a request cut off by us may already have been
+ * taken by Expo, and sending it again then delivers the same push twice. v5 had no limit and some batches
+ * took about 10 s, so 10 s was too short. Three tries of 25 s plus the pauses stay well under the runtime's limit.
+ */
+const EXPO_ATTEMPT_TIMEOUT_MS = 25_000;
+/** Sends slower than this are logged, so the next slow batch shows whether it was Expo or the cold start. */
+const SLOW_SEND_MS = 3000;
+
 Deno.serve(async (req) => {
   const secret = Deno.env.get('PUSH_WEBHOOK_SECRET');
   if (!secret || req.headers.get('x-webhook-secret') !== secret) {
@@ -83,15 +92,23 @@ async function deliver(supabase: ReturnType<typeof createClient>, n: Notificatio
 
   // A busy or unreachable Expo, or one phone being rate-limited, is tried again a couple of times (retry.ts).
   const send: Send = async (batch) => {
+    const started = Date.now();
+    const logSlow = (what: string) => {
+      const took = Date.now() - started;
+      if (took >= SLOW_SEND_MS) console.warn(`push-dispatch ${n.id} (${n.type}): ${what} after ${took} ms (${batch.length} phone(s))`);
+    };
     try {
       const res = await fetch('https://exp.host/--/api/v2/push/send', {
         method: 'POST',
         headers,
         body: JSON.stringify(batch),
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(EXPO_ATTEMPT_TIMEOUT_MS),
       });
-      return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
+      const answer = { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
+      logSlow(`Expo answered ${res.status}`);
+      return answer;
     } catch {
+      logSlow('no answer from Expo');
       return null;
     }
   };
