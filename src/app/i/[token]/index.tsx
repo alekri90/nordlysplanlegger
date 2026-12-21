@@ -148,8 +148,10 @@ function InvitationView({ invite }: { invite: InviteView }) {
   };
 
   const sendRsvp = async (attending: boolean, guestName?: string) => {
-    if (!me && !guestName && !knownName && !invite.myResponse) {
-      setNameSheet(attending);
+    // Only «Kommer» needs a name: the organizer has to know who is coming. «Kan ikke» goes without one
+    // (the organizer sees «Noen»).
+    if (attending && !me && !guestName && !knownName && !invite.myResponse) {
+      setNameSheet(true);
       return;
     }
     try {
@@ -381,9 +383,9 @@ function InvitationView({ invite }: { invite: InviteView }) {
         />
       ) : null}
 
-      <Sheet visible={nameSheet !== null} onClose={() => setNameSheet(null)} title="Hva heter du?" subtitle="Så vet de hvem som svarer. Du trenger ingen konto.">
+      <Sheet visible={nameSheet !== null} onClose={() => setNameSheet(null)} title="Hva heter du?" subtitle="Arrangøren ser navnet ditt, så de vet hvem som kommer. Du trenger ingen konto.">
         <Input size="lg" autoFocus value={name} onChangeText={setName} placeholder="Fornavn" autoCapitalize="words" maxLength={60} />
-        <Button title="Send svar" variant="ink" disabled={!name.trim()} loading={rsvp.isPending} onPress={() => sendRsvp(!!nameSheet, name.trim())} style={{ marginTop: spacing.lg }} />
+        <Button title="Send svar" variant="ink" disabled={!name.trim()} loading={rsvp.isPending} onPress={() => sendRsvp(true, name.trim())} style={{ marginTop: spacing.lg }} />
       </Sheet>
     </View>
   );

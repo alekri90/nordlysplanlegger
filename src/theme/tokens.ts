@@ -11,9 +11,11 @@ const palette = {
   coral100: '#FFE3E4',
   coral200: '#FFC9CC',
   coral400: '#FF7F86',
-  coral500: '#FF5F6D',
+  // Light-mode contrast (22.12.2026): white on the button 2.95 → 3.24, the red text on its soft pink 3.92 → 4.68, and
+  // the third text level 2.6 → 4.8 on the page and 4.5 on a muted card. The dark palette below is untouched.
+  coral500: '#F85565',
   coral600: '#F2475A',
-  coral700: '#D63347',
+  coral700: '#C22B3F',
   pink500: '#FF6B9A',
   green50: '#E9F7EF',
   green500: '#22A06B',
@@ -24,7 +26,7 @@ const palette = {
   sand100: '#F5F1EE',
   sand200: '#EDE7E3',
   sand300: '#DCD4CF',
-  sand500: '#A39B96',
+  sand500: '#756D68',
   sand600: '#6E6661',
   sand900: '#16120F',
   night950: '#101116',

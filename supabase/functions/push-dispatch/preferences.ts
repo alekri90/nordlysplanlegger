@@ -19,16 +19,22 @@ const BY_TYPE: Record<string, PreferenceColumn> = {
   group_nudge: 'group_nudges',
 };
 
-// Money is never switched off: these say that someone owes, has paid, or must confirm a payment, and
-// the person who misses one is out of pocket. Cancellations (type event_cancelled) are always sent too.
+// Money is never switched off: these say that someone owes, has paid, must confirm a payment, or no
+// longer owes, and the person who misses one is out of pocket. «Du har fått plass» (waitlist_promoted) is
+// never switched off either: a place that is not answered passes to the next on the list.
+// Cancellations (type event_cancelled) are always sent too.
 export const ALWAYS_SENT_KINDS: readonly string[] = [
   'payment_due',
   'payment_reminder',
   'payment_paid',
   'payment_confirm_reminder',
   'payments_collected',
+  'payment_removed',
   'tickets_booked',
   'ticket_paid',
+  'waitlist_promoted',
+  // A step in the 15-minute job failed: only ever sent to the owner (migration 20261222000002).
+  'cron_failed',
 ];
 
 /** The setting that can mute this notification, or null when it is always sent (or has no setting). */

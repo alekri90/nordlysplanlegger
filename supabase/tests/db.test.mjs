@@ -3086,6 +3086,201 @@ console.log('\nInvitation channels: counted as numbers only');
 }
 
 
+// ---------- money and cancellations (20261222000001) ----------
+{
+  console.log('\nMoney and cancellations');
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('penger-vert@example.com', { display_name: 'Vera Vert', username: 'veravert' });
+  const people = {};
+  for (const key of ['ada', 'bo', 'cy']) {
+    const u = await newUser(`penger-${key}@example.com`, { display_name: `${key.toUpperCase()} Penger`, username: `${key}penger` });
+    people[key] = u;
+    await as(host); await q(`select send_friend_request($1)`, [u]);
+    await as(u); await q(`select send_friend_request($1)`, [host]);
+  }
+  const make = async (title) => {
+    const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title, category: 'other', date_mode: 'fixed', fixed_date: '2099-06-12', time_hint: 'evening', member_user_ids: [people.ada, people.bo, people.cy] }]);
+    await q(`update event_members set status = 'attending' where event_id = $1`, [r.event_id]);
+    await q(`update events set price_ore = 40000, price_mode = 'split' where id = $1`, [r.event_id]);
+    return r.event_id;
+  };
+  const claims = (ev) => q(`select m.user_id, p.amount_ore, p.paid_at is not null paid from event_payments p join event_members m on m.id = p.from_member where p.event_id = $1 order by m.user_id`, [ev]);
+  const told = (ev, kind) => q(`select user_id, title, body from notifications where event_id = $1 and data ->> 'kind' = $2 order by user_id`, [ev, kind]);
+
+  await check('cancelling deletes the unpaid claims and tells those who owed; what is paid stays', async () => {
+    const ev = await make('Hyttetur');
+    await asUser(host, `select collect_event_payments($1)`, [ev]);
+    assert.equal((await claims(ev)).length, 3);
+    await q(`update event_payments set paid_at = now() where id = (select p.id from event_payments p join event_members m on m.id = p.from_member where p.event_id = $1 and m.user_id = $2)`, [ev, people.ada]);
+    await q(`update event_members set status = 'declined' where event_id = $1 and user_id = $2`, [ev, people.bo]);
+    await asUser(host, `update events set status = 'cancelled', cancelled_at = now() where id = $1`, [ev]);
+    assert.deepEqual((await claims(ev)).map((c) => [c.user_id, c.paid]), [[people.ada, true]], 'only Ada, who has paid, keeps hers');
+    const body = Object.fromEntries((await told(ev, 'cancelled')).map((x) => [x.user_id, x.body]));
+    assert.equal(body[people.ada], 'Du trenger ikke svare eller stille opp.');
+    assert.equal(body[people.bo], 'Du trenger ikke betale de 100 kr du skyldte.', 'told although he had said no');
+    assert.equal(body[people.cy], 'Du trenger ikke betale de 100 kr du skyldte.');
+  });
+
+  await check('an old event that is tidied away keeps its claims: it may still be owed money', async () => {
+    const ev = await make('Gammel tur');
+    await asUser(host, `select collect_event_payments($1)`, [ev]);
+    await q(`update events set selected_date = current_date - 10 where id = $1`, [ev]);
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.equal((await claims(ev)).length, 3);
+    assert.equal((await told(ev, 'cancelled')).length, 0);
+  });
+
+  await check('«Krev inn på nytt» tells a payer whose unpaid claim goes away, and no one else', async () => {
+    const ev = await make('Padelkveld');
+    await asUser(host, `select collect_event_payments($1)`, [ev]);
+    await q(`update event_members set status = 'declined' where event_id = $1 and user_id = $2`, [ev, people.cy]);
+    await asUser(host, `select collect_event_payments($1)`, [ev]);
+    assert.deepEqual((await claims(ev)).map((c) => c.user_id).sort(), [people.ada, people.bo].sort(), 'Cy owes nothing now');
+    const gone = await told(ev, 'payment_removed');
+    assert.deepEqual(gone.map((x) => [x.user_id, x.title, x.body]), [[people.cy, 'Du skylder ikke lenger Vera 100 kr', 'For Padelkveld. Du trenger ikke betale.']]);
+    await asUser(host, `select collect_event_payments($1)`, [ev]);
+    assert.equal((await told(ev, 'payment_removed')).length, 1, 'collecting again says nothing more');
+  });
+
+  await check('«Avlys denne datoen» ahead in a series tells the people who would have been asked, once', async () => {
+    await as(host);
+    const [{ id: gang }] = await q(`select create_group('Padelgjengen', null, null, null, $1) id`, [[people.ada, people.bo]]);
+    const [{ r }] = await q(`select create_event($1) r`, [{ title: 'Padel', category: 'sport', date_mode: 'fixed', fixed_date: '2099-01-03', time_hint: 'exact', start_time: '18:00', group_id: gang, member_user_ids: [people.ada] }]);
+    const [{ s }] = await q(`select create_event_series($1, $2) s`, [r.event_id, { unit: 'week', count: 1, date_mode: 'fixed' }]);
+    const gotten = () => q(`select user_id, title, body, actor_id, data from notifications where type = 'event_cancelled' and event_id = $1 order by user_id`, [r.event_id]);
+    await asUser(host, `select skip_series_date($1, '2099-01-10')`, [s]);
+    const n = await gotten();
+    assert.deepEqual(n.map((x) => x.user_id).sort(), [people.ada, people.bo].sort(), 'the group, not the organizer and not Cy');
+    assert.equal(n[0].title, 'Padel 10.01 er avlyst');
+    assert.equal(n[0].body, 'Du trenger ikke gjøre noe.');
+    assert.equal(n[0].actor_id, host);
+    assert.deepEqual(n[0].data, { kind: 'cancelled', url: `/event/${r.event_id}` });
+    await asUser(host, `select skip_series_date($1, '2099-01-10')`, [s]);
+    await asUser(host, `select skip_series_date($1, '2099-01-10', false)`, [s]);
+    assert.equal((await gotten()).length, 2, 'the same date again, and taking it back, say nothing');
+  });
+
+  await check('without the group, the people from the last round are the ones told', async () => {
+    await as(host);
+    const [{ id: gang }] = await q(`select create_group('Padelgjengen 2', null, null, null, $1) id`, [[people.ada, people.bo]]);
+    const [{ r }] = await q(`select create_event($1) r`, [{ title: 'Squash', category: 'sport', date_mode: 'fixed', fixed_date: '2099-02-03', time_hint: 'exact', start_time: '18:00', group_id: gang, member_user_ids: [people.ada] }]);
+    const [{ s }] = await q(`select create_event_series($1, $2) s`, [r.event_id, { unit: 'week', count: 1, date_mode: 'fixed', auto_invite_group: false }]);
+    await asUser(host, `select skip_series_date($1, '2099-02-10')`, [s]);
+    const n = await q(`select user_id from notifications where type = 'event_cancelled' and title like 'Squash %'`);
+    assert.deepEqual(n.map((x) => x.user_id), [people.ada]);
+  });
+
+  await check('«Du har fått plass» and a claim that goes away are never muted', async () => {
+    for (const kind of ['waitlist_promoted', 'payment_removed']) {
+      assert.equal((await q(`select notification_pref_column('event_updated', $1) c`, [kind]))[0].c, null, kind);
+    }
+  });
+}
+
+// ---------- a failing step tells the owner (20261222000002) ----------
+{
+  console.log('\nCron alert');
+  const owner = await newUser('ops-eier@example.com', { display_name: 'Ola Drift', username: 'oladrift' });
+  const alerts = (step) => q(`select title, body, data, event_id from notifications where user_id = $1 and data ->> 'kind' = 'cron_failed' and title like $2 order by created_at`, [owner, `%«${step}»%`]);
+
+  await check('nobody set: the log gets its row and nothing is sent', async () => {
+    await q(`delete from ops_settings where key = 'alert_user'`);
+    await q(`select log_cron_error('close_due_polls', 'P0001', 'boom')`);
+    assert.equal((await q(`select count(*)::int n from cron_errors where step = 'close_due_polls' and message = 'boom'`))[0].n, 1);
+    assert.equal((await alerts('close_due_polls')).length, 0);
+  });
+
+  await check('the first failure of a step in a day tells the owner, the next ones do not, another step does', async () => {
+    await q(`insert into ops_settings (key, value) values ('alert_user', $1) on conflict (key) do update set value = excluded.value`, [owner]);
+    await q(`delete from cron_errors where step = 'run_event_payments'`);
+    await q(`select log_cron_error('run_event_payments', '23505', 'duplicate key value violates unique constraint "x" Detail: Key (email)=(kari@example.com)')`);
+    // The job runs every 15 minutes and the step keeps failing: still one.
+    for (let i = 0; i < 5; i++) await q(`select log_cron_error('run_event_payments', '23505', 'again')`);
+    const a = await alerts('run_event_payments');
+    assert.equal(a.length, 1, 'once');
+    assert.equal(a[0].title, 'Jobben «run_event_payments» feilet');
+    assert.match(a[0].body, /^SQLSTATE 23505\./);
+    assert.ok(!a[0].body.includes('kari@example.com') && !a[0].body.includes('duplicate'), 'the message stays in the log, out of the push');
+    assert.deepEqual(a[0].data, { kind: 'cron_failed' });
+    assert.equal(a[0].event_id, null);
+    await q(`select log_cron_error('send_event_reminders', 'P0001', 'x')`);
+    assert.equal((await alerts('send_event_reminders')).length, 1, 'another step has its own day');
+    // A day later the same step tells again.
+    await q(`update notifications set created_at = now() - interval '25 hours' where user_id = $1 and title like '%«run_event_payments»%'`, [owner]);
+    await q(`select log_cron_error('run_event_payments', '23505', 'a day later')`);
+    assert.equal((await alerts('run_event_payments')).length, 2);
+  });
+
+  await check('a bad setting never loses the log row or stops the steps', async () => {
+    for (const bad of ['not-a-uuid', '00000000-0000-0000-0000-000000000000']) {
+      await q(`update ops_settings set value = $1 where key = 'alert_user'`, [bad]);
+      await q(`delete from cron_errors where step = 'run_answer_deadlines'`);
+      await q(`select log_cron_error('run_answer_deadlines', 'P0001', $1)`, [bad]);
+      assert.equal((await q(`select count(*)::int n from cron_errors where step = 'run_answer_deadlines' and message = $1`, [bad]))[0].n, 1, bad);
+    }
+    assert.equal((await alerts('run_answer_deadlines')).length, 0);
+  });
+
+  await check('the setting is private, and the alert is never switched off', async () => {
+    for (const role of ['anon', 'authenticated']) {
+      assert.equal((await q(`select has_table_privilege($1, 'public.ops_settings', 'select') s`, [role]))[0].s, false, role);
+    }
+    await q(`update notification_preferences set date_locked = false where user_id = $1`, [owner]);
+    assert.equal((await q(`select notification_pref_column('event_updated', 'cron_failed') c`))[0].c, null);
+  });
+}
+
+// ---------- a guest can say «Kan ikke» without a name (20261222000003) ----------
+{
+  console.log('\nGuest declines without a name');
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('nonavn-vert@example.com', { display_name: 'Nina Vert', username: 'ninavert' });
+  const make = async (title) => {
+    const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title, category: 'other', date_mode: 'fixed', fixed_date: '2099-08-14', time_hint: 'evening', member_user_ids: [], guest_names: ['Per'] }]);
+    return { ev: r.event_id, open: r.invite_token, personal: r.guests[0].token };
+  };
+  const members = (ev) => q(`select display_name, status::text s, guest_id from event_members where event_id = $1 and role = 'guest' order by display_name`, [ev]);
+
+  await check('open link: «Kan ikke» goes through without a name and shows as «Noen»; «Kommer» still needs one', async () => {
+    const { ev, open } = await make('Lanparty');
+    await assert.rejects(asAnon(`select respond_rsvp($1, true)`, [open]), /name_required/);
+    await assert.rejects(asAnon(`select respond_rsvp($1, true, '   ')`, [open]), /name_required/);
+    const [{ r }] = await asAnon(`select respond_rsvp($1, false) r`, [open]);
+    assert.ok(r.member_id && r.guest_secret, 'the device gets its secret');
+    const m = (await members(ev)).filter((x) => x.display_name === 'Noen');
+    assert.deepEqual(m.map((x) => x.s), ['declined']);
+    assert.equal((await q(`select display_name, rsvp::text r from guest_responses where event_id = $1 and display_name = 'Noen'`, [ev])).length, 1);
+    // Same device answers again with a name: the same guest, now named; no second «Noen».
+    const [{ r: again }] = await asAnon(`select respond_rsvp($1, true, 'Kari', $2) r`, [open, r.guest_secret]);
+    assert.equal(again.member_id, r.member_id);
+    assert.deepEqual((await members(ev)).filter((x) => x.s === 'attending').map((x) => x.display_name), ['Kari']);
+    assert.equal((await members(ev)).filter((x) => x.display_name === 'Noen').length, 0);
+  });
+
+  await check('a device that is already known keeps its name when it declines without typing one', async () => {
+    const { ev, open } = await make('Spilleaften');
+    const [{ r }] = await asAnon(`select respond_rsvp($1, true, 'Ola') r`, [open]);
+    await asAnon(`select respond_rsvp($1, false, null, $2)`, [open, r.guest_secret]);
+    assert.deepEqual((await members(ev)).filter((x) => x.s === 'declined').map((x) => x.display_name), ['Ola']);
+  });
+
+  await check('a personal link keeps its name, and the date poll still needs a name on an open link', async () => {
+    const { ev, open, personal } = await make('Bålkveld');
+    await asAnon(`select respond_rsvp($1, false)`, [personal]);
+    assert.deepEqual((await members(ev)).filter((x) => x.s === 'declined').map((x) => x.display_name), ['Per']);
+    const [{ r: poll }] = await asUser(host, `select create_event($1) r`, [{ title: 'Finn dato', category: 'other', date_mode: 'poll', option_dates: ['2099-09-01', '2099-09-02'], time_hint: 'any', member_user_ids: [] }]);
+    await assert.rejects(asAnon(`select submit_guest_response($1, '', '{}')`, [poll.invite_token]), /name_required/);
+  });
+
+  await check('the helper is not for the app', async () => {
+    for (const role of ['anon', 'authenticated']) {
+      assert.equal((await q(`select has_function_privilege($1, 'public.resolve_guest_for_invite(public.event_invites, text, text, boolean)', 'execute') x`, [role]))[0].x, false, role);
+      assert.equal((await q(`select has_function_privilege($1, 'public.resolve_guest_for_invite(public.event_invites, text, text)', 'execute') x`, [role]))[0].x, false, role);
+    }
+  });
+}
+
 // ---------- the push webhook's secrets live in Vault (20261221000002) ----------
 // Stubs for what only Supabase has: Vault, pg_net and the dashboard's webhook function.
 {

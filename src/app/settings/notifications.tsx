@@ -59,8 +59,8 @@ export default function NotificationSettings() {
             ))}
             <Divider />
             <ListRow
-              title="Betaling og avlysning"
-              subtitle="Viktig for pengene dine og for å vite at noe er avlyst"
+              title="Betaling, avlysning og ledig plass"
+              subtitle="Viktig for pengene dine, for å vite at noe er avlyst, og når du har fått plass fra ventelisten"
               trailing={
                 <Text variant="footnote" color="textSecondary">
                   Alltid på
