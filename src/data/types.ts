@@ -56,6 +56,9 @@ export interface Person {
   isGuest?: boolean;
 }
 
+/** A friend. `since` is when you became friends (from list_friends). */
+export type Friend = Person & { since?: string | null };
+
 export interface Profile extends Person {
   username: string;
   /** Private — only ever shown to the owner. */

@@ -15,13 +15,15 @@ type Props = {
   selected?: boolean;
   tag?: string;
   size?: number;
+  /** Show @username before the detail. Off where the detail is what matters (the friends list). */
+  showUsername?: boolean;
 };
 
 /** Big avatar, clear name, @username in secondary text. The building block of every people list. */
-export function PersonRow({ person, detail, onPress, trailing, selected, tag, size = 48 }: Props) {
+export function PersonRow({ person, detail, onPress, trailing, selected, tag, size = 48, showUsername = true }: Props) {
   const colors = useColors();
   const selectable = selected !== undefined;
-  const sub = [person.username ? `@${person.username}` : person.isGuest ? 'Uten konto ennå' : null, detail].filter(Boolean).join(' · ');
+  const sub = [!showUsername ? null : person.username ? `@${person.username}` : person.isGuest ? 'Uten konto ennå' : null, detail].filter(Boolean).join(' · ');
 
   const identity = (
     <>

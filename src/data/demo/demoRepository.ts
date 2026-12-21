@@ -1940,11 +1940,13 @@ export const demoRepository: Repository = {
   async listFriends() {
     await wait(140);
     const dir = directory();
+    const now = Date.now();
     return clone(
       friendIds(meId())
         .map((id) => dir.get(id))
         .filter((p): p is DirectoryEntry => !!p)
-        .map(({ id, name, avatarUrl, username }) => ({ id, name, avatarUrl, username }))
+        // A plausible «venner siden»: a stable date per friend, 2 to 18 months back.
+        .map(({ id, name, avatarUrl, username }, i) => ({ id, name, avatarUrl, username, since: new Date(now - (60 + ((i * 97) % 480)) * 86_400_000).toISOString() }))
         .sort((a, b) => a.name.localeCompare(b.name, 'nb')),
     );
   },

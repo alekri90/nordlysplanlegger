@@ -50,6 +50,7 @@ import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef,
   InviteSuggestion,
   InviteView,
   NotificationPreferences,
+  Friend,
   Person,
   PersonResult,
   PlannerEvent,
@@ -292,7 +293,7 @@ export interface Repository {
   // --- People & friends ----------------------------------------------------
   /** People you have planned something with, most recent first ("Nylig"). */
   listRecentPeople(): Promise<Person[]>;
-  listFriends(): Promise<Person[]>;
+  listFriends(): Promise<Friend[]>;
   listFriendRequests(): Promise<FriendRequest[]>;
   searchPeople(query: string): Promise<PersonResult[]>;
   peopleYouMayKnow(): Promise<PersonResult[]>;

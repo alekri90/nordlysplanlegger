@@ -99,9 +99,9 @@ Apple kan ikke motta e-postkoder. Lag en egen testbruker **med passord**:
 
 > Sign in: tap "Logg inn" → "Logg inn med passord" and use the account above. Regular users sign in with a one-time code sent by e-mail; guests can answer an invitation in the browser without an account.
 >
-> User-generated content (guideline 1.2): users can report a person (tap the person → "Rapporter"), an event or its photos (event → "Mer" → "Rapporter arrangementet") and a group (group → "…" → "Rapporter gjengen"), and block a person (tap the person → "Blokker"; blocked users are listed under Profil → Personvern). Reports are reviewed by the developer within 24 hours. The terms (/vilkar) state zero tolerance for objectionable content.
+> User-generated content (guideline 1.2): users can report a person (tap the person → "Rapporter"), an event or its photos (event → "Mer" → "Rapporter arrangementet") and a group (group → "…" → "Rapporter gjengen"), and block a person (tap the person → "Blokker"; blocked users are listed under Profil → Innstillinger → Personvern). Reports are reviewed by the developer within 24 hours. The terms (/vilkar) state zero tolerance for objectionable content.
 >
-> Account deletion: Profil → Personvern → "Slett kontoen".
+> Account deletion: Profil → Innstillinger → Personvern → "Slett kontoen" (in the build as submitted, before the over-the-air update: Profil → Personvern).
 
 ## 6. Skjermbilder
 
@@ -124,7 +124,7 @@ Lim inn i App Store Connect → versjon 1.5.5:
 
 > Hva er nytt:
 > - Gjester svarer på invitasjonen rett i nettleseren. Henter de appen fra invitasjonen, kan de lime den inn når appen åpnes første gang.
-> - Velg selv hva du vil få varsel om, under Profil → Varsler.
+> - Velg selv hva du vil få varsel om, i innstillingene under Profil.
 > - Ingen kan svare på en plan som er avlyst.
 > - Appen er for alle fra 13 år.
 > - Mange små forbedringer og rettelser.

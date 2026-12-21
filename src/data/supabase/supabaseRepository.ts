@@ -1630,7 +1630,7 @@ export const supabaseRepository: Repository = {
   async listFriends() {
     const { data, error } = await getSupabase().rpc('list_friends');
     fail(error);
-    return (data as PersonRow[]).map(fromPersonRow);
+    return (data as (PersonRow & { since?: string | null })[]).map((r) => ({ ...fromPersonRow(r), since: r.since ?? null }));
   },
 
   async listFriendRequests() {
