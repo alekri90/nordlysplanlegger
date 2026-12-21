@@ -61,8 +61,15 @@ Prøv:
    npx supabase functions deploy push-dispatch --no-verify-jwt
    npx supabase secrets set PUSH_WEBHOOK_SECRET=<tilfeldig streng>
    ```
-   Lag en Database Webhook (Database → Webhooks) på `INSERT` i `public.notifications` som kaller
-   funksjonen med headeren `x-webhook-secret: <samme streng>`.
+   Webhooken er en vanlig trigger som leser URL og nøkler fra Vault, så de ikke ligger i trigger-definisjonen
+   (migrasjon `20261221000002`). Legg dem inn i SQL-editoren og lag triggeren:
+   ```sql
+   select vault.create_secret('https://<prosjekt>.supabase.co/functions/v1/push-dispatch', 'push_webhook_url');
+   select vault.create_secret('<samme tilfeldige streng>', 'push_webhook_secret');
+   select vault.create_secret('<prosjektets anon-nøkkel>', 'push_webhook_bearer');
+   create trigger "push-dispatch" after insert on public.notifications
+     for each row execute function public.push_dispatch_notify();
+   ```
 5. **Påminnelser:** slå på `pg_cron` og kjør linjen som er kommentert ut nederst i migrasjonen
    (`generate_nudges()` daglig kl. 09).
 6. `npx eas-cli init` og legg `EXPO_PUBLIC_EAS_PROJECT_ID` i `.env.local` (trengs for Expo push-tokens).
