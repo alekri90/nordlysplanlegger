@@ -12,10 +12,10 @@ describe('push preferences: which setting can mute a push', () => {
   });
 
   it('money is never muted: someone owes, has paid, or has to confirm', () => {
-    for (const kind of ['payment_due', 'payment_reminder', 'payment_paid', 'payment_confirm_reminder', 'payments_collected', 'payment_removed', 'tickets_booked', 'ticket_paid', 'cron_failed']) {
+    for (const kind of ['payment_due', 'payment_reminder', 'payment_paid', 'payment_confirm_reminder', 'payments_collected', 'tickets_booked', 'ticket_paid', 'cron_failed']) {
       assert.equal(preferenceFor('event_updated', kind), null, kind);
     }
-    assert.deepEqual([...ALWAYS_SENT_KINDS].sort(), ['cron_failed', 'payment_confirm_reminder', 'payment_due', 'payment_paid', 'payment_reminder', 'payment_removed', 'payments_collected', 'ticket_paid', 'tickets_booked', 'waitlist_promoted']);
+    assert.deepEqual([...ALWAYS_SENT_KINDS].sort(), ['cron_failed', 'payment_confirm_reminder', 'payment_due', 'payment_paid', 'payment_reminder', 'payments_collected', 'ticket_paid', 'tickets_booked', 'waitlist_promoted']);
   });
 
   it('other changes to an event stay under «Datoer og endringer»', () => {

@@ -6,21 +6,21 @@
 --      cancellation tells people at all (not for an old event tidied away, see events_cancelled_notify):
 --      an event that has been and gone may still be owed money.
 --   2. «Avlys denne datoen» on a date ahead in a series tells the people who would have been asked.
---   3. «Krev inn på nytt» tells a payer whose unpaid claim goes away («Du skylder ikke lenger …»).
---      It is the only way an unpaid claim is deleted other than 1.
---   4. Pushes that are never switched off: the claim that went away (money), «Du har fått plass» (a place
---      that is not answered passes to the next on the list; until now it followed «Datoer og endringer»),
---      and the alert to the owner when a step in the 15-minute job fails (20261222000002).
+--   3. Pushes that are never switched off: «Du har fått plass» (a place that is not answered passes to the
+--      next on the list; until now it followed «Datoer og endringer») and the alert to the owner when a step
+--      in the 15-minute job fails (20261222000002).
+-- «Krev inn på nytt» that drops an unpaid claim (someone owes nothing now) still says nothing: the owner chose
+-- that, and there is no manual removal of a claim.
 -- push-dispatch/preferences.ts has the same list (checked against this function in db.test.mjs).
 
--- 4. Never muted.
+-- 3. Never muted.
 create or replace function public.notification_pref_column(p_type text, p_kind text)
 returns text language sql immutable set search_path = public as $$
   select case
     when p_type = 'event_cancelled' then null
     when p_type = 'event_updated' and p_kind in (
       'payment_due', 'payment_reminder', 'payment_paid', 'payment_confirm_reminder', 'payments_collected',
-      'payment_removed', 'tickets_booked', 'ticket_paid', 'waitlist_promoted',
+      'tickets_booked', 'ticket_paid', 'waitlist_promoted',
       -- A step in the 15-minute job failed: tells the owner (20261222000002).
       'cron_failed') then null
     when p_type = 'invited' then 'invites'
@@ -118,75 +118,3 @@ begin
 end $$;
 revoke all on function public.skip_series_date(uuid, date, boolean) from public, anon;
 grant execute on function public.skip_series_date(uuid, date, boolean) to authenticated;
-
--- 3. «Krev inn på nytt»: unpaid claims are updated in place (as in 20261219000003); the ones for pairs
--- that owe nothing now are deleted, and the payer is told.
-create or replace function public.collect_event_payments_core(p_event_id uuid, p_notify boolean, p_actor uuid)
-returns int language plpgsql security definer set search_path = public as $$
-declare
-  v_e events;
-  v_n int := 0;
-  v_row uuid;
-  v_old_amount int;
-  v_new boolean;
-  v_keep uuid[] := '{}';
-  r record;
-begin
-  select * into v_e from events where id = p_event_id for update;
-  if v_e.id is null or v_e.status = 'cancelled' then return 0; end if;
-  for r in select * from event_payment_plan(p_event_id) loop
-    -- The unpaid row for this pair, the one with the same amount first. Kept rows aren't picked twice.
-    select p.id, p.amount_ore into v_row, v_old_amount
-    from event_payments p
-    where p.event_id = p_event_id and p.from_member = r.from_member and p.to_member = r.to_member
-      and p.paid_at is null and p.id <> all (v_keep)
-    order by (p.amount_ore = r.amount_ore) desc, p.created_at, p.id
-    limit 1
-    for update;
-    if v_row is not null then
-      -- A changed amount is a new claim: its reminders start over. Never a row that has been paid.
-      update event_payments
-      set amount_ore = r.amount_ore, breakdown = r.breakdown,
-          created_at = case when amount_ore = r.amount_ore then created_at else now() end,
-          payer_reminders = case when amount_ore = r.amount_ore then payer_reminders else 0 end,
-          last_reminded_at = case when amount_ore = r.amount_ore then last_reminded_at end
-      where id = v_row and paid_at is null;
-      if not found then v_row := null; end if;
-    end if;
-    v_new := v_row is null;
-    if v_new then
-      insert into event_payments (event_id, from_member, to_member, amount_ore, breakdown)
-      values (p_event_id, r.from_member, r.to_member, r.amount_ore, r.breakdown)
-      returning id into v_row;
-    end if;
-    v_keep := v_keep || v_row;
-    v_n := v_n + 1;
-    -- Told only when it is new or the amount changed.
-    if p_notify and (v_new or v_old_amount is distinct from r.amount_ore) then
-      insert into notifications (user_id, type, event_id, actor_id, title, body, data)
-      select m.user_id, 'event_updated', p_event_id, p_actor,
-             case when v_new then 'Du skylder ' else 'Endret: du skylder ' end || kit_name(t) || ' ' || cinema_kr(r.amount_ore) || ' kr',
-             'For ' || v_e.title || '. Trykk for Vipps-nummeret, og si fra når du har betalt.',
-             jsonb_build_object('kind', 'payment_due', 'url', '/event/' || p_event_id)
-      from event_members m, event_members t
-      where m.id = r.from_member and t.id = r.to_member and m.user_id is not null and m.user_id is distinct from p_actor;
-    end if;
-  end loop;
-  -- Unpaid rows for pairs that owe nothing now. Paid rows are never touched. The payer is told.
-  with gone as (
-    delete from event_payments p
-    where p.event_id = p_event_id and p.paid_at is null and not (p.id = any (v_keep))
-    returning p.from_member, p.to_member, p.amount_ore
-  )
-  insert into notifications (user_id, type, event_id, actor_id, title, body, data)
-  select m.user_id, 'event_updated', p_event_id, p_actor,
-         'Du skylder ikke lenger ' || kit_name(t) || ' ' || cinema_kr(g.amount_ore) || ' kr',
-         'For ' || v_e.title || '. Du trenger ikke betale.',
-         jsonb_build_object('kind', 'payment_removed', 'url', '/event/' || p_event_id)
-  from gone g
-  join event_members m on m.id = g.from_member
-  join event_members t on t.id = g.to_member
-  where p_notify and m.user_id is not null and m.user_id is distinct from p_actor;
-  update events set payments_collected_at = coalesce(payments_collected_at, now()), payments_stale = false, payments_auto_done = true where id = p_event_id;
-  return v_n;
-end $$;

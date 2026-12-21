@@ -3130,16 +3130,13 @@ console.log('\nInvitation channels: counted as numbers only');
     assert.equal((await told(ev, 'cancelled')).length, 0);
   });
 
-  await check('«Krev inn på nytt» tells a payer whose unpaid claim goes away, and no one else', async () => {
+  await check('«Krev inn på nytt» drops the unpaid claim of someone who owes nothing now, and says nothing about it', async () => {
     const ev = await make('Padelkveld');
     await asUser(host, `select collect_event_payments($1)`, [ev]);
     await q(`update event_members set status = 'declined' where event_id = $1 and user_id = $2`, [ev, people.cy]);
     await asUser(host, `select collect_event_payments($1)`, [ev]);
     assert.deepEqual((await claims(ev)).map((c) => c.user_id).sort(), [people.ada, people.bo].sort(), 'Cy owes nothing now');
-    const gone = await told(ev, 'payment_removed');
-    assert.deepEqual(gone.map((x) => [x.user_id, x.title, x.body]), [[people.cy, 'Du skylder ikke lenger Vera 100 kr', 'For Padelkveld. Du trenger ikke betale.']]);
-    await asUser(host, `select collect_event_payments($1)`, [ev]);
-    assert.equal((await told(ev, 'payment_removed')).length, 1, 'collecting again says nothing more');
+    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and user_id = $2 and data ->> 'kind' <> 'payment_due'`, [ev, people.cy]))[0].n, 0, 'the owner chose no message');
   });
 
   await check('«Avlys denne datoen» ahead in a series tells the people who would have been asked, once', async () => {
@@ -3170,8 +3167,8 @@ console.log('\nInvitation channels: counted as numbers only');
     assert.deepEqual(n.map((x) => x.user_id), [people.ada]);
   });
 
-  await check('«Du har fått plass» and a claim that goes away are never muted', async () => {
-    for (const kind of ['waitlist_promoted', 'payment_removed']) {
+  await check('«Du har fått plass» is never muted', async () => {
+    for (const kind of ['waitlist_promoted']) {
       assert.equal((await q(`select notification_pref_column('event_updated', $1) c`, [kind]))[0].c, null, kind);
     }
   });
