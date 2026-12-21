@@ -151,8 +151,9 @@ export default function Done() {
                 <Text variant="title3" align="center">
                   {appFirst ? 'Få med deg resten i appen' : 'Lag en profil, så slipper du lenker'}
                 </Text>
+                {/* A profile on the web takes the answer along; the app from the store does not yet (see below). */}
                 <Text variant="subhead" color="textSecondary" align="center">
-                  Gratis, og svaret ditt følger med.
+                  {appFirst ? 'Gratis å bruke.' : 'Gratis, og svaret ditt følger med.'}
                 </Text>
               </View>
               <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
