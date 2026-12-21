@@ -73,7 +73,7 @@ export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: 
       await run({ action: 'add', label: label.trim(), amountOre: ore });
       setLabel('');
       setAmount('');
-    });
+    }, 'expense');
   };
   const mineOwed = summary.transfers.filter((t) => t.from === data.me && !t.settled);
   const mine = data.members.find((m) => m.id === data.me);

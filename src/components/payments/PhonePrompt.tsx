@@ -7,7 +7,7 @@ import { Button, Input, Sheet, Text, Toggle, useToast } from '@/components/ui';
 import { useEventPayments, useMyPhone, usePaymentActions, useSetMyPhone } from '@/data/hooks';
 import type { KitRef } from '@/data/types';
 import { formatPhone, normalizePhone } from '@/lib/phone';
-import { isPhonePromptSnoozed, parseSnoozedAt, phoneSnoozeKey } from '@/lib/phonePrompt';
+import { isPhonePromptSnoozed, PHONE_GATE_NOT_DONE, parseSnoozedAt, phoneSnoozeKey, type PhoneGateAction } from '@/lib/phonePrompt';
 import { useSession } from '@/state/session';
 import { spacing } from '@/theme';
 
@@ -126,22 +126,32 @@ export function PhoneForm({ onDone, onLater, reason }: { onDone: () => void; onL
   );
 }
 
+type Pending = { next: () => void; action: PhoneGateAction };
+
 /**
  * Before getting paid (a price paid to you, an expense, «Krev inn», booking Kino): the number is
- * needed. `ensure(next)` runs `next` straight away when it is there, else asks first.
+ * needed. `ensure(next, action)` runs `next` straight away when it is there, else asks first. Leaving
+ * the sheet (with «Senere», the backdrop or a swipe) does nothing and says so: `action` picks the text.
  */
 export function usePhoneRequired() {
   const myPhone = useMyPhone();
-  const [pending, setPending] = useState<null | (() => void)>(null);
+  const toast = useToast();
+  const [pending, setPending] = useState<null | Pending>(null);
   const has = !!myPhone.data?.phone;
-  const ensure = (next: () => void) => (has ? next() : setPending(() => next));
+  const ensure = (next: () => void, action: PhoneGateAction) => (has ? next() : setPending({ next, action }));
+  const leave = () => {
+    if (!pending) return;
+    toast({ message: PHONE_GATE_NOT_DONE[pending.action], tone: 'default', icon: 'info' });
+    setPending(null);
+  };
   const element = (
-    <Sheet visible={!!pending} onClose={() => setPending(null)} scroll title="Hvor skal de Vippse?" subtitle="Legg inn mobilnummeret ditt først.">
+    <Sheet visible={!!pending} onClose={leave} scroll title="Hvor skal de Vippse?" subtitle="Legg inn mobilnummeret ditt først.">
       <PhoneForm
         key={`${!!pending}`}
         reason="De som skylder deg penger, ser nummeret ditt, så de kan Vippse deg."
+        onLater={leave}
         onDone={() => {
-          const next = pending;
+          const next = pending?.next;
           setPending(null);
           next?.();
         }}
@@ -161,14 +171,19 @@ export function usePayPhoneRequired(kitRef: KitRef) {
   const payments = useEventPayments(kitRef, !signedIn);
   const { act } = usePaymentActions(kitRef);
   const toast = useToast();
-  const [pending, setPending] = useState<null | (() => void)>(null);
+  const [pending, setPending] = useState<null | Pending>(null);
   const [text, setText] = useState('');
   if (signedIn) return profile;
   const has = !!payments.data?.myPhone;
-  const ensure = (next: () => void) => (has ? next() : setPending(() => next));
+  const ensure = (next: () => void, action: PhoneGateAction) => (has ? next() : setPending({ next, action }));
+  const leave = () => {
+    if (!pending) return;
+    toast({ message: PHONE_GATE_NOT_DONE[pending.action], tone: 'default', icon: 'info' });
+    setPending(null);
+  };
   const phone = normalizePhone(text);
   const element = (
-    <Sheet visible={!!pending} onClose={() => setPending(null)} scroll title="Hvor skal de Vippse?" subtitle="Nummeret ditt, så de som skylder deg kan betale.">
+    <Sheet visible={!!pending} onClose={leave} scroll title="Hvor skal de Vippse?" subtitle="Nummeret ditt, så de som skylder deg kan betale.">
       <View style={{ gap: spacing.lg }}>
         <Input label="Mobilnummer" value={text} onChangeText={setText} placeholder="F.eks. 912 34 567" keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" accessibilityLabel="Mobilnummer" />
         <Text variant="footnote" color="textSecondary">
@@ -184,7 +199,7 @@ export function usePayPhoneRequired(kitRef: KitRef) {
             if (!phone) return;
             try {
               await act.mutateAsync({ action: 'my_phone', phone });
-              const next = pending;
+              const next = pending?.next;
               setPending(null);
               next?.();
             } catch (e) {
@@ -192,6 +207,7 @@ export function usePayPhoneRequired(kitRef: KitRef) {
             }
           }}
         />
+        <Button title="Senere" variant="ghost" onPress={leave} />
       </View>
     </Sheet>
   );

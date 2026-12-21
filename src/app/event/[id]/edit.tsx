@@ -223,7 +223,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
         />
       </Sheet>
       <BottomBar>
-        <Button variant="ink" title="Lagre" loading={update.isPending || setSeriesCover.isPending || setSeriesBasics.isPending} onPress={() => (priceChanged && priceToOrganizer(price) ? phone.ensure(save) : save())} />
+        <Button variant="ink" title="Lagre" loading={update.isPending || setSeriesCover.isPending || setSeriesBasics.isPending} onPress={() => (priceChanged && priceToOrganizer(price) ? phone.ensure(save, 'save') : save())} />
       </BottomBar>
       {phone.element}
     </Screen>

@@ -438,7 +438,7 @@ export default function CreateWho() {
             : draft.clearance ? (count ? `Fortsett · ${count} valgt` : 'Velg senere') : draft.spontaneous ? (count ? `Spør hvem som er gira · ${count}` : 'Lag lenke – hvem er gira?') : count ? `Send invitasjon · ${count + 1} personer` : 'Lag invitasjonslenke'}
           icon={draft.clearance ? 'arrow-right' : 'send'}
           loading={createEvent.isPending || plan.isPending}
-          onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && priceToOrganizer(draft.price) ? phone.ensure(send) : send())}
+          onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && priceToOrganizer(draft.price) ? phone.ensure(send, 'send') : send())}
         />
       </BottomBar>
       {phone.element}

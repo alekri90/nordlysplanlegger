@@ -11,7 +11,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { kindOf, mutedBy } from './preferences.ts';
-import { readTickets, type TicketSummary } from './tickets.ts';
+import { replyWithin, sendWithRetry, type Send } from './retry.ts';
 
 type NotificationRow = {
   id: string;
@@ -25,6 +25,12 @@ type NotificationRow = {
 };
 
 type WebhookPayload = { type: 'INSERT'; table: string; record: NotificationRow };
+
+// Supabase's runtime: lets work go on after the answer has been sent.
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
+
+/** The Database Webhook gives up after 5 s. We answer within this, and keep sending in the background. */
+const ANSWER_WITHIN_MS = 4000;
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get('PUSH_WEBHOOK_SECRET');
@@ -47,6 +53,15 @@ Deno.serve(async (req) => {
   if (prefsError) console.error(`push-dispatch ${n.id} (${n.type}): could not read the settings, sending anyway: ${prefsError.message}`);
   if (mutedBy(prefs, n.type, kindOf(n.data))) return new Response('muted', { status: 200 });
 
+  const work = deliver(supabase, n);
+  // Sending can take a few tries (retry.ts), longer than the webhook waits: answer in time, finish in the background.
+  const logged = work.catch((e) => console.error(`push-dispatch ${n.id} (${n.type}): ${e instanceof Error ? e.message : 'failed'}`));
+  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(logged);
+  return await replyWithin(work, ANSWER_WITHIN_MS, new Response(JSON.stringify({ status: 'continuing' }), { status: 202, headers: { 'content-type': 'application/json' } }));
+});
+
+/** Finds the phones, sends with retries, and marks the notification pushed when Expo took it. */
+async function deliver(supabase: ReturnType<typeof createClient>, n: NotificationRow): Promise<Response> {
   const { data: tokens } = await supabase.from('push_tokens').select('token').eq('user_id', n.user_id);
   if (!tokens?.length) return new Response('no tokens', { status: 200 });
 
@@ -66,22 +81,25 @@ Deno.serve(async (req) => {
   const expoToken = Deno.env.get('EXPO_ACCESS_TOKEN');
   if (expoToken) headers.authorization = `Bearer ${expoToken}`;
 
-  let summary: TicketSummary;
-  try {
-    const res = await fetch('https://exp.host/--/api/v2/push/send', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(messages),
-    });
-    const result = await res.json().catch(() => null);
-    summary = readTickets(res.ok, result, tokens.map((t) => t.token));
-  } catch {
-    summary = { accepted: 0, stale: [], errors: ['expo_unreachable'] };
-  }
+  // A busy or unreachable Expo, or one phone being rate-limited, is tried again a couple of times (retry.ts).
+  const send: Send = async (batch) => {
+    try {
+      const res = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(batch),
+        signal: AbortSignal.timeout(10_000),
+      });
+      return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
+    } catch {
+      return null;
+    }
+  };
+  const summary = await sendWithRetry(messages, send, (ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 
   // Remove tokens Expo reports as no longer registered.
   if (summary.stale.length) await supabase.from('push_tokens').delete().in('token', summary.stale);
-  if (summary.errors.length) console.error(`push-dispatch ${n.id} (${n.type}): ${summary.accepted}/${messages.length} accepted; ${summary.errors.join(', ')}`);
+  if (summary.errors.length) console.error(`push-dispatch ${n.id} (${n.type}): ${summary.accepted}/${messages.length} accepted after ${summary.attempts} ${summary.attempts === 1 ? 'try' : 'tries'}; ${summary.errors.join(', ')}`);
 
   // Pushed only when Expo took it for at least one phone. A refused push stays unmarked, so the numbers
   // show what actually went out.
@@ -89,7 +107,7 @@ Deno.serve(async (req) => {
     await supabase.from('notifications').update({ pushed_at: new Date().toISOString() }).eq('id', n.id);
   }
 
-  return new Response(JSON.stringify({ sent: messages.length, accepted: summary.accepted, stale: summary.stale.length }), {
+  return new Response(JSON.stringify({ sent: messages.length, accepted: summary.accepted, stale: summary.stale.length, attempts: summary.attempts }), {
     headers: { 'content-type': 'application/json' },
   });
-});
+}

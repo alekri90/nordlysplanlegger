@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { isPhonePromptSnoozed, parseSnoozedAt, PHONE_SNOOZE_MS, phoneSnoozeKey } from '../phonePrompt.ts';
+import { isPhonePromptSnoozed, parseSnoozedAt, PHONE_GATE_NOT_DONE, PHONE_SNOOZE_MS, phoneSnoozeKey } from '../phonePrompt.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const at = Date.parse('2026-12-19T12:00:00Z');
@@ -35,5 +35,18 @@ describe('phone popup: a week of quiet after «Senere»', () => {
 
   it('is kept per person', () => {
     assert.notEqual(phoneSnoozeKey('a'), phoneSnoozeKey('b'));
+  });
+});
+
+describe('payment gate: leaving without a number says what was not done', () => {
+  it('has a text for every action that asks for the number', () => {
+    assert.deepEqual(Object.keys(PHONE_GATE_NOT_DONE).sort(), ['collect', 'expense', 'save', 'send']);
+  });
+
+  it('says plainly that nothing happened, and why the number is needed', () => {
+    for (const [action, text] of Object.entries(PHONE_GATE_NOT_DONE)) {
+      assert.match(text, /ikke|Ingen/, `${action}: says it was not done`);
+      assert.match(text, /Vippse/, `${action}: says why`);
+    }
   });
 });

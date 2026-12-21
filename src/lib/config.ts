@@ -1,5 +1,7 @@
 import Constants from 'expo-constants';
 
+import { pickRuntimeMode } from './runtimeMode';
+
 /** Public runtime configuration. Only EXPO_PUBLIC_* values are available in the client. */
 export const env = {
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
@@ -11,8 +13,19 @@ export const env = {
     undefined,
 };
 
-/** Without a Supabase project the app runs on realistic built-in demo data. */
-export const isDemoMode = process.env.EXPO_PUBLIC_DEMO_MODE === '1' || !env.supabaseUrl || !env.supabaseAnonKey;
+/**
+ * Without a Supabase project the app runs on realistic built-in demo data while developing, or when
+ * EXPO_PUBLIC_DEMO_MODE=1. A release build without Supabase does not fall back to demo data: it stops
+ * (`configMissing`, shown by the root layout) instead of looking like a working app that saves nothing.
+ */
+const runtimeMode = pickRuntimeMode({
+  supabaseUrl: env.supabaseUrl,
+  supabaseAnonKey: env.supabaseAnonKey,
+  demoFlag: process.env.EXPO_PUBLIC_DEMO_MODE,
+  dev: typeof __DEV__ === 'undefined' ? true : __DEV__,
+});
+export const isDemoMode = runtimeMode === 'demo';
+export const configMissing = runtimeMode === 'missing';
 
 /** Feature flags. Planning features are never gated behind payment. */
 export const FEATURES = {
