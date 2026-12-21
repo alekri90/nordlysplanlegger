@@ -21,7 +21,7 @@ Play Console → appen → **Vekst → Butikkoppføring → Hovedoppføring**. S
 > Samle gjengen
 
 **Kort beskrivelse** (maks 80 tegn)
-> Finn en dato som passer alle – uten endeløse meldingstråder.
+> Finn en dag som passer alle – uten endeløse meldingstråder.
 
 **Full beskrivelse** (maks 4000 tegn)
 > Det er alltid noen som ikke kan. Samle gjengen finner dagen der flest kan – på sekunder.

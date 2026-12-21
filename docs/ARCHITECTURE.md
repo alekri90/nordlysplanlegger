@@ -1,6 +1,6 @@
 # Samle gjengen — arkitektur
 
-> Få gjengen samlet.
+> Finn en dag som passer alle.
 
 Dette dokumentet beskriver informasjonsarkitektur, navigasjon, datamodell og tekniske valg.
 Det er skrevet for utviklere som skal videreutvikle appen.

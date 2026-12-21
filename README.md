@@ -1,6 +1,6 @@
 # Samle gjengen
 
-> Få gjengen samlet.
+> Finn en dag som passer alle.
 
 Et produkt fra Nordlys Kapital.
 

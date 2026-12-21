@@ -3278,6 +3278,58 @@ console.log('\nInvitation channels: counted as numbers only');
   });
 }
 
+// ---------- no answer after cancelling, and «Jeg har betalt» waits for «Krev inn» (20261223000001) ----------
+{
+  console.log('\nNo answer after cancelling');
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('avlyst-vert@example.com', { display_name: 'Aud Vert', username: 'audvert' });
+  const ada = await newUser('avlyst-ada@example.com', { display_name: 'Ada Avlyst', username: 'adaavlyst' });
+  await as(host); await q(`select send_friend_request($1)`, [ada]);
+  await as(ada); await q(`select send_friend_request($1)`, [host]);
+  const make = async (title) => {
+    const [{ r }] = await asUser(host, `select create_event($1) r`, [{ title, category: 'other', date_mode: 'fixed', fixed_date: '2099-10-09', time_hint: 'evening', member_user_ids: [ada] }]);
+    return { ev: r.event_id, open: r.invite_token };
+  };
+  const cancel = (ev) => asUser(host, `update events set status = 'cancelled', cancelled_at = now() where id = $1`, [ev]);
+  const statusOf = async (ev, u) => (await q(`select status::text s from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0].s;
+
+  await check('in the app: the answer changes while the event is on, and not after it is cancelled', async () => {
+    const { ev } = await make('Quizkveld');
+    await asUser(ada, `update event_members set status = 'attending', responded_at = now() where event_id = $1 and user_id = $2`, [ev, ada]);
+    assert.equal(await statusOf(ev, ada), 'attending');
+    await cancel(ev);
+    await assert.rejects(asUser(ada, `update event_members set status = 'declined', responded_at = now() where event_id = $1 and user_id = $2`, [ev, ada]), /event_cancelled/);
+    assert.equal(await statusOf(ev, ada), 'attending', 'unchanged');
+    // The organizer's «betaler andel» is not an answer, and still works.
+    const [{ id }] = await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, ada]);
+    await asUser(host, `update event_members set pays_share = false where id = $1`, [id]);
+    assert.equal((await q(`select pays_share from event_members where id = $1`, [id]))[0].pays_share, false);
+  });
+
+  await check('a guest on an open link: «Kommer» works while it is on, and is refused after it is cancelled', async () => {
+    const { ev, open } = await make('Julebord');
+    const [{ r }] = await asAnon(`select respond_rsvp($1, true, 'Kari') r`, [open]);
+    await cancel(ev);
+    await assert.rejects(asAnon(`select respond_rsvp($1, false, null, $2)`, [open, r.guest_secret]), /event_cancelled/);
+    await assert.rejects(asAnon(`select respond_rsvp($1, true, 'Nils')`, [open]), /event_cancelled/);
+    assert.deepEqual((await q(`select display_name, status::text s from event_members where event_id = $1 and guest_id is not null`, [ev])).map((m) => [m.display_name, m.s]), [['Kari', 'attending']]);
+  });
+
+  await check('«Jeg har betalt» still marks the claim paid and tells the one who gets it, and locks the event first', async () => {
+    const { ev } = await make('Hyttehelg');
+    await q(`update event_members set status = 'attending' where event_id = $1`, [ev]);
+    await q(`update events set price_ore = 30000, price_mode = 'split' where id = $1`, [ev]);
+    await asUser(host, `select collect_event_payments($1)`, [ev]);
+    const [{ id }] = await q(`select p.id from event_payments p join event_members m on m.id = p.from_member where p.event_id = $1 and m.user_id = $2`, [ev, ada]);
+    await asUser(ada, `select event_payment($1, 'paid', $2)`, [ev, { payment_id: id }]);
+    assert.equal((await q(`select paid_at is not null p from event_payments where id = $1`, [id]))[0].p, true);
+    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and user_id = $2 and data ->> 'kind' = 'payment_paid'`, [ev, host]))[0].n, 1);
+    const [{ src }] = await q(`select prosrc src from pg_proc where proname = 'event_payment' and pronamespace = 'public'::regnamespace`);
+    assert.match(src, /from events where id = v_event for update/);
+  });
+}
+
 // ---------- the push webhook's secrets live in Vault (20261221000002) ----------
 // Stubs for what only Supabase has: Vault, pg_net and the dashboard's webhook function.
 {
@@ -3351,6 +3403,19 @@ console.log('\nInvitation channels: counted as numbers only');
       assert.equal(f.prosecdef, true, `${fn} is security definer`);
       assert.ok(f.proconfig.some((c) => c === 'search_path=""'), `${fn} has an empty search_path`);
     }
+  });
+
+  await check('after 20261223000002 the post waits 10 s, and the function is still closed', async () => {
+    await db.exec(readFileSync(new URL('20261223000002_push_webhook_timeout.sql', MIG), 'utf8'));
+    await db.exec(`delete from net.calls`);
+    await note('ti sekunder');
+    const [call] = await q(`select timeout_ms, headers from net.calls`);
+    assert.equal(call.timeout_ms, 10000);
+    assert.equal(call.headers['x-webhook-secret'], 'old-secret-123');
+    for (const role of ['anon', 'authenticated']) assert.equal((await q(`select has_function_privilege($1, 'public.push_dispatch_call(jsonb)', 'execute') s`, [role]))[0].s, false, role);
+    const [f] = await q(`select prosecdef, proconfig from pg_proc where proname = 'push_dispatch_call' and pronamespace = 'public'::regnamespace`);
+    assert.equal(f.prosecdef, true);
+    assert.ok(f.proconfig.some((c) => c === 'search_path=""'));
   });
 }
 

@@ -6,9 +6,45 @@
  */
 
 const SITE = 'Samle gjengen';
-const FALLBACK_IMAGE = 'https://samlegjengen.no/icon-512.png';
+/** The one tagline (P-26): the same under the logo in the app, on the web and in the stores. */
+export const TAGLINE = 'Finn en dag som passer alle.';
+const OWN = 'https://samlegjengen.no/covers/';
+/** The card for anything without a picture of its own: people round a table, cut to 1200×630. */
+const FALLBACK_IMAGE = `${OWN}samle-og.jpg`;
 /** Our own photos moved from the old address, which no longer answers; events still store it. */
 const moved = (url: string | null | undefined) => url?.replace('https://nordlysplanlegger.vercel.app/', 'https://samlegjengen.no/');
+/** Our own photos that have a 1200×630 cut for link previews next to them (public/covers/<name>-og.jpg). */
+const OWN_WITH_CARD = ['aufguss', 'badstu-sjobad', 'pizzakveld', 'samle', 'sondagstur'];
+
+/** The size a link preview wants. Only said when it is certain; a wrong size is worse than none. */
+type Size = { width: number; height: number };
+const CARD_SIZE: Size = { width: 1200, height: 630 };
+
+/**
+ * The picture for a link preview, at 1200×630 when we can be sure of it: our own photos have a cut made
+ * for it, and Unsplash crops to any size asked for. A photo someone uploaded is used as it is, with no size.
+ */
+export function shareImage(url: string | null | undefined): { url: string; size: Size | null } {
+  const src = moved(url);
+  if (!src) return { url: FALLBACK_IMAGE, size: CARD_SIZE };
+  const own = src.startsWith(OWN) ? src.slice(OWN.length).match(/^([a-z0-9-]+?)(?:-480|-og)?\.jpg$/) : null;
+  if (own && OWN_WITH_CARD.includes(own[1])) return { url: `${OWN}${own[1]}-og.jpg`, size: CARD_SIZE };
+  try {
+    const u = new URL(src);
+    if (u.hostname === 'images.unsplash.com') {
+      for (const [k, v] of Object.entries({ auto: 'format', fit: 'crop', crop: 'entropy', w: '1200', h: '630', q: '80' })) u.searchParams.set(k, v);
+      return { url: u.toString(), size: CARD_SIZE };
+    }
+  } catch {
+    // Not a URL we understand: use it as it is.
+  }
+  return { url: src, size: null };
+}
+
+/** How many have answered, on the card only from three: a preview is kept as it was when first shared. */
+export function answeredLine(count: number): string | null {
+  return count >= 3 ? `${count} har svart.` : null;
+}
 
 type Card = { title: string; description: string; image: string };
 
@@ -45,13 +81,22 @@ async function eventCard(token: string): Promise<Card | null> {
   const theme: string | null = activity?.theme ?? null;
   return {
     title: `${v.organizer?.name ?? 'Noen'} inviterer deg til ${v.event.title}`,
-    description: `${theme ? `Tema: ${theme}. ` : ''}${v.event.status === 'polling' ? 'Trykk og marker dagene du ikke kan – du trenger ikke appen.' : `${v.event.selected_date ? `${day(v.event.selected_date)}. ` : ''}Trykk og si om du kommer – du trenger ikke appen.`}`,
+    description: [
+      theme ? `Tema: ${theme}.` : null,
+      v.event.status === 'polling' ? null : v.event.selected_date ? sentence(day(v.event.selected_date)) : null,
+      answeredLine((v.respondents ?? []).length),
+      v.event.status === 'polling' ? 'Trykk og marker dagene du ikke kan – du trenger ikke appen.' : 'Trykk og si om du kommer – du trenger ikke appen.',
+    ]
+      .filter(Boolean)
+      .join(' '),
     image: moved(v.event.cover_image_url) || FALLBACK_IMAGE,
   };
 }
 
 const MONTHS = ['jan.', 'feb.', 'mars', 'april', 'mai', 'juni', 'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'];
 const day = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d}. ${MONTHS[m - 1]}`; };
+/** «17. jan.» is already a sentence; «17. mars» gets its full stop. */
+const sentence = (t: string) => (t.endsWith('.') ? t : `${t}.`);
 const daysLine = (dates: string[]) => (dates.length <= 3 ? dates.map(day).join(', ') : `${dates.length} datoer fra ${day(dates[0])}`);
 
 /** «Emma spør om du vil være badstumester på Aufguss» – the sauna master link. */
@@ -62,7 +107,7 @@ async function roleCard(token: string): Promise<Card | null> {
   const dates: string[] = (v.dates ?? []).filter((d: { cancelled?: boolean }) => !d.cancelled).map((d: { date: string }) => d.date);
   return {
     title: `${org} spør om du vil være ${v.role_label ?? 'med'} på ${v.title}`,
-    description: `${dates.length ? daysLine(dates) : ''}${v.place_name ? `${dates.length ? ' · ' : ''}${v.place_name}` : ''}. Trykk og svar på hver dato – du trenger ikke appen.`.replace(/^\. /, ''),
+    description: `${[dates.length ? daysLine(dates) : '', v.place_name ?? ''].filter(Boolean).map((x, i, all) => (i === all.length - 1 ? sentence(x) : x)).join(' · ')} Trykk og svar på hver dato – du trenger ikke appen.`.trimStart(),
     image: FALLBACK_IMAGE,
   };
 }
@@ -75,7 +120,7 @@ async function clearanceCard(token: string): Promise<Card | null> {
   const dates: string[] = (v.days ?? []).map((d: { date: string }) => d.date);
   return {
     title: `${org} lurer på hvilke dager som passer for ${v.title}`,
-    description: `${dates.length ? `${daysLine(dates)}. ` : ''}Kryss av dagene som passer – du trenger ikke appen.`,
+    description: `${dates.length ? `${sentence(daysLine(dates))} ` : ''}Kryss av dagene som passer – du trenger ikke appen.`,
     image: moved(v.cover_image_url) || FALLBACK_IMAGE,
   };
 }
@@ -97,7 +142,8 @@ export async function GET(request: Request) {
       card = null;
     }
   }
-  card ??= { title: SITE, description: 'Få gjengen samlet. Trykk på dagene du ikke kan – ferdig.', image: FALLBACK_IMAGE };
+  card ??= { title: SITE, description: `${TAGLINE} Gjestene svarer uten app eller konto.`, image: FALLBACK_IMAGE };
+  const image = shareImage(card.image);
 
   const pageUrl = `${new URL(request.url).origin}${path}`;
   const html = `<!DOCTYPE html>
@@ -108,10 +154,12 @@ export async function GET(request: Request) {
 <meta name="description" content="${escape(card.description)}" />
 <meta property="og:site_name" content="${SITE}" />
 <meta property="og:type" content="website" />
+<meta property="og:locale" content="nb_NO" />
 <meta property="og:url" content="${escape(pageUrl)}" />
 <meta property="og:title" content="${escape(card.title)}" />
 <meta property="og:description" content="${escape(card.description)}" />
-<meta property="og:image" content="${escape(card.image)}" />
+<meta property="og:image" content="${escape(image.url)}" />
+${image.size ? `<meta property="og:image:width" content="${image.size.width}" />\n<meta property="og:image:height" content="${image.size.height}" />\n` : ''}<meta property="og:image:alt" content="${escape(card.title)}" />
 <meta name="twitter:card" content="summary_large_image" />
 </head>
 <body><a href="${escape(path)}?web=1">${escape(card.title)}</a></body>
