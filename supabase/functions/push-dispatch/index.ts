@@ -10,6 +10,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { kindOf, mutedBy } from './preferences.ts';
 import { readTickets, type TicketSummary } from './tickets.ts';
 
 type NotificationRow = {
@@ -24,20 +25,6 @@ type NotificationRow = {
 };
 
 type WebhookPayload = { type: 'INSERT'; table: string; record: NotificationRow };
-
-// Which preference column controls which notification type.
-const PREFERENCE_FOR_TYPE: Record<string, string> = {
-  invited: 'invites',
-  response_received: 'responses',
-  all_can: 'responses',
-  reminder_respond: 'reminders',
-  event_reminder: 'reminders',
-  date_locked: 'date_locked',
-  event_updated: 'date_locked',
-  event_cancelled: 'date_locked',
-  event_message: 'date_locked',
-  group_nudge: 'group_nudges',
-};
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get('PUSH_WEBHOOK_SECRET');
@@ -55,17 +42,10 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
 
-  const prefColumn = PREFERENCE_FOR_TYPE[n.type];
-  if (prefColumn) {
-    const { data: prefs } = await supabase
-      .from('notification_preferences')
-      .select(prefColumn)
-      .eq('user_id', n.user_id)
-      .maybeSingle();
-    if (prefs && (prefs as Record<string, boolean>)[prefColumn] === false) {
-      return new Response('muted', { status: 200 });
-    }
-  }
+  // Cancellations and money are never muted; the rest follows the setting (see preferences.ts).
+  const { data: prefs, error: prefsError } = await supabase.from('notification_preferences').select('*').eq('user_id', n.user_id).maybeSingle();
+  if (prefsError) console.error(`push-dispatch ${n.id} (${n.type}): could not read the settings, sending anyway: ${prefsError.message}`);
+  if (mutedBy(prefs, n.type, kindOf(n.data))) return new Response('muted', { status: 200 });
 
   const { data: tokens } = await supabase.from('push_tokens').select('token').eq('user_id', n.user_id);
   if (!tokens?.length) return new Response('no tokens', { status: 200 });

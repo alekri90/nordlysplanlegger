@@ -11,7 +11,8 @@ const ROWS: { key: keyof NotificationPreferences; title: string; subtitle: strin
   { key: 'invites', title: 'Invitasjoner', subtitle: 'Når noen inviterer deg' },
   { key: 'responses', title: 'Svar', subtitle: 'Når gjengen svarer, når alle kan samme dag, og når noen melder seg av' },
   { key: 'yesResponses', title: 'Når noen sier ja', subtitle: '«Kari er med» – når noen takker ja til noe du har laget, etter at datoen er satt' },
-  { key: 'dateLocked', title: 'Datoer og beskjeder', subtitle: 'Når en dato er bestemt eller endret, og nye beskjeder fra arrangøren' },
+  { key: 'dateLocked', title: 'Datoer og endringer', subtitle: 'Når en dato er bestemt eller endret, og når noe annet i planen endrer seg' },
+  { key: 'messages', title: 'Beskjeder', subtitle: 'Nye meldinger i chatten på et arrangement' },
   { key: 'reminders', title: 'Påminnelser', subtitle: 'Mandag: denne uken · dagen før · 2 timer før · 2 timer etter at du så en invitasjon uten å svare' },
   { key: 'groupNudges', title: 'Forslag', subtitle: '«Skal vi finne neste dato?»' },
 ];
@@ -56,9 +57,19 @@ export default function NotificationSettings() {
                 />
               </View>
             ))}
+            <Divider />
+            <ListRow
+              title="Betaling og avlysning"
+              subtitle="Viktig for pengene dine og for å vite at noe er avlyst"
+              trailing={
+                <Text variant="footnote" color="textSecondary">
+                  Alltid på
+                </Text>
+              }
+            />
           </Card>
         ) : (
-          <Skeleton height={320} rounded={radius.lg} />
+          <Skeleton height={440} rounded={radius.lg} />
         )}
       </ScreenScroll>
     </Screen>

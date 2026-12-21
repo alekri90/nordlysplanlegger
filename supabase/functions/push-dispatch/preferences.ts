@@ -1,0 +1,54 @@
+// Which setting under Varsler decides whether a notification goes out as a push.
+// No Deno or Supabase here, so the Node tests can run it (src/lib/__tests__/pushPreferences.test.ts).
+//
+// The same list lives in the database as public.notification_pref_column (migration 20261219000008),
+// which the innsikt views use to tell «muted» from «not delivered». The test in supabase/tests/db.test.mjs
+// runs this file against that function for every type and kind, so the two cannot drift apart.
+
+export type PreferenceColumn = 'invites' | 'responses' | 'date_locked' | 'reminders' | 'group_nudges' | 'messages';
+
+const BY_TYPE: Record<string, PreferenceColumn> = {
+  invited: 'invites',
+  response_received: 'responses',
+  all_can: 'responses',
+  reminder_respond: 'reminders',
+  event_reminder: 'reminders',
+  date_locked: 'date_locked',
+  event_updated: 'date_locked',
+  event_message: 'messages',
+  group_nudge: 'group_nudges',
+};
+
+// Money is never switched off: these say that someone owes, has paid, or must confirm a payment, and
+// the person who misses one is out of pocket. Cancellations (type event_cancelled) are always sent too.
+export const ALWAYS_SENT_KINDS: readonly string[] = [
+  'payment_due',
+  'payment_reminder',
+  'payment_paid',
+  'payment_confirm_reminder',
+  'payments_collected',
+  'tickets_booked',
+  'ticket_paid',
+];
+
+/** The setting that can mute this notification, or null when it is always sent (or has no setting). */
+export function preferenceFor(type: string, kind?: string | null): PreferenceColumn | null {
+  if (type === 'event_cancelled') return null;
+  if (type === 'event_updated' && kind && ALWAYS_SENT_KINDS.includes(kind)) return null;
+  return BY_TYPE[type] ?? null;
+}
+
+/**
+ * Is this push switched off by the person's settings? `prefs` is their row in notification_preferences,
+ * or null when they have none (nobody is muted then). Only an explicit false mutes.
+ */
+export function mutedBy(prefs: Record<string, unknown> | null | undefined, type: string, kind?: string | null): boolean {
+  const column = preferenceFor(type, kind);
+  return column !== null && prefs?.[column] === false;
+}
+
+/** `data.kind` of a notification, if it has one. */
+export function kindOf(data: unknown): string | null {
+  const kind = (data as { kind?: unknown } | null | undefined)?.kind;
+  return typeof kind === 'string' ? kind : null;
+}

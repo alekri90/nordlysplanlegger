@@ -459,7 +459,16 @@ export function useSetNotificationPreferences() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (p: NotificationPreferences) => repo.setNotificationPreferences(p),
-    onMutate: (p) => qc.setQueryData(keys.prefs, p),
+    // The switch moves at once; if saving fails it goes back, so the screen never shows what is not saved.
+    onMutate: (p) => {
+      const previous = qc.getQueryData<NotificationPreferences>(keys.prefs);
+      qc.setQueryData(keys.prefs, p);
+      return { previous };
+    },
+    onError: (_e, _p, ctx) => {
+      if (ctx?.previous) qc.setQueryData(keys.prefs, ctx.previous);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.prefs }),
   });
 }
 

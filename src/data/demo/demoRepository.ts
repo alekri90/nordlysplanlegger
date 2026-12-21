@@ -48,7 +48,7 @@ type DirectoryEntry = Person & { username: string; discoverability: Discoverabil
 type Account = { email: string; password: string | null; profile: Profile };
 
 let state: DemoState = createSeed();
-let prefs: NotificationPreferences = { invites: true, responses: true, yesResponses: true, dateLocked: true, reminders: true, groupNudges: true };
+let prefs: NotificationPreferences = { invites: true, responses: true, yesResponses: true, dateLocked: true, messages: true, reminders: true, groupNudges: true };
 /** Accounts created through sign-up in this session (Emma is always available). */
 let accounts: Account[] = [];
 /** «Spør om å bli med» on friends-visible groups. */
