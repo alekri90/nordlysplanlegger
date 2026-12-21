@@ -1,0 +1,73 @@
+// Who can invite, and what the event page says about it. Pure text and rules, no UI.
+import type { PlannerEvent } from '../data/types';
+import { today } from './dates.ts';
+
+/** The switch on the event page and in the menu: one set of words everywhere. */
+export const GUESTS_CAN_INVITE_TITLE = 'Alle som kommer kan invitere';
+export const GUESTS_CAN_INVITE_LABEL = 'Alle som kommer kan invitere';
+
+export function guestsCanInviteSubtitle(on: boolean): string {
+  return on ? 'Deltakerne kan invitere venner' : 'Bare du og medarrangørene kan invitere';
+}
+
+export type InviteRightView = {
+  kind: 'cohost' | 'guest';
+  title: string;
+  body: string;
+};
+
+function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] || 'Arrangøren';
+}
+
+/** The date has gone by. Guests can't invite then (the server says the same); organizers still can. */
+export function datePassed(e: Pick<PlannerEvent, 'selectedDate'>, now: string = today()): boolean {
+  return !!e.selectedDate && e.selectedDate < now;
+}
+
+/** Who the guest list and the page count as coming: those who said yes, and the organizer unless they said no. */
+function comingCount(e: PlannerEvent): number {
+  return e.members.filter((m) => m.status === 'attending' || (m.role === 'organizer' && m.status !== 'declined')).length;
+}
+
+/** The seat sentence for a guest, or null when the event has no limit. */
+function guestSeatsLine(e: PlannerEvent): string | null {
+  if (!e.maxParticipants) return null;
+  const free = Math.max(0, e.maxParticipants - (e.placesTaken ?? 0));
+  if (free === 0) return 'Det er fullt nå, så nye havner på venteliste.';
+  return free === 1 ? 'Det er 1 ledig plass.' : `Det er ${free} ledige plasser.`;
+}
+
+/**
+ * The card a viewer sees for inviting: co-host, or a guest who is coming and may invite.
+ * Null for the owner (the owner gets the seats card), declined, not answered, waitlisted,
+ * no right, and for completed or cancelled events.
+ */
+export function inviteRightView(e: PlannerEvent, meId?: string | null, now: string = today()): InviteRightView | null {
+  if (e.status === 'completed' || e.status === 'cancelled' || datePassed(e, now)) return null;
+  if (!meId || e.organizer.id === meId) return null;
+  const mine = e.members.find((m) => m.userId === meId);
+  if (!mine) return null;
+  if (mine.isCohost) {
+    return { kind: 'cohost', title: 'Du er medarrangør', body: 'Du kan invitere og endre planen.' };
+  }
+  if (mine.role === 'organizer' || mine.status !== 'attending' || !e.guestsCanInvite) return null;
+  const seats = guestSeatsLine(e);
+  const body = [`${firstName(e.organizer.name)} har åpnet for at alle som kommer kan invitere.`, seats].filter(Boolean).join(' ');
+  return { kind: 'guest', title: 'Du kan invitere flere', body };
+}
+
+/** The organizer's seats heading on the event page. */
+export function seatsHeading(e: PlannerEvent): string {
+  const coming = comingCount(e);
+  if (e.maxParticipants) {
+    const max = e.maxParticipants;
+    const free = Math.max(0, max - (e.placesTaken ?? 0));
+    if (free === 0) {
+      const waiting = e.members.filter((m) => m.status === 'waitlisted').length;
+      return waiting ? `Fullt · ${waiting} venter` : 'Fullt';
+    }
+    return free === 1 ? `1 ledig plass av ${max}` : `${free} ledige plasser av ${max}`;
+  }
+  return coming ? `Ingen plassgrense · ${coming} kommer` : 'Ingen plassgrense';
+}
