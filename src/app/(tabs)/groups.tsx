@@ -5,7 +5,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { GroupCard } from '@/components/group/GroupCard';
 import { Button, Card, EmptyState, ErrorState, PageTitle, Screen, Skeleton } from '@/components/ui';
-import { useGroups } from '@/data/hooks';
+import { useGangPlans, useGroups } from '@/data/hooks';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
 import { gutter, radius, spacing, useColors } from '@/theme';
@@ -14,6 +14,7 @@ export default function Groups() {
   const colors = useColors();
   const me = useMe();
   const groups = useGroups();
+  const gangs = useGangPlans(groups.data);
   const prefillFromGroup = useCreateDraft((s) => s.prefillFromGroup);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -44,9 +45,9 @@ export default function Groups() {
               <Skeleton key={i} height={140} rounded={radius.lg} />
             ))}
           </View>
-        ) : groups.data?.length ? (
+        ) : gangs?.length ? (
           <View style={{ gap: spacing.md }}>
-            {groups.data.map((g, i) => (
+            {gangs.map((g, i) => (
               <Animated.View key={g.id} entering={FadeInDown.delay(i * 60).duration(360)}>
                 <GroupCard
                   group={g}

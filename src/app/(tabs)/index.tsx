@@ -14,7 +14,7 @@ import { GatherHero } from '@/components/home/GatherHero';
 import { NextEventHero } from '@/components/home/NextEventHero';
 import { TemptingGrid } from '@/components/home/TemptingGrid';
 import { Button, Card, Divider, ErrorState, EventListSkeleton, Icon, IconButton, PressableScale, Screen, SectionHeader, Skeleton, Text } from '@/components/ui';
-import { useEvents, useGroups, useNotifications } from '@/data/hooks';
+import { useEvents, useGangPlans, useGroups, useNotifications } from '@/data/hooks';
 import type { Group } from '@/data/types';
 import { daysBetween, today } from '@/lib/dates';
 import { usePushPermission } from '@/lib/push';
@@ -45,7 +45,9 @@ export default function Home() {
   // An unanswered invitation with a date is shown as an invitation here, not as «Neste».
   const planned = useMemo(() => upcoming.filter((e) => !invitations.includes(e)), [upcoming, invitations]);
   const [next, ...later] = planned;
-  const nudge = useMemo(() => findNudge(groups.data ?? []), [groups.data]);
+  const gangs = useGangPlans(groups.data);
+  // Only once your plans are in: a plan most of the gang is in counts as the gang's (useGangPlans).
+  const nudge = useMemo(() => (events.data ? findNudge(gangs ?? []) : null), [events.data, gangs]);
   // Three pictures to get you going while there's little ahead (dated, invitations, still finding a date).
   const tempting = useMemo(() => ([...invitations, ...planned, ...deciding].length > TEMPTING_UP_TO ? [] : featuredCards()), [invitations, planned, deciding]);
   // Nothing dated: «Hvem vil du samle?» is the call to action, so «Planlegg» steps aside.
