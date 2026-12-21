@@ -11,7 +11,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { kindOf, mutedBy } from './preferences.ts';
-import { readTickets, type TicketSummary } from './tickets.ts';
+import { sendWithRetry, type Send } from './retry.ts';
 
 type NotificationRow = {
   id: string;
@@ -66,22 +66,25 @@ Deno.serve(async (req) => {
   const expoToken = Deno.env.get('EXPO_ACCESS_TOKEN');
   if (expoToken) headers.authorization = `Bearer ${expoToken}`;
 
-  let summary: TicketSummary;
-  try {
-    const res = await fetch('https://exp.host/--/api/v2/push/send', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(messages),
-    });
-    const result = await res.json().catch(() => null);
-    summary = readTickets(res.ok, result, tokens.map((t) => t.token));
-  } catch {
-    summary = { accepted: 0, stale: [], errors: ['expo_unreachable'] };
-  }
+  // A busy or unreachable Expo, or one phone being rate-limited, is tried again a couple of times (retry.ts).
+  const send: Send = async (batch) => {
+    try {
+      const res = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(batch),
+        signal: AbortSignal.timeout(10_000),
+      });
+      return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
+    } catch {
+      return null;
+    }
+  };
+  const summary = await sendWithRetry(messages, send, (ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 
   // Remove tokens Expo reports as no longer registered.
   if (summary.stale.length) await supabase.from('push_tokens').delete().in('token', summary.stale);
-  if (summary.errors.length) console.error(`push-dispatch ${n.id} (${n.type}): ${summary.accepted}/${messages.length} accepted; ${summary.errors.join(', ')}`);
+  if (summary.errors.length) console.error(`push-dispatch ${n.id} (${n.type}): ${summary.accepted}/${messages.length} accepted after ${summary.attempts} ${summary.attempts === 1 ? 'try' : 'tries'}; ${summary.errors.join(', ')}`);
 
   // Pushed only when Expo took it for at least one phone. A refused push stays unmarked, so the numbers
   // show what actually went out.
@@ -89,7 +92,7 @@ Deno.serve(async (req) => {
     await supabase.from('notifications').update({ pushed_at: new Date().toISOString() }).eq('id', n.id);
   }
 
-  return new Response(JSON.stringify({ sent: messages.length, accepted: summary.accepted, stale: summary.stale.length }), {
+  return new Response(JSON.stringify({ sent: messages.length, accepted: summary.accepted, stale: summary.stale.length, attempts: summary.attempts }), {
     headers: { 'content-type': 'application/json' },
   });
 });

@@ -38,3 +38,17 @@ export function readTickets(httpOk: boolean, body: unknown, tokens: string[]): T
   }
   return { accepted, stale, errors };
 }
+
+/** Expo's own advice for these codes is to try again a little later. Every other ticket error is final. */
+export const TRANSIENT_TICKET_ERRORS: readonly string[] = ['MessageRateExceeded'];
+
+/** Which tickets (by position, same as the messages) failed in a way that is worth another try. */
+export function transientTicketIndexes(httpOk: boolean, body: unknown): number[] {
+  const data = (body as { data?: unknown } | null)?.data;
+  if (!httpOk || !Array.isArray(data)) return [];
+  const out: number[] = [];
+  (data as PushTicket[]).forEach((t, i) => {
+    if (t?.status !== 'ok' && TRANSIENT_TICKET_ERRORS.includes(t?.details?.error ?? '')) out.push(i);
+  });
+  return out;
+}
