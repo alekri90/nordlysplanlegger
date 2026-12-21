@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { firstCount, INVITE_CHANNELS, inviteChannelFor, inviteTokenOf, parseInviteChannel, rememberInviteChannel, tagInviteMessage, tagInviteUrl } from '../inviteChannel.ts';
+import { firstCount, INVITE_CHANNELS, inviteChannelFor, inviteTokenOf, openInviteToken, parseInviteChannel, rememberInviteChannel, tagInviteMessage, tagInviteUrl } from '../inviteChannel.ts';
 
 describe('invitation channel: the link carries it', () => {
   it('reads only the channels the share menu has', () => {
@@ -74,5 +74,26 @@ describe('invitation channel: remembered per invitation, counted once', () => {
     assert.equal(firstCount('t5', 'shared', 'whatsapp'), false);
     assert.equal(firstCount('t5', 'shared', 'snapchat'), true);
     assert.equal(firstCount('t5', 'opened'), true, 'opening is its own kind');
+  });
+});
+
+describe('open link of the plan', () => {
+  it('skips personal links made for one guest, whatever order they come in', () => {
+    const personal = { token: 'guest1', revoked_at: null, guest_profile_id: 'g1' };
+    const open = { token: 'open1', revoked_at: null, guest_profile_id: null };
+    assert.equal(openInviteToken([personal, open]), 'open1');
+    assert.equal(openInviteToken([open, personal]), 'open1');
+  });
+
+  it('skips a link that was taken back, and gives nothing when no open link is left', () => {
+    assert.equal(openInviteToken([{ token: 'old', revoked_at: '2026-12-01T10:00:00Z', guest_profile_id: null }, { token: 'new', revoked_at: null, guest_profile_id: null }]), 'new');
+    assert.equal(openInviteToken([{ token: 'old', revoked_at: '2026-12-01T10:00:00Z', guest_profile_id: null }]), '');
+    assert.equal(openInviteToken([{ token: 'guest1', revoked_at: null, guest_profile_id: 'g1' }]), '');
+    assert.equal(openInviteToken([]), '');
+    assert.equal(openInviteToken(null), '');
+  });
+
+  it('reads rows from an older query without the guest column as open links', () => {
+    assert.equal(openInviteToken([{ token: 'open1', revoked_at: null }]), 'open1');
   });
 });
