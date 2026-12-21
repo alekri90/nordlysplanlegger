@@ -1,3 +1,16 @@
+/**
+ * What the person is told when they leave the payment gate without a number: nothing was done, and why.
+ * Closing the sheet used to drop the action without a word.
+ */
+export const PHONE_GATE_NOT_DONE = {
+  send: 'Invitasjonen er ikke sendt. Vi trenger mobilnummeret ditt for at de som skylder deg kan Vippse deg.',
+  save: 'Endringen er ikke lagret. Vi trenger mobilnummeret ditt for at de som skylder deg kan Vippse deg.',
+  expense: 'Utlegget er ikke lagt til. Vi trenger mobilnummeret ditt for at de som skylder deg kan Vippse deg.',
+  collect: 'Ingen er bedt om å betale ennå. Vi trenger mobilnummeret ditt for at de kan Vippse deg.',
+} as const;
+
+export type PhoneGateAction = keyof typeof PHONE_GATE_NOT_DONE;
+
 /** «Senere» on the voluntary phone popup keeps it away for a week, per user. The payment gate ignores this. */
 export const PHONE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 

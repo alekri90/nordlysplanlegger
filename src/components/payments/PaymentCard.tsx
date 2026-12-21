@@ -60,7 +60,7 @@ export function PaymentCard({ kitRef, eventId, style }: { kitRef: KitRef; eventI
         toast({ message: e instanceof Error ? e.message : 'Noe gikk galt. Prøv igjen.', tone: 'error' });
       }
     };
-    if (receiving) phone.ensure(go);
+    if (receiving) phone.ensure(go, 'collect');
     else go();
   };
 
