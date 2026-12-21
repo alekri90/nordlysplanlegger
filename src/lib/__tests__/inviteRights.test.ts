@@ -115,6 +115,15 @@ describe('the owner’s seats heading', () => {
   });
 });
 
+describe('the owner’s heading before a date is set', () => {
+  it('says only how many places there are, since nobody has said yes or no to a date yet', () => {
+    for (const status of ['draft', 'polling'] as const) {
+      assert.equal(seatsHeading(event({ status, maxParticipants: 8, placesTaken: 3 }, [member('g', { status: 'responded' })])), 'Plass til 8', status);
+      assert.equal(seatsHeading(event({ status, maxParticipants: null }, [member('g', { status: 'responded' })])), 'Ingen plassgrense', status);
+    }
+  });
+});
+
 describe('the switch wording', () => {
   it('says the same thing whether on or off', () => {
     assert.equal(guestsCanInviteSubtitle(true), 'Deltakerne kan invitere venner');
