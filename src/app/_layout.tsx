@@ -5,7 +5,7 @@ import { AlbertSans_700Bold } from '@expo-google-fonts/albert-sans/700Bold';
 import { AlbertSans_800ExtraBold } from '@expo-google-fonts/albert-sans/800ExtraBold';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { router, Stack, useSegments } from 'expo-router';
+import { router, Stack, usePathname, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -73,14 +73,16 @@ function Root({ children }: { children: React.ReactNode }) {
   return <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>{children}</GestureHandlerRootView>;
 }
 
-/** Phone-width and centred on wide screens: desktop browsers, tablets, foldables and landscape. */
+/** Phone-width and centred on wide screens: desktop browsers, tablets, foldables and landscape. The front page on the web uses the whole window. */
 function WebFrame({ children }: { children: React.ReactNode }) {
   const colors = useColors();
   const { width } = useWindowDimensions();
+  const signedOut = useSession((s) => s.status === 'signedOut');
+  const frontPage = usePathname() === '/' && signedOut && Platform.OS === 'web';
   if (Platform.OS !== 'web' && width < 600) return <>{children}</>;
   return (
     <View style={{ flex: 1, backgroundColor: colors.backdrop }}>
-      <View style={{ flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center', overflow: 'hidden' }}>{children}</View>
+      <View style={{ flex: 1, width: '100%', maxWidth: frontPage ? undefined : 520, alignSelf: 'center', overflow: 'hidden' }}>{children}</View>
     </View>
   );
 }

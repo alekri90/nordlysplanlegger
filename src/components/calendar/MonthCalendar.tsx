@@ -160,7 +160,8 @@ export function MonthCalendar({ month, getState, onPressDay, onPrev, onNext, day
             date ? (
               <Day key={date} date={date} state={getState(date)} busy={isBusy?.(date)} plan={hasPlan?.(date)} onPress={onPressDay} hint={dayHint} />
             ) : (
-              <View key={`e${di}`} style={{ flex: 1, aspectRatio: 1, maxHeight: 54 }} />
+              // Same padding as a day, or the days in the first and last week stand a little to the side.
+              <View key={`e${di}`} style={{ flex: 1, aspectRatio: 1, padding: 3, maxHeight: 54 }} />
             ),
           )}
         </View>
