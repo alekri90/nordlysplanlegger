@@ -89,7 +89,7 @@ function Overview({ r, fresh }: { r: RoleRequest; fresh: boolean }) {
 
   const cancelEvent = (d: RoleRequestDate) => {
     if (!d.eventId) return;
-    confirmDestructive('Avlyse arrangementet?', `${formatLong(d.date)} avlyses. De som er invitert, får beskjed.`, 'Avlys', async () => {
+    confirmDestructive('Avlyse arrangementet?', `${formatLong(d.date)} avlyses. De som er invitert og har appen, får varsel.`, 'Avlys', async () => {
       await repo.cancelEvent(d.eventId!);
       await queryClient.invalidateQueries();
       setOpen(null);

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Card, Icon, PressableScale, Tag, Text, type IconName } from '@/components/ui';
+import { useCanGetPush } from '@/data/hooks';
 import type { EventActivityRole } from '@/data/types';
 import { roleActivity } from '@/lib/activities';
 import type { ColorTokens } from '@/theme/tokens';
@@ -69,6 +70,8 @@ export function RoleBadge({ pill, onPress, style }: { pill: RolePill; onPress?: 
  */
 export function ActivityRoleCard({ activity, role, isOrganizer, style }: { activity: string | null | undefined; role: EventActivityRole | null | undefined; isOrganizer: boolean; style?: object }) {
   const type = roleActivity(activity);
+  // «Du får beskjed» only when a push reaches them.
+  const told = useCanGetPush(!!type && !!role && !isOrganizer && role.status !== 'confirmed') === true;
   if (!type || !role) return null;
   const label = type.role.label;
   const lower = type.role.lower;
@@ -77,7 +80,7 @@ export function ActivityRoleCard({ activity, role, isOrganizer, style }: { activ
   let icon: IconName = 'clock';
   let color: keyof ColorTokens = 'textSecondary';
   let title = `Foreløpig – venter på ${type.role.definite}`;
-  let body = isOrganizer ? `Deltagerne ser at arrangementet ikke er bekreftet ennå.` : `${label} har ikke bekreftet ennå. Du får beskjed når det er klart.`;
+  let body = isOrganizer ? `Deltagerne ser at arrangementet ikke er bekreftet ennå.` : `${label} har ikke bekreftet ennå. ${told ? 'Du får beskjed når det er klart.' : 'Se her igjen for å få vite når det er klart.'}`;
   if (isOrganizer && role.hold) title = `Venter på ${type.role.definite}`;
   if (isOrganizer && role.hold) body =`Inviter senere: ingen er invitert. Når ${type.role.definite} sier ja, får du beskjed og kan invitere.`;
   if (role.mine) {
@@ -103,7 +106,7 @@ export function ActivityRoleCard({ activity, role, isOrganizer, style }: { activ
       icon = 'user-check';
       color = 'primary';
       title = isOrganizer ? `Velg ${lower}` : `Foreløpig – ${lower} er ikke valgt ennå`;
-      body = isOrganizer ? 'Noen har sagt at de kan. Velg hvem som får rollen.' : 'Du får beskjed når det er bekreftet.';
+      body = isOrganizer ? 'Noen har sagt at de kan. Velg hvem som får rollen.' : told ? 'Du får beskjed når det er bekreftet.' : 'Se her igjen for å få vite når det er bekreftet.';
       break;
     case 'unavailable':
       icon = 'alert-circle';

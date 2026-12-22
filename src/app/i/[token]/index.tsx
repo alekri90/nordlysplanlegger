@@ -22,7 +22,7 @@ import { PaymentCard } from '@/components/payments/PaymentCard';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { PollCard } from '@/components/poll/PollCard';
 import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, Input, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
-import { trackInviteOpened, useCinema, useCinemaActions, useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
+import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
@@ -125,6 +125,8 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const themeSpec = activityType(invite.activity?.activityType)?.theme ?? null;
   const role = invite.activity?.role ?? null;
   const provisional = !!activity && !!role && role.status !== 'confirmed' && role.status !== 'cancelled';
+  // «Du får beskjed» only when a push reaches them: never for a guest without an account.
+  const told = useCanGetPush(provisional) === true;
   // Drawn like on the event page; a building-block type names it («Buy-in»).
   const price = pricing?.price ? priceView(pricing.price, pricing, !!(activity || kit)) : null;
   const pill = activity ? rolePill(invite.activity?.activityType, role, false) : null;
@@ -241,7 +243,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
 
           {provisional ? (
             <Text variant="footnote" align="center" style={{ color: 'rgba(255,255,255,0.75)', marginTop: spacing.md }}>
-              Du får beskjed når {activity!.role.definite} har bekreftet.
+              {told ? `Du får beskjed når ${activity!.role.definite} har bekreftet.` : `Venter på svar fra ${activity!.role.definite}. Åpne lenken igjen for å se når det er bekreftet.`}
             </Text>
           ) : null}
 

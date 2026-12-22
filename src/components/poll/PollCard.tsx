@@ -293,7 +293,7 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
         </View>
       </Sheet>
 
-      <Sheet visible={closing} onClose={() => setClosing(false)} title="Hva ble det?" subtitle={poll.kind === 'place' ? 'Vinneren blir stedet for arrangementet.' : 'Alle får beskjed om vinneren.'} scroll>
+      <Sheet visible={closing} onClose={() => setClosing(false)} title="Hva ble det?" subtitle={`${poll.kind === 'place' ? 'Vinneren blir stedet for arrangementet. ' : ''}${poll.eventId ? 'De som har stemt, får varsel om vinneren. Gjester uten konto ser den på lenken.' : 'De som har stemt, får varsel om vinneren.'}`} scroll>
         <View style={{ gap: spacing.sm }}>
           {[...poll.options].sort((a, b) => b.votes - a.votes).map((o) => (
             <PressableScale

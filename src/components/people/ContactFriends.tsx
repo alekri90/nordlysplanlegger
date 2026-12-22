@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import { Button, Card, Icon, SectionHeader, Text } from '@/components/ui';
+import { Button, Card, Icon, SectionHeader, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
 import type { PersonResult } from '@/data/types';
 import { contactsSupported, hasContactsAccess, readContactPhones } from '@/lib/contacts';
@@ -16,6 +16,7 @@ type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'denied' } | { kin
  */
 export function ContactFriends({ row, onFound }: { row: (p: PersonResult) => React.ReactNode; onFound?: (ids: string[]) => void }) {
   const colors = useColors();
+  const toast = useToast();
   const [state, setState] = useState<State>({ kind: 'idle' });
 
   const show = (people: PersonResult[]) => {
@@ -23,7 +24,7 @@ export function ContactFriends({ row, onFound }: { row: (p: PersonResult) => Rea
     onFound?.(people.map((p) => p.id));
   };
 
-  const find = async () => {
+  const find = async (asked = true) => {
     setState({ kind: 'loading' });
     if (isDemoMode && !contactsSupported) {
       show(await repo.matchContacts(['+4700000000']));
@@ -36,15 +37,16 @@ export function ContactFriends({ row, onFound }: { row: (p: PersonResult) => Rea
     }
     try {
       show(await repo.matchContacts(contacts.phones));
-    } catch {
+    } catch (e) {
       setState({ kind: 'idle' });
+      if (asked) toast({ message: e instanceof Error ? e.message : 'Kunne ikke sjekke kontaktene. Prøv igjen.', tone: 'error' });
     }
   };
 
   // Already allowed before: just show who's there.
   useEffect(() => {
     hasContactsAccess().then((ok) => {
-      if (ok) find();
+      if (ok) find(false);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -82,7 +84,7 @@ export function ContactFriends({ row, onFound }: { row: (p: PersonResult) => Rea
       {state.kind === 'denied' ? (
         <Button title="Åpne innstillinger" size="sm" variant="secondary" onPress={() => Linking.openSettings()} />
       ) : (
-        <Button title="Finn venner" size="sm" variant="ink" icon="search" loading={state.kind === 'loading'} onPress={find} />
+        <Button title="Finn venner" size="sm" variant="ink" icon="search" loading={state.kind === 'loading'} onPress={() => find()} />
       )}
     </Card>
   );

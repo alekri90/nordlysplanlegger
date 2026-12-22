@@ -57,7 +57,7 @@ export function MinimumSetting({ value, onChange }: { value: number | null; onCh
       <ListRow
         icon="target"
         title="Blir noe av hvis minst …"
-        subtitle={on ? 'Alle får beskjed når nok har sagt ja' : 'Uansett hvor mange'}
+        subtitle={on ? 'Alle med appen får varsel når nok har sagt ja' : 'Uansett hvor mange'}
         trailing={<Toggle value={on} onValueChange={(v) => onChange(v ? DEFAULT_MIN : null)} accessibilityLabel="Minst antall deltagere" />}
       />
       {on ? (
