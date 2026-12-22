@@ -16,16 +16,27 @@ const CLOSE_CHOICES = [
   { days: 7, label: 'Om en uke' },
 ];
 
+/** The options a link brings along, or null when there are none (or it isn't a list). */
+function filledIn(json: string | undefined): string[] | null {
+  try {
+    const list: unknown = JSON.parse(json ?? '');
+    const texts = Array.isArray(list) ? list.filter((t): t is string => typeof t === 'string').map((t) => t.slice(0, 80)) : [];
+    return texts.length > 1 ? texts.slice(0, 20) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** «Lag en avstemning»: a question, the options, and how it should work. For an event or a group. */
 export default function NewPoll() {
-  const params = useLocalSearchParams<{ eventId?: string; groupId?: string; kind?: PollKind }>();
+  const params = useLocalSearchParams<{ eventId?: string; groupId?: string; kind?: PollKind; /** From Oppdag: the favourites to vote over, as a JSON list. */ options?: string }>();
   const toast = useToast();
   const group = !!params.groupId;
   const kind: PollKind = params.kind ?? (group ? 'idea' : 'general');
   const actions = usePollActions({ eventId: params.eventId ?? null, groupId: params.groupId ?? null });
   const [question, setQuestion] = useState(kind === 'idea' ? 'Hva gjør vi neste gang?' : kind === 'place' ? 'Hvor skal vi være?' : '');
   const [subtitle, setSubtitle] = useState('');
-  const [options, setOptions] = useState<string[]>(['', '']);
+  const [options, setOptions] = useState<string[]>(() => filledIn(params.options) ?? ['', '']);
   const [multiple, setMultiple] = useState(kind === 'idea');
   const [guestsCanAdd, setGuestsCanAdd] = useState(kind !== 'general');
   const [closeDays, setCloseDays] = useState<number | null>(null);
@@ -51,7 +62,9 @@ export default function NewPoll() {
       });
       haptics.success();
       toast({ message: group ? 'Gjengen kan stemme nå' : 'Alle kan stemme nå', tone: 'success' });
-      router.back();
+      // From Oppdag: to the gang, where the poll is. Otherwise you came from there.
+      if (params.options && params.groupId) router.replace(`/group/${params.groupId}`);
+      else router.back();
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke lage avstemningen', tone: 'error' });
     }

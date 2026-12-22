@@ -1,0 +1,85 @@
+import { router } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
+
+import type { Group } from '@/data/types';
+import type { Idea } from '@/lib/catalog';
+import { parseISODate, today } from '@/lib/dates';
+import { useCreateDraft } from '@/state/createDraft';
+import { useFavorites } from '@/state/ideaFavorites';
+import { useMe } from '@/state/session';
+import { IdeaSheet } from './IdeaSheet';
+import { VoteSheet } from './VoteSheet';
+
+/** Midnight today, the same object until the day changes. */
+export function useToday(): Date {
+  const t = today();
+  return useMemo(() => parseISODate(t), [t]);
+}
+
+/** What the pages with activities share: opening one, the hearts, starting a plan and letting a gang vote. */
+export function useIdeas() {
+  const me = useMe();
+  const favorites = useFavorites();
+  const [idea, setIdea] = useState<Idea | null>(null);
+  const [open, setOpen] = useState(false);
+  const [voting, setVoting] = useState(false);
+  // A page may only open once the sheet has closed.
+  const next = useRef<(() => void) | null>(null);
+  const runNext = () => {
+    const then = next.current;
+    next.current = null;
+    then?.();
+  };
+
+  /** Straight to «Når passer det?»: the name and the picture are there already. A gang brings its people. */
+  const start = (i: Idea, group: Group | null = null) => {
+    const draft = useCreateDraft.getState();
+    if (group) {
+      draft.prefillFromGroup(group, me?.id);
+      draft.setTitle(i.title);
+      if (i.kit) draft.chooseActivity(i.kit);
+    } else draft.startFromIdea({ title: i.title, kit: i.kit ?? null, again: null }, me?.id);
+    // Julaften has its day; only the time is left.
+    router.push(useCreateDraft.getState().datePreset ? '/create/fixed' : '/create/when');
+  };
+
+  const show = (i: Idea) => {
+    next.current = null;
+    setIdea(i);
+    setOpen(true);
+  };
+  const isFavorite = (i: Idea) => favorites.titles.includes(i.title);
+  const toggleFavorite = (i: Idea) => favorites.toggle(i.title);
+
+  const sheets = (
+    <>
+      <IdeaSheet
+        idea={idea}
+        visible={open}
+        onClose={() => setOpen(false)}
+        onClosed={runNext}
+        onStart={(i, group) => {
+          next.current = () => start(i, group);
+          setOpen(false);
+        }}
+        favorite={!!idea && isFavorite(idea)}
+        onFavorite={toggleFavorite}
+      />
+      <VoteSheet
+        ideas={favorites.ideas}
+        visible={voting}
+        onClose={() => setVoting(false)}
+        onClosed={runNext}
+        onVote={(groupId, titles) => {
+          next.current = () => router.push({ pathname: '/poll/new', params: { groupId, options: JSON.stringify(titles) } });
+          setVoting(false);
+        }}
+      />
+    </>
+  );
+  const vote = () => {
+    next.current = null;
+    setVoting(true);
+  };
+  return { show, start, isFavorite, toggleFavorite, favorites: favorites.ideas, vote, sheets };
+}

@@ -30,8 +30,10 @@ const IDEAS_FOR_THEME: Partial<Record<CategoryId, string[]>> = {
   family: ['Familiemiddag', 'Søndagsmiddag'],
 };
 
-type MonthDay = [month: number, day: number];
-type Season = { from: MonthDay; to: MonthDay; ideas: string[] } | { easter: [before: number, after: number]; ideas: string[] };
+export type MonthDay = [month: number, day: number];
+/** A stretch of the year: the same days every year, or counted from Easter Sunday (a negative `after` ends before it). */
+export type Window = { from: MonthDay; to: MonthDay } | { easter: [before: number, after: number] };
+type Season = Window & { ideas: string[] };
 
 /**
  * The Norwegian year. Special days before seasons, so «17. mai-frokost» comes before «Grilling».
@@ -76,7 +78,7 @@ export function easterSunday(year: number): Date {
 const DAY = 86_400_000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
-function inSeason(season: Season, day: Date): boolean {
+export function inSeason(season: Window, day: Date): boolean {
   if ('easter' in season) {
     const easter = easterSunday(day.getFullYear()).getTime();
     const t = startOfDay(day).getTime();

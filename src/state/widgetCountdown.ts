@@ -21,7 +21,7 @@ type State = {
   status: string | null;
 };
 
-/** Profil → Nedtelling i widgeten. Remembered on this phone, like the widget itself. */
+/** Meg → Nedtelling i widgeten. Remembered on this phone, like the widget itself. */
 export const useWidgetCountdown = create<State>((set) => ({
   hours: DEFAULT_COUNTDOWN_HOURS,
   ready: false,

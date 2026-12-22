@@ -50,8 +50,8 @@ export function frameFor({ width, height, segments, path, status }: FrameInput):
   return { kind: 'shell', width: content, height, columns: content >= TWO_COLUMNS, bleed };
 }
 
-/** Home, the calendar and a plan use the width; lists, settings and forms read better narrow. */
-function usesWidth([first, second, third]: string[]): boolean {
-  if (first === '(tabs)') return !second || second === 'index' || second === 'calendar';
+/** The tabs and a plan use the width; lists, settings and forms read better narrow. */
+function usesWidth([first, , third]: string[]): boolean {
+  if (first === '(tabs)' || first === 'ideas') return true;
   return first === 'event' && (!third || third === 'index' || third === 'results');
 }

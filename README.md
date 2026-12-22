@@ -34,10 +34,10 @@ Prøv:
 | Lag noe → finn dato → inviter → (logg inn) → sendt | «Planlegg noe» på velkomstskjermen |
 | Resultater live → lås dato → «Vi har en dato!» | Hjem → Kortkveld |
 | Gjest uten konto svarer i nettleseren | Logg ut, åpne `/i/kortkveld-demo` |
-| Ett trykk til neste gang | Gjenger → Familien → «Finn neste dato» |
+| Ett trykk til neste gang | Meg → Familien → «Finn neste dato» |
 | Gjest → profil → venn | Logg ut, åpne `/i/kortkveld-demo`, svar, «Opprett profil», «Legg til Emma» |
-| Venner, forespørsler, søk | Profil → Venner (prøv å søke «thomas»), eller `/@thomas` |
-| Gjeng med gjester uten konto | Gjenger → Kortklubben → «Planlegg noe» → send → personlige lenker |
+| Venner, forespørsler, søk | Meg → Venner (prøv å søke «thomas»), eller `/@thomas` |
+| Gjeng med gjester uten konto | Meg → Kortklubben → «Planlegg noe» → send → personlige lenker |
 
 ## Koble til Supabase
 

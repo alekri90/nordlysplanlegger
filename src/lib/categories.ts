@@ -1,5 +1,7 @@
 import type { IconName } from '@/components/ui/Icon';
 import type { CategoryId } from '@/data/types';
+// Relative with .ts so the unit tests (plain Node) can load this file too.
+import { ACTIVITY_PHOTOS } from './activityPhotos.ts';
 
 /** Curated, verified Unsplash photos. MVP uses a fixed set per category; AI covers can come later. */
 export function unsplash(id: string, width = 1200) {
@@ -55,7 +57,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'games',
     label: 'Spillkveld',
     icon: 'layers',
-    keywords: ['spillkveld', 'kortspill', 'kortkveld', 'kort', 'brettspill', 'spill', 'yatzy', 'bridge', 'sjakk', 'backgammon', 'monopol'],
+    keywords: ['spillkveld', 'kortspill', 'kortkveld', 'kort', 'brettspill', 'spill', 'yatzy', 'bridge', 'sjakk', 'backgammon', 'monopol', 'rollespill', 'tegn og gjett', 'dart', 'biljard', 'shuffleboard', 'femkamp', 'rebus', 'kubb', 'boccia'],
     photos: [
       '1746635732312-0083b7f9423f', // friends playing cards
       '1677188010559-0667a1ed33a0', // board game at the table
@@ -69,7 +71,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'quiz',
     label: 'Quiz',
     icon: 'help-circle',
-    keywords: ['quiz', 'pubquiz', 'trivia'],
+    keywords: ['quiz', 'pubquiz', 'trivia', 'musikkquiz'],
     photos: [
       '1558210598-89ba75b1724e', // friends at a bar
       '1557318041-1ce374d55ebf', // question mark sign with light bulbs
@@ -81,7 +83,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'movie',
     label: 'Filmkveld',
     icon: 'film',
-    keywords: ['filmkveld', 'film', 'kino', 'serie', 'netflix'],
+    keywords: ['filmkveld', 'film', 'kino', 'serie', 'netflix', 'kortfilm', 'grand prix'],
     photos: [
       '1758525862263-af89b090fb56', // friends watching tv with popcorn
       '1721733258290-cac1a9204564', // outdoor movie on a blanket
@@ -106,7 +108,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'brunch',
     label: 'Brunsj og kaffe',
     icon: 'sunrise',
-    keywords: ['brunsj', 'kaffe', 'frokost', 'lunsj', 'kafé', 'kafe'],
+    keywords: ['brunsj', 'kaffe', 'frokost', 'lunsj', 'kafé', 'kafe', 'morgenkaffe', 'bolle', 'vaffel', 'vafler'],
     photos: [
       '1789758385692-38432c7bc6f8', // friends laughing over breakfast
       '1773504356091-222ee58cfd23', // friends at an outdoor cafe
@@ -118,7 +120,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'dinner',
     label: 'Middag',
     icon: 'coffee',
-    keywords: ['middag', 'mat', 'restaurant', 'dinner', 'taco', 'pizza', 'grill'],
+    keywords: ['middag', 'mat', 'restaurant', 'dinner', 'taco', 'pizza', 'grill', 'sushi', 'dumpling', 'suppe', 'fondue', 'bake', 'verdensmiddag', 'vandremiddag'],
     photos: [
       '1528605248644-14dd04022da1', // friends eating together
       '1659690402718-ea07d943fd42', // friends enjoying a meal
@@ -132,7 +134,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'sport',
     label: 'Trening',
     icon: 'activity',
-    keywords: ['padel', 'tennis', 'fotball', 'trening', 'løp', 'løpe', 'yoga', 'squash', 'golf', 'bowling', 'badminton'],
+    keywords: ['padel', 'tennis', 'fotball', 'trening', 'løp', 'løpe', 'yoga', 'squash', 'golf', 'bowling', 'badminton', 'minigolf', 'buldr', 'klatr', 'frisbee', 'bordtennis', 'pickleball', 'basket', 'volley', 'sandvolley', 'sykkel', 'rulleskøyte', 'dansekurs', 'trampoline', 'svømmehall', 'curling', 'stadion'],
     photos: [
       '1658723826297-fe4d1b1e6600', // padel rackets
       '1612534847738-b3af9bc31f0c', // holding padel racket
@@ -145,7 +147,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'ski',
     label: 'Ski og vinter',
     icon: 'cloud-snow',
-    keywords: ['skitur', 'ski', 'alpin', 'slalom', 'langrenn', 'snowboard', 'vinter', 'afterski', 'aking', 'akebakke', 'skøyte'],
+    keywords: ['skitur', 'ski', 'alpin', 'slalom', 'langrenn', 'snowboard', 'vinter', 'afterski', 'aking', 'akebakke', 'skøyte', 'truge', 'snøball', 'skihelg'],
     photos: [
       '1459196198227-6655e22114d8', // skiing down the slope
       '1734366965512-1ef84f81c513', // friends in the snow
@@ -157,7 +159,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'travel',
     label: 'Reise',
     icon: 'globe',
-    keywords: ['reise', 'tur til', 'ferie', 'byferie', 'storby', 'roadtrip', 'interrail', 'utlandet'],
+    keywords: ['reise', 'tur til', 'ferie', 'byferie', 'storby', 'roadtrip', 'interrail', 'utlandet', 'togtur'],
     photos: [
       '1511632765486-a01980e01a18', // friends at sunset, arms around each other
       '1529156069898-49953e39b3ac', // friends sitting on a wall with a view
@@ -170,7 +172,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'outdoor',
     label: 'Tur',
     icon: 'map',
-    keywords: ['tur', 'fjell', 'topptur', 'hike', 'hiking', 'telt', 'padling', 'kajakk', 'sopp', 'høsttur', 'bærtur'],
+    keywords: ['tur', 'fjell', 'topptur', 'hike', 'hiking', 'telt', 'padling', 'kajakk', 'sopp', 'høsttur', 'bærtur', 'bålkveld', 'nordlys', 'stjernekik', 'krabbefiske', 'hengekøye', 'strandrydd', 'skattejakt', 'padletur', 'gåtur', 'kveldstur'],
     photos: [
       'own:sondagstur', // walking the coastal path at sunset, islands in the sea
       '1629185752152-fe65698ddee4', // hiking towards peaks
@@ -207,7 +209,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'christmas',
     label: 'Julebord',
     icon: 'star',
-    keywords: ['julebord', 'julefest', 'juleavslutning', 'gløgg', 'pepperkake', 'juleverksted', 'romjul'],
+    keywords: ['julebord', 'julefest', 'juleavslutning', 'gløgg', 'pepperkake', 'juleverksted', 'romjul', 'julemarked', 'advent', 'kransekveld', 'julekrans'],
     photos: [
       '1601118964938-228a89955311', // toast over a festive dinner
       '1735324475776-177baaa34d5b', // glasses by the christmas tree
@@ -233,7 +235,7 @@ export const CATEGORIES: Record<CategoryId, Category> = {
     id: 'concert',
     label: 'Konsert og kultur',
     icon: 'mic',
-    keywords: ['konsert', 'festival', 'teater', 'show', 'opera', 'standup', 'stand-up', 'museum', 'kultur'],
+    keywords: ['konsert', 'festival', 'teater', 'show', 'opera', 'standup', 'stand-up', 'museum', 'kultur', 'karaoke', 'jamkveld'],
     photos: [
       '1459749411175-04bf5292ceea', // concert crowd
       '1470229722913-7c0e2dbbafd3', // stage lights over the audience
@@ -810,6 +812,7 @@ export const PHOTO_SETS: PhotoSet[] = [
       '1729809420427-1760e7a457da', // group walking in the woods
     ],
   },
+  ...ACTIVITY_PHOTOS,
 ];
 
 /**

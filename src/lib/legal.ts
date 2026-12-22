@@ -42,7 +42,7 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'Hvem som ser hva',
     paragraphs: [
-      'Visningsnavn, brukernavn, profilbilde og kort beskrivelse kan sees av andre etter innstillingen du velger under Profil → Innstillinger → Personvern: «Alle», «Venner av venner» eller «Ingen». Til du velger noe annet, står den på «Alle». Da kan alle som bruker appen finne profilen din, og alle som får en lenke med brukernavnet ditt, kan åpne den. Vennene dine og de du deler et arrangement eller en gjeng med, ser profilen din uansett. E-postadressen din vises aldri. Mobilnummeret ser bare de som skylder deg penger for et arrangement.',
+      'Visningsnavn, brukernavn, profilbilde og kort beskrivelse kan sees av andre etter innstillingen du velger under Meg → Innstillinger → Personvern (Meg heter Profil i eldre versjoner av appen): «Alle», «Venner av venner» eller «Ingen». Til du velger noe annet, står den på «Alle». Da kan alle som bruker appen finne profilen din, og alle som får en lenke med brukernavnet ditt, kan åpne den. Vennene dine og de du deler et arrangement eller en gjeng med, ser profilen din uansett. E-postadressen din vises aldri. Mobilnummeret ser bare de som skylder deg penger for et arrangement.',
       'Svarene dine på et arrangement kan sees av arrangøren og de andre som er invitert til det samme arrangementet. Det samme gjelder bildene som deles der, inne i appen.',
       'Selve bildefilene (profilbilder, forsidebilder og bilder fra arrangementer) ligger på lange adresser som ikke krever innlogging. Adressen vises i appen til dem som får se bildet, i forhåndsvisningen når en invitasjon deles som lenke (forsidebildet), og på en offentlig profillenke (profilbildet, når innstillingen din er «Alle»). Den som har adressen kan åpne bildet, også uten å være invitert. Del derfor ikke bilder du ikke vil at andre skal kunne videresende.',
       'Når noen deler en invitasjon som lenke, viser forhåndsvisningen i meldingsappen navnet ditt som arrangør, tittelen, datoen når den er satt og forsidebildet til arrangementet (for en gjeng: navnet og bildet til gjengen). Det ser alle som får lenken, også de som ikke bruker appen. Svar og deltakerliste vises ikke der.',
@@ -64,7 +64,7 @@ export const PRIVACY: LegalSection[] = [
   {
     title: 'Dine rettigheter',
     paragraphs: [
-      'Du kan se, endre og slette opplysningene dine i appen under Profil → Innstillinger → Personvern, og der kan du også slette hele profilen. Du har rett til innsyn, retting, sletting og dataportabilitet etter personvernforordningen (GDPR).',
+      'Du kan se, endre og slette opplysningene dine i appen under Meg → Innstillinger → Personvern, og der kan du også slette hele profilen. Du har rett til innsyn, retting, sletting og dataportabilitet etter personvernforordningen (GDPR).',
       'Mener du at vi behandler opplysninger i strid med regelverket, kan du klage til Datatilsynet.',
     ],
   },
@@ -162,7 +162,7 @@ export const SUPPORT: LegalSection[] = [
   {
     title: 'Rapportere eller blokkere',
     paragraphs: [
-      'Trykk på en person og velg «Rapporter» eller «Blokker». Arrangementer og gjenger rapporterer du fra menyen «Mer». Vi går gjennom alle rapporter innen 24 timer. Blokkerte personer fjerner du under Profil → Innstillinger → Personvern.',
+      'Trykk på en person og velg «Rapporter» eller «Blokker». Arrangementer og gjenger rapporterer du fra menyen «Mer». Vi går gjennom alle rapporter innen 24 timer. Blokkerte personer fjerner du under Meg → Innstillinger → Personvern.',
     ],
   },
   {
@@ -172,7 +172,7 @@ export const SUPPORT: LegalSection[] = [
   {
     title: 'Slette profilen',
     paragraphs: [
-      'Gå til Profil → Innstillinger → Personvern → Slett kontoen. Profilen, arrangementene og gjengene du har laget slettes med en gang. Du kan også eksportere dataene dine samme sted.',
+      'Gå til Meg (Profil i eldre versjoner) → Innstillinger → Personvern → Slett kontoen. Profilen, arrangementene og gjengene du har laget slettes med en gang. Du kan også eksportere dataene dine samme sted.',
       'Uten appen: logg inn på samlegjengen.no og gjør det samme, eller send oss en e-post fra adressen du bruker i appen (se kontakt øverst), så sletter vi kontoen innen 30 dager.',
       'Dette slettes: profil, e-postadresse, profilbilde, arrangementer og gjenger du har laget, bilder du har delt og push-nøkler. Svar du har gitt i andres arrangementer blir stående uten navn, så deres oversikt fortsatt stemmer.',
     ],

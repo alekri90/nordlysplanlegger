@@ -351,7 +351,7 @@ export default function Home() {
           <View style={{ marginTop: 'auto', paddingTop: spacing.xl }}>{newGang}</View>
         ) : (
           <View style={{ marginTop: 'auto', paddingTop: spacing.xxl }}>
-            <SectionHeader title="Dine gjenger" action={groups.data?.length ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/groups')} />
+            <SectionHeader title="Dine gjenger" action={groups.data?.length ? 'Se alle' : undefined} onAction={() => router.push('/groups')} />
             <ScrollView horizontal showsHorizontalScrollIndicator={HAS_MOUSE} contentContainerStyle={{ gap: spacing.xs, paddingRight: gutter }} style={{ marginHorizontal: -spacing.sm }}>
               {groups.isLoading
                 ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} width={76} height={76} rounded={radius.pill} style={{ marginHorizontal: spacing.sm }} />)
@@ -371,7 +371,7 @@ function GangList({ groups, loading }: { groups: Group[] | undefined; loading: b
   const shown = (groups ?? []).slice(0, GANGS_LIMIT);
   return (
     <View>
-      <SectionHeader title="Dine gjenger" action={groups?.length ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/groups')} />
+      <SectionHeader title="Dine gjenger" action={groups?.length ? 'Se alle' : undefined} onAction={() => router.push('/groups')} />
       {loading ? (
         <EventListSkeleton count={2} />
       ) : (

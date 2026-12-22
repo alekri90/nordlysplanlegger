@@ -137,7 +137,7 @@ export function PersonActions({ person, view, onView, onDone, friendship, isUser
           onPress={() =>
             confirmDestructive(
               `Blokkere ${name}?`,
-              `Dere ser ikke hverandres profil lenger, vennskapet avsluttes, og ${name} kan ikke legge deg til i noe. ${name} får ikke beskjed. Du kan oppheve det under Profil → Innstillinger → Personvern.`,
+              `Dere ser ikke hverandres profil lenger, vennskapet avsluttes, og ${name} kan ikke legge deg til i noe. ${name} får ikke beskjed. Du kan oppheve det under Meg → Innstillinger → Personvern.`,
               'Blokker',
               async () => {
                 try {

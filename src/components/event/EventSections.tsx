@@ -88,10 +88,10 @@ export function DecidingSection({ events, meId, initiallyOpen = true }: { events
   );
 }
 
-/** «Tidligere»: folded by default, small rows with «Gjør igjen». */
-export function PastSection({ events, meId }: { events: PlannerEvent[]; meId?: string }) {
+/** «Tidligere»: small rows with «Gjør igjen», the newest first. */
+export function PastSection({ events, meId, initiallyOpen = false }: { events: PlannerEvent[]; meId?: string; initiallyOpen?: boolean }) {
   const duplicateEvent = useCreateDraft((s) => s.duplicateEvent);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [all, setAll] = useState(false);
   if (!events.length) return null;
   const doAgain = (e: PlannerEvent) => {

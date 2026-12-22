@@ -9,7 +9,7 @@ type Theme = { colors: ColorTokens; scheme: 'light' | 'dark' };
 
 const ThemeContext = createContext<Theme>({ colors: lightColors, scheme: 'light' });
 
-/** Light, dark or the phone's setting (Profil → Utseende). Switches instantly, no restart. */
+/** Light, dark or the phone's setting (Meg → Utseende). Switches instantly, no restart. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const preference = useAppearance((s) => s.preference);

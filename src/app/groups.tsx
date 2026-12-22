@@ -4,12 +4,13 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { GroupCard } from '@/components/group/GroupCard';
-import { Button, Card, EmptyState, ErrorState, PageTitle, Screen, Skeleton } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorState, Header, PageTitle, Screen, Skeleton } from '@/components/ui';
 import { useGangPlans, useGroups } from '@/data/hooks';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
 import { gutter, radius, spacing, useColors } from '@/theme';
 
+/** All your gangs. Opened from Hjem and Meg. */
 export default function Groups() {
   const colors = useColors();
   const me = useMe();
@@ -20,8 +21,9 @@ export default function Groups() {
 
   return (
     <Screen>
+      <Header />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: spacing.huge, paddingTop: spacing.lg }}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: spacing.huge }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
