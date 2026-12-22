@@ -17,7 +17,8 @@ export function useMemberLink(event: PlannerEvent) {
   const toast = useToast();
   const [busy, setBusy] = useState<{ id: string; how: 'more' | 'copy' } | null>(null);
 
-  const send = async (m: EventMember, how: 'more' | 'copy') => {
+  /** True when it was shared or copied. */
+  const send = async (m: EventMember, how: 'more' | 'copy'): Promise<boolean> => {
     setBusy({ id: m.id, how });
     try {
       const own = m.userId ? null : (await repo.addEventGuests(event.id, [], [{ guestId: m.person.id, name: m.person.name }]))[0]?.token;
@@ -25,9 +26,13 @@ export function useMemberLink(event: PlannerEvent) {
       if (!token) throw new Error('no link');
       const url = inviteUrl(token);
       const message = followUpMessage(event, m, url, eventWhenLong(event)) ?? eventInviteMessage(event, url, firstName(m.person.name));
-      if ((await shareTo(how, { url, title: event.title, message })) === 'copied') toast({ message: 'Lenken er kopiert', tone: 'success', icon: 'link' });
+      const result = await shareTo(how, { url, title: event.title, message });
+      // «Del» on a computer without a share menu copies instead.
+      if (result === 'copied' && how === 'more') toast({ message: 'Lenken er kopiert', tone: 'success', icon: 'link' });
+      return true;
     } catch {
       toast({ message: 'Kunne ikke dele lenken akkurat nå', tone: 'error' });
+      return false;
     } finally {
       setBusy(null);
     }

@@ -78,7 +78,7 @@ export function announceWaitLine(until: Date, now: Date = new Date()): string {
   const at = new Date(Math.ceil(until.getTime() / HOUR) * HOUR);
   const days = daysBetween(toISODate(now), toISODate(at));
   const day = days <= 0 ? 'i dag' : days === 1 ? 'i morgen' : WEEKDAYS[weekday(toISODate(at))];
-  return `Du har sagt fra. Du kan gjøre det igjen ${day} kl. ${at.getHours()}.`;
+  return `Du har sagt fra. Du kan gjøre det igjen ${day} kl. ${at.getHours() || '00'}.`;
 }
 
 /** The text the organizer can change before sending. */
@@ -95,6 +95,12 @@ export function namesLine(names: string[]): string {
 }
 
 export const firstNames = (members: EventMember[]) => namesLine(members.map((m) => first(m.person.name)));
+
+/** For the organizer, beside something the others get a push about. Null when it reaches everyone. */
+export function tellThemLine(members: EventMember[], noPush: Set<string>): string | null {
+  const them = members.filter((m) => noPush.has(m.id) && m.status !== 'declined');
+  return them.length ? `${firstNames(them)} får ikke varsler, så si fra selv.` : null;
+}
 
 /** Where the page is open: the app, or a browser on some device. */
 export type Where = 'app' | 'ios-web' | 'android-web' | 'web';

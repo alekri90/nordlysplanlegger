@@ -110,11 +110,12 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const full = !!pricing?.maxParticipants && (pricing.placesTaken ?? 0) >= pricing.maxParticipants;
   // Full, and a push can't reach them: the waiting list is not for them yet.
   const wait = useWaitlistGate({ full: full && isDated && !isOrganizer, status: invite.myResponse?.status, organizer: firstName(invite.organizer.name) });
+  const canWait = full && isDated && !wait.gate;
   const placesLabel = pricing?.maxParticipants
     ? full
-      ? wait.gate
-        ? 'Fullt'
-        : 'Fullt · venteliste'
+      ? canWait
+        ? 'Fullt · venteliste'
+        : 'Fullt'
       : `${pricing.maxParticipants - (pricing.placesTaken ?? 0)} av ${pricing.maxParticipants} plasser ledige`
     : null;
   // An activity type (Aufguss): the role comes on top of the places, and the shared total is an estimate until full.
@@ -134,7 +135,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const days = isDated && e.endDate && e.endDate > e.selectedDate! ? formatRange(e.selectedDate!, e.endDate) : null;
   const whenLine = [isDated ? (days ?? formatMedium(e.selectedDate!)) : e.options.length ? optionsSummary(e.options.map((o) => o.date)) : 'Dato kommer', timePart].join(' · ');
   const free = pricing?.maxParticipants ? Math.max(0, pricing.maxParticipants - (pricing.placesTaken ?? 0)) : null;
-  const peopleLine = [invite.respondents.length > 1 ? `${invite.respondents.length} har svart` : null, full ? (wait.gate ? 'fullt' : 'fullt, venteliste') : free !== null ? `${free} ${free === 1 ? 'ledig plass' : 'ledige plasser'}` : null]
+  const peopleLine = [invite.respondents.length > 1 ? `${invite.respondents.length} har svart` : null, full ? (canWait ? 'fullt, venteliste' : 'fullt') : free !== null ? `${free} ${free === 1 ? 'ledig plass' : 'ledige plasser'}` : null]
     .filter(Boolean)
     .join(' · ');
   const canSeeWho = attendees.length > 0 || (!!activity && role?.status === 'confirmed');

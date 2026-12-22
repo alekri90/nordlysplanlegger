@@ -13,10 +13,10 @@ const SHOWN = 2;
 
 /**
  * Updates from the organizer, newest first ("Vi møtes ved inngangen"). Only the organizer writes,
- * so it stays a short notice board, not another group chat. Everyone with the app gets a push;
+ * so it stays a short notice board, not another group chat. Everyone notifications reach gets a push;
  * the organizer sees how many have seen each one.
  */
-export function EventMessages({ eventId, isOrganizer, style }: { eventId: string; isOrganizer: boolean; style?: StyleProp<ViewStyle> }) {
+export function EventMessages({ eventId, isOrganizer, tellThem, style }: { eventId: string; isOrganizer: boolean; /** Organizer side: «Nora får ikke varsler, så si fra selv.» */ tellThem?: string | null; style?: StyleProp<ViewStyle> }) {
   const toast = useToast();
   const list = useEventMessages(eventId);
   const post = usePostEventMessage(eventId);
@@ -40,7 +40,7 @@ export function EventMessages({ eventId, isOrganizer, style }: { eventId: string
       await post.mutateAsync(body);
       haptics.success();
       setDraft('');
-      toast({ message: 'Beskjeden er sendt til alle', tone: 'success', icon: 'send' });
+      toast({ message: 'Beskjeden er sendt', tone: 'success', icon: 'send' });
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende', tone: 'error' });
     }
@@ -54,7 +54,7 @@ export function EventMessages({ eventId, isOrganizer, style }: { eventId: string
       {isOrganizer ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, marginTop: spacing.md }}>
           <Input
-            placeholder={messages.length ? 'Ny beskjed til alle …' : 'F.eks. «Husk håndkle!» – alle får varsel'}
+            placeholder={messages.length ? 'Ny beskjed til alle …' : 'F.eks. «Husk håndkle!»'}
             value={draft}
             onChangeText={setDraft}
             multiline
@@ -65,6 +65,11 @@ export function EventMessages({ eventId, isOrganizer, style }: { eventId: string
           />
           <Button title="Send" icon="send" size="md" variant="ink" fullWidth={false} accessibilityLabel="Send beskjed" onPress={send} disabled={!draft.trim()} loading={post.isPending} />
         </View>
+      ) : null}
+      {isOrganizer && tellThem ? (
+        <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.sm }}>
+          {tellThem}
+        </Text>
       ) : null}
       {shown.map((m) => (
         <Message key={m.id} message={m} reactions={reactions.filter((r) => r.messageId === m.id)} onReact={(emoji) => react(m.id, emoji)} />

@@ -34,7 +34,7 @@ function comingCount(e: PlannerEvent): number {
 function guestSeatsLine(e: PlannerEvent): string | null {
   if (!e.maxParticipants) return null;
   const free = Math.max(0, e.maxParticipants - (e.placesTaken ?? 0));
-  if (free === 0) return 'Det er fullt nå, så nye havner på venteliste.';
+  if (free === 0) return 'Det er fullt nå. Nye med appen kan stå på venteliste.';
   return free === 1 ? 'Det er 1 ledig plass.' : `Det er ${free} ledige plasser.`;
 }
 

@@ -28,13 +28,13 @@ import { OrganizerGuestList } from '@/components/event/OrganizerGuestList';
 import { RemindSheet } from '@/components/event/RemindSheet';
 import { useWaitlistGate } from '@/components/event/useWaitlistGate';
 import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
-import { withoutPush } from '@/lib/reach';
+import { tellThemLine, withoutPush } from '@/lib/reach';
 import { profilePath } from '@/lib/username';
 import { EventFacts } from '@/components/event/EventFacts';
 import { InviteRightsCard } from '@/components/event/InviteRightsCard';
 import { datePassed, inviteRightView } from '@/lib/inviteRights';
 import { useMemberActions } from '@/components/event/MemberMenu';
-import { RemindButton } from '@/components/event/RemindButton';
+import { RemindButton, useSendReminder } from '@/components/event/RemindButton';
 import { ResultsView } from '@/components/event/ResultsView';
 import { SeriesPeopleEditor } from '@/components/event/SeriesPeopleEditor';
 import { ShareSheet } from '@/components/event/ShareSheet';
@@ -128,14 +128,16 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [repeatDraft, setRepeatDraft] = useState<EventSeriesInfo | null>(null);
   const updateSeries = useUpdateEventSeries();
-  // A tap on someone opens their profile; organizers hold for a small menu (answer, co-organizer, remove).
-  const people = useMemberActions(e, { meId, isOwner, canManage: isOrganizer && e.status !== 'cancelled' });
   // Who notifications don't reach: the organizer side tells them (a yes or no from the server).
   const peopleStatus = useEventPeopleStatus(e.id, isOrganizer && e.status !== 'completed');
   const noPush = isOrganizer && e.status !== 'completed' ? withoutPush(e.members, peopleStatus.data) : NOBODY;
+  const tellThem = tellThemLine(e.members, noPush);
+  // A tap on someone opens their profile; organizers hold for a small menu (answer, co-organizer, remove).
+  const people = useMemberActions(e, { meId, isOwner, canManage: isOrganizer && e.status !== 'cancelled', noPush });
   const [telling, setTelling] = useState<string | null>(followUp ?? null);
   const tellMember = telling && noPush.has(telling) ? (e.members.find((m) => m.id === telling) ?? null) : null;
   const [reminded, setReminded] = useState<RemindResult | null>(null);
+  const reminder = useSendReminder(e, setReminded);
   // From «N kommer»: the list closes first, then the profile or the menu opens (same iOS rule as above).
   const afterWho = useRef<(() => void) | null>(null);
   const fromWho = (id: string, ev: GestureResponderEvent, act: (m: EventMember, ev?: GestureResponderEvent) => void) => {
@@ -205,11 +207,11 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
     const run = async () => {
       setMoreOpen(false);
       await cancel.mutateAsync();
-      toast('Arrangementet er avlyst');
+      toast(tellThem ? { message: `Arrangementet er avlyst. ${tellThem}`, icon: 'bell-off' } : 'Arrangementet er avlyst');
       router.back();
     };
     if (Platform.OS === 'web') return run();
-    Alert.alert('Avlyse arrangementet?', 'Alle som er invitert får beskjed, og det kan ikke angres.', [
+    Alert.alert('Avlyse arrangementet?', ['Alle som er invitert får beskjed, og det kan ikke angres.', tellThem].filter(Boolean).join(' '), [
       { text: 'Nei', style: 'cancel' },
       { text: 'Avlys', style: 'destructive', onPress: run },
     ]);
@@ -264,6 +266,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const wait = useWaitlistGate({ full: full && showRsvp, status: mine?.status, organizer: firstName(e.organizer.name) });
   // Then the answer is a card on the page instead of the buttons at the bottom.
   const gated = showRsvp && !!wait.gate && !ticketsBooked;
+  // «Du får beskjed» only when a push reaches me (undefined until we know).
+  const told = wait.told;
   // Aufguss (a key person confirms), or a type made of building blocks (poker, dinner …).
   const activity = roleActivity(e.activityType);
   const kit = kitActivity(e.activityType);
@@ -481,7 +485,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
 
           {e.status !== 'cancelled' && e.status !== 'draft' && !kit?.kit.cinema ? <PaymentCard kitRef={{ eventId: e.id }} eventId={e.id} style={{ marginTop: spacing.xl }} /> : null}
 
-          {e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} style={{ marginTop: spacing.xl }} /> : null}
+          {e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} tellThem={tellThem} style={{ marginTop: spacing.xl }} /> : null}
 
           {e.status !== 'cancelled' && !roleHolder && (polls.data?.length || (isOrganizer && !isPast)) ? (
             <View style={{ marginTop: spacing.xl }}>
@@ -531,7 +535,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
                   meId={meId}
                   status={peopleStatus.data}
                   noPush={noPush}
-                  pendingAction={<RemindButton event={e} />}
+                  pendingAction={<RemindButton event={e} onUnreached={setReminded} />}
                   onPressMember={people.onPress}
                   onPressNoPush={(m) => setTelling(m.id)}
                   onLongPressMember={people.onLongPress}
@@ -605,7 +609,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
         <BottomBar>
           <Text variant="callout" align="center" color="textSecondary">
             {mine!.status === 'attending'
-              ? `Du er med. Du får beskjed når ${firstName(e.organizer.name)} foreslår datoer.`
+              ? told === false
+                ? `Du er med. ${firstName(e.organizer.name)} foreslår datoer her.`
+                : `Du er med. Du får beskjed når ${firstName(e.organizer.name)} foreslår datoer.`
               : mine!.status === 'declined'
                 ? 'Du har sagt ikke denne gangen'
                 : 'Datoen er ikke satt ennå – er du med?'}
@@ -635,7 +641,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
             <View style={{ flex: 1 }}>
               <Text variant="headline">Du står på venteliste{myQueue ? ` (nr. ${myQueue})` : ''}</Text>
               <Text variant="footnote" color="textSecondary">
-                {wait.waitingUnreached ? `Varsler når deg ikke, så ${firstName(e.organizer.name)} må si fra hvis det blir plass.` : 'Du får beskjed hvis det blir ledig plass.'}
+                {told === undefined ? 'Den første i køen får plassen når noen melder seg av.' : told ? 'Du får beskjed hvis det blir ledig plass.' : `Du får ikke varsler, så ${firstName(e.organizer.name)} må si fra hvis det blir plass.`}
               </Text>
             </View>
             <Button
@@ -836,7 +842,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
             canAddToCalendar={canAddToCalendar}
             theme={canTheme ? { label: themeSpec!.label } : null}
             onShare={() => openAfterMore(() => setShareOpen(true))}
-            onReminded={(r) => openAfterMore(() => setReminded(r))}
+            onRemind={() => openAfterMore(() => void reminder.send())}
+            tellThem={tellThem}
             onCalendar={() => {
               setMoreOpen(false);
               void calendar();

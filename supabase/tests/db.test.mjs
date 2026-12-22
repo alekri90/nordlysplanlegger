@@ -3635,12 +3635,35 @@ console.log('\nInvitations, part two: who can be told, the waiting list, free pl
     assert.equal((await rowOf(one.event_id, one.guests[0].guest_id)).status, 'attending');
     n = await notes(one.event_id, org, 'place_without_push');
     assert.equal(n.length, 1);
-    assert.deepEqual([n[0].title, n[0].body, n[0].data.url], ['Jonas fikk plass på Taco', 'Jonas får ikke varsel. Si fra selv.', `/event/${one.event_id}?folg=${j.id}`]);
+    assert.deepEqual([n[0].title, n[0].body, n[0].data.url], ['Jonas fikk plass på Taco', 'Jonas får ikke varsel. Si fra til Jonas.', `/event/${one.event_id}?folg=${j.id}`]);
     assert.equal((await notes(one.event_id, markus, 'waitlist_promoted')).length, 1);
     await asU(org, `update events set max_participants = 5 where id = $1`, [two.event_id]);
     n = await notes(two.event_id, org, 'place_without_push');
     assert.equal(n.length, 1, 'two places at once, one message');
     assert.match(n[0].title, /^(Jonas og Emil|Emil og Jonas) fikk plass på Quiz$/);
+  });
+
+  await check('someone in line who is made co-host or fixed guest gets their place, and nobody else\'s is left empty', async () => {
+    const { ev } = await make();
+    await q(`update events set max_participants = 2 where id = $1`, [ev]);
+    await answer(ev, sofie, 'attending');
+    await answer(ev, markus, 'attending');
+    await answer(ev, co, 'attending');
+    assert.deepEqual([(await rowOf(ev, markus)).status, (await rowOf(ev, co)).status], ['waitlisted', 'waitlisted']);
+    await asU(org, `select set_event_people($1, $2, '{}')`, [ev, [co]]);
+    assert.equal((await rowOf(ev, co)).status, 'attending', 'a co-host always has a place');
+    assert.equal((await notes(ev, co, 'waitlist_promoted')).length, 1);
+    assert.equal((await rowOf(ev, markus)).status, 'waitlisted', 'nobody else moves up');
+    await asU(org, `select set_event_people($1, '{}', $2)`, [ev, [markus]]);
+    assert.equal((await rowOf(ev, markus)).status, 'attending', 'nor does a fixed guest wait');
+  });
+
+  await check('taking the limit away lets everyone in line in', async () => {
+    const { ev } = await make();
+    await q(`update events set max_participants = 2 where id = $1`, [ev]);
+    for (const u of [sofie, markus, co]) await answer(ev, u, 'attending');
+    await asU(org, `update events set max_participants = null where id = $1`, [ev]);
+    assert.deepEqual([(await rowOf(ev, markus)).status, (await rowOf(ev, co)).status], ['attending', 'attending']);
   });
 
   await check('someone else leaves: the organizer gets one message about the one who can\'t be reached, not «er med» too', async () => {
@@ -3674,6 +3697,11 @@ console.log('\nInvitations, part two: who can be told, the waiting list, free pl
     assert.deepEqual(x.recent, []);
     const [{ x: y }] = await asU(org, `select remind_pending($1) x`, [ev]);
     assert.deepEqual([y.sent, y.reached, y.recent.length, y.unreached.length], [0, [], 3, 2]);
+    const ago = (h) => q(`update notifications set created_at = now() - make_interval(hours => $2) where event_id = $1 and data ->> 'kind' = 'manual_reminder'`, [ev, h]);
+    await ago(11);
+    assert.equal((await asU(org, `select remind_pending($1) x`, [ev]))[0].x.recent.length, 3, '11 hours: not yet');
+    await ago(13);
+    assert.equal((await asU(org, `select remind_pending($1) x`, [ev]))[0].x.reached.length, 3, '13 hours: again');
   });
 
   await check('«Si fra om ledige plasser»: only to those who are coming, only they see it, at most every other day', async () => {
@@ -3710,6 +3738,8 @@ console.log('\nInvitations, part two: who can be told, the waiting list, free pl
     await asU(org, `select post_event_message($1, 'Husk sokker')`, [ev]);
     assert.equal((await list(sofie)).length, 1);
     assert.equal((await list(sofie))[0].kind, null);
+    await q(`update event_messages set created_at = now() - interval '47 hours' where event_id = $1 and kind = 'seats_open'`, [ev]);
+    await assert.rejects(say(org), /announced_recently/, '47 hours: not yet');
     // Two days later, to one of them; someone who has not said yes is left out even when named.
     await q(`update event_messages set created_at = now() - interval '49 hours' where event_id = $1 and kind = 'seats_open'`, [ev]);
     assert.equal((await say(org, 'Igjen', [(await rowOf(ev, markus)).id, (await rowOf(ev, sofie)).id]))[0].n, 1);
@@ -3756,6 +3786,8 @@ console.log('\nInvitations, part two: who can be told, the waiting list, free pl
     await ask(org, co);
     assert.equal((await notes(ev, co, 'invite_nudge'))[0].body, 'Det er plass til flere på Pizzakveld.');
     await q(`update events set guests_can_invite = true where id = $1`, [ev]);
+    await q(`update notifications set created_at = now() - interval '71 hours' where user_id = $1 and data ->> 'kind' = 'invite_nudge'`, [markus]);
+    await assert.rejects(ask(co, markus), /asked_recently/, '71 hours: not yet, also when someone else asks');
     await q(`update notifications set created_at = now() - interval '73 hours' where user_id = $1 and data ->> 'kind' = 'invite_nudge'`, [markus]);
     await ask(co, markus);
     assert.equal((await notes(ev, markus, 'invite_nudge')).length, 2);

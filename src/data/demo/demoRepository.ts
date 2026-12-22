@@ -338,9 +338,8 @@ function demoYes(e: PlannerEvent, m: EventMember, byOrganizer = false): 'attendi
 
 /** A place came free: the first on the waiting list gets it. */
 function demoPromote(e: PlannerEvent) {
-  if (!e.maxParticipants) return;
   for (;;) {
-    if ((demoPlacesTaken(e) ?? 0) >= e.maxParticipants) break;
+    if (e.maxParticipants && (demoPlacesTaken(e) ?? 0) >= e.maxParticipants) break;
     const next = e.members.filter((m) => m.status === 'waitlisted').sort((a, b) => (a.waitlistedAt ?? '').localeCompare(b.waitlistedAt ?? ''))[0];
     if (!next) break;
     next.status = 'attending';

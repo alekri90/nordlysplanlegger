@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventMember, EventMessage, EventPersonStatus, PlannerEvent } from '../../data/types.ts';
-import { announceState, announceText, announceTo, announceWaitLine, askState, eventAhead, firstNames, followUpMessage, freePlaces, namesLine, waitlistGate, waitlistGateText, withoutPush } from '../reach.ts';
+import { announceState, announceText, announceTo, announceWaitLine, askState, eventAhead, firstNames, followUpMessage, freePlaces, namesLine, tellThemLine, waitlistGate, waitlistGateText, withoutPush } from '../reach.ts';
 
 const NOW = new Date('2027-01-06T12:00:00');
 const person = (id: string, name: string, patch: Partial<EventMember> = {}): EventMember => ({
@@ -49,6 +49,16 @@ describe('who the organizer has to tell', () => {
   });
 });
 
+describe('beside something everyone else is told', () => {
+  it('names those who are not, except those who said no', () => {
+    const none = new Set<string>();
+    assert.equal(tellThemLine(event().members, none), null);
+    assert.equal(tellThemLine(event().members, new Set(['nora'])), 'Nora får ikke varsler, så si fra selv.');
+    assert.equal(tellThemLine(event().members, new Set(['nora', 'jonas'])), 'Nora og Jonas får ikke varsler, så si fra selv.');
+    assert.equal(tellThemLine(event({}, [{ ...nora, status: 'declined' }]).members, new Set(['nora'])), null);
+  });
+});
+
 describe('the date is ahead', () => {
   it('until it starts, or all day without a time', () => {
     assert.equal(eventAhead(event(), NOW), true);
@@ -83,6 +93,7 @@ describe('«Be om å invitere»', () => {
     assert.deepEqual(at('2027-01-05T23:00:00'), { kind: 'asked', label: 'Spurt i går' });
     assert.deepEqual(at('2027-01-03T13:00:00'), { kind: 'asked', label: 'Spurt for 3 dager siden' });
     assert.deepEqual(at('2027-01-03T11:00:00'), { kind: 'ask' }, '73 hours ago');
+    assert.equal(at('2027-01-03T13:00:00')?.kind, 'asked', '71 hours ago');
   });
 });
 
@@ -107,7 +118,7 @@ describe('«Si fra om ledige plasser»', () => {
     assert.equal(announceWaitLine(new Date('2027-01-07T13:20:00'), NOW), 'Du har sagt fra. Du kan gjøre det igjen i morgen kl. 14.');
     assert.equal(announceWaitLine(new Date('2027-01-06T14:00:00'), NOW), 'Du har sagt fra. Du kan gjøre det igjen i dag kl. 14.');
     assert.equal(announceWaitLine(new Date('2027-01-08T11:50:00'), NOW), 'Du har sagt fra. Du kan gjøre det igjen fredag kl. 12.');
-    assert.equal(announceWaitLine(new Date('2027-01-07T23:30:00'), NOW), 'Du har sagt fra. Du kan gjøre det igjen fredag kl. 0.');
+    assert.equal(announceWaitLine(new Date('2027-01-07T23:30:00'), NOW), 'Du har sagt fra. Du kan gjøre det igjen fredag kl. 00.');
   });
   it('the text to start from', () => {
     assert.equal(announceText(event()), 'Det er 3 ledige plasser til Pizzakveld. Kjenner du noen som vil være med?');

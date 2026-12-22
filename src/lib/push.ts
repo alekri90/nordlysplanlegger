@@ -19,6 +19,9 @@ if (Platform.OS !== 'web') {
   });
 }
 
+/** When this phone was last registered since the app started. */
+let registeredAt = 0;
+
 /**
  * Ask for permission (the phone only ever asks once) and register this device.
  * Notifications are on unless you turn them off, so this runs as soon as you're signed in.
@@ -40,6 +43,7 @@ export async function registerForPush(): Promise<boolean> {
   try {
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId: env.easProjectId });
     await repo.registerPushToken(data, Platform.OS as 'ios' | 'android');
+    registeredAt = Date.now();
     // The waiting list opens up («Slå på varsler»).
     await queryClient.invalidateQueries({ queryKey: keys.canGetPush });
     return true;
@@ -76,6 +80,15 @@ export function usePushPermission() {
  */
 export function usePushRegistration(userId: string | null) {
   const permission = usePushPermission();
+  // Seen again when the app comes back, at most once a day: some people never close it, and a phone that
+  // has not been seen for 60 days counts as one notifications don't reach.
+  useEffect(() => {
+    if (!userId || permission !== 'granted') return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && Date.now() - registeredAt > 24 * 3_600_000) registerForPush().catch(() => {});
+    });
+    return () => sub.remove();
+  }, [userId, permission]);
   useEffect(() => {
     if (!userId || !permission) return;
     if (permission === 'denied') {

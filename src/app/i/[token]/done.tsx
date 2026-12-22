@@ -58,19 +58,20 @@ export default function Done() {
 
   // Said «Kommer», but it was full: on the waiting list.
   const waitlisted = attending === '1' && invite.data?.myResponse?.status === 'waitlisted';
-  const canGetPush = useCanGetPush(waitlisted);
+  // «Du får beskjed» only when we know a push reaches them.
+  const told = useCanGetPush() === true;
   const title = waitlisted ? 'Det er fullt' : attending === '0' ? 'Takk for beskjed' : name ? `Takk, ${firstName(name)}!` : 'Takk for svaret!';
   // No date yet: «Jeg er med» / «Ikke denne gangen».
   const undecided = invite.data?.event.status === 'draft';
   // Said yes: what's still open to vote on (middag, aktiviteter) comes right here, while they're at it.
   const openPolls = attending === '1' && !waitlisted ? (polls.data ?? []).filter((p) => !p.closed && p.options.length) : [];
   const body = waitlisted
-    ? signedIn && canGetPush !== false
+    ? told
       ? 'Du står på venteliste. Du får beskjed i appen hvis det blir ledig plass.'
       : `Du står på venteliste. Åpne lenken igjen senere for å se om du har fått plass, eller spør ${organizer}.`
     : undecided
     ? attending === '1'
-      ? signedIn
+      ? told
         ? `${organizer} vet at du er med. Du får beskjed i appen når det er foreslått datoer.`
         : `${organizer} vet at du er med. Når det er foreslått datoer, åpner du den samme lenken og svarer.`
       : `${organizer} vet at du ikke er med denne gangen.`
@@ -78,7 +79,7 @@ export default function Done() {
       ? `${organizer} vet at du kommer. Vi sees!`
       : attending === '0'
         ? `${organizer} vet at du ikke kan denne gangen.`
-        : signedIn
+        : told
           ? `Du får beskjed i appen når ${organizer} har låst datoen.`
           : `${organizer} gir beskjed når datoen er satt. Du kan også åpne lenken igjen for å se den.`;
 

@@ -31,6 +31,8 @@ export function NoPushSheet({ event, member, onClose, onProfile, onManage, canMa
   if (member && member !== shown) setShown(member);
   const [next, setNext] = useState<((m: EventMember) => void) | null>(null);
   const { send, busy } = useMemberLink(event);
+  // Said on the button: a toast would be behind the sheet.
+  const [copied, setCopied] = useState<string | null>(null);
   const m = shown;
   const name = m ? firstName(m.person.name) : '';
   const leave = (to: (m: EventMember) => void) => {
@@ -43,6 +45,7 @@ export function NoPushSheet({ event, member, onClose, onProfile, onManage, canMa
       visible={!!member}
       onClose={onClose}
       onClosed={() => {
+        setCopied(null);
         if (next && m) next(m);
         setNext(null);
       }}
@@ -64,7 +67,17 @@ export function NoPushSheet({ event, member, onClose, onProfile, onManage, canMa
               : `Beskjeder og påminnelser fra appen kommer ikke fram til ${name}. Endrer du noe, si fra selv.`}
           </Text>
           <Button title="Del lenken på nytt" icon="share" loading={busy?.how === 'more'} disabled={!!busy} onPress={() => send(m, 'more')} />
-          <Button title="Kopier lenken" icon="link" variant="secondary" size="md" loading={busy?.how === 'copy'} disabled={!!busy} onPress={() => send(m, 'copy')} />
+          <Button
+            title={copied === m.id ? 'Lenken er kopiert' : 'Kopier lenken'}
+            icon={copied === m.id ? 'check' : 'link'}
+            variant="secondary"
+            size="md"
+            loading={busy?.how === 'copy'}
+            disabled={!!busy}
+            onPress={async () => {
+              if (await send(m, 'copy')) setCopied(m.id);
+            }}
+          />
           {!m.userId ? (
             <Text variant="footnote" color="textSecondary" align="center">
               Lenken er personlig for {name}. Bare du og medarrangørene ser den.

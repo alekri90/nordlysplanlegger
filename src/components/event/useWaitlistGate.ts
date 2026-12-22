@@ -15,7 +15,7 @@ import { useIsSignedIn } from '@/state/session';
 export function useWaitlistGate({ full, status, organizer }: { full: boolean; status?: string | null; organizer: string }) {
   const toast = useToast();
   const signedIn = useIsSignedIn();
-  const canGetPush = useCanGetPush(full || status === 'waitlisted');
+  const canGetPush = useCanGetPush();
   const where = whereAmI();
   const gate = waitlistGate({ full, status, signedIn, canGetPush, where });
   const [turningOn, setTurningOn] = useState(false);
@@ -37,9 +37,8 @@ export function useWaitlistGate({ full, status, organizer }: { full: boolean; st
   return {
     gate,
     text: gate ? waitlistGateText(gate, organizer, where) : null,
-    /** Already in line, but a push can't get here: the page must not promise one. */
-    waitingUnreached: status === 'waitlisted' && (!signedIn || canGetPush === false),
-    inApp: where === 'app',
+    /** A push reaches me: undefined until we know, and then the page promises nothing. */
+    told: signedIn ? canGetPush : false,
     turnOn,
     turningOn,
   };

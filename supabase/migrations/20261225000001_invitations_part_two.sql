@@ -138,6 +138,10 @@ revoke all on function public.assert_can_wait(event_members) from public, anon, 
 
 -- A place came free: the first in line gets it, and is told. When a push can't reach them, the
 -- organizer is asked to tell them instead (one notification, also when several move up at once).
+-- Three things are new besides that. Taking the limit away lets everyone in line in (they stayed there
+-- until now). Someone in line who is made co-host or fixed guest always has a place,
+-- so they get it now: until here they stayed in line while counting as a taken place, which left a place
+-- empty. And two people leaving at the same moment move up one each (skip locked), not the same one twice.
 create or replace function public.promote_waitlist(p_event_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -148,12 +152,16 @@ declare
   v_reached boolean;
 begin
   select * into v_event from events where id = p_event_id;
-  if v_event.max_participants is null or v_event.status not in ('confirmed', 'date_selected') then return; end if;
+  if not found or v_event.status not in ('confirmed', 'date_selected') then return; end if;
   loop
-    exit when event_places_taken(p_event_id) >= v_event.max_participants;
-    select * into v_member from event_members
-    where event_id = p_event_id and status::text = 'waitlisted' order by waitlisted_at nulls last, id limit 1;
+    select * into v_member from event_members m
+    where m.event_id = p_event_id and m.status::text = 'waitlisted'
+    order by (m.is_cohost or has_reserved_place(m.event_id, m.user_id)) desc, m.waitlisted_at nulls last, m.id
+    limit 1 for update skip locked;
     exit when not found;
+    exit when v_event.max_participants is not null
+          and not (v_member.is_cohost or has_reserved_place(p_event_id, v_member.user_id))
+          and event_places_taken(p_event_id) >= v_event.max_participants;
     v_reached := can_get_push(v_member.user_id);
     if not v_reached then
       v_silent := v_silent || v_member.id;
@@ -173,7 +181,7 @@ begin
     insert into notifications (user_id, type, event_id, title, body, data)
     values (v_event.organizer_id, 'event_updated', p_event_id,
             names_line(v_names) || ' fikk plass på ' || v_event.title,
-            case when cardinality(v_silent) = 1 then v_names[1] || ' får ikke varsel. Si fra selv.' else 'De får ikke varsel. Si fra til dem selv.' end,
+            case when cardinality(v_silent) = 1 then v_names[1] || ' får ikke varsel. Si fra til ' || v_names[1] || '.' else 'De får ikke varsel. Si fra til dem selv.' end,
             jsonb_build_object('kind', 'place_without_push',
                                'url', '/event/' || p_event_id || case when cardinality(v_silent) = 1 then '?folg=' || v_silent[1] else '' end));
   end if;

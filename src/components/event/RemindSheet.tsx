@@ -28,7 +28,7 @@ export function RemindSheet({ event, result, onClose }: { event: PlannerEvent; /
               <Icon name="check" size={16} color="success" />
             </View>
             <Text variant="body" style={{ flex: 1 }}>
-              {[reached.length ? `${firstNames(reached)} fikk påminnelse i appen.` : null, recent.length ? `${firstNames(recent)} fikk en nylig, så ikke igjen nå.` : null].filter(Boolean).join(' ')}
+              {[reached.length ? `${firstNames(reached)} fikk påminnelse i appen.` : null, recent.length ? `${firstNames(recent)} fikk en påminnelse nylig, så det går ikke ut en ny nå.` : null].filter(Boolean).join(' ')}
             </Text>
           </View>
         ) : null}

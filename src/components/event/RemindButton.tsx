@@ -28,11 +28,13 @@ export function useSendReminder(event: PlannerEvent, onUnreached: (result: Remin
   return { send, pending: remind.isPending };
 }
 
-/** «Minn på»: one tap notifies everyone who hasn't answered, and shows a link for those it can't reach. */
-export function RemindButton({ event }: { event: PlannerEvent }) {
+/**
+ * «Minn på»: one tap notifies everyone who hasn't answered, and shows a link for those it can't reach.
+ * `onUnreached`: the page shows that itself, where the button may go away while the sheet is open (someone answers).
+ */
+export function RemindButton({ event, onUnreached }: { event: PlannerEvent; onUnreached?: (result: RemindResult) => void }) {
   const [result, setResult] = useState<RemindResult | null>(null);
-  const reminder = useSendReminder(event, setResult);
-  // The sheet outlives the button: it may be open when the last one answers.
+  const reminder = useSendReminder(event, onUnreached ?? setResult);
   return (
     <>
       {canRemind(event) ? <Button title="Minn på" size="sm" variant="secondary" icon="bell" loading={reminder.pending} onPress={reminder.send} /> : null}
