@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useFrame } from '@/components/shell/frame';
 import { Icon, PressableScale, Text, type IconName } from '@/components/ui';
 import { useCreateDraft } from '@/state/createDraft';
 import { useSession } from '@/state/session';
@@ -34,6 +35,9 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const reset = useCreateDraft((s) => s.reset);
+  // On a computer the menu is on the left instead (components/shell/Sidebar).
+  const beside = useFrame().kind === 'shell';
+  if (beside) return null;
 
   const item = (index: number) => {
     const route = state.routes[index];

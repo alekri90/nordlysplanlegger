@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useKeyboardState, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HAS_MOUSE } from '@/lib/pointer';
 import { gutter, motion, radius, spacing, useColors } from '@/theme';
+import { IconButton } from './IconButton';
 import { Text } from './Text';
 
 type Props = {
@@ -21,11 +23,15 @@ type Props = {
   onClosed?: () => void;
 };
 
-/** Bottom sheet for short, focused choices (share, more actions, confirmations). */
+/** From this width a browser shows a sheet as a box in the middle of the window. */
+const DIALOG_FROM = 700;
+
+/** Bottom sheet for short, focused choices (share, more actions, confirmations). On a computer: a box in the middle, closed with Esc or ✕. */
 export function Sheet({ visible, onClose, title, subtitle, children, scroll, onClosed }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const dialog = Platform.OS === 'web' && width >= DIALOG_FROM;
   const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(0);
   // Pulled down by the handle: follows the finger, and closes past a short distance or on a flick.
@@ -65,6 +71,7 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
   const bottomInset = insets.bottom;
   const gap = spacing.md;
   const panel = useAnimatedStyle(() => {
+    if (dialog) return { opacity: progress.value, transform: [{ translateY: (1 - progress.value) * 24 }] };
     const up = Math.max(0, -keyboard.height.value - bottomInset + gap);
     return { transform: [{ translateY: (1 - progress.value) * 500 + drag.get() - up }] };
   });
@@ -82,8 +89,14 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, backdrop]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Lukk" />
+          {dialog ? (
+            // Only for the mouse: the keyboard has Esc, and starts on ✕ instead of on something unseen.
+            <View style={StyleSheet.absoluteFill} aria-hidden {...({ onClick: onClose } as object)} />
+          ) : (
+            <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Lukk" />
+          )}
         </Animated.View>
+        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, dialog ? { alignItems: 'center', justifyContent: 'center' } : null]}>
         <Animated.View
           accessibilityViewIsModal
           style={[
@@ -100,12 +113,18 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
               paddingHorizontal: gutter,
               paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm,
             },
+            dialog ? { position: 'relative', left: undefined, right: undefined, bottom: undefined, width: 480, maxHeight: height - 2 * spacing.huge, borderRadius: radius.xl, paddingHorizontal: spacing.xxl, paddingBottom: spacing.xxl } : null,
             panel,
           ]}
         >
+          {dialog ? (
+            <View style={{ position: 'absolute', top: spacing.md, right: spacing.md, zIndex: 1 }}>
+              <IconButton icon="x" accessibilityLabel="Lukk" onPress={onClose} />
+            </View>
+          ) : null}
           <GestureDetector gesture={pull}>
-            <View style={{ paddingTop: spacing.md }}>
-              <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.lg }} />
+            <View style={dialog ? { paddingTop: spacing.xxl, paddingRight: 36 } : { paddingTop: spacing.md }}>
+              {dialog ? null : <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: spacing.lg }} />}
               {title ? (
                 <Text variant="title3" accessibilityRole="header" style={{ marginBottom: subtitle ? spacing.xs : spacing.lg }}>
                   {title}
@@ -119,13 +138,14 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
             </View>
           </GestureDetector>
           {scroll ? (
-            <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={dialog && HAS_MOUSE}>
               {children}
             </ScrollView>
           ) : (
             children
           )}
         </Animated.View>
+        </View>
       </GestureHandlerRootView>
     </Modal>
   );

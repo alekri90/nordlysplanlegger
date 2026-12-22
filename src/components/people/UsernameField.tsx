@@ -4,6 +4,7 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { Chip, Icon, Input, Text } from '@/components/ui';
 import { repo } from '@/data';
 import type { UsernameCheck } from '@/data/types';
+import { HAS_MOUSE } from '@/lib/pointer';
 import { normalizeUsername, sanitizeUsernameInput, USERNAME_MESSAGES, usernameFormatProblem } from '@/lib/username';
 import { spacing, useColors } from '@/theme';
 
@@ -82,7 +83,7 @@ export function UsernameField({ value, onChange, displayName, onValidChange, cur
         ) : null}
       </View>
       {fresh && !fresh.available && fresh.suggestions.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.sm, paddingTop: spacing.sm }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={HAS_MOUSE} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.sm, paddingTop: spacing.sm }}>
           {fresh.suggestions.map((s) => (
             <Chip key={s} label={`@${s}`} onPress={() => onChange(s)} accessibilityHint="Bruk dette brukernavnet" />
           ))}

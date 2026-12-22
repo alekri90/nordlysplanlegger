@@ -15,6 +15,7 @@ import { monthKey } from '@/lib/dates';
 import { getGuestName } from '@/lib/guestIdentity';
 import { haptics } from '@/lib/haptics';
 import { optionLabel } from '@/lib/planning';
+import { onEnter } from '@/lib/onEnter';
 import { useMe } from '@/state/session';
 import { spacing } from '@/theme';
 
@@ -156,7 +157,7 @@ function RespondForm({ invite }: { invite: InviteView }) {
           </Text>
         </Animated.View>
         {needsName ? (
-          <Input placeholder="Hva heter du?" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} textContentType="givenName" autoComplete="given-name" accessibilityLabel="Navnet ditt" />
+          <Input placeholder="Hva heter du?" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} textContentType="givenName" autoComplete="given-name" accessibilityLabel="Navnet ditt" {...onEnter(send, !!responderName && !submit.isPending)} />
         ) : null}
         <Button variant="ink" title="Send svar" disabled={!responderName} loading={submit.isPending} onPress={send} />
       </BottomBar>

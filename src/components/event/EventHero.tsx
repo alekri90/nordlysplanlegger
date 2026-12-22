@@ -6,8 +6,9 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useFrame } from '@/components/shell/frame';
 import { IconButton } from '@/components/ui';
-import { gutter, spacing } from '@/theme';
+import { gutter, radius, spacing } from '@/theme';
 
 type Props = {
   imageUrl: string;
@@ -23,8 +24,10 @@ type Props = {
 /** Full-bleed cover photo with glass controls and a readable gradient. */
 export function EventHero({ imageUrl, height, children, right, showBack = true, dim }: Props) {
   const insets = useSafeAreaInsets();
+  // Beside the menu on a computer the photo is a card, like on a plan.
+  const card = useFrame().kind === 'shell' ? { marginTop: spacing.xxl, marginHorizontal: gutter, borderRadius: radius.xl, overflow: 'hidden' as const } : null;
   return (
-    <View style={{ height, backgroundColor: '#201A17' }}>
+    <View style={[{ height, backgroundColor: '#201A17' }, card]}>
       {/* Light clock and battery over the photo. */}
       <StatusBar style="light" />
       <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} accessibilityIgnoresInvertColors />

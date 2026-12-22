@@ -5,7 +5,7 @@ import { AlbertSans_700Bold } from '@expo-google-fonts/albert-sans/700Bold';
 import { AlbertSans_800ExtraBold } from '@expo-google-fonts/albert-sans/800ExtraBold';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { router, Stack, usePathname, useSegments } from 'expo-router';
+import { router, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -15,6 +15,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PhonePrompt } from '@/components/payments/PhonePrompt';
+import { WebShell } from '@/components/shell/WebShell';
 import { ToastProvider } from '@/components/ui';
 import { queryClient } from '@/data/hooks';
 import { configMissing } from '@/lib/config';
@@ -44,7 +45,7 @@ export default function RootLayout() {
         <SafeAreaProvider>
           <KeyboardProvider>
             <QueryClientProvider client={queryClient}>
-              <ToastProvider>{(fontsLoaded || fontError) && appearanceReady ? <WebFrame><AppStack /></WebFrame> : null}</ToastProvider>
+              <ToastProvider>{(fontsLoaded || fontError) && appearanceReady ? <ScreenFrame><AppStack /></ScreenFrame> : null}</ToastProvider>
             </QueryClientProvider>
           </KeyboardProvider>
         </SafeAreaProvider>
@@ -73,18 +74,15 @@ function Root({ children }: { children: React.ReactNode }) {
   return <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>{children}</GestureHandlerRootView>;
 }
 
-/** Phone-width and centred on wide screens: desktop browsers, tablets, foldables and landscape. The front page on the web uses the whole window. */
-function WebFrame({ children }: { children: React.ReactNode }) {
+/** The website has its own frame (menu, cards, the front page). The app is phone-width and centred on tablets, foldables and landscape. */
+function ScreenFrame({ children }: { children: React.ReactNode }) {
   const colors = useColors();
   const { width } = useWindowDimensions();
-  // Already while the session loads, so a visitor's first moment isn't a narrow column.
-  const signedIn = useSession((s) => s.status === 'signedIn');
-  const path = usePathname();
-  const frontPage = Platform.OS === 'web' && !signedIn && (path === '/' || path === '/welcome');
-  if (Platform.OS !== 'web' && width < 600) return <>{children}</>;
+  if (Platform.OS === 'web') return <WebShell>{children}</WebShell>;
+  if (width < 600) return <>{children}</>;
   return (
     <View style={{ flex: 1, backgroundColor: colors.backdrop }}>
-      <View style={{ flex: 1, width: '100%', maxWidth: frontPage ? undefined : 520, alignSelf: 'center', overflow: 'hidden' }}>{children}</View>
+      <View style={{ flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center', overflow: 'hidden' }}>{children}</View>
     </View>
   );
 }

@@ -73,7 +73,12 @@ export function IconButton({ icon, onPress, accessibilityLabel, variant = 'plain
       ]}
     >
       {variant === 'glass' ? (
-        <BlurView intensity={30} tint="dark" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+        <BlurView
+          intensity={30}
+          tint="dark"
+          // Its own round corners: a browser doesn't clip the blur to the button.
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius.pill, overflow: 'hidden' }}
+        />
       ) : null}
       {content}
     </PressableScale>

@@ -55,6 +55,21 @@
         /* No grey flash when tapping on iOS. */
         -webkit-tap-highlight-color: transparent;
       }
+      /* With a mouse: what can be pressed answers a little under the pointer, and scrollbars are thin. */
+      @media (hover: hover) and (pointer: fine) {
+        button:not([disabled]):hover,
+        a[href]:hover {
+          opacity: 0.86;
+        }
+        * {
+          scrollbar-width: thin;
+          scrollbar-color: rgba(128, 118, 112, 0.5) transparent;
+        }
+      }
+      /* A text area is as tall as what's written in it. */
+      textarea {
+        field-sizing: content;
+      }
       /* These styles make the root element full-height */
       #root {
         display: flex;
