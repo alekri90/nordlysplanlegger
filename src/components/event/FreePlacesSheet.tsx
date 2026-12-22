@@ -57,7 +57,7 @@ function Content({ event: e, meId, noPush, guestsCanInvite, onGuestsCanInvite, o
 
   return (
     <View style={{ gap: spacing.md }}>
-      <Input label="Teksten i beskjeden" value={body} onChangeText={setBody} multiline maxLength={500} style={{ minHeight: 72, maxHeight: 140 }} />
+      <Input label="Teksten i beskjeden" value={body} onChangeText={setBody} multiline maxLength={500} style={{ minHeight: 76, maxHeight: 140, paddingVertical: spacing.md, textAlignVertical: 'top' }} />
       <Text variant="footnote" color="textSecondary" style={{ marginLeft: 4, marginTop: spacing.xs }}>
         Hvem skal få beskjed?
       </Text>
@@ -72,7 +72,7 @@ function Content({ event: e, meId, noPush, guestsCanInvite, onGuestsCanInvite, o
       </View>
       <Text variant="footnote" color="textSecondary">
         Beskjeden kommer under Beskjeder, og bare de du sender til ser den. Du kan sende én slik beskjed hvert andre døgn.
-        {silent.length ? ` ${firstNames(silent)} får ikke varsler, så si fra til dem selv.` : ''}
+        {silent.length ? ` ${firstNames(silent)} får ikke varsler, så si fra selv.` : ''}
       </Text>
       <Button title={count ? `Send til ${count}` : 'Velg noen å sende til'} disabled={!count || !body.trim()} loading={send.isPending} onPress={submit} />
       {offerSwitch ? (

@@ -20,7 +20,7 @@ export function RemindSheet({ event, result, onClose }: { event: PlannerEvent; /
   const unreached = pick(shown?.unreached);
 
   return (
-    <Sheet visible={!!result} onClose={onClose} title={reached.length ? 'Påminnelse sendt' : 'Si fra til dem selv'} scroll>
+    <Sheet visible={!!result} onClose={onClose} title={reached.length ? 'Påminnelse sendt' : unreached.length === 1 ? 'Si fra selv' : 'Si fra til dem selv'} scroll>
       <View style={{ gap: spacing.md }}>
         {reached.length || recent.length ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -45,7 +45,9 @@ export function RemindSheet({ event, result, onClose }: { event: PlannerEvent; /
               </Text>
               <NoPushTag />
             </View>
-            <Button title="Del lenken" size="sm" variant="outline" accessibilityLabel={`Del lenken med ${m.person.name}`} loading={busy?.id === m.id} disabled={!!busy} onPress={() => send(m, 'more')} />
+            <View>
+              <Button title="Del lenken" size="sm" variant="outline" accessibilityLabel={`Del lenken med ${m.person.name}`} loading={busy?.id === m.id} disabled={!!busy} onPress={() => send(m, 'more')} />
+            </View>
           </View>
         ))}
         <Text variant="footnote" color="textSecondary">

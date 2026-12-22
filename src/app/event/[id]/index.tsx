@@ -262,6 +262,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const full = !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
   // Full, and a push can't reach me: what to do first instead of «Sett meg på venteliste».
   const wait = useWaitlistGate({ full: full && showRsvp, status: mine?.status, organizer: firstName(e.organizer.name) });
+  // Then the answer is a card on the page instead of the buttons at the bottom.
+  const gated = showRsvp && !!wait.gate && !ticketsBooked;
   // Aufguss (a key person confirms), or a type made of building blocks (poker, dinner …).
   const activity = roleActivity(e.activityType);
   const kit = kitActivity(e.activityType);
@@ -403,6 +405,19 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
               ]}
             />
           </Animated.View>
+
+          {gated ? (
+            <Card style={{ marginTop: spacing.md }}>
+              <WaitlistGatePanel
+                wait={wait}
+                places={e.maxParticipants}
+                token={e.inviteToken}
+                declined={mine!.status === 'declined'}
+                pending={rsvp.isPending}
+                onDecline={() => confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Svaret ditt er sendt') }))}
+              />
+            </Card>
+          ) : null}
 
           {roleHolder ? null : (
             <InviteRightsCard
@@ -654,18 +669,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
             />}
           </View>
         </BottomBar>
-      ) : showRsvp && wait.gate && !ticketsBooked ? (
-        <BottomBar>
-          <WaitlistGatePanel
-            wait={wait}
-            places={e.maxParticipants}
-            token={e.inviteToken}
-            declined={mine!.status === 'declined'}
-            pending={rsvp.isPending}
-            onDecline={() => confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Svaret ditt er sendt') }))}
-          />
-        </BottomBar>
-      ) : showRsvp ? (
+      ) : gated ? null : showRsvp ? (
         <BottomBar>
           {mine!.status !== 'declined' ? <CalendarConflict when={{ date: e.selectedDate!, startTime: e.startTime, timeHint: e.timeHint, eventId: e.id }} /> : null}
           <Text variant="callout" align="center" color="textSecondary">

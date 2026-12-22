@@ -98,21 +98,24 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
             ) : null}
           </View>
         </PressableScale>
-        {m.role === 'organizer' ? (
-          <Tag label="Arrangør" />
-        ) : state?.kind === 'asked' ? (
-          <Tag label={state.label} />
-        ) : state ? (
-          <Button
-            title="Be om å invitere"
-            size="sm"
-            variant="outline"
-            accessibilityLabel={`Be ${firstName(m.person.name)} om å invitere noen`}
-            loading={ask.isPending && ask.variables === m.id}
-            disabled={ask.isPending}
-            onPress={() => askThem(m)}
-          />
-        ) : null}
+        {/* In a box of its own: tags and small buttons would otherwise sit at the top of the row. */}
+        <View>
+          {m.role === 'organizer' ? (
+            <Tag label="Arrangør" />
+          ) : state?.kind === 'asked' ? (
+            <Tag label={state.label} />
+          ) : state ? (
+            <Button
+              title="Be om å invitere"
+              size="sm"
+              variant="outline"
+              accessibilityLabel={`Be ${firstName(m.person.name)} om å invitere noen`}
+              loading={ask.isPending && ask.variables === m.id}
+              disabled={ask.isPending}
+              onPress={() => askThem(m)}
+            />
+          ) : null}
+        </View>
       </View>
     );
   };
@@ -153,7 +156,7 @@ function Part({ title, members, row, action, keepEmpty }: { title: string; membe
         <Text variant="headline" accessibilityRole="header">
           {title} ({members.length})
         </Text>
-        {action}
+        <View>{action}</View>
       </View>
       {members.length ? (
         <Card style={{ paddingVertical: spacing.xs }}>
