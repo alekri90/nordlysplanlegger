@@ -25,11 +25,11 @@ const MAX_WIDTH = 1120;
 /** What a plan holds besides the date. Only what every plan has today. */
 const INSIDE: { icon: IconName; title: string; subtitle: string }[] = [
   { icon: 'users', title: 'Hvem som kommer', subtitle: 'Alle ser hvem som er med, og hvem som ikke har svart' },
-  { icon: 'message-circle', title: 'Beskjeder', subtitle: '«Vi møtes ved inngangen» – til alle på én gang' },
+  { icon: 'message-circle', title: 'Beskjeder', subtitle: '«Vi møtes ved inngangen» – og alle med appen får varsel' },
   { icon: 'bar-chart-2', title: 'Avstemninger', subtitle: 'Taco eller pizza? La gjengen bestemme' },
   { icon: 'calendar', title: 'Kalender', subtitle: 'Legg planen rett i din egen kalender' },
   { icon: 'credit-card', title: 'Utlegg', subtitle: 'Se hvem som skylder hva, og gjør opp med Vipps' },
-  { icon: 'image', title: 'Bilder', subtitle: 'Del bildene fra kvelden med dem som var der' },
+  { icon: 'image', title: 'Bilder', subtitle: 'Alle kan dele sine bilder fra kvelden' },
 ];
 
 const FOOTER: { label: string; href: Href }[] = [
@@ -106,7 +106,7 @@ export function Landing() {
               Finn en dag som passer alle
             </Text>
             <Text color="textSecondary" style={{ marginTop: spacing.lg, maxWidth: 470, fontSize: wide ? 20 : 18, lineHeight: wide ? 30 : 27 }}>
-              Velg noen dager og del lenken med gjengen. De trykker på dagene de ikke kan, og du ser hvilken som passer best.
+              Velg noen dager og del lenken med gjengen. De trykker på dagene de ikke kan, og du ser hvilken dag som passer best.
             </Text>
             <View style={{ marginTop: spacing.xxl, flexDirection: medium ? 'row' : 'column', gap: spacing.md }}>
               <Button title="Planlegg noe" icon="plus" fullWidth={!medium} onPress={plan} accessibilityHint="Lag et arrangement og finn en dato som passer alle" />
@@ -115,7 +115,7 @@ export function Landing() {
               ) : null}
             </View>
             <Text variant="subhead" color="textSecondary" style={{ marginTop: spacing.lg }}>
-              Gratis. Du trenger ikke konto før du sender invitasjonen, og vennene dine svarer uten app.
+              Gratis. Du trenger ikke konto før du sender invitasjonen, og vennene dine trenger ikke appen for å svare.
             </Text>
           </View>
           <View style={wide ? { width: 472, alignItems: 'flex-end' } : { alignItems: 'center' }}>
@@ -141,7 +141,7 @@ export function Landing() {
               </View>
             </Step>
             <Step n={2} title="Del lenken" body="Snapchat, Messenger, WhatsApp eller SMS. Den åpnes rett i nettleseren." layout={steps}>
-              <View style={[{ width: 248, borderRadius: radius.lg, borderBottomRightRadius: 6, overflow: 'hidden', backgroundColor: colors.surface }, shadows.md]}>
+              <View style={[{ width: '100%', maxWidth: 248, borderRadius: radius.lg, borderBottomRightRadius: 6, overflow: 'hidden', backgroundColor: colors.surface }, shadows.md]}>
                 <Image source={{ uri: PHOTOS.dinnerSmall }} style={{ width: '100%', height: 84 }} contentFit="cover" accessibilityElementsHidden />
                 <View style={{ paddingHorizontal: spacing.md, paddingVertical: 10 }}>
                   <Text variant="footnote" style={{ fontFamily: fonts.bold }}>
@@ -155,10 +155,10 @@ export function Landing() {
             </Step>
             <Step n={3} title="Lås dagen" body="Den beste ligger øverst. Når du låser den, får alle med appen beskjed." layout={steps}>
               {results[0] ? (
-                <View style={[{ width: 264, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, backgroundColor: colors.surface }, shadows.md]}>
+                <View style={[{ width: '100%', maxWidth: 264, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, backgroundColor: colors.surface }, shadows.md]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                     <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.success }}>
-                      <Icon name="check" size={15} tint="#fff" />
+                      <Icon name="check" size={15} color="background" />
                     </View>
                     <Text variant="headline" style={{ flex: 1 }} numberOfLines={1}>
                       {formatLong(results[0].option.date)}
@@ -201,7 +201,7 @@ export function Landing() {
               Alt om planen på ett sted
             </Text>
             <Text color="textSecondary" style={{ fontSize: 18, lineHeight: 28, maxWidth: 440 }}>
-              Slutt på å lete i gruppechatten etter når, hvor og hvem. Har dere en fast gjeng, lagrer du den og inviterer alle med ett trykk neste gang.
+              Slutt på å lete i gruppechatten etter når, hvor og hvem. Har dere en fast gjeng, lagrer du den og velger alle med ett trykk neste gang.
             </Text>
             <Text color="textSecondary" style={{ fontSize: 18, lineHeight: 28, maxWidth: 440 }}>
               {/* The word joiner keeps «E-» and «postadressen» on one line. */}
@@ -227,8 +227,8 @@ export function Landing() {
               </Text>
               <Text style={{ fontSize: 18, lineHeight: 28, color: colors.textOnFeature, opacity: 0.78, maxWidth: 440 }}>
                 {where === 'android-web'
-                  ? 'Android-appen er ikke ute ennå. Så lenge bruker du Samle gjengen her i nettleseren.'
-                  : `I iPhone-appen får du varsel når noen svarer, påminnelse dagen før og neste avtale på hjemskjermen.${where === 'web' ? ' Har du Android, bruker du nettsiden.' : ''}`}
+                  ? 'Android-appen er ikke ute ennå. Inntil videre bruker du Samle gjengen her i nettleseren.'
+                  : `I iPhone-appen får du varsel når noen svarer på planen din, en påminnelse dagen før og neste avtale rett på hjemskjermen.${where === 'web' ? ' Har du Android, bruker du nettsiden.' : ''}`}
               </Text>
               <View style={{ flexDirection: medium ? 'row' : 'column', alignItems: medium ? 'center' : 'stretch', gap: spacing.md, marginTop: spacing.sm }}>
                 <Button title="Planlegg noe" icon="plus" fullWidth={!medium} onPress={plan} />
@@ -254,7 +254,7 @@ export function Landing() {
 
       <View role="contentinfo" style={[inner, { marginTop: wide ? 72 : spacing.huge, paddingVertical: spacing.xxxl, flexDirection: wide ? 'row' : 'column', justifyContent: 'space-between', gap: spacing.lg }]}>
         <Text variant="subhead" color="textSecondary">
-          {BRAND.name} er for alle fra 13 år.
+          Du må være minst 13 år for å opprette profil.
         </Text>
         <View role="navigation" aria-label="Om Samle gjengen" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xxl, rowGap: spacing.md }}>
           {FOOTER.map((f) => (

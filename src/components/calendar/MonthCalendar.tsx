@@ -1,5 +1,5 @@
 import { memo, useEffect } from 'react';
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { Icon } from '@/components/ui/Icon';
@@ -142,7 +142,8 @@ export function MonthCalendar({ month, getState, onPressDay, onPrev, onNext, day
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm, minHeight: 44 }}>
         <View style={{ width: 44 }}>{onPrev ? <IconButton icon="chevron-left" onPress={onPrev} accessibilityLabel="Forrige måned" /> : null}</View>
-        <Text variant="headline" accessibilityRole="header">
+        {/* On the web a heading without a level is an <h1>, and the page has one. */}
+        <Text variant="headline" accessibilityRole="header" {...(Platform.OS === 'web' ? ({ 'aria-level': 3 } as object) : null)}>
           {monthTitle(month)}
         </Text>
         <View style={{ width: 44 }}>{onNext ? <IconButton icon="chevron-right" onPress={onNext} accessibilityLabel="Neste måned" /> : null}</View>

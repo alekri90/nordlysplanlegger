@@ -1,6 +1,5 @@
-import { Redirect } from 'expo-router';
-
-/** On the web the front page is the welcome screen, so signing out and old links end up there. */
-export default function Welcome() {
-  return <Redirect href="/" />;
-}
+/**
+ * Signing out, deleting the account and old links lead here. The front page itself, never a redirect to
+ * «/»: the router also knows the home tab by that address, and signed out that one shows nothing.
+ */
+export { default } from './index.web';

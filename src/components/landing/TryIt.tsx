@@ -73,10 +73,12 @@ export function TryIt({ options, mine, onToggle, results, overlap }: Props) {
         <Text variant="footnote" color="textSecondary" style={{ marginBottom: spacing.sm }}>
           Dette ser {DEMO_HOST}
         </Text>
-        <View style={{ gap: spacing.sm }} accessibilityLiveRegion="polite">
-          {results.slice(0, 2).map((r) => (
-            <ResultLine key={r.option.id} result={r} />
-          ))}
+        <View style={{ gap: spacing.sm }}>
+          {/* Only the best day is read out when it changes. */}
+          <View accessibilityLiveRegion="polite">
+            <ResultLine key={results[0].option.id} result={results[0]} />
+          </View>
+          <ResultLine key={results[1].option.id} result={results[1]} />
         </View>
       </View>
     </View>
@@ -88,9 +90,9 @@ function ResultLine({ result: r }: { result: DemoResult }) {
   const colors = useColors();
   const best = r.isBest;
   return (
-    <Animated.View key={r.option.id} entering={FadeIn.duration(260)} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, height: 44 }}>
+    <Animated.View entering={FadeIn.duration(260)} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, height: 44 }}>
       <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: best ? colors.success : colors.surfaceMuted }}>
-        <Icon name={best ? 'check' : 'calendar'} size={16} tint={best ? '#fff' : colors.textSecondary} />
+        <Icon name={best ? 'check' : 'calendar'} size={16} color={best ? 'background' : 'textSecondary'} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>

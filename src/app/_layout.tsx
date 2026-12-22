@@ -77,8 +77,10 @@ function Root({ children }: { children: React.ReactNode }) {
 function WebFrame({ children }: { children: React.ReactNode }) {
   const colors = useColors();
   const { width } = useWindowDimensions();
-  const signedOut = useSession((s) => s.status === 'signedOut');
-  const frontPage = usePathname() === '/' && signedOut && Platform.OS === 'web';
+  // Already while the session loads, so a visitor's first moment isn't a narrow column.
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const path = usePathname();
+  const frontPage = Platform.OS === 'web' && !signedIn && (path === '/' || path === '/welcome');
   if (Platform.OS !== 'web' && width < 600) return <>{children}</>;
   return (
     <View style={{ flex: 1, backgroundColor: colors.backdrop }}>
