@@ -1,6 +1,9 @@
 -- What a client may write itself, and what a personal guest link covers.
 -- Reading is unchanged. Every direct write any app version has made still works (checked against the history).
 
+-- Rather give up than keep people waiting behind a lock.
+set local lock_timeout = '5s';
+
 -- 1. Direct writes -------------------------------------------------------------------------------------------
 -- Almost everything goes through functions that check it. The default grants open every table for writing and
 -- leave the rest to the row policies; here the grants say the same as the app does.
@@ -25,6 +28,18 @@ grant update (invites, responses, yes_responses, date_locked, messages, reminder
 -- A guest can have seats in plans by different people. A personal link covers this plan, the other plans
 -- arranged by everyone who can see the link (the organizer, co-hosts and whoever made it), and the gangs they
 -- all are in. The guest's seats elsewhere stay with the guest: under their own links, or the key on their phone.
+-- When the same phone opens those links too, the parts become one guest again (split_from says they were one).
+alter table public.guest_profiles add column split_from uuid references public.guest_profiles(id) on delete set null;
+
+create or replace function public.move_guest_seats(p_from uuid, p_to uuid, p_events uuid[], p_groups uuid[])
+returns void language sql security definer set search_path = public as $$
+  update event_members set guest_id = p_to where guest_id = p_from and event_id = any (p_events);
+  update group_members set guest_id = p_to where guest_id = p_from and group_id = any (p_groups);
+  update event_invites set guest_profile_id = p_to where guest_profile_id = p_from and event_id = any (p_events);
+  update guest_responses set guest_id = p_to where guest_id = p_from and event_id = any (p_events);
+$$;
+revoke all on function public.move_guest_seats(uuid, uuid, uuid[], uuid[]) from public, anon, authenticated;
+
 create or replace function public.guest_for_link(p_invite event_invites)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
@@ -59,11 +74,10 @@ begin
     return v_guest;
   end if;
 
-  insert into guest_profiles (display_name) select display_name from guest_profiles where id = v_guest returning id into v_new;
-  update event_members set guest_id = v_new where guest_id = v_guest and event_id = any (v_events);
-  update group_members set guest_id = v_new where guest_id = v_guest and group_id = any (v_groups);
-  update event_invites set guest_profile_id = v_new where guest_profile_id = v_guest and event_id = any (v_events);
-  update guest_responses set guest_id = v_new where guest_id = v_guest and event_id = any (v_events);
+  insert into guest_profiles (display_name, split_from)
+  select display_name, coalesce(split_from, id) from guest_profiles where id = v_guest returning id into v_new;
+  -- The link itself always follows, also when the seat in this plan was taken away in the meantime.
+  perform move_guest_seats(v_guest, v_new, v_events || p_invite.event_id, v_groups);
   return v_new;
 end $$;
 revoke all on function public.guest_for_link(event_invites) from public, anon, authenticated;
@@ -72,6 +86,7 @@ create or replace function public.resolve_guest_for_invite(v_invite event_invite
 returns table (guest_id uuid, secret text) language plpgsql security definer set search_path = public, extensions as $$
 declare
   v_guest uuid;
+  v_phone uuid;
   v_secret text := p_guest_secret;
   v_name text := btrim(coalesce(p_name, ''));
 begin
@@ -82,8 +97,21 @@ begin
       raise exception 'guest_claimed' using errcode = '42501';
     end if;
     -- The same phone as before keeps all its seats; another one gets those this link covers.
-    if v_secret is null or not exists (select 1 from guest_profiles g where g.id = v_guest and g.secret_hash = encode(digest(v_secret, 'sha256'), 'hex')) then
+    select g.id into v_phone from guest_profiles g
+    where v_secret is not null and g.secret_hash = encode(digest(v_secret, 'sha256'), 'hex') and g.claimed_by_user_id is null;
+    if v_phone is distinct from v_guest then
       v_guest := guest_for_link(v_invite);
+      -- This phone has another part of the same guest: one guest again.
+      if (select coalesce(split_from, id) from guest_profiles where id = v_phone)
+           = (select coalesce(split_from, id) from guest_profiles where id = v_guest)
+         and not exists (select 1 from event_members a join event_members b on b.event_id = a.event_id
+                         where a.guest_id = v_phone and b.guest_id = v_guest) then
+        perform move_guest_seats(v_guest, v_phone,
+          array(select m.event_id from event_members m where m.guest_id = v_guest) || v_invite.event_id,
+          array(select m.group_id from group_members m where m.guest_id = v_guest
+                and not exists (select 1 from group_members x where x.group_id = m.group_id and x.guest_id = v_phone)));
+        v_guest := v_phone;
+      end if;
     end if;
     v_secret := encode(gen_random_bytes(24), 'hex');
     update guest_profiles set secret_hash = encode(digest(v_secret, 'sha256'), 'hex'),

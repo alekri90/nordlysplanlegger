@@ -3671,7 +3671,7 @@ console.log('\nInvitations, part two: who can be told, the waiting list, free pl
     await q(`update events set max_participants = 2 where id = $1`, [ev]);
     await answer(ev, sofie, 'attending');
     await db.exec(`select set_config('planlegger.capacity_bulk', 'on', false)`);
-    await q(`update event_members set status = 'waitlisted', waitlisted_at = now(), responded_at = now() - interval '1 hour' where event_id = $1 and guest_id = $2`, [ev, jonas.guest_id]);
+    await q(`update event_members set status = 'waitlisted', waitlisted_at = now() - interval '1 minute', responded_at = now() - interval '1 hour' where event_id = $1 and guest_id = $2`, [ev, jonas.guest_id]);
     await db.exec(`select set_config('planlegger.capacity_bulk', '', false)`);
     await answer(ev, markus, 'attending');
     await answer(ev, sofie, 'declined');
@@ -4081,6 +4081,48 @@ console.log('\nLimits on links and lookups, and what clients can call');
     await asU(same, `select claim_guest_identity($1)`, [again.guest_secret]);
     assert.deepEqual(await titles(same), ['Med medarrangør', 'Uten medarrangør']);
     assert.deepEqual((await asU(same, `select display_name from list_friends()`)).map((x) => x.display_name), ['Ingrid Grense'], 'friends with the one who invited, as before');
+  });
+
+  await check('a gang where two people plan: the guest\'s phone is one guest, whichever link comes first', async () => {
+    const titles = async (u) => (await asU(u, `select title from events order by title`)).map((r) => r.title);
+    const [{ g }] = await asU(org, `select create_group('Quizlaget', null, null, null, $1, '{}', $2) g`, [[markus], ['Tuva']]);
+    const gid = g?.id ?? g?.group_id ?? g;
+    const [{ guest_id: tuva }] = await q(`select guest_id from group_members where group_id = $1 and guest_id is not null`, [gid]);
+    const plan = async (u, title) => {
+      const [{ r }] = await asU(u, `select create_event($1) r`, [{ title, group_id: gid, category: 'food', date_mode: 'fixed', fixed_date: '2030-01-09', time_hint: 'evening', member_user_ids: [], guest_ids: [tuva], guest_names: [] }]);
+      const [{ token }] = await q(`select token from event_invites where event_id = $1 and guest_profile_id is not null`, [r.event_id]);
+      return { ev: r.event_id, token };
+    };
+    const a = await plan(org, 'Quiz hos Ingrid'), b = await plan(markus, 'Quiz hos Markus');
+    const first = await rsvp(a.token, true);
+    const second = await rsvp(b.token, true, null, first.guest_secret);
+    const back = await rsvp(a.token, false, null, second.guest_secret);
+    assert.equal(back.member_id, first.member_id, 'the same seat as before');
+    const seats = await q(`select distinct guest_id from event_members where event_id = any ($1) and guest_id is not null`, [[a.ev, b.ev]]);
+    assert.equal(seats.length, 1, 'one guest again');
+    assert.equal((await q(`select 1 from group_members where group_id = $1 and guest_id = $2`, [gid, seats[0].guest_id])).length, 1);
+    const me = await newUser('grense-tuva@example.com', { display_name: 'Tuva T', username: 'tuvagrense' });
+    await asU(me, `select claim_guest_identity($1)`, [back.guest_secret]);
+    assert.deepEqual(await titles(me), ['Quiz hos Ingrid', 'Quiz hos Markus']);
+    assert.equal((await q(`select 1 from group_members where group_id = $1 and user_id = $2`, [gid, me])).length, 1, 'and is in the gang');
+    // Someone else's phone with a guest of its own is not mixed in.
+    const other = await make({ title: 'Noe annet', guest_names: ['Åse'] });
+    const stranger = await rsvp((await make({ title: 'Fjerde' })).open, true, 'Helt annen');
+    const r = await rsvp(other.jonas.token, true, null, stranger.guest_secret);
+    assert.equal((await rowOf(other.ev, other.jonas.guest_id)).id, r.member_id);
+  });
+
+  await check('a guest taken out of the plan who opens the link again: one seat, however often they answer', async () => {
+    const one = await make({ title: 'Tatt ut', guest_names: ['Siri'] });
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [one.ev, markus]);
+    const siri = one.jonas.guest_id;
+    const two = await make({ title: 'Et annet sted', member_user_ids: [], guest_names: [] });
+    await asU(org, `select add_event_guests($1, $2)`, [two.ev, [siri]]);
+    await q(`delete from event_members where event_id = $1 and guest_id = $2`, [one.ev, siri]);
+    for (const yes of [true, false, true]) await rsvp(one.jonas.token, yes);
+    const seats = await q(`select status::text from event_members where event_id = $1 and guest_id is not null and display_name = 'Siri'`, [one.ev]);
+    assert.deepEqual(seats.map((x) => x.status), ['attending']);
+    assert.equal((await rowOf(two.ev, siri)).display_name, 'Siri', 'the other plan is untouched');
   });
 
   await check('rides are for those who are with; polls, names and expenses have a ceiling', async () => {

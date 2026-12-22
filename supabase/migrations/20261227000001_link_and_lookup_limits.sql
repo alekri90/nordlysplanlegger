@@ -9,6 +9,9 @@
 --  6. A guest's Vipps number moves to a table no client can read.
 --  7. «Dere var sammen på …» only names a plan that has been, and that both went to.
 
+-- Rather give up than keep people waiting behind a lock.
+set local lock_timeout = '5s';
+
 -- 1. ---------------------------------------------------------------------------------------------------------
 -- Only other functions need these, and those run as their owner. (Row policies use is_event_member,
 -- is_group_member, can_view_profile and the like: they stay open, and answer about the caller only.)
