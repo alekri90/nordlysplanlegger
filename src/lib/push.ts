@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { repo } from '@/data';
+import { keys, queryClient } from '@/data/hooks';
 import { env } from './config';
 
 if (Platform.OS !== 'web') {
@@ -17,6 +18,9 @@ if (Platform.OS !== 'web') {
     }),
   });
 }
+
+/** When this phone was last registered since the app started. */
+let registeredAt = 0;
 
 /**
  * Ask for permission (the phone only ever asks once) and register this device.
@@ -39,6 +43,9 @@ export async function registerForPush(): Promise<boolean> {
   try {
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId: env.easProjectId });
     await repo.registerPushToken(data, Platform.OS as 'ios' | 'android');
+    registeredAt = Date.now();
+    // The waiting list opens up («Slå på varsler»).
+    await queryClient.invalidateQueries({ queryKey: keys.canGetPush });
     return true;
   } catch {
     return false;
@@ -66,11 +73,31 @@ export function usePushPermission() {
   return permission;
 }
 
-/** Keeps this phone registered for whoever is signed in. Mount once at the root. */
+/**
+ * Keeps this phone registered for whoever is signed in, and takes it out when notifications are turned
+ * off in the phone's settings, so organizers see that they have to tell this person themselves.
+ * Mount once at the root.
+ */
 export function usePushRegistration(userId: string | null) {
   const permission = usePushPermission();
+  // Seen again when the app comes back, at most once a day: some people never close it, and a phone that
+  // has not been seen for 60 days counts as one notifications don't reach.
   useEffect(() => {
-    if (!userId || !permission || permission === 'denied') return;
+    if (!userId || permission !== 'granted') return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && Date.now() - registeredAt > 24 * 3_600_000) registerForPush().catch(() => {});
+    });
+    return () => sub.remove();
+  }, [userId, permission]);
+  useEffect(() => {
+    if (!userId || !permission) return;
+    if (permission === 'denied') {
+      repo
+        .unregisterPushToken()
+        .then(() => queryClient.invalidateQueries({ queryKey: keys.canGetPush }))
+        .catch(() => {});
+      return;
+    }
     registerForPush().catch(() => {});
   }, [userId, permission]);
 }

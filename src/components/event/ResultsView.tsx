@@ -9,7 +9,7 @@ import { TimePicker } from '@/components/create/TimePicker';
 import { useActivityChange } from '@/components/event/ChangeActivity';
 import { PollList } from '@/components/poll/PollCard';
 import { Avatar, BottomBar, Button, Card, Confetti, Header, Icon, IconButton, PressableScale, Screen, ScreenScroll, Sheet, Text, useToast } from '@/components/ui';
-import { useEventRealtime, useLockDate, usePolls, useSetOptionDetails, useUpdateEvent } from '@/data/hooks';
+import { useEventPeopleStatus, useEventRealtime, useLockDate, usePolls, useSetOptionDetails, useUpdateEvent } from '@/data/hooks';
 import type { DeadlineAction, PlannerEvent, TimeHint } from '@/data/types';
 import { formatDayMonth, formatTime } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
@@ -17,6 +17,7 @@ import { haptics } from '@/lib/haptics';
 import { repeatSummary } from '@/lib/recurrence';
 import { shortNames } from '@/lib/names';
 import { deadlineFor, deadlineText, formatDeadline, optionLabel } from '@/lib/planning';
+import { tellThemLine, withoutPush } from '@/lib/reach';
 import { hasResponded, rankDateOptions, responseProgress } from '@/lib/ranking';
 import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
@@ -28,7 +29,6 @@ import { EventMessages } from './EventMessages';
 import { useMemberActions } from './MemberMenu';
 import { DeadlineSetting, MinimumSetting } from './PlanningSettings';
 import { RemindButton } from './RemindButton';
-import { ShareSheet } from './ShareSheet';
 
 const VISIBLE = 5;
 
@@ -42,7 +42,6 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
   const polls = usePolls({ eventId: event.id });
   const activityChange = useActivityChange(event);
   const [showAll, setShowAll] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const defaultTime = {
@@ -61,7 +60,11 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Those who haven't answered: tap for the profile, hold to remove or make co-organizer.
   const me = useMe();
-  const people = useMemberActions(event, { meId: me?.id, isOwner: event.organizer.id === me?.id, canManage: true });
+  // Who notifications don't reach: said where everyone else is told (messages, locking the date).
+  const peopleStatus = useEventPeopleStatus(event.id, true);
+  const noPush = withoutPush(event.members, peopleStatus.data);
+  const tellThem = tellThemLine(event.members, noPush);
+  const people = useMemberActions(event, { meId: me?.id, isOwner: event.organizer.id === me?.id, canManage: true, noPush });
   const best = scores[0];
   const selected = scores.find((s) => s.option.id === selectedId) ?? best;
   const everyoneCan = best?.everyoneCan ?? false;
@@ -236,7 +239,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.xxl, marginBottom: spacing.md }}>
           <Text variant="title3">Svar fra gjestene</Text>
-          <RemindButton event={event} onShareLinks={() => setShareOpen(true)} />
+          <RemindButton event={event} />
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
           {respondents.map((m) => (
@@ -275,7 +278,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
           </Text>
         ) : null}
 
-        <EventMessages eventId={event.id} isOrganizer style={{ marginTop: spacing.xl }} />
+        <EventMessages eventId={event.id} isOrganizer tellThem={tellThem} style={{ marginTop: spacing.xl }} />
 
         <View style={{ marginTop: spacing.xl }}>
           <PollList polls={polls.data ?? []} pollRef={{ eventId: event.id }} canCreate activity={{ current: event.activityType ?? null, change: activityChange.run, pending: activityChange.pending }} emptyHint="Sted, mat, tema – la gjengen stemme mens dere finner dato" />
@@ -294,9 +297,8 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       </BottomBar>
 
       {people.element}
-      <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} event={event} />
 
-      <Sheet visible={confirmOpen} onClose={() => setConfirmOpen(false)} title={selected ? `Lås ${optionLabel({ ...selected.option, startTime: null }).replace(/^./, (c) => c.toLowerCase())}?` : ''} subtitle={`Alle ${progress.invited} får beskjed med en gang.`} scroll>
+      <Sheet visible={confirmOpen} onClose={() => setConfirmOpen(false)} title={selected ? `Lås ${optionLabel({ ...selected.option, startTime: null }).replace(/^./, (c) => c.toLowerCase())}?` : ''} subtitle={[`Alle ${progress.invited} får beskjed med en gang.`, tellThem].filter(Boolean).join(' ')} scroll>
         {pending.length ? (
           <Card muted style={{ marginBottom: spacing.lg, gap: spacing.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -309,7 +311,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
               {pending.length > 6 ? `${pending.slice(0, 5).map((m) => nameOf(m.id)).join(', ')} og ${pending.length - 5} til` : pending.map((m) => nameOf(m.id)).join(', ')}
             </Text>
             <View style={{ alignSelf: 'flex-start' }}>
-              <RemindButton event={event} onShareLinks={() => setShareOpen(true)} />
+              <RemindButton event={event} />
             </View>
           </Card>
         ) : null}

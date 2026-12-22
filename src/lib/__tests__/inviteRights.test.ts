@@ -55,7 +55,7 @@ describe('who sees the invitation card', () => {
     const one = event({ guestsCanInvite: true, maxParticipants: 9, placesTaken: 8 }, [member('g')]);
     assert.equal(inviteRightView(one, 'u-g')?.body, 'Ingrid har åpnet for at alle som kommer kan invitere. Det er 1 ledig plass.');
     const full = event({ guestsCanInvite: true, maxParticipants: 9, placesTaken: 9 }, [member('g')]);
-    assert.equal(inviteRightView(full, 'u-g')?.body, 'Ingrid har åpnet for at alle som kommer kan invitere. Det er fullt nå, så nye havner på venteliste.');
+    assert.equal(inviteRightView(full, 'u-g')?.body, 'Ingrid har åpnet for at alle som kommer kan invitere. Det er fullt nå. Nye med appen kan stå på venteliste.');
   });
 
   it('a guest gets no seat sentence without a limit', () => {

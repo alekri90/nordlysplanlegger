@@ -38,7 +38,7 @@ const WIDTH = 320;
  * Hold inne på noen i gjestelisten: a small menu right where the finger is, for what an organizer
  * does with one person on this event — set their answer, make them co-organizer, take them off.
  */
-export function MemberMenu({ event: e, member, anchor, isOwner, onClose }: { event: PlannerEvent; member: EventMember | null; anchor: Anchor | null; isOwner: boolean; onClose: () => void }) {
+export function MemberMenu({ event: e, member, anchor, isOwner, told, onClose }: { event: PlannerEvent; member: EventMember | null; anchor: Anchor | null; isOwner: boolean; /** A notification reaches them. */ told: boolean; onClose: () => void }) {
   const colors = useColors();
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -79,10 +79,11 @@ export function MemberMenu({ event: e, member, anchor, isOwner, onClose }: { eve
           ? `Det er fullt – ${name} står på ventelisten`
           : status === 'invited'
             ? `${name} står som ikke svart`
-            : `${name} er satt til «${status === 'attending' ? 'Kommer' : 'Kan ikke'}»${m.userId ? ' og får beskjed' : ''}`,
+            : `${name} er satt til «${status === 'attending' ? 'Kommer' : 'Kan ikke'}»${told ? ' og får beskjed' : '. Si fra selv.'}`,
       );
-    } catch {
-      toast({ message: 'Kunne ikke endre svaret', tone: 'error' });
+    } catch (err) {
+      // Full, and they can't be told when a place comes free: the server says so in a sentence.
+      toast({ message: err instanceof Error && err.message.startsWith('Det er fullt') ? err.message : 'Kunne ikke endre svaret', tone: 'error' });
     }
   };
 
@@ -171,7 +172,7 @@ export function MemberMenu({ event: e, member, anchor, isOwner, onClose }: { eve
                   selected={current === a.id || (a.id === 'attending' && current === 'waitlisted')}
                   onPress={() => pick(a.id)}
                   style={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.md }}
-                  accessibilityHint={`Setter svaret for ${name}${m.userId ? '. De får beskjed og kan endre det selv' : ''}`}
+                  accessibilityHint={`Setter svaret for ${name}${told ? '. De får beskjed og kan endre det selv' : '. De får ikke varsel, så si fra selv'}`}
                 />
               ))}
             </View>
@@ -218,7 +219,7 @@ export function MemberMenu({ event: e, member, anchor, isOwner, onClose }: { eve
  * Tapping someone on an event: their profile. Holding (organizers): the menu above, by the finger.
  * People without a profile page get the menu (organizers) or the quick person sheet on a tap.
  */
-export function useMemberActions(event: PlannerEvent, { meId, isOwner, canManage }: { meId?: string | null; isOwner: boolean; canManage: boolean }) {
+export function useMemberActions(event: PlannerEvent, { meId, isOwner, canManage, noPush }: { meId?: string | null; isOwner: boolean; canManage: boolean; /** Member ids notifications don't reach. */ noPush: Set<string> }) {
   const [menu, setMenu] = useState<{ member: EventMember; anchor: Anchor } | null>(null);
   const [sheet, setSheet] = useState<EventMember | null>(null);
 
@@ -242,9 +243,9 @@ export function useMemberActions(event: PlannerEvent, { meId, isOwner, canManage
   const live = menu ? (event.members.find((x) => x.id === menu.member.id) ?? null) : null;
   const element = (
     <>
-      <MemberMenu event={event} member={live} anchor={menu?.anchor ?? null} isOwner={isOwner} onClose={() => setMenu(null)} />
+      <MemberMenu event={event} member={live} anchor={menu?.anchor ?? null} isOwner={isOwner} told={!!live?.userId && !noPush.has(live.id)} onClose={() => setMenu(null)} />
       <PersonSheet person={sheet?.person ?? null} onClose={() => setSheet(null)} />
     </>
   );
-  return { onPress, onLongPress, canHold: (m: EventMember) => manageable(m), element };
+  return { onPress, onLongPress, openMenu, canHold: (m: EventMember) => manageable(m), element };
 }

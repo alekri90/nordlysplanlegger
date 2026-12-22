@@ -1,23 +1,26 @@
+import { useState } from 'react';
+
 import { Button, useToast } from '@/components/ui';
 import { useRemindPending } from '@/data/hooks';
-import type { PlannerEvent } from '@/data/types';
+import type { PlannerEvent, RemindResult } from '@/data/types';
+import { RemindSheet } from './RemindSheet';
 
 const pendingOf = (event: PlannerEvent) => event.members.filter((m) => m.role === 'guest' && (m.status === 'invited' || m.status === 'opened'));
 export const canRemind = (event: PlannerEvent) => pendingOf(event).length > 0 && ['draft', 'polling', 'confirmed', 'date_selected'].includes(event.status);
 
-/** Sends «Minn på» to everyone with an account who hasn't answered; links for the rest. */
-export function useSendReminder(event: PlannerEvent, onShareLinks?: () => void) {
+/**
+ * Sends «Minn på» to everyone with an account who hasn't answered. When notifications don't reach some of
+ * them, `onUnreached` gets who, to show their links (RemindSheet).
+ */
+export function useSendReminder(event: PlannerEvent, onUnreached: (result: RemindResult) => void) {
   const toast = useToast();
   const remind = useRemindPending(event.id);
   const send = async () => {
     try {
       const r = await remind.mutateAsync();
-      if (r.sent) toast({ message: r.sent === 1 ? 'Påminnelse sendt' : `Påminnelse sendt til ${r.sent}`, tone: 'success', icon: 'bell' });
-      else if (!r.withoutAccount) toast('De har fått en påminnelse nylig – prøv igjen senere');
-      if (r.withoutAccount) {
-        toast({ message: `${r.withoutAccount} uten konto får ikke varsel – send lenken på nytt`, icon: 'link' });
-        onShareLinks?.();
-      }
+      if (r.unreached.length) onUnreached(r);
+      else if (r.sent) toast({ message: r.sent === 1 ? 'Påminnelse sendt' : `Påminnelse sendt til ${r.sent}`, tone: 'success', icon: 'bell' });
+      else toast('De har fått en påminnelse nylig – prøv igjen senere');
     } catch {
       toast({ message: 'Kunne ikke sende påminnelsen', tone: 'error' });
     }
@@ -26,11 +29,16 @@ export function useSendReminder(event: PlannerEvent, onShareLinks?: () => void) 
 }
 
 /**
- * «Minn på»: one tap notifies everyone with an account who hasn't answered. People without an
- * account can't be notified — `onShareLinks` opens their links instead.
+ * «Minn på»: one tap notifies everyone who hasn't answered, and shows a link for those it can't reach.
+ * `onUnreached`: the page shows that itself, where the button may go away while the sheet is open (someone answers).
  */
-export function RemindButton({ event, onShareLinks }: { event: PlannerEvent; onShareLinks?: () => void }) {
-  const reminder = useSendReminder(event, onShareLinks);
-  if (!canRemind(event)) return null;
-  return <Button title="Minn på" size="sm" variant="secondary" icon="bell" loading={reminder.pending} onPress={reminder.send} />;
+export function RemindButton({ event, onUnreached }: { event: PlannerEvent; onUnreached?: (result: RemindResult) => void }) {
+  const [result, setResult] = useState<RemindResult | null>(null);
+  const reminder = useSendReminder(event, onUnreached ?? setResult);
+  return (
+    <>
+      {canRemind(event) ? <Button title="Minn på" size="sm" variant="secondary" icon="bell" loading={reminder.pending} onPress={reminder.send} /> : null}
+      <RemindSheet event={event} result={result} onClose={() => setResult(null)} />
+    </>
+  );
 }

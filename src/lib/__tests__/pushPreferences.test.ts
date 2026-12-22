@@ -15,7 +15,15 @@ describe('push preferences: which setting can mute a push', () => {
     for (const kind of ['payment_due', 'payment_reminder', 'payment_paid', 'payment_confirm_reminder', 'payments_collected', 'tickets_booked', 'ticket_paid', 'cron_failed']) {
       assert.equal(preferenceFor('event_updated', kind), null, kind);
     }
-    assert.deepEqual([...ALWAYS_SENT_KINDS].sort(), ['cron_failed', 'payment_confirm_reminder', 'payment_due', 'payment_paid', 'payment_reminder', 'payments_collected', 'ticket_paid', 'tickets_booked', 'waitlist_promoted']);
+    assert.deepEqual([...ALWAYS_SENT_KINDS].sort(), ['cron_failed', 'payment_confirm_reminder', 'payment_due', 'payment_paid', 'payment_reminder', 'payments_collected', 'place_without_push', 'ticket_paid', 'tickets_booked', 'waitlist_promoted', 'waitlisted_without_push']);
+  });
+
+  it('the organizer always hears about someone a push can\'t reach; being asked to invite follows «Invitasjoner»', () => {
+    assert.equal(preferenceFor('event_updated', 'place_without_push'), null);
+    assert.equal(preferenceFor('event_updated', 'waitlisted_without_push'), null);
+    assert.equal(preferenceFor('event_updated', 'invite_nudge'), 'invites');
+    assert.equal(mutedBy({ invites: false }, 'event_updated', 'invite_nudge'), true);
+    assert.equal(mutedBy({ date_locked: false }, 'event_updated', 'invite_nudge'), false);
   });
 
   it('other changes to an event stay under «Datoer og endringer»', () => {

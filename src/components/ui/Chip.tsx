@@ -48,7 +48,7 @@ export function Chip({ label, selected, onPress, icon, style, accessibilityHint 
   );
 }
 
-type TagTone = 'neutral' | 'success' | 'primary' | 'dark' | 'glass';
+type TagTone = 'neutral' | 'success' | 'primary' | 'warning' | 'dark' | 'glass';
 
 /** Non-interactive status tag, e.g. "Beste dato". */
 export function Tag({ label, tone = 'neutral', icon }: { label: string; tone?: TagTone; icon?: IconName }) {
@@ -57,6 +57,7 @@ export function Tag({ label, tone = 'neutral', icon }: { label: string; tone?: T
     neutral: { bg: colors.surfaceMuted, fg: colors.textSecondary },
     success: { bg: colors.successSoft, fg: colors.success },
     primary: { bg: colors.primarySoft, fg: colors.primaryOnSoft },
+    warning: { bg: colors.warningSoft, fg: colors.warningOnSoft },
     dark: { bg: colors.ink, fg: colors.textOnInk },
     glass: { bg: 'rgba(255,255,255,0.18)', fg: '#FFFFFF' },
   };

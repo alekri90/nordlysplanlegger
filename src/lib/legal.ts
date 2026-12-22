@@ -7,7 +7,7 @@ export const LEGAL = {
   /** Shown as the contact address on both pages. Empty → the line is hidden. */
   contactEmail: 'alekri90@gmail.com',
   owner: 'Alexander Kristensen',
-  updated: '21. desember 2026',
+  updated: '22. desember 2026',
 };
 
 export type LegalSection = { title: string; paragraphs: string[] };
@@ -46,7 +46,7 @@ export const PRIVACY: LegalSection[] = [
       'Svarene dine på et arrangement kan sees av arrangøren og de andre som er invitert til det samme arrangementet. Det samme gjelder bildene som deles der, inne i appen.',
       'Selve bildefilene (profilbilder, forsidebilder og bilder fra arrangementer) ligger på lange adresser som ikke krever innlogging. Adressen vises i appen til dem som får se bildet, i forhåndsvisningen når en invitasjon deles som lenke (forsidebildet), og på en offentlig profillenke (profilbildet, når innstillingen din er «Alle»). Den som har adressen kan åpne bildet, også uten å være invitert. Del derfor ikke bilder du ikke vil at andre skal kunne videresende.',
       'Når noen deler en invitasjon som lenke, viser forhåndsvisningen i meldingsappen navnet ditt som arrangør, tittelen, datoen når den er satt og forsidebildet til arrangementet (for en gjeng: navnet og bildet til gjengen). Det ser alle som får lenken, også de som ikke bruker appen. Svar og deltakerliste vises ikke der.',
-      'Arrangøren og medarrangørene ser om du har åpnet invitasjonen.',
+      'Arrangøren og medarrangørene ser om du har åpnet invitasjonen, og om varsler fra appen når deg, så de vet hvem de må si fra til selv. De ser bare ja eller nei, ikke hvorfor.',
     ],
   },
   {

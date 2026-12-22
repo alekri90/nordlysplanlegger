@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { FlatList, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { NoPushTag } from '@/components/event/NoPushSheet';
 import { Avatar, EmptyState, ErrorState, EventListSkeleton, Header, Icon, PressableScale, Screen, Text, type IconName } from '@/components/ui';
 import { useMarkNotificationsRead, useNotifications } from '@/data/hooks';
 import type { AppNotification } from '@/data/types';
@@ -24,6 +25,9 @@ const ICONS: Record<AppNotification['type'], IconName> = {
   group_added: 'users',
   event_message: 'message-square',
 };
+
+/** The organizer is asked to tell someone notifications don't reach (one person: their link opens at once). */
+const TELL_THEM = ['place_without_push', 'waitlisted_without_push'];
 
 export default function Notifications() {
   const colors = useColors();
@@ -50,10 +54,12 @@ export default function Notifications() {
           ListEmptyComponent={<EmptyState icon="bell" title="Ingen varsler" body="Når noen svarer eller en dato blir låst, ser du det her." />}
           renderItem={({ item, index }) => {
             const unread = !item.readAt;
+            const tell = !!item.kind && TELL_THEM.includes(item.kind);
+            const open = () => item.url && router.push(item.url as never);
             return (
               <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 40).duration(300)}>
                 <PressableScale
-                  onPress={() => item.url && router.push(item.url as never)}
+                  onPress={open}
                   scaleTo={0.985}
                   accessibilityLabel={`${unread ? 'Ny: ' : ''}${item.title}. ${item.body ?? ''}`}
                   style={{
@@ -68,8 +74,8 @@ export default function Notifications() {
                   {item.actor ? (
                     <Avatar name={item.actor.name} uri={item.actor.avatarUrl} size={44} />
                   ) : (
-                    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                      <Icon name={ICONS[item.type]} size={18} color="primary" />
+                    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tell ? colors.warningSoft : colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={tell ? 'bell-off' : ICONS[item.type]} size={18} color={tell ? 'warningOnSoft' : 'primary'} />
                     </View>
                   )}
                   <View style={{ flex: 1 }}>
@@ -77,6 +83,15 @@ export default function Notifications() {
                     <Text variant="footnote" color="textSecondary">
                       {[item.body, formatRelative(item.createdAt)].filter(Boolean).join(' · ')}
                     </Text>
+                    {tell ? (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm }}>
+                        <NoPushTag />
+                        {/* The whole row is the button; this says where it leads. */}
+                        <Text variant="footnote" color="primary">
+                          {item.url?.includes('folg=') ? 'Del lenken' : 'Se hvem'}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                   {unread ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: colors.primary }} accessibilityElementsHidden /> : null}
                 </PressableScale>

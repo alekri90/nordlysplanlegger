@@ -4,7 +4,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { Button, Icon, PressableScale, Text, useToast } from '@/components/ui';
-import { useSubmitRsvp } from '@/data/hooks';
+import { useCanGetPush, useSubmitRsvp } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import { thumb } from '@/lib/categories';
 import { formatShort, formatTime } from '@/lib/dates';
@@ -23,7 +23,10 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
   const host = firstName(e.organizer.name);
   const poll = e.status === 'polling';
   const interest = e.status === 'draft';
-  const full = !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
+  // Places are given out once there is a date (as on the server).
+  const full = !poll && !interest && !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
+  // The waiting list needs notifications: without them the invitation says what to do.
+  const canWait = useCanGetPush(full) !== false;
 
   const time = e.startTime ? `kl. ${formatTime(e.startTime)}` : null;
   const when = poll
@@ -31,7 +34,7 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
     : interest
       ? 'Dato ikke satt ennå'
       : (e.spontaneous && spontaneousWhen(e)) || [e.selectedDate ? formatShort(e.selectedDate) : null, time].filter(Boolean).join(' · ');
-  const yes = poll ? 'Svar' : interest ? 'Jeg er med' : full ? 'Venteliste' : e.spontaneous ? 'Jeg blir med' : 'Bli med';
+  const yes = poll ? 'Svar' : interest ? 'Jeg er med' : full ? (canWait ? 'Venteliste' : 'Se invitasjonen') : e.spontaneous ? 'Jeg blir med' : 'Bli med';
 
   const open = () => router.push(`/i/${token}`);
   const answer = async (attending: boolean) => {
@@ -48,7 +51,7 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
       toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' });
     }
   };
-  const accept = () => (poll ? router.push({ pathname: '/i/[token]/respond', params: { token } }) : answer(true));
+  const accept = () => (poll ? router.push({ pathname: '/i/[token]/respond', params: { token } }) : full && !canWait ? open() : answer(true));
   const decline = () => confirmDecline(host, true, () => void answer(false));
 
   return (
@@ -73,7 +76,7 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
       </PressableScale>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Button title={interest ? 'Ikke nå' : 'Kan ikke'} variant="secondary" size="sm" style={{ flex: 1 }} disabled={rsvp.isPending} onPress={decline} />
-        <Button title={yes} icon={poll ? 'calendar' : full ? 'clock' : 'check'} size="sm" style={{ flex: 1.4 }} loading={rsvp.isPending} onPress={accept} />
+        <Button title={yes} icon={poll ? 'calendar' : full ? (canWait ? 'clock' : undefined) : 'check'} size="sm" style={{ flex: 1.4 }} loading={rsvp.isPending} onPress={accept} />
       </View>
     </View>
   );

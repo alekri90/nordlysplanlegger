@@ -63,7 +63,7 @@ let deviceGuestIds: string[] = [];
 /** Personal invite links for guests without an account. */
 let personalInvites: { token: string; eventId: string; guestId: string }[] = [];
 /** Organizer updates on events (mirrors event_messages); seenBy mirrors messages_seen_at. */
-const messages: (Omit<EventMessage, 'seenCount' | 'recipientCount'> & { eventId: string; seenBy: string[] })[] = [
+const messages: (Omit<EventMessage, 'seenCount' | 'recipientCount'> & { eventId: string; seenBy: string[]; /** Only these (user ids), and the organizer side. */ to?: string[] })[] = [
   {
     id: 'msg-badstu-1',
     eventId: 'ev-badstu',
@@ -313,15 +313,39 @@ function demoPlacesTaken(e: PlannerEvent): number | null {
   return e.members.filter((m) => m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || m.isCohost)).length;
 }
 
+/** Accounts that only use the website: «Får ikke varsler». */
+const websiteOnly = new Set(['u-nora']);
+const demoGetsPush = (m: EventMember) => !!m.userId && !websiteOnly.has(m.userId);
+/** When each member was last asked to invite someone (member id → time). */
+const askedAt = new Map<string, string>();
+
+const demoFull = (e: PlannerEvent) => !!e.maxParticipants && (e.status === 'confirmed' || e.status === 'date_selected') && (demoPlacesTaken(e) ?? 0) >= e.maxParticipants;
+
+/** «Kommer» on a full event is the waiting list, and only for someone who can be told (as on the server). */
+function demoYes(e: PlannerEvent, m: EventMember, byOrganizer = false): 'attending' | 'waitlisted' {
+  if (!demoFull(e) || m.status === 'attending' || m.role === 'organizer' || m.isCohost) return 'attending';
+  if (m.status !== 'waitlisted' && !demoGetsPush(m)) {
+    throw new Error(
+      byOrganizer
+        ? `Det er fullt, og ${m.person.name.split(' ')[0]} kan ikke stå på venteliste uten varsler.`
+        : m.userId
+          ? 'Det er fullt. Slå på varsler i appen for å stå på venteliste.'
+          : 'Det er fullt. Last ned appen for å stå på venteliste.',
+    );
+  }
+  return 'waitlisted';
+}
+
 /** A place came free: the first on the waiting list gets it. */
 function demoPromote(e: PlannerEvent) {
-  if (!e.maxParticipants) return;
   for (;;) {
-    if ((demoPlacesTaken(e) ?? 0) >= e.maxParticipants) break;
+    if (e.maxParticipants && (demoPlacesTaken(e) ?? 0) >= e.maxParticipants) break;
     const next = e.members.filter((m) => m.status === 'waitlisted').sort((a, b) => (a.waitlistedAt ?? '').localeCompare(b.waitlistedAt ?? ''))[0];
     if (!next) break;
     next.status = 'attending';
     next.waitlistedAt = null;
+    const name = next.person.name.split(' ')[0];
+    if (!demoGetsPush(next)) notify(e.organizer.id, { type: 'event_updated', kind: 'place_without_push', title: `${name} fikk plass på ${e.title}`, body: `${name} får ikke varsel. Si fra selv.`, url: `/event/${e.id}?folg=${next.id}` });
   }
   demoRecount(e);
 }
@@ -938,9 +962,8 @@ export const demoRepository: Repository = {
     if (m) {
       const after = cinema.answering(e, m, attending);
       const wasComing = m.status === 'attending';
-      const full = !!e.maxParticipants && (e.status === 'confirmed' || e.status === 'date_selected') && (demoPlacesTaken(e) ?? 0) >= e.maxParticipants;
-      m.status = attending ? (full && !wasComing && m.role !== 'organizer' && !m.isCohost ? 'waitlisted' : 'attending') : 'declined';
-      m.waitlistedAt = m.status === 'waitlisted' ? now() : null;
+      m.status = attending ? demoYes(e, m) : 'declined';
+      m.waitlistedAt = m.status === 'waitlisted' ? (m.waitlistedAt ?? now()) : null;
       m.respondedAt = now();
       m.answerSetBy = null;
       if (wasComing && !attending) demoPromote(e);
@@ -994,7 +1017,39 @@ export const demoRepository: Repository = {
   async remindPending(eventId) {
     await wait(300);
     const pending = findEvent(eventId).members.filter((m) => m.role === 'guest' && (m.status === 'invited' || m.status === 'opened'));
-    return { sent: pending.filter((m) => m.userId).length, withoutAccount: pending.filter((m) => !m.userId).length };
+    return {
+      sent: pending.filter((m) => m.userId).length,
+      withoutAccount: pending.filter((m) => !m.userId).length,
+      reached: pending.filter(demoGetsPush).map((m) => m.id),
+      recent: [],
+      unreached: pending.filter((m) => !demoGetsPush(m)).map((m) => m.id),
+    };
+  },
+
+  async getEventPeopleStatus(eventId) {
+    await wait(100);
+    return findEvent(eventId)
+      .members.filter((m) => m.role === 'guest')
+      .map((m) => ({ memberId: m.id, getsPush: demoGetsPush(m), askedAt: askedAt.get(m.id) ?? null }));
+  },
+
+  async askToInvite(memberId) {
+    await wait(200);
+    const e = state.events.find((x) => x.members.some((m) => m.id === memberId));
+    const m = e?.members.find((x) => x.id === memberId);
+    if (!e || !m?.userId) throw new Error('member_not_found');
+    askedAt.set(memberId, now());
+    notify(m.userId, { type: 'event_updated', kind: 'invite_nudge', title: `${freshPerson(e.organizer).name.split(' ')[0]} lurer på om du vil invitere noen`, url: `/event/${e.id}`, actor: e.organizer });
+  },
+
+  async announceFreePlaces(eventId, body, memberIds) {
+    await wait(300);
+    const e = findEvent(eventId);
+    const to = e.members.filter((m) => m.status === 'attending' && m.userId && m.userId !== meId() && (!memberIds || memberIds.includes(m.id)));
+    if (!to.length) throw new Error('Ingen som kommer har konto ennå');
+    const me = state.me;
+    messages.push({ id: uid('msg'), eventId, body: body.trim().slice(0, 1000), createdAt: now(), author: { id: me.id, name: me.name, avatarUrl: me.avatarUrl }, seenBy: [], kind: 'seats_open', to: to.map((m) => m.userId!) });
+    return to.length;
   },
 
   async addEventMembers(eventId, userIds) {
@@ -1039,9 +1094,8 @@ export const demoRepository: Repository = {
     const m = e?.members.find((x) => x.id === memberId);
     if (!e || !m || m.role === 'organizer') throw new Error('member_not_found');
     const wasPlaced = m.status === 'attending';
-    const full = !!e.maxParticipants && (demoPlacesTaken(e) ?? 0) >= e.maxParticipants;
-    m.status = status === 'attending' && full && !wasPlaced && !m.isCohost ? 'waitlisted' : status;
-    m.waitlistedAt = m.status === 'waitlisted' ? now() : null;
+    m.status = status === 'attending' ? demoYes(e, m, true) : status;
+    m.waitlistedAt = m.status === 'waitlisted' ? (m.waitlistedAt ?? now()) : null;
     m.respondedAt = status === 'invited' ? null : now();
     m.answerSetBy = status === 'invited' ? null : freshPerson(e.organizer).name.split(' ')[0];
     if (wasPlaced && m.status !== 'attending') demoPromote(e);
@@ -1114,14 +1168,18 @@ export const demoRepository: Repository = {
     const e = findEvent(eventId);
     if (!isMemberOf(e)) return [];
     const others = e.members.filter((m) => m.userId && m.userId !== e.organizer.id && m.status !== 'declined');
-    return clone(messages.filter((m) => m.eventId === eventId))
+    const organizerSide = e.organizer.id === meId() || !!e.members.find((m) => m.userId === meId())?.isCohost;
+    return clone(messages.filter((m) => m.eventId === eventId && (!m.to || organizerSide || m.to.includes(meId()))))
       .reverse()
-      .map(({ eventId: _e, seenBy, ...m }) => ({
-        ...m,
-        author: freshPerson(m.author),
-        seenCount: m.author.id === meId() ? others.filter((o) => seenBy.includes(o.userId!)).length : null,
-        recipientCount: m.author.id === meId() ? others.length : null,
-      }));
+      .map(({ eventId: _e, seenBy, to, ...m }) => {
+        const got = to ? others.filter((o) => to.includes(o.userId!)) : others;
+        return {
+          ...m,
+          author: freshPerson(m.author),
+          seenCount: m.author.id === meId() ? got.filter((o) => seenBy.includes(o.userId!)).length : null,
+          recipientCount: m.author.id === meId() ? got.length : null,
+        };
+      });
   },
 
   async postEventMessage(eventId, body) {
@@ -1898,6 +1956,7 @@ export const demoRepository: Repository = {
     const { event: e, guestId } = resolved;
     if (state.signedIn && guestId) mergeGuest(guestId);
     let m = viewerMember(e, state.signedIn ? null : guestId);
+    const isNew = !m;
     if (!m) {
       const me = state.me;
       m = {
@@ -1908,16 +1967,22 @@ export const demoRepository: Repository = {
         status: 'invited',
         unavailableOptionIds: [],
       };
-      e.members.push(m);
     }
+    // Stops here, with nothing saved, when it is full and they can't be told about a place.
+    const answer = attending ? demoYes(e, m) : 'declined';
+    if (isNew) e.members.push(m);
     if (!state.signedIn) {
       if (name?.trim()) m.person.name = name.trim();
       state.guestName = m.person.name;
       if (!deviceGuestIds.includes(m.person.id)) deviceGuestIds.push(m.person.id);
     }
     const after = cinema.answering(e, m, attending);
-    m.status = attending ? 'attending' : 'declined';
+    const wasComing = m.status === 'attending';
+    m.status = answer;
+    m.waitlistedAt = answer === 'waitlisted' ? (m.waitlistedAt ?? now()) : null;
     m.respondedAt = now();
+    if (wasComing && !attending) demoPromote(e);
+    demoRecount(e);
     demoCheckMinimum(e);
     after();
   },
@@ -2367,6 +2432,10 @@ export const demoRepository: Repository = {
   },
 
   async registerPushToken() {},
+  async unregisterPushToken() {},
+  async canGetPush() {
+    return !websiteOnly.has(meId());
+  },
 
   async listSponsored() {
     return [];

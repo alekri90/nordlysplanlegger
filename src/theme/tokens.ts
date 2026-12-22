@@ -67,6 +67,9 @@ export type ColorTokens = {
   success: string;
   successSoft: string;
   warning: string;
+  /** Behind a quiet «watch this» mark, and the text on it. */
+  warningSoft: string;
+  warningOnSoft: string;
   danger: string;
   dangerSoft: string;
   overlay: string;
@@ -104,6 +107,8 @@ export const lightColors: ColorTokens = {
   success: palette.green500,
   successSoft: palette.green50,
   warning: palette.amber500,
+  warningSoft: '#FFF1D6',
+  warningOnSoft: '#7A4F00',
   danger: palette.coral700,
   dangerSoft: palette.coral50,
   overlay: 'rgba(15, 12, 10, 0.55)',
@@ -139,6 +144,8 @@ export const darkColors: ColorTokens = {
   success: '#3CC48A',
   successSoft: '#15291F',
   warning: palette.amber500,
+  warningSoft: '#33260F',
+  warningOnSoft: '#F3C66B',
   danger: palette.coralDark,
   dangerSoft: '#3A1D23',
   overlay: 'rgba(0, 0, 0, 0.6)',

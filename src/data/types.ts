@@ -177,6 +177,26 @@ export interface EventMember {
   answerSetBy?: string | null;
 }
 
+/** For the organizer side, per guest: a yes or no, never why. */
+export interface EventPersonStatus {
+  memberId: string;
+  /** A notification can reach their phone. */
+  getsPush: boolean;
+  /** When someone last asked them to invite («Be om å invitere»). */
+  askedAt: string | null;
+}
+
+/** What «Minn på» did. The lists are member ids. */
+export interface RemindResult {
+  sent: number;
+  withoutAccount: number;
+  reached: string[];
+  /** Reminded during the last 12 hours, so not again now. */
+  recent: string[];
+  /** Notifications don't reach them: the organizer sends the link. */
+  unreached: string[];
+}
+
 export interface EventLocation {
   name: string;
   address?: string | null;
@@ -626,6 +646,8 @@ export interface AppNotification {
   body?: string | null;
   /** In-app route to open, e.g. `/event/123`. */
   url?: string | null;
+  /** What it is about, more closely than the type (`data.kind` in the database). */
+  kind?: string | null;
   actor?: Person | null;
   createdAt: string;
   readAt?: string | null;
@@ -784,6 +806,8 @@ export interface EventMessage {
   /** Only for the author: how many of the others have seen it. */
   seenCount?: number | null;
   recipientCount?: number | null;
+  /** 'seats_open': «Si fra om ledige plasser», only for those it was sent to. */
+  kind?: 'seats_open' | null;
 }
 
 export interface CreateGroupInput {

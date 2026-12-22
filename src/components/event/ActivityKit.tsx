@@ -35,7 +35,6 @@ type Props = {
   /** The price per person when there is no event object (invite page): a cinema ticket. */
   priceOre?: number | null;
   /** «Minn på» for people without an account opens their links. */
-  onShareLinks?: () => void;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -43,7 +42,7 @@ type Props = {
  * A building-block activity on the event and the invite: its own details (the table, the menu,
  * the route), then the parts people use — diets, the bring list, rides, the poker pot.
  */
-export function ActivityKit({ type, event, token, details, isOrganizer, date, priceOre, onShareLinks, style }: Props) {
+export function ActivityKit({ type, event, token, details, isOrganizer, date, priceOre, style }: Props) {
   const ref: KitRef = token ? { token } : { eventId: event?.id };
   const kit = useEventKit(ref);
   const [editOpen, setEditOpen] = useState(false);
@@ -65,7 +64,7 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
 
   return (
     <View style={[{ gap: spacing.md }, style]}>
-      {holiday && isOrganizer && event && k ? <HolidayStatus event={event} kit={k} bringOn={on('bring')} onShareLinks={onShareLinks} /> : null}
+      {holiday && isOrganizer && event && k ? <HolidayStatus event={event} kit={k} bringOn={on('bring')} /> : null}
       {holiday && on('program') ? (
         <KitProgram
           program={shownDetails?.program ?? []}
