@@ -4100,6 +4100,18 @@ console.log('\nLimits on links and lookups, and what clients can call');
     assert.equal(back.member_id, first.member_id, 'the same seat as before');
     const seats = await q(`select distinct guest_id from event_members where event_id = any ($1) and guest_id is not null`, [[a.ev, b.ev]]);
     assert.equal(seats.length, 1, 'one guest again');
+    // Two phones, each on its own link, back and forth: one seat per plan and no empty guests left behind.
+    let one = back.guest_secret, two = null;
+    const before = (await q(`select count(*)::int n from guest_profiles`))[0].n;
+    for (let i = 0; i < 5; i++) {
+      two = (await rsvp(b.token, true, null, two)).guest_secret;
+      one = (await rsvp(a.token, true, null, one)).guest_secret;
+      one = (await rsvp(b.token, true, null, one)).guest_secret;
+    }
+    assert.ok((await q(`select count(*)::int n from guest_profiles`))[0].n <= before + 1);
+    assert.deepEqual((await q(`select count(*)::int n from event_members where event_id = any ($1) and guest_id is not null group by event_id`, [[a.ev, b.ev]])).map((x) => x.n), [1, 1]);
+    seats[0].guest_id = (await q(`select guest_id from event_members where event_id = $1 and guest_id is not null`, [a.ev]))[0].guest_id;
+    back.guest_secret = one;
     assert.equal((await q(`select 1 from group_members where group_id = $1 and guest_id = $2`, [gid, seats[0].guest_id])).length, 1);
     const me = await newUser('grense-tuva@example.com', { display_name: 'Tuva T', username: 'tuvagrense' });
     await asU(me, `select claim_guest_identity($1)`, [back.guest_secret]);

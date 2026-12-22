@@ -110,6 +110,11 @@ begin
           array(select m.event_id from event_members m where m.guest_id = v_guest) || v_invite.event_id,
           array(select m.group_id from group_members m where m.guest_id = v_guest
                 and not exists (select 1 from group_members x where x.group_id = m.group_id and x.guest_id = v_phone)));
+        -- The part that is now empty goes. (The first one stays: the others point to it.)
+        delete from guest_profiles g where g.id = v_guest and g.split_from is not null
+          and not exists (select 1 from event_members x where x.guest_id = g.id)
+          and not exists (select 1 from group_members x where x.guest_id = g.id)
+          and not exists (select 1 from event_invites x where x.guest_profile_id = g.id);
         v_guest := v_phone;
       end if;
     end if;

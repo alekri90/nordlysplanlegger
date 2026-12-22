@@ -10,6 +10,8 @@ describe('database errors in Norwegian', () => {
     assert.equal(friendlyError('event_cancelled'), 'Arrangementet er avlyst');
     assert.equal(friendlyError('announced_recently'), 'Du har sagt fra de siste to dagene. Vent litt før du gjør det igjen.');
     assert.equal(friendlyError('guests_cannot_invite'), 'Slå på «Alle som kommer kan invitere» først');
+    assert.equal(friendlyError('guest_claimed'), 'Denne invitasjonen hører til en konto. Logg inn for å svare.');
+    assert.equal(friendlyError('Det har kommet mange svar på kort tid. Prøv igjen om en stund.'), 'Det har kommet mange svar på kort tid. Prøv igjen om en stund.');
     // The waiting list answers in whole sentences, also in older versions of the app.
     assert.equal(friendlyError('Det er fullt. Last ned appen for å stå på venteliste.'), 'Det er fullt. Last ned appen for å stå på venteliste.');
   });
