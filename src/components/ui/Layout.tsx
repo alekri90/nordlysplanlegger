@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { gutter, spacing, useColors } from '@/theme';
+import { gutter, radius, shadows, spacing, useColors } from '@/theme';
 import { IconButton } from './IconButton';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
@@ -100,6 +100,12 @@ export function PageTitle({ title, subtitle, style }: { title: string; subtitle?
   );
 }
 
+const InsidePage = createContext(false);
+/** Around a BottomBar: it stands as a card where it is, instead of at the bottom of the screen (two columns on a computer). */
+export function InlineActions({ children }: { children: ReactNode }) {
+  return <InsidePage.Provider value>{children}</InsidePage.Provider>;
+}
+
 /**
  * Sticky bottom action area. Primary actions live here — within thumb reach,
  * above the home indicator / gesture bar on both platforms, and above the keyboard when it's open.
@@ -108,6 +114,10 @@ export function BottomBar({ children, style, transparent }: { children: ReactNod
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const paddingBottom = Math.max(insets.bottom, spacing.lg) + spacing.xs;
+  const inside = useContext(InsidePage);
+  if (inside) {
+    return <View style={[{ gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }, shadows.sm, style]}>{children}</View>;
+  }
   return (
     <KeyboardStickyView
       offset={{ opened: paddingBottom - spacing.md }}

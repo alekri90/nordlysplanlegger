@@ -12,6 +12,7 @@ import { queryClient, useGroups, useInvite, usePublicProfile, useUpdateProfile }
 import { firstName } from '@/lib/eventText';
 import { setPendingClaimToken } from '@/lib/guestIdentity';
 import { usernameFromName } from '@/lib/username';
+import { onEnter } from '@/lib/onEnter';
 import { useMe, useSession } from '@/state/session';
 import { spacing, useColors } from '@/theme';
 
@@ -119,6 +120,7 @@ export default function SignUp() {
               style={{ letterSpacing: 8, fontSize: 24 }}
               error={codeError}
               accessibilityLabel="Engangskode"
+              {...onEnter(() => void verify())}
             />
             <PressableScale onPress={resend} hitSlop={10} style={{ alignSelf: 'center', marginTop: spacing.lg }} accessibilityLabel="Send ny kode">
               <Text variant="footnote" color="textSecondary">
@@ -162,7 +164,7 @@ export default function SignUp() {
             <UsernameField value={username} onChange={setUsername} displayName={displayName} onValidChange={onValid} />
           </Field>
           <Field label="E-post" visibility="private" hint="Vi sender deg en kode her – ingen passord å huske. Vises aldri for andre.">
-            <Input value={email} onChangeText={setEmail} placeholder="navn@epost.no" keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" accessibilityLabel="E-post" />
+            <Input value={email} onChangeText={setEmail} placeholder="navn@epost.no" keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" accessibilityLabel="E-post" {...onEnter(submit, canSubmit && !busy)} />
           </Field>
         </View>
 

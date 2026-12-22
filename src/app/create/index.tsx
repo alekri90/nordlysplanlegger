@@ -15,6 +15,7 @@ import { formatLong, today } from '@/lib/dates';
 import { savedDraftLine } from '@/lib/savedDraft';
 import { eventDateLine } from '@/lib/eventText';
 import { earlierPlans } from '@/lib/tempting';
+import { onEnter } from '@/lib/onEnter';
 import { useCreateDraft } from '@/state/createDraft';
 import { useSavedDraftOffer } from '@/state/savedDraft';
 import { useMe } from '@/state/session';
@@ -86,6 +87,7 @@ export default function CreateWhat() {
           returnKeyType="done"
           autoCapitalize="sentences"
           accessibilityLabel="Hva skal dere gjøre?"
+          {...onEnter(() => router.push('/create/when'), valid && draft.source === 'new' && !draft.activityType && !draft.datePreset)}
         />
         {draft.source !== 'event' ? <ActivitySuggestions text={draft.title} chosen={draft.activityType} onChoose={draft.chooseActivity} /> : null}
 

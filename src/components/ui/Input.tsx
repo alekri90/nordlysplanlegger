@@ -72,6 +72,8 @@ export const Input = forwardRef<TextInput, Props>(function Input(
             },
             // The container already shows focus; drop the browser's second ring on web.
             Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null,
+            // A browser starts a text area at the very top.
+            Platform.OS === 'web' && rest.multiline ? { paddingTop: 13, paddingBottom: 13 } : null,
             style,
           ]}
           {...rest}

@@ -11,6 +11,7 @@ import { DateRow } from '@/components/home/DateRow';
 import { useFriendAction } from '@/components/people/FriendButton';
 import { PersonActions, type PersonActionView, usePlanWith } from '@/components/people/PersonActions';
 import { ShareProfileSheet } from '@/components/people/ShareProfileSheet';
+import { useFrame } from '@/components/shell/frame';
 import { Avatar, AvatarStack, Button, Card, Divider, EmptyState, Header, IconButton, ListRow, PageSkeleton, Screen, Sheet, Text } from '@/components/ui';
 import { useEvents, useFriends, usePublicProfile } from '@/data/hooks';
 import type { PublicProfile } from '@/data/types';
@@ -35,6 +36,8 @@ export default function ProfileByHandle() {
   const profile = usePublicProfile(isHandle && status !== 'loading' ? { username } : null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  // On a computer the name stands above the card already.
+  const frame = useFrame().kind;
 
   const p = profile.data;
   const self = p?.friendship === 'self';
@@ -44,7 +47,7 @@ export default function ProfileByHandle() {
   ) : anonymous ? null : (
     <IconButton icon="more-horizontal" onPress={() => setMenuOpen(true)} accessibilityLabel={`Mer om ${firstName(p.person.name)}`} />
   );
-  const back = router.canGoBack() ? <Header right={right} /> : <View style={{ height: 52, justifyContent: 'center', paddingHorizontal: gutter }}><AppLogo size={32} /></View>;
+  const back = router.canGoBack() ? <Header right={right} /> : <View style={{ height: 52, justifyContent: 'center', paddingHorizontal: gutter }}>{frame === 'card' ? null : <AppLogo size={32} />}</View>;
 
   if (!isHandle) {
     return (

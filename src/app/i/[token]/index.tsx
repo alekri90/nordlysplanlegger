@@ -3,10 +3,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useFrame } from '@/components/shell/frame';
 import { AppLogo, BRAND } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { AttendeesSheet } from '@/components/event/AttendeesSheet';
@@ -71,7 +72,7 @@ export default function Invitation() {
 
 function InvitationView({ invite }: { invite: InviteView }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, kind } = useFrame();
   const toast = useToast();
   const me = useMe();
   const rsvp = useSubmitRsvp(invite.token);
@@ -184,7 +185,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
           <Image source={{ uri: e.coverImageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
           <LinearGradient colors={['rgba(22,18,15,0.45)', 'rgba(22,18,15,0)', 'rgba(22,18,15,0.6)', INK]} locations={[0, 0.25, 0.7, 1]} style={StyleSheet.absoluteFill} />
           <View style={{ position: 'absolute', top: insets.top + spacing.xs, left: gutter - 8, right: gutter - 8, flexDirection: 'row', justifyContent: 'space-between' }}>
-            {router.canGoBack() ? <IconButton icon="chevron-left" variant="glass" accessibilityLabel="Tilbake" onPress={() => router.back()} /> : <AppLogo size={36} />}
+            {router.canGoBack() ? <IconButton icon="chevron-left" variant="glass" accessibilityLabel="Tilbake" onPress={() => router.back()} /> : kind === 'card' ? null : <AppLogo size={36} />}
           </View>
           <Animated.View entering={FadeInDown.duration(500)}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
@@ -415,7 +416,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
       ) : null}
 
       <Sheet visible={nameSheet !== null} onClose={() => setNameSheet(null)} title="Hva heter du?" subtitle="Arrangøren ser navnet ditt, så de vet hvem som kommer. Du trenger ingen konto.">
-        <Input size="lg" autoFocus value={name} onChangeText={setName} placeholder="Fornavn" autoCapitalize="words" maxLength={60} />
+        <Input size="lg" autoFocus value={name} onChangeText={setName} placeholder="Fornavn" autoCapitalize="words" maxLength={60} onSubmitEditing={Platform.OS === 'web' ? () => { if (name.trim() && !rsvp.isPending) void sendRsvp(true, name.trim()); } : undefined} />
         <Button title="Send svar" variant="ink" disabled={!name.trim()} loading={rsvp.isPending} onPress={() => sendRsvp(true, name.trim())} style={{ marginTop: spacing.lg }} />
       </Sheet>
     </View>

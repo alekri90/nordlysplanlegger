@@ -39,7 +39,9 @@ import { ResultsView } from '@/components/event/ResultsView';
 import { SeriesPeopleEditor } from '@/components/event/SeriesPeopleEditor';
 import { ShareSheet } from '@/components/event/ShareSheet';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
-import { Avatar, AvatarStack, BottomBar, Button, Card, EmptyState, ErrorState, Icon, IconButton, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
+import { Columns, pageContent } from '@/components/shell/Columns';
+import { useFrame } from '@/components/shell/frame';
+import { Avatar, AvatarStack, BottomBar, Button, Card, EmptyState, ErrorState, Icon, IconButton, InlineActions, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useAddEventPhotos, useCancelEvent, useDeleteEvent, useEventPeopleStatus, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
 import type { EventMember, EventSeriesInfo, PlannerEvent, RemindResult, SeriesPeople } from '@/data/types';
@@ -210,8 +212,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       toast(tellThem ? { message: `Arrangementet er avlyst. ${tellThem}`, icon: 'bell-off' } : 'Arrangementet er avlyst');
       router.back();
     };
-    if (Platform.OS === 'web') return run();
-    Alert.alert('Avlyse arrangementet?', ['Alle som er invitert får beskjed, og det kan ikke angres.', tellThem].filter(Boolean).join(' '), [
+    const body = ['Alle som er invitert får beskjed, og det kan ikke angres.', tellThem].filter(Boolean).join(' ');
+    if (Platform.OS === 'web') return confirmDestructive('Avlyse arrangementet?', body, 'Avlys', run);
+    Alert.alert('Avlyse arrangementet?', body, [
       { text: 'Nei', style: 'cancel' },
       { text: 'Avlys', style: 'destructive', onPress: run },
     ]);
@@ -318,269 +321,441 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           .join(' · ');
   const myQueue = mine?.status === 'waitlisted' ? waitlist.findIndex((m) => m.id === mine.id) + 1 : 0;
   const showInterest = !isOrganizer && !!mine && mine.role === 'guest' && e.status === 'draft';
-  const heroHeight = Math.round(Math.min(420, Math.max(320, screenHeight * 0.42)));
+  // Beside the menu on a computer the photo is a card, and what you do stands to the right instead of at the bottom.
+  const frame = useFrame();
+  const beside = frame.kind === 'shell';
+  const heroHeight = beside ? 340 : Math.round(Math.min(420, Math.max(320, screenHeight * 0.42)));
   const interested = e.members.filter((m) => m.role === 'guest' && m.status === 'attending').length;
   const notInterested = e.members.filter((m) => m.role === 'guest' && m.status === 'declined').length;
 
+  const heroPart = (
+    <View
+      style={{
+        minHeight: heroHeight,
+        justifyContent: 'flex-end',
+        paddingTop: insets.top + 64,
+        paddingBottom: spacing.xl,
+        paddingHorizontal: gutter,
+        borderTopLeftRadius: beside ? radius.xl : 0,
+        borderTopRightRadius: beside ? radius.xl : 0,
+        borderBottomLeftRadius: radius.xl,
+        borderBottomRightRadius: radius.xl,
+        overflow: 'hidden',
+        backgroundColor: '#201A17',
+      }}
+    >
+      <StatusBar style="light" />
+      <Image source={{ uri: e.coverImageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} accessibilityIgnoresInvertColors />
+      <LinearGradient
+        colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)', 'rgba(12,10,9,0.55)', 'rgba(12,10,9,0.92)']}
+        locations={[0, 0.2, 0.48, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={{ position: 'absolute', top: insets.top + spacing.xs, left: gutter - 8, right: gutter - 8, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <IconButton icon="chevron-left" variant="glass" accessibilityLabel="Tilbake" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          {canInvite ? <IconButton icon="user-plus" variant="glass" accessibilityLabel="Inviter" onPress={() => router.push(`/event/${e.id}/invite`)} /> : null}
+          <IconButton icon={isOrganizer ? 'settings' : 'more-horizontal'} variant="glass" accessibilityLabel={isOrganizer ? 'Innstillinger' : 'Mer'} onPress={() => setMoreOpen(true)} />
+        </View>
+      </View>
+      <Animated.View entering={FadeInDown.duration(450)}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
+          {soon || e.status === 'cancelled' ? <Tag label={e.status === 'cancelled' ? 'Avlyst' : soon!} tone="glass" /> : null}
+          <Avatar name={e.organizer.name} uri={e.organizer.avatarUrl} size={22} />
+          <Text variant="footnote" style={{ color: 'rgba(255,255,255,0.85)', flexShrink: 1 }} numberOfLines={1}>
+            {isOwner ? 'Du arrangerer' : `Arrangert av ${firstName(e.organizer.name)}`}
+          </Text>
+        </View>
+        <Text variant="display" style={{ color: '#fff' }} numberOfLines={3} accessibilityRole="header">
+          {e.title}
+        </Text>
+        {themeSpec && (e.activityTheme || canTheme) ? (
+          <PressableScale
+            disabled={!canTheme}
+            onPress={() => setThemeOpen(true)}
+            accessibilityRole={canTheme ? 'button' : undefined}
+            accessibilityLabel={e.activityTheme ? `${themeSpec.label}: ${e.activityTheme}${canTheme ? '. Trykk for å endre' : ''}` : `Legg til ${themeSpec.label.toLowerCase()}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2, alignSelf: 'flex-start' }}
+          >
+            <Text variant="title3" style={{ color: e.activityTheme ? '#fff' : '#FF9A8B' }}>
+              {e.activityTheme ? `${themeSpec.label}: ${e.activityTheme}` : `+ Legg til ${themeSpec.label.toLowerCase()}`}
+            </Text>
+            {e.activityTheme && canTheme ? <Icon name="edit-2" size={14} tint="rgba(255,255,255,0.6)" /> : null}
+          </PressableScale>
+        ) : null}
+        {pill ? <RoleBadge pill={pill} onPress={rolePress} style={{ marginTop: spacing.md }} /> : null}
+        <PressableScale
+          onPress={() => setWhoOpen(true)}
+          scaleTo={0.97}
+          accessibilityRole="button"
+          accessibilityLabel={`${peopleLine}. Se hvem`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg, alignSelf: 'flex-start' }}
+        >
+          {going.length ? <AvatarStack people={going.map((m) => m.person)} size={28} max={5} /> : null}
+          <Text variant="subhead" style={{ color: 'rgba(255,255,255,0.92)' }}>
+            {peopleLine}
+          </Text>
+          <Icon name="chevron-right" size={16} tint="rgba(255,255,255,0.6)" />
+        </PressableScale>
+      </Animated.View>
+    </View>
+  );
+  const factsPart = (
+    <EventFacts
+      when={whenLine}
+      onAddToCalendar={canAddToCalendar ? calendar : undefined}
+      inCalendar={inCalendar}
+      whenAction={isOrganizer && !e.startTime && e.selectedDate && !isPast && e.status !== 'cancelled' ? { label: 'Sett tid', onPress: () => router.push(`/event/${e.id}/edit`) } : undefined}
+      place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : null, address: e.location.address } : null}
+      price={price ? { view: price, title: kit?.kit.price?.label ?? 'Pris', exempt: mine?.paysShare === false } : null}
+      notes={[
+        ...(minNote ? [{ icon: minNote.reached ? ('check-circle' as const) : ('users' as const), text: minNote.text }] : []),
+        ...(e.series && e.series.status !== 'ended' ? [{ icon: 'repeat' as const, text: `${repeatSummary(e.series, e.selectedDate)}${e.series.status === 'paused' ? ' · på pause' : ''}` }] : []),
+      ]}
+    />
+  );
+  const gatedPart = gated ? (
+    <Card style={{ marginTop: spacing.md }}>
+      <WaitlistGatePanel
+        wait={wait}
+        places={e.maxParticipants}
+        token={e.inviteToken}
+        declined={mine!.status === 'declined'}
+        pending={rsvp.isPending}
+        onDecline={() => confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Svaret ditt er sendt') }))}
+      />
+    </Card>
+  ) : null;
+  const rightsPart = roleHolder ? null : (
+    <InviteRightsCard
+      event={e}
+      meId={meId}
+      isOwner={isOwner}
+      noPush={noPush}
+      onInvite={() => router.push(`/event/${e.id}/invite`)}
+      onShareLink={() => setShareOpen(true)}
+      style={{ marginTop: spacing.md }}
+    />
+  );
+  const rolePart = activity && e.status !== 'cancelled' && e.activityRole && e.activityRole.status !== 'confirmed' && !e.activityRole.mine ? (
+    <ActivityRoleCard activity={e.activityType} role={e.activityRole} isOrganizer={isOrganizer} style={{ marginTop: spacing.xl }} />
+  ) : null;
+  const kitPart = kit && e.status !== 'cancelled' ? (
+    <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} isMember={!!mine} style={{ marginTop: spacing.xl }} />
+  ) : null;
+  const readyPart = activity && isOrganizer && canInvite && e.activityRole?.status === 'confirmed' && !e.members.some((m) => m.role !== 'organizer') ? (
+    <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
+      <Text variant="headline">Klar for invitasjon</Text>
+      <Text variant="footnote" color="textSecondary">
+        {activity.role.definite.charAt(0).toUpperCase() + activity.role.definite.slice(1)} har sagt ja. Inviter deltagerne når du vil – de ser at det er bekreftet.
+      </Text>
+      <Button variant="ink" icon="user-plus" title="Inviter deltagere" onPress={() => router.push(`/event/${e.id}/invite`)} />
+    </Card>
+  ) : null;
+  const againPart = isPast && e.series?.status === 'active' ? (
+    <Card muted style={{ marginTop: spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <Icon name="repeat" size={18} color="textSecondary" />
+      <Text variant="subhead" color="textSecondary" style={{ flex: 1 }}>
+        Neste gang lages automatisk – du finner den på Hjem.
+      </Text>
+    </Card>
+  ) : isPast && e.groupId ? (
+    <Card style={{ marginTop: spacing.xl, backgroundColor: colors.feature, borderWidth: 0 }}>
+      <Text variant="title3" style={{ color: colors.textOnFeature }}>
+        Skal vi finne neste dato?
+      </Text>
+      <Text variant="subhead" style={{ color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>
+        Samme gjeng, samme greie. Ett trykk, så er planleggingen i gang.
+      </Text>
+      <Button title="Finn neste dato" icon="refresh-cw" size="md" onPress={findDate} style={{ marginTop: spacing.lg }} />
+    </Card>
+  ) : isPast || (isOrganizer && !e.groupId && e.status === 'confirmed' && e.members.length > 2) ? (
+    <Card style={{ marginTop: spacing.xl, backgroundColor: colors.feature, borderWidth: 0 }}>
+      <Text variant="title3" style={{ color: colors.textOnFeature }}>
+        Skal dere gjøre dette igjen?
+      </Text>
+      <Text variant="subhead" style={{ color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>
+        Lag en gjeng av de {e.members.length} som var med, så er neste gang ett trykk.
+      </Text>
+      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg }}>
+        <Button title="Lag gruppe av gjengen" icon="users" size="md" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/group/new', params: { fromEvent: e.id } })} />
+        {isPast ? <Button title="Finn dato" variant="light" size="md" fullWidth={false} onPress={findDate} /> : null}
+      </View>
+    </Card>
+  ) : null;
+  const payPart = e.status !== 'cancelled' && e.status !== 'draft' && !kit?.kit.cinema ? <PaymentCard kitRef={{ eventId: e.id }} eventId={e.id} style={{ marginTop: spacing.xl }} /> : null;
+  const messagesPart = e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} tellThem={tellThem} style={{ marginTop: spacing.xl }} /> : null;
+  const pollsPart = e.status !== 'cancelled' && !roleHolder && (polls.data?.length || (isOrganizer && !isPast)) ? (
+    <View style={{ marginTop: spacing.xl }}>
+      <PollList polls={polls.data ?? []} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} />
+    </View>
+  ) : null;
+  const holderPart = roleHolder ? (
+    <View style={{ marginTop: spacing.xl, gap: spacing.lg }}>
+      {e.description ? <Text variant="body">{e.description}</Text> : null}
+      <Card style={{ paddingVertical: spacing.xs }}>
+        <ListRow icon="calendar" title={when} subtitle={time ?? undefined} />
+        {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
+        <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
+        {e.activityRole?.token ? (
+          <ListRow
+            icon="edit-3"
+            title="Endre svaret ditt"
+            subtitle="Kan du likevel ikke? Si fra, så finner arrangøren en annen."
+            chevron
+            onPress={() => router.push({ pathname: '/r/[token]', params: { token: e.activityRole!.token! } })}
+          />
+        ) : null}
+      </Card>
+    </View>
+  ) : null;
+  const tabsPart = roleHolder ? null : (
+  <>
+  <View style={{ marginTop: spacing.xl }}>
+    <Segmented<Tab>
+      value={tab}
+      onChange={setTab}
+      items={[
+        { id: 'guests', label: 'Gjesteliste' },
+        { id: 'details', label: 'Detaljer' },
+        { id: 'photos', label: 'Bilder' },
+      ]}
+    />
+  </View>
+  
+  <View style={{ paddingTop: spacing.xl }}>
+    {tab === 'guests' ? (
+      isOrganizer ? (
+        <OrganizerGuestList
+          event={e}
+          meId={meId}
+          status={peopleStatus.data}
+          noPush={noPush}
+          pendingAction={<RemindButton event={e} onUnreached={setReminded} />}
+          onPressMember={people.onPress}
+          onPressNoPush={(m) => setTelling(m.id)}
+          onLongPressMember={people.onLongPress}
+          canHold={people.canHold}
+          onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined}
+        />
+      ) : (
+        <GuestList members={e.members} interest={e.status === 'draft'} onPressMember={people.onPress} onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined} />
+      )
+    ) : null}
+    {tab === 'details' ? (
+      <View style={{ gap: spacing.lg }}>
+        {e.description ? <Text variant="body">{e.description}</Text> : <Text variant="body" color="textSecondary">Ingen detaljer ennå.</Text>}
+        <Card style={{ paddingVertical: spacing.xs }}>
+          <ListRow icon="calendar" title={when} subtitle={time ?? undefined} />
+          {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
+          <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
+        </Card>
+        {isOrganizer ? <Button title="Legg til detaljer" variant="secondary" icon="edit-2" onPress={() => router.push(`/event/${e.id}/edit`)} /> : null}
+        {e.status !== 'cancelled' && e.status !== 'draft' && (!kit || blockOn(kit, e.activityDetails, 'split')) ? (
+          <ExpenseCard kitRef={{ eventId: e.id }} split={kit?.kit.party && isOrganizer ? { event: e, typeId: kit.id } : null} />
+        ) : null}
+      </View>
+    ) : null}
+    {tab === 'photos' && canAddPhotos ? (
+      <Button title="Del bilder" icon="image" variant="secondary" size="md" loading={addPhotosMutation.isPending} onPress={addPhotos} style={{ marginBottom: spacing.lg }} />
+    ) : null}
+    {tab === 'photos' ? (
+      e.photos.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {e.photos.map((p, i) => (
+            <PressableScale key={p} onPress={() => setViewing(i)} scaleTo={0.97} accessibilityRole="imagebutton" accessibilityLabel={`Bilde ${i + 1} av ${e.photos.length}`} style={{ width: beside ? '32%' : '48.6%', aspectRatio: 1 }}>
+              <Image source={{ uri: thumb(p, 500) }} style={{ width: '100%', height: '100%', borderRadius: radius.md }} contentFit="cover" />
+            </PressableScale>
+          ))}
+        </View>
+      ) : (
+        <EmptyState icon="image" title="Bildene kommer her" body={canAddPhotos ? 'Ingen har delt bilder ennå. Del de første!' : 'Fra dagen det skjer kan alle dele bilder her.'} />
+      )
+    ) : null}
+  </View>
+  </>
+  );
+  // The answer, or the organizer's next step: at the bottom of the screen, or first in the right column on a computer.
+  const actionsPart = e.status === 'draft' && isOrganizer ? (
+    <BottomBar>
+      {interested || notInterested ? (
+        <Text variant="callout" align="center" color="textSecondary">
+          {[interested ? `${interested} er med` : null, notInterested ? `${notInterested} ikke denne gangen` : null].filter(Boolean).join(' · ')}
+        </Text>
+      ) : null}
+      <Button title="Finn dato" icon="calendar" onPress={findDate} accessibilityHint="Velg mulige dager. Alle som ikke har sagt nei, får spørsmål om datoene." />
+    </BottomBar>
+  ) : showInterest ? (
+    <BottomBar>
+      <Text variant="callout" align="center" color="textSecondary">
+        {mine!.status === 'attending'
+          ? told === false
+            ? `Du er med. ${firstName(e.organizer.name)} foreslår datoer her.`
+            : `Du er med. Du får beskjed når ${firstName(e.organizer.name)} foreslår datoer.`
+          : mine!.status === 'declined'
+            ? 'Du har sagt ikke denne gangen'
+            : 'Datoen er ikke satt ennå – er du med?'}
+      </Text>
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <Button
+          title="Ikke denne gangen"
+          variant={mine!.status === 'declined' ? 'ink' : 'secondary'}
+          style={{ flex: 1 }}
+          onPress={() =>
+            mine!.status === 'declined' || confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast(`${firstName(e.organizer.name)} har fått svaret ditt`) }))
+          }
+        />
+        <Button
+          title="Jeg er med"
+          icon="check"
+          variant={mine!.status === 'attending' ? 'ink' : 'primary'}
+          style={{ flex: 1 }}
+          onPress={() => sayYes(() => rsvp.mutate(true, { onSuccess: () => toast({ message: `Supert! ${firstName(e.organizer.name)} vet at du er med.`, tone: 'success' }) }))}
+        />
+      </View>
+    </BottomBar>
+  ) : showRsvp && mine!.status === 'waitlisted' ? (
+    <BottomBar>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <Icon name="clock" size={22} color="textSecondary" />
+        <View style={{ flex: 1 }}>
+          <Text variant="headline">Du står på venteliste{myQueue ? ` (nr. ${myQueue})` : ''}</Text>
+          <Text variant="footnote" color="textSecondary">
+            {told === undefined ? 'Den første i køen får plassen når noen melder seg av.' : told ? 'Du får beskjed hvis det blir ledig plass.' : `Du får ikke varsler, så ${firstName(e.organizer.name)} må si fra hvis det blir plass.`}
+          </Text>
+        </View>
+        <Button
+          title="Meld av"
+          variant="secondary"
+          size="sm"
+          onPress={() => confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Du er meldt av ventelisten') }))}
+        />
+      </View>
+    </BottomBar>
+  ) : showRsvp && mine!.status === 'attending' ? (
+    // Answered yes: a quiet confirmation, and a way out that tells the organizer.
+    <BottomBar>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <Icon name="check-circle" size={22} color="success" />
+        <Text variant="headline" style={{ flex: 1 }}>
+          {ticketsBooked ? 'Billetten din er bestilt' : 'Du kommer'}
+        </Text>
+        {ticketsBooked ? null : <Button
+          title="Kan ikke likevel"
+          variant="secondary"
+          size="sm"
+          onPress={() =>
+            confirmDestructive(
+              'Kan du ikke likevel?',
+              `${firstName(e.organizer.name)} får beskjed om at du ikke kommer.`,
+              'Meld meg av',
+              () => rsvp.mutate(false, { onSuccess: () => toast(`${firstName(e.organizer.name)} har fått beskjed`) }),
+            )
+          }
+        />}
+      </View>
+    </BottomBar>
+  ) : gated ? null : showRsvp ? (
+    <BottomBar>
+      {mine!.status !== 'declined' ? <CalendarConflict when={{ date: e.selectedDate!, startTime: e.startTime, timeHint: e.timeHint, eventId: e.id }} /> : null}
+      <Text variant="callout" align="center" color="textSecondary">
+        {mine!.status === 'declined' ? 'Du har sagt at du ikke kan' : e.spontaneous ? 'Er du gira?' : 'Kommer du?'}
+      </Text>
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <Button
+          title="Kan ikke"
+          variant={mine!.status === 'declined' ? 'ink' : 'secondary'}
+          style={{ flex: 1 }}
+          onPress={() => mine!.status === 'declined' || confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Svaret ditt er sendt') }))}
+        />
+        <Button
+          title={ticketsBooked ? 'Billettene er bestilt' : full ? 'Sett meg på venteliste' : e.spontaneous ? 'Jeg blir med' : 'Kommer'}
+          icon={ticketsBooked ? 'lock' : full ? 'clock' : 'check'}
+          variant={mine!.status === 'attending' ? 'ink' : 'primary'}
+          style={{ flex: 1 }}
+          disabled={ticketsBooked}
+          onPress={() =>
+            sayYes(() =>
+              rsvp.mutate(true, {
+                onSuccess: () => toast(full ? { message: 'Du står på ventelisten – du får beskjed om det blir plass', icon: 'clock' } : { message: 'Så gøy! Vi sees.', tone: 'success' }),
+                onError: (err) => toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' }),
+              }),
+            )
+          }
+        />
+      </View>
+    </BottomBar>
+  ) : null;
+
   return (
     <Screen edges={[]}>
-      <ScrollView showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: 140 }}>
-        <View
-          style={{
-            minHeight: heroHeight,
-            justifyContent: 'flex-end',
-            paddingTop: insets.top + 64,
-            paddingBottom: spacing.xl,
-            paddingHorizontal: gutter,
-            borderBottomLeftRadius: radius.xl,
-            borderBottomRightRadius: radius.xl,
-            overflow: 'hidden',
-            backgroundColor: '#201A17',
-          }}
-        >
-          <StatusBar style="light" />
-          <Image source={{ uri: e.coverImageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} accessibilityIgnoresInvertColors />
-          <LinearGradient
-            colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)', 'rgba(12,10,9,0.55)', 'rgba(12,10,9,0.92)']}
-            locations={[0, 0.2, 0.48, 1]}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={{ position: 'absolute', top: insets.top + spacing.xs, left: gutter - 8, right: gutter - 8, flexDirection: 'row', justifyContent: 'space-between' }}>
-            <IconButton icon="chevron-left" variant="glass" accessibilityLabel="Tilbake" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              {canInvite ? <IconButton icon="user-plus" variant="glass" accessibilityLabel="Inviter" onPress={() => router.push(`/event/${e.id}/invite`)} /> : null}
-              <IconButton icon={isOrganizer ? 'settings' : 'more-horizontal'} variant="glass" accessibilityLabel={isOrganizer ? 'Innstillinger' : 'Mer'} onPress={() => setMoreOpen(true)} />
-            </View>
-          </View>
-          <Animated.View entering={FadeInDown.duration(450)}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
-              {soon || e.status === 'cancelled' ? <Tag label={e.status === 'cancelled' ? 'Avlyst' : soon!} tone="glass" /> : null}
-              <Avatar name={e.organizer.name} uri={e.organizer.avatarUrl} size={22} />
-              <Text variant="footnote" style={{ color: 'rgba(255,255,255,0.85)', flexShrink: 1 }} numberOfLines={1}>
-                {isOwner ? 'Du arrangerer' : `Arrangert av ${firstName(e.organizer.name)}`}
-              </Text>
-            </View>
-            <Text variant="display" style={{ color: '#fff' }} numberOfLines={3} accessibilityRole="header">
-              {e.title}
-            </Text>
-            {themeSpec && (e.activityTheme || canTheme) ? (
-              <PressableScale
-                disabled={!canTheme}
-                onPress={() => setThemeOpen(true)}
-                accessibilityRole={canTheme ? 'button' : undefined}
-                accessibilityLabel={e.activityTheme ? `${themeSpec.label}: ${e.activityTheme}${canTheme ? '. Trykk for å endre' : ''}` : `Legg til ${themeSpec.label.toLowerCase()}`}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2, alignSelf: 'flex-start' }}
-              >
-                <Text variant="title3" style={{ color: e.activityTheme ? '#fff' : '#FF9A8B' }}>
-                  {e.activityTheme ? `${themeSpec.label}: ${e.activityTheme}` : `+ Legg til ${themeSpec.label.toLowerCase()}`}
-                </Text>
-                {e.activityTheme && canTheme ? <Icon name="edit-2" size={14} tint="rgba(255,255,255,0.6)" /> : null}
-              </PressableScale>
-            ) : null}
-            {pill ? <RoleBadge pill={pill} onPress={rolePress} style={{ marginTop: spacing.md }} /> : null}
-            <PressableScale
-              onPress={() => setWhoOpen(true)}
-              scaleTo={0.97}
-              accessibilityRole="button"
-              accessibilityLabel={`${peopleLine}. Se hvem`}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg, alignSelf: 'flex-start' }}
-            >
-              {going.length ? <AvatarStack people={going.map((m) => m.person)} size={28} max={5} /> : null}
-              <Text variant="subhead" style={{ color: 'rgba(255,255,255,0.92)' }}>
-                {peopleLine}
-              </Text>
-              <Icon name="chevron-right" size={16} tint="rgba(255,255,255,0.6)" />
-            </PressableScale>
-          </Animated.View>
-        </View>
-
-        <View style={{ paddingHorizontal: gutter, paddingTop: spacing.lg }}>
-          <Animated.View entering={FadeInDown.delay(120).duration(420)}>
-            <EventFacts
-              when={whenLine}
-              onAddToCalendar={canAddToCalendar ? calendar : undefined}
-              inCalendar={inCalendar}
-              whenAction={isOrganizer && !e.startTime && e.selectedDate && !isPast && e.status !== 'cancelled' ? { label: 'Sett tid', onPress: () => router.push(`/event/${e.id}/edit`) } : undefined}
-              place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : null, address: e.location.address } : null}
-              price={price ? { view: price, title: kit?.kit.price?.label ?? 'Pris', exempt: mine?.paysShare === false } : null}
-              notes={[
-                ...(minNote ? [{ icon: minNote.reached ? ('check-circle' as const) : ('users' as const), text: minNote.text }] : []),
-                ...(e.series && e.series.status !== 'ended' ? [{ icon: 'repeat' as const, text: `${repeatSummary(e.series, e.selectedDate)}${e.series.status === 'paused' ? ' · på pause' : ''}` }] : []),
-              ]}
+      {beside ? (
+        <ScrollView contentContainerStyle={pageContent(frame)}>
+          {frame.columns ? (
+            <Columns
+              gap={0}
+              main={
+                <>
+                  {heroPart}
+                  {rolePart}
+                  {kitPart}
+                  {messagesPart}
+                  {pollsPart}
+                  {holderPart}
+                  {tabsPart}
+                </>
+              }
+              side={
+                <>
+                  {actionsPart ? <View style={{ marginBottom: spacing.md }}><InlineActions>{actionsPart}</InlineActions></View> : null}
+                  {factsPart}
+                  {gatedPart}
+                  {rightsPart}
+                  {readyPart}
+                  {againPart}
+                  {payPart}
+                </>
+              }
             />
-          </Animated.View>
-
-          {gated ? (
-            <Card style={{ marginTop: spacing.md }}>
-              <WaitlistGatePanel
-                wait={wait}
-                places={e.maxParticipants}
-                token={e.inviteToken}
-                declined={mine!.status === 'declined'}
-                pending={rsvp.isPending}
-                onDecline={() => confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Svaret ditt er sendt') }))}
-              />
-            </Card>
-          ) : null}
-
-          {roleHolder ? null : (
-            <InviteRightsCard
-              event={e}
-              meId={meId}
-              isOwner={isOwner}
-              noPush={noPush}
-              onInvite={() => router.push(`/event/${e.id}/invite`)}
-              onShareLink={() => setShareOpen(true)}
-              style={{ marginTop: spacing.md }}
-            />
+          ) : (
+            <>
+              {heroPart}
+              {actionsPart ? <View style={{ marginTop: spacing.lg }}><InlineActions>{actionsPart}</InlineActions></View> : null}
+              <View style={{ marginTop: spacing.md }}>{factsPart}</View>
+              {gatedPart}
+              {rightsPart}
+              {rolePart}
+              {kitPart}
+              {readyPart}
+              {againPart}
+              {payPart}
+              {messagesPart}
+              {pollsPart}
+              {holderPart}
+              {tabsPart}
+            </>
           )}
+        </ScrollView>
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: 140 }}>
+          {heroPart}
 
-          {activity && e.status !== 'cancelled' && e.activityRole && e.activityRole.status !== 'confirmed' && !e.activityRole.mine ? (
-            <ActivityRoleCard activity={e.activityType} role={e.activityRole} isOrganizer={isOrganizer} style={{ marginTop: spacing.xl }} />
-          ) : null}
-          {kit && e.status !== 'cancelled' ? (
-            <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} isMember={!!mine} style={{ marginTop: spacing.xl }} />
-          ) : null}
-          {activity && isOrganizer && canInvite && e.activityRole?.status === 'confirmed' && !e.members.some((m) => m.role !== 'organizer') ? (
-            <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
-              <Text variant="headline">Klar for invitasjon</Text>
-              <Text variant="footnote" color="textSecondary">
-                {activity.role.definite.charAt(0).toUpperCase() + activity.role.definite.slice(1)} har sagt ja. Inviter deltagerne når du vil – de ser at det er bekreftet.
-              </Text>
-              <Button variant="ink" icon="user-plus" title="Inviter deltagere" onPress={() => router.push(`/event/${e.id}/invite`)} />
-            </Card>
-          ) : null}
-
-          {isPast && e.series?.status === 'active' ? (
-            <Card muted style={{ marginTop: spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <Icon name="repeat" size={18} color="textSecondary" />
-              <Text variant="subhead" color="textSecondary" style={{ flex: 1 }}>
-                Neste gang lages automatisk – du finner den på Hjem.
-              </Text>
-            </Card>
-          ) : isPast && e.groupId ? (
-            <Card style={{ marginTop: spacing.xl, backgroundColor: colors.feature, borderWidth: 0 }}>
-              <Text variant="title3" style={{ color: colors.textOnFeature }}>
-                Skal vi finne neste dato?
-              </Text>
-              <Text variant="subhead" style={{ color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>
-                Samme gjeng, samme greie. Ett trykk, så er planleggingen i gang.
-              </Text>
-              <Button title="Finn neste dato" icon="refresh-cw" size="md" onPress={findDate} style={{ marginTop: spacing.lg }} />
-            </Card>
-          ) : isPast || (isOrganizer && !e.groupId && e.status === 'confirmed' && e.members.length > 2) ? (
-            <Card style={{ marginTop: spacing.xl, backgroundColor: colors.feature, borderWidth: 0 }}>
-              <Text variant="title3" style={{ color: colors.textOnFeature }}>
-                Skal dere gjøre dette igjen?
-              </Text>
-              <Text variant="subhead" style={{ color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>
-                Lag en gjeng av de {e.members.length} som var med, så er neste gang ett trykk.
-              </Text>
-              <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg }}>
-                <Button title="Lag gruppe av gjengen" icon="users" size="md" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/group/new', params: { fromEvent: e.id } })} />
-                {isPast ? <Button title="Finn dato" variant="light" size="md" fullWidth={false} onPress={findDate} /> : null}
-              </View>
-            </Card>
-          ) : null}
-
-          {e.status !== 'cancelled' && e.status !== 'draft' && !kit?.kit.cinema ? <PaymentCard kitRef={{ eventId: e.id }} eventId={e.id} style={{ marginTop: spacing.xl }} /> : null}
-
-          {e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} tellThem={tellThem} style={{ marginTop: spacing.xl }} /> : null}
-
-          {e.status !== 'cancelled' && !roleHolder && (polls.data?.length || (isOrganizer && !isPast)) ? (
-            <View style={{ marginTop: spacing.xl }}>
-              <PollList polls={polls.data ?? []} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} />
-            </View>
-          ) : null}
-
-          {roleHolder ? (
-            <View style={{ marginTop: spacing.xl, gap: spacing.lg }}>
-              {e.description ? <Text variant="body">{e.description}</Text> : null}
-              <Card style={{ paddingVertical: spacing.xs }}>
-                <ListRow icon="calendar" title={when} subtitle={time ?? undefined} />
-                {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
-                <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
-                {e.activityRole?.token ? (
-                  <ListRow
-                    icon="edit-3"
-                    title="Endre svaret ditt"
-                    subtitle="Kan du likevel ikke? Si fra, så finner arrangøren en annen."
-                    chevron
-                    onPress={() => router.push({ pathname: '/r/[token]', params: { token: e.activityRole!.token! } })}
-                  />
-                ) : null}
-              </Card>
-            </View>
-          ) : null}
-
-          {roleHolder ? null : (
-          <>
-          <View style={{ marginTop: spacing.xl }}>
-            <Segmented<Tab>
-              value={tab}
-              onChange={setTab}
-              items={[
-                { id: 'guests', label: 'Gjesteliste' },
-                { id: 'details', label: 'Detaljer' },
-                { id: 'photos', label: 'Bilder' },
-              ]}
-            />
+          <View style={{ paddingHorizontal: gutter, paddingTop: spacing.lg }}>
+            <Animated.View entering={FadeInDown.delay(120).duration(420)}>{factsPart}</Animated.View>
+            {gatedPart}
+            {rightsPart}
+            {rolePart}
+            {kitPart}
+            {readyPart}
+            {againPart}
+            {payPart}
+            {messagesPart}
+            {pollsPart}
+            {holderPart}
+            {tabsPart}
           </View>
-
-          <View style={{ paddingTop: spacing.xl }}>
-            {tab === 'guests' ? (
-              isOrganizer ? (
-                <OrganizerGuestList
-                  event={e}
-                  meId={meId}
-                  status={peopleStatus.data}
-                  noPush={noPush}
-                  pendingAction={<RemindButton event={e} onUnreached={setReminded} />}
-                  onPressMember={people.onPress}
-                  onPressNoPush={(m) => setTelling(m.id)}
-                  onLongPressMember={people.onLongPress}
-                  canHold={people.canHold}
-                  onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined}
-                />
-              ) : (
-                <GuestList members={e.members} interest={e.status === 'draft'} onPressMember={people.onPress} onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined} />
-              )
-            ) : null}
-            {tab === 'details' ? (
-              <View style={{ gap: spacing.lg }}>
-                {e.description ? <Text variant="body">{e.description}</Text> : <Text variant="body" color="textSecondary">Ingen detaljer ennå.</Text>}
-                <Card style={{ paddingVertical: spacing.xs }}>
-                  <ListRow icon="calendar" title={when} subtitle={time ?? undefined} />
-                  {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
-                  <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
-                </Card>
-                {isOrganizer ? <Button title="Legg til detaljer" variant="secondary" icon="edit-2" onPress={() => router.push(`/event/${e.id}/edit`)} /> : null}
-                {e.status !== 'cancelled' && e.status !== 'draft' && (!kit || blockOn(kit, e.activityDetails, 'split')) ? (
-                  <ExpenseCard kitRef={{ eventId: e.id }} split={kit?.kit.party && isOrganizer ? { event: e, typeId: kit.id } : null} />
-                ) : null}
-              </View>
-            ) : null}
-            {tab === 'photos' && canAddPhotos ? (
-              <Button title="Del bilder" icon="image" variant="secondary" size="md" loading={addPhotosMutation.isPending} onPress={addPhotos} style={{ marginBottom: spacing.lg }} />
-            ) : null}
-            {tab === 'photos' ? (
-              e.photos.length ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                  {e.photos.map((p, i) => (
-                    <PressableScale key={p} onPress={() => setViewing(i)} scaleTo={0.97} accessibilityRole="imagebutton" accessibilityLabel={`Bilde ${i + 1} av ${e.photos.length}`} style={{ width: '48.6%', aspectRatio: 1 }}>
-                      <Image source={{ uri: thumb(p, 500) }} style={{ width: '100%', height: '100%', borderRadius: radius.md }} contentFit="cover" />
-                    </PressableScale>
-                  ))}
-                </View>
-              ) : (
-                <EmptyState icon="image" title="Bildene kommer her" body={canAddPhotos ? 'Ingen har delt bilder ennå. Del de første!' : 'Fra dagen det skjer kan alle dele bilder her.'} />
-              )
-            ) : null}
-          </View>
-          </>
-          )}
-        </View>
-      </ScrollView>
+        </ScrollView>
+      )}
 
       <PhotoViewer photos={e.photos} index={viewing} onClose={() => setViewing(null)} />
 
@@ -596,116 +771,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
         />
       ) : null}
 
-      {e.status === 'draft' && isOrganizer ? (
-        <BottomBar>
-          {interested || notInterested ? (
-            <Text variant="callout" align="center" color="textSecondary">
-              {[interested ? `${interested} er med` : null, notInterested ? `${notInterested} ikke denne gangen` : null].filter(Boolean).join(' · ')}
-            </Text>
-          ) : null}
-          <Button title="Finn dato" icon="calendar" onPress={findDate} accessibilityHint="Velg mulige dager. Alle som ikke har sagt nei, får spørsmål om datoene." />
-        </BottomBar>
-      ) : showInterest ? (
-        <BottomBar>
-          <Text variant="callout" align="center" color="textSecondary">
-            {mine!.status === 'attending'
-              ? told === false
-                ? `Du er med. ${firstName(e.organizer.name)} foreslår datoer her.`
-                : `Du er med. Du får beskjed når ${firstName(e.organizer.name)} foreslår datoer.`
-              : mine!.status === 'declined'
-                ? 'Du har sagt ikke denne gangen'
-                : 'Datoen er ikke satt ennå – er du med?'}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button
-              title="Ikke denne gangen"
-              variant={mine!.status === 'declined' ? 'ink' : 'secondary'}
-              style={{ flex: 1 }}
-              onPress={() =>
-                mine!.status === 'declined' || confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast(`${firstName(e.organizer.name)} har fått svaret ditt`) }))
-              }
-            />
-            <Button
-              title="Jeg er med"
-              icon="check"
-              variant={mine!.status === 'attending' ? 'ink' : 'primary'}
-              style={{ flex: 1 }}
-              onPress={() => sayYes(() => rsvp.mutate(true, { onSuccess: () => toast({ message: `Supert! ${firstName(e.organizer.name)} vet at du er med.`, tone: 'success' }) }))}
-            />
-          </View>
-        </BottomBar>
-      ) : showRsvp && mine!.status === 'waitlisted' ? (
-        <BottomBar>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <Icon name="clock" size={22} color="textSecondary" />
-            <View style={{ flex: 1 }}>
-              <Text variant="headline">Du står på venteliste{myQueue ? ` (nr. ${myQueue})` : ''}</Text>
-              <Text variant="footnote" color="textSecondary">
-                {told === undefined ? 'Den første i køen får plassen når noen melder seg av.' : told ? 'Du får beskjed hvis det blir ledig plass.' : `Du får ikke varsler, så ${firstName(e.organizer.name)} må si fra hvis det blir plass.`}
-              </Text>
-            </View>
-            <Button
-              title="Meld av"
-              variant="secondary"
-              size="sm"
-              onPress={() => confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Du er meldt av ventelisten') }))}
-            />
-          </View>
-        </BottomBar>
-      ) : showRsvp && mine!.status === 'attending' ? (
-        // Answered yes: a quiet confirmation, and a way out that tells the organizer.
-        <BottomBar>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <Icon name="check-circle" size={22} color="success" />
-            <Text variant="headline" style={{ flex: 1 }}>
-              {ticketsBooked ? 'Billetten din er bestilt' : 'Du kommer'}
-            </Text>
-            {ticketsBooked ? null : <Button
-              title="Kan ikke likevel"
-              variant="secondary"
-              size="sm"
-              onPress={() =>
-                confirmDestructive(
-                  'Kan du ikke likevel?',
-                  `${firstName(e.organizer.name)} får beskjed om at du ikke kommer.`,
-                  'Meld meg av',
-                  () => rsvp.mutate(false, { onSuccess: () => toast(`${firstName(e.organizer.name)} har fått beskjed`) }),
-                )
-              }
-            />}
-          </View>
-        </BottomBar>
-      ) : gated ? null : showRsvp ? (
-        <BottomBar>
-          {mine!.status !== 'declined' ? <CalendarConflict when={{ date: e.selectedDate!, startTime: e.startTime, timeHint: e.timeHint, eventId: e.id }} /> : null}
-          <Text variant="callout" align="center" color="textSecondary">
-            {mine!.status === 'declined' ? 'Du har sagt at du ikke kan' : e.spontaneous ? 'Er du gira?' : 'Kommer du?'}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button
-              title="Kan ikke"
-              variant={mine!.status === 'declined' ? 'ink' : 'secondary'}
-              style={{ flex: 1 }}
-              onPress={() => mine!.status === 'declined' || confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Svaret ditt er sendt') }))}
-            />
-            <Button
-              title={ticketsBooked ? 'Billettene er bestilt' : full ? 'Sett meg på venteliste' : e.spontaneous ? 'Jeg blir med' : 'Kommer'}
-              icon={ticketsBooked ? 'lock' : full ? 'clock' : 'check'}
-              variant={mine!.status === 'attending' ? 'ink' : 'primary'}
-              style={{ flex: 1 }}
-              disabled={ticketsBooked}
-              onPress={() =>
-                sayYes(() =>
-                  rsvp.mutate(true, {
-                    onSuccess: () => toast(full ? { message: 'Du står på ventelisten – du får beskjed om det blir plass', icon: 'clock' } : { message: 'Så gøy! Vi sees.', tone: 'success' }),
-                    onError: (err) => toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' }),
-                  }),
-                )
-              }
-            />
-          </View>
-        </BottomBar>
-      ) : null}
+      {beside ? null : actionsPart}
 
       {cinemaType ? (
         <CinemaJoinSheet

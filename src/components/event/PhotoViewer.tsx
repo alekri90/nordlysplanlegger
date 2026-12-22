@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Platform, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,31 @@ export function PhotoViewer({ photos, index, onClose }: { photos: string[]; inde
     setOpened(index);
     if (index !== null) setAt(index);
   }
+
+  // A mouse can't swipe: arrows on the screen and on the keyboard.
+  const web = Platform.OS === 'web';
+  const go = (to: number) => {
+    if (to < 0 || to >= photos.length) return;
+    setAt(to);
+    list.current?.scrollToOffset({ offset: to * width, animated: true });
+  };
+  const goRef = useRef(go);
+  useEffect(() => {
+    goRef.current = go;
+  });
+  const showing = useRef(at);
+  useEffect(() => {
+    showing.current = at;
+  });
+  useEffect(() => {
+    if (!web || index === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') goRef.current(showing.current + 1);
+      if (e.key === 'ArrowLeft') goRef.current(showing.current - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [web, index]);
 
   return (
     <Modal visible={index !== null} animationType="fade" onRequestClose={onClose} statusBarTranslucent supportedOrientations={['portrait', 'landscape']}>
@@ -40,6 +65,8 @@ export function PhotoViewer({ photos, index, onClose }: { photos: string[]; inde
             </View>
           )}
         />
+        {web && at > 0 ? <IconButton icon="chevron-left" variant="glass" accessibilityLabel="Forrige bilde" onPress={() => go(at - 1)} style={{ position: 'absolute', left: gutter, top: height / 2 - 22 }} /> : null}
+        {web && at < photos.length - 1 ? <IconButton icon="chevron-right" variant="glass" accessibilityLabel="Neste bilde" onPress={() => go(at + 1)} style={{ position: 'absolute', right: gutter, top: height / 2 - 22 }} /> : null}
         <View style={{ position: 'absolute', top: insets.top + spacing.xs, left: gutter - 8, right: gutter - 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconButton icon="x" variant="glass" accessibilityLabel="Lukk" onPress={onClose} />
           <Text variant="footnote" style={{ color: 'rgba(255,255,255,0.85)' }}>

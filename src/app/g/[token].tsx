@@ -2,10 +2,11 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useFrame } from '@/components/shell/frame';
 import { AppLogo } from '@/components/brand/AppLogo';
 import { Avatar, AvatarStack, Button, EmptyState, IconButton, Skeleton, Text, useToast } from '@/components/ui';
 import { useGroupInvite, useJoinGroup } from '@/data/hooks';
@@ -46,7 +47,7 @@ export default function GroupInvitation() {
 
 function GroupInvitationView({ invite }: { invite: GroupInviteView }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, kind } = useFrame();
   const toast = useToast();
   const join = useJoinGroup();
   const status = useSession((s) => s.status);
@@ -83,7 +84,7 @@ function GroupInvitationView({ invite }: { invite: GroupInviteView }) {
           <Image source={{ uri: g.coverImageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
           <LinearGradient colors={['rgba(22,18,15,0.45)', 'rgba(22,18,15,0)', 'rgba(22,18,15,0.6)', INK]} locations={[0, 0.25, 0.7, 1]} style={StyleSheet.absoluteFill} />
           <View style={{ position: 'absolute', top: insets.top + spacing.xs, left: gutter - 8, right: gutter - 8, flexDirection: 'row' }}>
-            {router.canGoBack() ? <IconButton icon="chevron-left" variant="glass" accessibilityLabel="Tilbake" onPress={() => router.back()} /> : <AppLogo size={36} />}
+            {router.canGoBack() ? <IconButton icon="chevron-left" variant="glass" accessibilityLabel="Tilbake" onPress={() => router.back()} /> : kind === 'card' ? null : <AppLogo size={36} />}
           </View>
           <Animated.View entering={FadeInDown.duration(500)} style={{ position: 'absolute', left: gutter, right: gutter, bottom: spacing.lg }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md }}>

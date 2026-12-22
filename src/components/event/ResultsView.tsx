@@ -2,13 +2,15 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { TimePicker } from '@/components/create/TimePicker';
 import { useActivityChange } from '@/components/event/ChangeActivity';
 import { PollList } from '@/components/poll/PollCard';
-import { Avatar, BottomBar, Button, Card, Confetti, Header, Icon, IconButton, PressableScale, Screen, ScreenScroll, Sheet, Text, useToast } from '@/components/ui';
+import { Columns, pageContent } from '@/components/shell/Columns';
+import { useFrame } from '@/components/shell/frame';
+import { Avatar, BottomBar, Button, Card, Confetti, Header, Icon, IconButton, InlineActions, PressableScale, Screen, ScreenScroll, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
 import { useEventPeopleStatus, useEventRealtime, useLockDate, usePolls, useSetOptionDetails, useUpdateEvent } from '@/data/hooks';
 import type { DeadlineAction, PlannerEvent, TimeHint } from '@/data/types';
 import { formatDayMonth, formatTime } from '@/lib/dates';
@@ -35,6 +37,8 @@ const VISIBLE = 5;
 /** The organizer's live overview: the event itself, who answered, which date wins, lock it. */
 export function ResultsView({ event }: { event: PlannerEvent }) {
   const colors = useColors();
+  const frame = useFrame();
+  const beside = frame.kind === 'shell';
   const toast = useToast();
   const lock = useLockDate(event.id);
   const update = useUpdateEvent(event.id);
@@ -136,165 +140,242 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
     event.series && event.series.status !== 'ended' ? { icon: 'repeat', text: `${repeatSummary(event.series, null)}${event.series.status === 'paused' ? ' · på pause' : ''}` } : null,
   ] as (Fact | null)[]).filter((x): x is Fact => !!x);
 
+  // Beside the menu on a computer: the days on the left, who has answered and «Lås» on the right.
+  const cover = (
+    <View style={{ height: beside ? 300 : 168, borderRadius: beside ? radius.xl : radius.lg, overflow: 'hidden', backgroundColor: '#201A17', justifyContent: 'flex-end', padding: spacing.lg }}>
+      <Image source={{ uri: event.coverImageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
+      <LinearGradient colors={[beside ? 'rgba(12,10,9,0.35)' : 'rgba(12,10,9,0)', 'rgba(12,10,9,0.35)', 'rgba(12,10,9,0.85)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
+      {beside ? (
+        <View style={{ position: 'absolute', top: spacing.md, left: spacing.md, right: spacing.md, flexDirection: 'row', gap: spacing.sm }}>
+          <IconButton icon="chevron-left" variant="glass" accessibilityLabel="Tilbake" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          <View style={{ flex: 1 }} />
+          <IconButton icon="edit-2" variant="glass" accessibilityLabel="Endre detaljer" onPress={() => router.push(`/event/${event.id}/edit`)} />
+          <IconButton icon="user-plus" variant="glass" accessibilityLabel="Inviter flere" onPress={() => router.push(`/event/${event.id}/invite`)} />
+        </View>
+      ) : null}
+      <Text variant="overline" style={{ color: 'rgba(255,255,255,0.8)' }}>
+        Finner dato · {firstName(event.organizer.name)} arrangerer
+      </Text>
+      <Text variant="title1" style={{ color: '#fff', marginTop: 2 }} numberOfLines={2} accessibilityRole="header">
+        {event.title}
+      </Text>
+    </View>
+  );
+  const answers = (
+    <View style={{ gap: spacing.sm }}>
+      <Text variant="title2" accessibilityLiveRegion="polite">
+        {progress.responded} av {progress.invited} har svart
+      </Text>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted, overflow: 'hidden' }}>
+        <View style={{ width: `${Math.round(share * 100)}%`, height: 6, borderRadius: 3, backgroundColor: everyoneCan ? colors.success : colors.primary }} />
+      </View>
+      <Text variant="body" color="textSecondary">
+        {everyoneCan && best ? `Alle kan ${formatDayMonth(best.option.date)}! 🎉` : 'Her er oversikten over hva som passer.'}
+      </Text>
+    </View>
+  );
+  const factsCard = facts.length || event.description ? (
+    <Card style={{ gap: spacing.sm }}>
+      {facts.map((f) => (
+        <View key={f.text} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <Icon name={f.icon} size={15} color="textSecondary" />
+          <Text variant="subhead" style={{ flex: 1 }}>
+            {f.text}
+          </Text>
+        </View>
+      ))}
+      {event.description ? (
+        <Text variant="subhead" color="textSecondary" numberOfLines={4}>
+          {event.description}
+        </Text>
+      ) : null}
+    </Card>
+  ) : null;
+  const settingsLink = (
+    <PressableScale onPress={openSettings} accessibilityRole="button" accessibilityLabel="Svarfrist og minimum" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' }}>
+      <Icon name="sliders" size={14} color="primary" />
+      <Text variant="footnote" color="primary">
+        {event.answerDeadline || event.minParticipants ? 'Endre svarfrist og minimum' : 'Sett svarfrist eller minimum'}
+      </Text>
+    </PressableScale>
+  );
+  const roleCard = activity ? <ActivityRoleCard activity={event.activityType} role={event.activityRole} isOrganizer style={{ marginBottom: spacing.lg }} /> : null;
+  const days = scores.length ? (
+    <View style={{ gap: spacing.sm }}>
+      {(showAll ? scores : scores.slice(0, VISIBLE)).map((s, i) => (
+        <DateResultRow
+          key={s.option.id}
+          score={s}
+          index={i}
+          selected={selected?.option.id === s.option.id}
+          onPress={() => setSelectedId(s.option.id)}
+          unavailable={s.unavailableMemberIds.map((id) => ({ name: nameOf(id), person: personOf(id) }))}
+          maybeNames={s.maybeMemberIds.map(nameOf)}
+          footer={
+            activity && roleOn(s.option.date)
+              ? roleOn(s.option.date)!.status === 'confirmed'
+                ? `${activity.role.label}: ${roleOn(s.option.date)!.name ?? ''}`
+                : roleOn(s.option.date)!.status === 'unavailable'
+                  ? `Ingen ${activity.role.lower} kan`
+                  : `${activity.role.label} ikke bekreftet`
+              : undefined
+          }
+        />
+      ))}
+      {scores.length > VISIBLE ? (
+        <PressableScale onPress={() => setShowAll((v) => !v)} style={{ alignSelf: 'center', padding: spacing.md }} accessibilityLabel={showAll ? 'Vis færre datoer' : 'Vis alle datoer'}>
+          <Text variant="footnote" color="textSecondary">
+            {showAll ? 'Vis færre' : `Vis alle ${scores.length} datoene`}
+          </Text>
+        </PressableScale>
+      ) : null}
+    </View>
+  ) : (
+    <Card muted>
+      <Text variant="body" color="textSecondary">
+        Ingen datoer å velge mellom ennå.
+      </Text>
+    </Card>
+  );
+  const guests = (
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.md }}>
+        <Text variant="title3">Svar fra gjestene</Text>
+        <RemindButton event={event} />
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+        {respondents.map((m) => (
+          <View key={m.id} style={{ alignItems: 'center', width: 56, gap: 4 }}>
+            <Avatar name={m.person.name} uri={m.person.avatarUrl} size={48} status="attending" />
+            <Text variant="caption" numberOfLines={1}>
+              {nameOf(m.id)}
+            </Text>
+          </View>
+        ))}
+        {pending.map((m) => (
+          <PressableScale
+            key={m.id}
+            onPress={(ev) => people.onPress(m, ev)}
+            onLongPress={people.canHold(m) ? (ev) => people.onLongPress?.(m, ev) : undefined}
+            delayLongPress={350}
+            style={{ alignItems: 'center', width: 56, gap: 4, opacity: 0.45 }}
+            accessibilityLabel={`${m.person.name} har ${m.status === 'opened' ? 'sett invitasjonen, men ikke svart' : 'ikke svart'}`}
+            accessibilityHint={people.canHold(m) ? 'Åpner profilen. Hold inne for å fjerne eller gjøre til medarrangør.' : undefined}
+          >
+            <Avatar name={m.person.name} uri={m.person.avatarUrl} size={48} />
+            <Text variant="caption" numberOfLines={1}>
+              {nameOf(m.id)}
+            </Text>
+            {m.status === 'opened' ? (
+              <Text variant="caption" numberOfLines={1}>
+                Har sett
+              </Text>
+            ) : null}
+          </PressableScale>
+        ))}
+      </View>
+      {declined.length ? (
+        <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.md }}>
+          Kan ikke denne gangen: {declined.map((m) => nameOf(m.id)).join(', ')}
+        </Text>
+      ) : null}
+    </View>
+  );
+  const messages = <EventMessages eventId={event.id} isOrganizer tellThem={tellThem} />;
+  const pollList = (
+    <PollList polls={polls.data ?? []} pollRef={{ eventId: event.id }} canCreate activity={{ current: event.activityType ?? null, change: activityChange.run, pending: activityChange.pending }} emptyHint="Sted, mat, tema – la gjengen stemme mens dere finner dato" />
+  );
+  const lockButton = (
+    <Button
+      variant="ink"
+      title={selected ? `Lås ${formatDayMonth(selected.option.date)}` : 'Lås dato'}
+      icon="lock"
+      disabled={!selected}
+      onPress={openLock}
+      accessibilityHint="Bekreft datoen og gi beskjed til alle"
+    />
+  );
+
   return (
     <Screen>
       <Confetti active={everyoneCan} count={30} />
-      <Header
-        right={
-          <View style={{ flexDirection: 'row' }}>
-            <IconButton icon="edit-2" accessibilityLabel="Endre detaljer" onPress={() => router.push(`/event/${event.id}/edit`)} />
-            <IconButton icon="user-plus" accessibilityLabel="Inviter flere" onPress={() => router.push(`/event/${event.id}/invite`)} />
-          </View>
-        }
-      />
-      <ScreenScroll bottomInset={140}>
-        <Animated.View entering={FadeIn.duration(260)} style={{ marginBottom: spacing.xl }}>
-          <View style={{ height: 168, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#201A17', justifyContent: 'flex-end', padding: spacing.lg }}>
-            <Image source={{ uri: event.coverImageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
-            <LinearGradient colors={['rgba(12,10,9,0)', 'rgba(12,10,9,0.35)', 'rgba(12,10,9,0.85)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
-            <Text variant="overline" style={{ color: 'rgba(255,255,255,0.8)' }}>
-              Finner dato · {firstName(event.organizer.name)} arrangerer
-            </Text>
-            <Text variant="title1" style={{ color: '#fff', marginTop: 2 }} numberOfLines={2} accessibilityRole="header">
-              {event.title}
-            </Text>
-          </View>
-
-          <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
-            <Text variant="title2" accessibilityLiveRegion="polite">
-              {progress.responded} av {progress.invited} har svart
-            </Text>
-            <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted, overflow: 'hidden' }}>
-              <View style={{ width: `${Math.round(share * 100)}%`, height: 6, borderRadius: 3, backgroundColor: everyoneCan ? colors.success : colors.primary }} />
+      {beside ? (
+        <ScrollView contentContainerStyle={pageContent(frame)}>
+          {frame.columns ? (
+            <Columns
+              main={
+                <>
+                  {cover}
+                  <View>
+                    {roleCard}
+                    <SectionHeader title="Hvilken dag passer best?" />
+                    {days}
+                  </View>
+                  {messages}
+                  {pollList}
+                </>
+              }
+              side={
+                <>
+                  <InlineActions>
+                    <BottomBar>
+                      {answers}
+                      {lockButton}
+                    </BottomBar>
+                  </InlineActions>
+                  {factsCard}
+                  {settingsLink}
+                  {guests}
+                </>
+              }
+            />
+          ) : (
+            <View style={{ gap: spacing.xl }}>
+              {cover}
+              <InlineActions>
+                <BottomBar>
+                  {answers}
+                  {lockButton}
+                </BottomBar>
+              </InlineActions>
+              {factsCard}
+              {settingsLink}
+              <View>
+                {roleCard}
+                {days}
+              </View>
+              {guests}
+              {messages}
+              {pollList}
             </View>
-            <Text variant="body" color="textSecondary">
-              {everyoneCan && best ? `Alle kan ${formatDayMonth(best.option.date)}! 🎉` : 'Her er oversikten over hva som passer.'}
-            </Text>
-          </View>
-
-          {facts.length || event.description ? (
-            <Card style={{ marginTop: spacing.lg, gap: spacing.sm }}>
-              {facts.map((f) => (
-                <View key={f.text} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                  <Icon name={f.icon} size={15} color="textSecondary" />
-                  <Text variant="subhead" style={{ flex: 1 }}>
-                    {f.text}
-                  </Text>
-                </View>
-              ))}
-              {event.description ? (
-                <Text variant="subhead" color="textSecondary" numberOfLines={4}>
-                  {event.description}
-                </Text>
-              ) : null}
-            </Card>
-          ) : null}
-          <PressableScale onPress={openSettings} accessibilityRole="button" accessibilityLabel="Svarfrist og minimum" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.md, alignSelf: 'flex-start' }}>
-            <Icon name="sliders" size={14} color="primary" />
-            <Text variant="footnote" color="primary">
-              {event.answerDeadline || event.minParticipants ? 'Endre svarfrist og minimum' : 'Sett svarfrist eller minimum'}
-            </Text>
-          </PressableScale>
-        </Animated.View>
-
-        {activity ? <ActivityRoleCard activity={event.activityType} role={event.activityRole} isOrganizer style={{ marginBottom: spacing.lg }} /> : null}
-
-        {scores.length ? (
-          <View style={{ gap: spacing.sm }}>
-            {(showAll ? scores : scores.slice(0, VISIBLE)).map((s, i) => (
-              <DateResultRow
-                key={s.option.id}
-                score={s}
-                index={i}
-                selected={selected?.option.id === s.option.id}
-                onPress={() => setSelectedId(s.option.id)}
-                unavailable={s.unavailableMemberIds.map((id) => ({ name: nameOf(id), person: personOf(id) }))}
-                maybeNames={s.maybeMemberIds.map(nameOf)}
-                footer={
-                  activity && roleOn(s.option.date)
-                    ? roleOn(s.option.date)!.status === 'confirmed'
-                      ? `${activity.role.label}: ${roleOn(s.option.date)!.name ?? ''}`
-                      : roleOn(s.option.date)!.status === 'unavailable'
-                        ? `Ingen ${activity.role.lower} kan`
-                        : `${activity.role.label} ikke bekreftet`
-                    : undefined
-                }
-              />
-            ))}
-            {scores.length > VISIBLE ? (
-              <PressableScale onPress={() => setShowAll((v) => !v)} style={{ alignSelf: 'center', padding: spacing.md }} accessibilityLabel={showAll ? 'Vis færre datoer' : 'Vis alle datoer'}>
-                <Text variant="footnote" color="textSecondary">
-                  {showAll ? 'Vis færre' : `Vis alle ${scores.length} datoene`}
-                </Text>
-              </PressableScale>
-            ) : null}
-          </View>
-        ) : (
-          <Card muted>
-            <Text variant="body" color="textSecondary">
-              Ingen datoer å velge mellom ennå.
-            </Text>
-          </Card>
-        )}
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.xxl, marginBottom: spacing.md }}>
-          <Text variant="title3">Svar fra gjestene</Text>
-          <RemindButton event={event} />
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
-          {respondents.map((m) => (
-            <View key={m.id} style={{ alignItems: 'center', width: 56, gap: 4 }}>
-              <Avatar name={m.person.name} uri={m.person.avatarUrl} size={48} status="attending" />
-              <Text variant="caption" numberOfLines={1}>
-                {nameOf(m.id)}
-              </Text>
-            </View>
-          ))}
-          {pending.map((m) => (
-            <PressableScale
-              key={m.id}
-              onPress={(ev) => people.onPress(m, ev)}
-              onLongPress={people.canHold(m) ? (ev) => people.onLongPress?.(m, ev) : undefined}
-              delayLongPress={350}
-              style={{ alignItems: 'center', width: 56, gap: 4, opacity: 0.45 }}
-              accessibilityLabel={`${m.person.name} har ${m.status === 'opened' ? 'sett invitasjonen, men ikke svart' : 'ikke svart'}`}
-              accessibilityHint={people.canHold(m) ? 'Åpner profilen. Hold inne for å fjerne eller gjøre til medarrangør.' : undefined}
-            >
-              <Avatar name={m.person.name} uri={m.person.avatarUrl} size={48} />
-              <Text variant="caption" numberOfLines={1}>
-                {nameOf(m.id)}
-              </Text>
-              {m.status === 'opened' ? (
-                <Text variant="caption" numberOfLines={1}>
-                  Har sett
-                </Text>
-              ) : null}
-            </PressableScale>
-          ))}
-        </View>
-        {declined.length ? (
-          <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.md }}>
-            Kan ikke denne gangen: {declined.map((m) => nameOf(m.id)).join(', ')}
-          </Text>
-        ) : null}
-
-        <EventMessages eventId={event.id} isOrganizer tellThem={tellThem} style={{ marginTop: spacing.xl }} />
-
-        <View style={{ marginTop: spacing.xl }}>
-          <PollList polls={polls.data ?? []} pollRef={{ eventId: event.id }} canCreate activity={{ current: event.activityType ?? null, change: activityChange.run, pending: activityChange.pending }} emptyHint="Sted, mat, tema – la gjengen stemme mens dere finner dato" />
-        </View>
-      </ScreenScroll>
-
-      <BottomBar>
-        <Button
-          variant="ink"
-          title={selected ? `Lås ${formatDayMonth(selected.option.date)}` : 'Lås dato'}
-          icon="lock"
-          disabled={!selected}
-          onPress={openLock}
-          accessibilityHint="Bekreft datoen og gi beskjed til alle"
-        />
-      </BottomBar>
+          )}
+        </ScrollView>
+      ) : (
+        <>
+          <Header
+            right={
+              <View style={{ flexDirection: 'row' }}>
+                <IconButton icon="edit-2" accessibilityLabel="Endre detaljer" onPress={() => router.push(`/event/${event.id}/edit`)} />
+                <IconButton icon="user-plus" accessibilityLabel="Inviter flere" onPress={() => router.push(`/event/${event.id}/invite`)} />
+              </View>
+            }
+          />
+          <ScreenScroll bottomInset={140}>
+            <Animated.View entering={FadeIn.duration(260)} style={{ marginBottom: spacing.xl }}>
+              {cover}
+              <View style={{ marginTop: spacing.lg }}>{answers}</View>
+              {factsCard ? <View style={{ marginTop: spacing.lg }}>{factsCard}</View> : null}
+              <View style={{ marginTop: spacing.md }}>{settingsLink}</View>
+            </Animated.View>
+            {roleCard}
+            {days}
+            <View style={{ marginTop: spacing.xxl }}>{guests}</View>
+            <View style={{ marginTop: spacing.xl }}>{messages}</View>
+            <View style={{ marginTop: spacing.xl }}>{pollList}</View>
+          </ScreenScroll>
+          <BottomBar>{lockButton}</BottomBar>
+        </>
+      )}
 
       {people.element}
 

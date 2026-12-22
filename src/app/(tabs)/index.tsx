@@ -13,10 +13,14 @@ import { DateRow } from '@/components/home/DateRow';
 import { GatherHero } from '@/components/home/GatherHero';
 import { NextEventHero } from '@/components/home/NextEventHero';
 import { TemptingGrid } from '@/components/home/TemptingGrid';
-import { Button, Card, Divider, ErrorState, EventListSkeleton, Icon, IconButton, PressableScale, Screen, SectionHeader, Skeleton, Text } from '@/components/ui';
+import { Columns, pageContent } from '@/components/shell/Columns';
+import { useFrame } from '@/components/shell/frame';
+import { Button, Card, Divider, ErrorState, EventListSkeleton, Icon, IconButton, ListRow, PressableScale, Screen, SectionHeader, Skeleton, Text } from '@/components/ui';
 import { useEvents, useGangPlans, useGroups, useNotifications } from '@/data/hooks';
 import type { Group } from '@/data/types';
-import { daysBetween, today } from '@/lib/dates';
+import { thumb } from '@/lib/categories';
+import { daysBetween, formatLong, formatShort, today } from '@/lib/dates';
+import { firstName } from '@/lib/eventText';
 import { usePushPermission } from '@/lib/push';
 import { featuredCards, GANG_PHOTO, type TemptingCard } from '@/lib/tempting';
 import { useCreateDraft } from '@/state/createDraft';
@@ -25,6 +29,8 @@ import { fonts, gutter, radius, spacing, useColors } from '@/theme';
 
 /** Home is for what needs you and what's next; the full overview lives in Kalender. */
 const LATER_LIMIT = 4;
+/** «Dine gjenger» on a computer; the rest are behind «Se alle». */
+const GANGS_LIMIT = 5;
 /** «Hva frister?» while the calendar is quiet: nothing ahead, or one thing. */
 const TEMPTING_UP_TO = 1;
 
@@ -40,6 +46,7 @@ export default function Home() {
   const permission = usePushPermission();
   const [pushHidden, setPushHidden] = useState(false);
   const { width } = useWindowDimensions();
+  const frame = useFrame();
 
   const { invitations, upcoming, deciding } = useMemo(() => splitEvents(events.data ?? [], me?.id), [events.data, me?.id]);
   // An unanswered invitation with a date is shown as an invitation here, not as «Neste».
@@ -75,6 +82,197 @@ export default function Home() {
     setRefreshing(false);
   };
 
+  const pushOff =
+    permission === 'denied' && !pushHidden ? (
+      <Card style={{ marginTop: spacing.lg, gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <Icon name="bell-off" size={20} color="primary" />
+          <Text variant="callout" style={{ flex: 1 }}>
+            Varsler er slått av. Da går du glipp av invitasjoner og endringer.
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Button title="Slå på" size="sm" variant="ink" onPress={() => Linking.openSettings()} />
+          <Button title="Ikke nå" size="sm" variant="ghost" onPress={() => setPushHidden(true)} />
+        </View>
+      </Card>
+    ) : null;
+
+  const hero = next ? <NextEventHero event={next} onPress={() => router.push(`/event/${next.id}`)} /> : <GatherHero onStart={startCreate} />;
+
+  const nudgeCard = nudge ? (
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="refresh-cw" size={18} color="primary" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text variant="callout">
+          {nudge.group.name} har ikke møttes på {nudge.weeks} uker
+        </Text>
+        <Text variant="footnote" color="textSecondary">
+          Skal vi finne neste dato?
+        </Text>
+      </View>
+      <Button
+        title="Finn dato"
+        size="sm"
+        variant="ink"
+        onPress={() => {
+          prefillFromGroup(nudge.group, me?.id);
+          router.push('/create/dates');
+        }}
+      />
+    </Card>
+  ) : null;
+
+  const laterList =
+    later.length || deciding.length ? (
+      <View>
+        {later.length ? (
+          <>
+            <SectionHeader title="Senere i kalenderen" action={later.length > LATER_LIMIT ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/calendar')} />
+            {later.slice(0, LATER_LIMIT).map((e) => (
+              <DateRow key={e.id} event={e} onPress={() => router.push(`/event/${e.id}`)} />
+            ))}
+          </>
+        ) : null}
+        {deciding.length ? (
+          <>
+            {later.length ? <Divider /> : null}
+            <PressableScale
+              onPress={() => router.push('/(tabs)/calendar')}
+              accessibilityRole="button"
+              accessibilityLabel={`Dato bestemmes, ${deciding.length}. Åpner kalenderen`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}
+            >
+              <View style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="clock" size={20} color="textSecondary" />
+              </View>
+              <Text variant="callout" style={{ flex: 1 }}>
+                Dato bestemmes ({deciding.length})
+              </Text>
+              <Icon name="chevron-right" size={18} color="textTertiary" />
+            </PressableScale>
+          </>
+        ) : null}
+      </View>
+    ) : null;
+
+  const ideas = tempting.length ? (
+    <TemptingGrid
+      cards={tempting}
+      onPick={tryThis}
+      onMore={() => {
+        resetDraft();
+        router.push('/create/inspiration?fra=hjem');
+      }}
+    />
+  ) : null;
+
+  const newGang = (
+    <PressableScale onPress={() => router.push('/group/new')} scaleTo={0.98} accessibilityRole="button" accessibilityLabel="Opprett en gjeng. For dere som møtes ofte.">
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <Image source={{ uri: GANG_PHOTO }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surfaceMuted }} contentFit="cover" accessibilityIgnoresInvertColors />
+        <View style={{ flex: 1 }}>
+          <Text variant="headline">Opprett en gjeng</Text>
+          <Text variant="footnote" color="textSecondary">
+            For dere som møtes ofte.
+          </Text>
+        </View>
+        <Icon name="chevron-right" size={18} color="textTertiary" />
+      </Card>
+    </PressableScale>
+  );
+
+  const loading = (
+    <View style={{ marginTop: spacing.xl, gap: spacing.md }}>
+      <Skeleton height={240} rounded={radius.xl} />
+      <EventListSkeleton count={2} />
+    </View>
+  );
+
+  // On a computer, beside the menu: the logo, the notifications and «Planlegg» are there already.
+  if (frame.kind === 'shell') {
+    const ahead =
+      later.length || deciding.length ? (
+        <View style={{ gap: spacing.xxl }}>
+          {later.length ? (
+            <View>
+              <SectionHeader title="Senere i kalenderen" action={later.length > LATER_LIMIT ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/calendar')} />
+              {later.slice(0, LATER_LIMIT).map((e) => (
+                <DateRow key={e.id} event={e} onPress={() => router.push(`/event/${e.id}`)} />
+              ))}
+            </View>
+          ) : null}
+          {deciding.length ? (
+            <View>
+              <SectionHeader title="Dato bestemmes" action={deciding.length > LATER_LIMIT ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/calendar')} />
+              {deciding.slice(0, LATER_LIMIT).map((e) => (
+                <DateRow key={e.id} event={e} onPress={() => router.push(`/event/${e.id}`)} />
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null;
+    const answers = invitations.length ? (
+      <View style={{ gap: spacing.md }}>
+        <SectionHeader title={invitations.length > 1 ? `Venter på svar fra deg (${invitations.length})` : 'Venter på svar fra deg'} style={{ marginBottom: 0 }} />
+        {invitations.map((e) => (
+          <InvitationCard key={e.id} event={e} />
+        ))}
+      </View>
+    ) : null;
+    const gangList = noGroups ? newGang : <GangList groups={gangs ?? groups.data} loading={groups.isLoading} />;
+    return (
+      <Screen>
+        <ScrollView contentContainerStyle={pageContent(frame)}>
+          <View style={{ marginBottom: spacing.xxl }}>
+            <Text variant="callout" color="textSecondary">
+              {formatLong(today())}
+            </Text>
+            <Text variant="display" accessibilityRole="header">
+              Hei{me ? `, ${firstName(me.name)}` : ''}
+            </Text>
+            {pushOff}
+          </View>
+          {events.isError ? (
+            <ErrorState onRetry={() => events.refetch()} />
+          ) : events.isLoading ? (
+            loading
+          ) : frame.columns ? (
+            <Columns
+              main={
+                <>
+                  {hero}
+                  {ahead}
+                  {ideas}
+                </>
+              }
+              side={
+                <>
+                  {answers}
+                  <ClearanceCards />
+                  {nudgeCard}
+                  {gangList}
+                </>
+              }
+            />
+          ) : (
+            <View style={{ gap: spacing.xl }}>
+              {answers}
+              <ClearanceCards />
+              {hero}
+              {nudgeCard}
+              {ahead}
+              {ideas}
+              {gangList}
+            </View>
+          )}
+        </ScrollView>
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <ScrollView
@@ -94,28 +292,12 @@ export default function Home() {
           {quiet ? null : <Button title="Planlegg" icon="plus" size="sm" fullWidth={false} onPress={startCreate} accessibilityHint="Lag et arrangement og finn en dato" />}
         </Animated.View>
 
-        {permission === 'denied' && !pushHidden ? (
-          <Card style={{ marginTop: spacing.lg, gap: spacing.md }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <Icon name="bell-off" size={20} color="primary" />
-              <Text variant="callout" style={{ flex: 1 }}>
-                Varsler er slått av. Da går du glipp av invitasjoner og endringer.
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <Button title="Slå på" size="sm" variant="ink" onPress={() => Linking.openSettings()} />
-              <Button title="Ikke nå" size="sm" variant="ghost" onPress={() => setPushHidden(true)} />
-            </View>
-          </Card>
-        ) : null}
+        {pushOff}
 
         {events.isError ? (
           <ErrorState onRetry={() => events.refetch()} />
         ) : events.isLoading ? (
-          <View style={{ marginTop: spacing.xl, gap: spacing.md }}>
-            <Skeleton height={240} rounded={radius.xl} />
-            <EventListSkeleton count={2} />
-          </View>
+          loading
         ) : (
           <>
             {invitations.length ? (
@@ -144,79 +326,20 @@ export default function Home() {
             <ClearanceCards />
 
             <Animated.View entering={FadeInDown.delay(120).duration(400)} style={{ marginTop: spacing.lg }}>
-              {next ? <NextEventHero event={next} onPress={() => router.push(`/event/${next.id}`)} /> : <GatherHero onStart={startCreate} />}
+              {hero}
             </Animated.View>
 
-            {nudge ? (
-              <Animated.View entering={FadeInDown.delay(180).duration(380)}>
-              <Card style={{ marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name="refresh-cw" size={18} color="primary" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text variant="callout">
-                    {nudge.group.name} har ikke møttes på {nudge.weeks} uker
-                  </Text>
-                  <Text variant="footnote" color="textSecondary">
-                    Skal vi finne neste dato?
-                  </Text>
-                </View>
-                <Button
-                  title="Finn dato"
-                  size="sm"
-                  variant="ink"
-                  onPress={() => {
-                    prefillFromGroup(nudge.group, me?.id);
-                    router.push('/create/dates');
-                  }}
-                />
-              </Card>
+            {nudgeCard ? (
+              <Animated.View entering={FadeInDown.delay(180).duration(380)} style={{ marginTop: spacing.lg }}>
+                {nudgeCard}
               </Animated.View>
             ) : null}
 
-            {later.length || deciding.length ? (
-              <View style={{ marginTop: spacing.xxl }}>
-                {later.length ? (
-                  <>
-                    <SectionHeader title="Senere i kalenderen" action={later.length > LATER_LIMIT ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/calendar')} />
-                    {later.slice(0, LATER_LIMIT).map((e) => (
-                      <DateRow key={e.id} event={e} onPress={() => router.push(`/event/${e.id}`)} />
-                    ))}
-                  </>
-                ) : null}
-                {deciding.length ? (
-                  <>
-                    {later.length ? <Divider /> : null}
-                    <PressableScale
-                      onPress={() => router.push('/(tabs)/calendar')}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Dato bestemmes, ${deciding.length}. Åpner kalenderen`}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}
-                    >
-                      <View style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon name="clock" size={20} color="textSecondary" />
-                      </View>
-                      <Text variant="callout" style={{ flex: 1 }}>
-                        Dato bestemmes ({deciding.length})
-                      </Text>
-                      <Icon name="chevron-right" size={18} color="textTertiary" />
-                    </PressableScale>
-                  </>
-                ) : null}
-              </View>
-            ) : null}
+            {laterList ? <View style={{ marginTop: spacing.xxl }}>{laterList}</View> : null}
 
-            {tempting.length ? (
-              <Animated.View entering={FadeInDown.delay(200).duration(400)}>
-                <TemptingGrid
-                  cards={tempting}
-                  onPick={tryThis}
-                  onMore={() => {
-                    resetDraft();
-                    router.push('/create/inspiration?fra=hjem');
-                  }}
-                  style={{ marginTop: spacing.xxl }}
-                />
+            {ideas ? (
+              <Animated.View entering={FadeInDown.delay(200).duration(400)} style={{ marginTop: spacing.xxl }}>
+                {ideas}
               </Animated.View>
             ) : null}
           </>
@@ -224,38 +347,50 @@ export default function Home() {
 
         {/* At the bottom of the screen when there's room to spare; after the events when there are many. */}
         {noGroups ? (
-          <View style={{ marginTop: 'auto', paddingTop: spacing.xl }}>
-            <PressableScale
-              onPress={() => router.push('/group/new')}
-              scaleTo={0.98}
-              accessibilityRole="button"
-              accessibilityLabel="Opprett en gjeng. For dere som møtes ofte."
-            >
-              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                <Image source={{ uri: GANG_PHOTO }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surfaceMuted }} contentFit="cover" accessibilityIgnoresInvertColors />
-                <View style={{ flex: 1 }}>
-                  <Text variant="headline">Opprett en gjeng</Text>
-                  <Text variant="footnote" color="textSecondary">
-                    For dere som møtes ofte.
-                  </Text>
-                </View>
-                <Icon name="chevron-right" size={18} color="textTertiary" />
-              </Card>
-            </PressableScale>
-          </View>
+          <View style={{ marginTop: 'auto', paddingTop: spacing.xl }}>{newGang}</View>
         ) : (
-        <View style={{ marginTop: 'auto', paddingTop: spacing.xxl }}>
-          <SectionHeader title="Dine gjenger" action={groups.data?.length ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/groups')} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs, paddingRight: gutter }} style={{ marginHorizontal: -spacing.sm }}>
-            {groups.isLoading
-              ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} width={76} height={76} rounded={radius.pill} style={{ marginHorizontal: spacing.sm }} />)
-              : (groups.data ?? []).map((g) => <GroupBubble key={g.id} name={g.name} imageUrl={g.coverImageUrl} size={76} onPress={() => router.push(`/group/${g.id}`)} />)}
-            <GroupBubble name="Ny gjeng" add size={76} onPress={() => router.push('/group/new')} />
-          </ScrollView>
-        </View>
+          <View style={{ marginTop: 'auto', paddingTop: spacing.xxl }}>
+            <SectionHeader title="Dine gjenger" action={groups.data?.length ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/groups')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs, paddingRight: gutter }} style={{ marginHorizontal: -spacing.sm }}>
+              {groups.isLoading
+                ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} width={76} height={76} rounded={radius.pill} style={{ marginHorizontal: spacing.sm }} />)
+                : (groups.data ?? []).map((g) => <GroupBubble key={g.id} name={g.name} imageUrl={g.coverImageUrl} size={76} onPress={() => router.push(`/group/${g.id}`)} />)}
+              <GroupBubble name="Ny gjeng" add size={76} onPress={() => router.push('/group/new')} />
+            </ScrollView>
+          </View>
         )}
       </ScrollView>
     </Screen>
+  );
+}
+
+/** Your gangs as a list, with what's next for each: on a computer there's room for it, and nothing to swipe. */
+function GangList({ groups, loading }: { groups: Group[] | undefined; loading: boolean }) {
+  const colors = useColors();
+  const shown = (groups ?? []).slice(0, GANGS_LIMIT);
+  return (
+    <View>
+      <SectionHeader title="Dine gjenger" action={groups?.length ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/groups')} />
+      {loading ? (
+        <EventListSkeleton count={2} />
+      ) : (
+        <Card style={{ paddingVertical: spacing.xs }}>
+          {shown.map((g) => (
+            <View key={g.id}>
+              <ListRow
+                title={g.name}
+                subtitle={[`${g.members.length} medlemmer`, g.nextEvent?.date ? `neste: ${formatShort(g.nextEvent.date).toLowerCase()}` : null].filter(Boolean).join(' · ')}
+                leading={<Image source={{ uri: thumb(g.coverImageUrl, 200) }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceMuted }} contentFit="cover" />}
+                chevron
+                onPress={() => router.push(`/group/${g.id}`)}
+              />
+              <Divider />
+            </View>
+          ))}
+          <ListRow icon="plus" title="Ny gjeng" onPress={() => router.push('/group/new')} />
+        </Card>
+      )}
+    </View>
   );
 }
 
