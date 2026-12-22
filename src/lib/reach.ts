@@ -1,0 +1,144 @@
+// Who a notification can reach, and what follows from it: the mark «Får ikke varsler», the waiting list,
+// «Be om å invitere» and «Si fra om ledige plasser». Pure text and rules, no UI. The server has the same
+// rules and has the last word (migration 20261225000001).
+import type { EventMember, EventMessage, EventPersonStatus, PlannerEvent } from '../data/types';
+import { daysBetween, toISODate, WEEKDAYS, weekday } from './dates.ts';
+
+export const NO_PUSH_LABEL = 'Får ikke varsler';
+
+const HOUR = 3_600_000;
+/** «Si fra om ledige plasser»: at most every other day per event. */
+export const ANNOUNCE_EVERY_MS = 48 * HOUR;
+/** «Be om å invitere»: at most every third day per person. */
+export const ASK_EVERY_MS = 72 * HOUR;
+
+const first = (name: string) => name.trim().split(/\s+/)[0] || 'Gjesten';
+
+/**
+ * The guests the organizer has to tell themselves. Someone without an account always; an account only
+ * when the server says so. Before the server has answered (`status` undefined) accounts are left alone.
+ */
+export function withoutPush(members: EventMember[], status?: EventPersonStatus[]): Set<string> {
+  const no = new Set((status ?? []).filter((s) => !s.getsPush).map((s) => s.memberId));
+  return new Set(members.filter((m) => m.role === 'guest' && (!m.userId || no.has(m.id))).map((m) => m.id));
+}
+
+/** A set date that has not started. */
+export function eventAhead(e: Pick<PlannerEvent, 'status' | 'selectedDate' | 'startTime'>, now: Date = new Date()): boolean {
+  if ((e.status !== 'confirmed' && e.status !== 'date_selected') || !e.selectedDate) return false;
+  return e.startTime ? new Date(`${e.selectedDate}T${e.startTime.slice(0, 5)}:00`) > now : e.selectedDate >= toISODate(now);
+}
+
+/** Free places, or null without a limit. */
+export function freePlaces(e: Pick<PlannerEvent, 'maxParticipants' | 'placesTaken'>): number | null {
+  return e.maxParticipants ? Math.max(0, e.maxParticipants - (e.placesTaken ?? 0)) : null;
+}
+
+export type AskState = { kind: 'ask' } | { kind: 'asked'; label: string };
+
+/** «Be om å invitere» on someone's row: the button, «Spurt i dag», or nothing. */
+export function askState(
+  e: PlannerEvent,
+  m: EventMember,
+  { meId, status, now = new Date() }: { meId?: string | null; status?: EventPersonStatus[]; now?: Date },
+): AskState | null {
+  const s = status?.find((x) => x.memberId === m.id);
+  // Not until we know the push gets there.
+  if (!s?.getsPush || m.role !== 'guest' || !m.userId || m.userId === meId || m.status !== 'attending') return null;
+  if (!eventAhead(e, now) || freePlaces(e) === 0) return null;
+  if (!e.guestsCanInvite && !m.isCohost) return null;
+  if (s.askedAt) {
+    const at = new Date(s.askedAt);
+    if (now.getTime() - at.getTime() < ASK_EVERY_MS) {
+      const days = daysBetween(toISODate(at), toISODate(now));
+      return { kind: 'asked', label: days <= 0 ? 'Spurt i dag' : days === 1 ? 'Spurt i går' : `Spurt for ${days} dager siden` };
+    }
+  }
+  return { kind: 'ask' };
+}
+
+/** Who «Si fra om ledige plasser» can go to: coming, with an account, not yourself. */
+export function announceTo(e: PlannerEvent, meId?: string | null): EventMember[] {
+  return e.members.filter((m) => m.status === 'attending' && !!m.userId && m.userId !== meId);
+}
+
+export type AnnounceState = { kind: 'ready' } | { kind: 'wait'; until: Date };
+
+/** The organizer's button under the places: ready, or when the next one can go. Null when there is nothing to tell. */
+export function announceState(e: PlannerEvent, messages: EventMessage[] | undefined, { meId, now = new Date() }: { meId?: string | null; now?: Date }): AnnounceState | null {
+  if (!eventAhead(e, now) || !freePlaces(e)) return null;
+  const last = (messages ?? []).filter((m) => m.kind === 'seats_open').map((m) => new Date(m.createdAt).getTime()).sort((a, b) => b - a)[0];
+  if (last !== undefined && now.getTime() - last < ANNOUNCE_EVERY_MS) return { kind: 'wait', until: new Date(last + ANNOUNCE_EVERY_MS) };
+  return announceTo(e, meId).length ? { kind: 'ready' } : null;
+}
+
+/** «Du har sagt fra. Du kan gjøre det igjen torsdag kl. 14.» */
+export function announceWaitLine(until: Date, now: Date = new Date()): string {
+  // To the next whole hour, so it is never too early.
+  const at = new Date(Math.ceil(until.getTime() / HOUR) * HOUR);
+  const days = daysBetween(toISODate(now), toISODate(at));
+  const day = days <= 0 ? 'i dag' : days === 1 ? 'i morgen' : WEEKDAYS[weekday(toISODate(at))];
+  return `Du har sagt fra. Du kan gjøre det igjen ${day} kl. ${at.getHours()}.`;
+}
+
+/** The text the organizer can change before sending. */
+export function announceText(e: PlannerEvent): string {
+  const free = freePlaces(e) ?? 0;
+  return `Det er ${free === 1 ? '1 ledig plass' : `${free} ledige plasser`} til ${e.title}. Kjenner du noen som vil være med?`;
+}
+
+/** «Jonas», «Jonas og Emil», «Jonas, Emil og 2 til» */
+export function namesLine(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  if (names.length <= 3) return `${names.slice(0, -1).join(', ')} og ${names[names.length - 1]}`;
+  return `${names.slice(0, 2).join(', ')} og ${names.length - 2} til`;
+}
+
+export const firstNames = (members: EventMember[]) => namesLine(members.map((m) => first(m.person.name)));
+
+/** Where the page is open: the app, or a browser on some device. */
+export type Where = 'app' | 'ios-web' | 'android-web' | 'web';
+
+/**
+ * The plan is full and this person can't be told when a place comes free. What they can do about it:
+ *   turn_on  in the app: notifications are off
+ *   profile  in the app without an account
+ *   get_app  in a browser on an iPhone or iPad
+ *   ask      any other browser (the app is not on Google Play yet): ask the organizer
+ * Null when nothing stands in the way, or when we don't know yet (the server says no if it has to).
+ */
+export type WaitlistGate = 'turn_on' | 'profile' | 'get_app' | 'ask';
+
+export function waitlistGate(p: {
+  full: boolean;
+  /** My answer. Someone who has a place or is already in line is not stopped. */
+  status?: string | null;
+  signedIn: boolean;
+  /** What the server says about my phones; undefined while loading or after an error. */
+  canGetPush?: boolean;
+  where: Where;
+}): WaitlistGate | null {
+  if (!p.full || p.status === 'attending' || p.status === 'waitlisted') return null;
+  if (p.signedIn && p.canGetPush !== false) return null;
+  if (p.where === 'app') return p.signedIn ? 'turn_on' : 'profile';
+  return p.where === 'ios-web' ? 'get_app' : 'ask';
+}
+
+/** What the page says instead of «Sett meg på venteliste». */
+export function waitlistGateText(gate: WaitlistGate, organizer: string, where: Where): string {
+  const then = 'Da får du beskjed med en gang hvis det blir ledig plass.';
+  if (gate === 'turn_on') return `Slå på varsler for å stå på venteliste. ${then}`;
+  if (gate === 'profile') return `Lag en profil for å stå på venteliste. ${then}`;
+  if (gate === 'get_app') return `Last ned appen for å stå på venteliste. ${then}`;
+  return `Spør ${organizer} om det blir ledig plass.${where === 'web' ? ' Har du iPhone, kan du stå på venteliste i appen.' : ''}`;
+}
+
+/** The message that goes with the link to someone who doesn't get notifications: it fits what they have answered. */
+export function followUpMessage(e: PlannerEvent, m: EventMember, url: string, when: string | null): string | null {
+  const hi = `Hei ${first(m.person.name)}!`;
+  const what = `${e.title}${when ? ` ${when.charAt(0).toLowerCase()}${when.slice(1)}` : ''}`;
+  if (m.status === 'attending' && e.selectedDate) return `${hi} Du har plass på ${what}. Her ser du planen: ${url}`;
+  if (m.status === 'waitlisted') return `${hi} Det er fullt på ${what}, så du står på venteliste. Jeg sier fra hvis det blir plass. Her ser du planen: ${url}`;
+  // Not answered, or no: the ordinary invitation fits.
+  return null;
+}

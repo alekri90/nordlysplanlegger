@@ -37,6 +37,8 @@ import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef,
   EventPatch,
   SeriesPeople,
   EventPeople,
+  EventPersonStatus,
+  RemindResult,
   MyPhone,
   FriendRequest,
   FriendshipInfo,
@@ -151,7 +153,16 @@ export interface Repository {
   /** Organizer only. */
   getSeriesPeople(seriesId: string): Promise<SeriesPeople>;
   /** «Minn på»: notifies everyone with an account who hasn't answered (not more than every 12 h). */
-  remindPending(eventId: string): Promise<{ sent: number; withoutAccount: number }>;
+  remindPending(eventId: string): Promise<RemindResult>;
+  /** Organizer side: who gets notifications, and when each was last asked to invite someone. */
+  getEventPeopleStatus(eventId: string): Promise<EventPersonStatus[]>;
+  /** «Be om å invitere»: one push to someone who is coming (at most every third day). */
+  askToInvite(memberId: string): Promise<void>;
+  /**
+   * «Si fra om ledige plasser», to those who are coming (or some of them), at most every other day.
+   * Returns how many it went to.
+   */
+  announceFreePlaces(eventId: string, body: string, memberIds: string[] | null): Promise<number>;
   /** Organizer side: take someone off the guest list, quietly. */
   removeEventMember(memberId: string): Promise<void>;
   /** Organizer side: set someone's answer (they said so on SMS). Returns the result — 'waitlisted' when full. */
@@ -345,7 +356,11 @@ export interface Repository {
   markNotificationsRead(): Promise<void>;
   getNotificationPreferences(): Promise<NotificationPreferences>;
   setNotificationPreferences(prefs: NotificationPreferences): Promise<void>;
-  registerPushToken(token: string, platform: 'ios' | 'android' | 'web'): Promise<void>;
+  registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>;
+  /** This phone no longer shows notifications (turned off, or signed out). */
+  unregisterPushToken(): Promise<void>;
+  /** Can a notification reach me on some phone? The waiting list is only for those who can be told. */
+  canGetPush(): Promise<boolean>;
 
   // --- Later ---------------------------------------------------------------
   listSponsored(placement: SponsoredSuggestion['placement'], category?: string): Promise<SponsoredSuggestion[]>;

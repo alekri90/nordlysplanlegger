@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
@@ -49,6 +50,9 @@ import type { ActivityDetailsData, BringCategory, EventKit,
   VisibleGroup,
 } from '../types';
 import { getSupabase } from './client';
+
+/** The phone's push token as last registered, to take it out again when notifications are turned off. */
+const PUSH_TOKEN_KEY = 'push.token';
 
 // ---------------------------------------------------------------------------
 // Row shapes (only the columns we select) and mappers → domain
@@ -682,6 +686,8 @@ export const supabaseRepository: Repository = {
   },
 
   async signOut() {
+    // This phone stops getting the account's notifications. Never in the way of signing out.
+    await Promise.race([this.unregisterPushToken().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
     await getSupabase().auth.signOut();
   },
 
@@ -910,8 +916,25 @@ export const supabaseRepository: Repository = {
   async remindPending(eventId) {
     const { data, error } = await getSupabase().rpc('remind_pending', { p_event_id: eventId });
     fail(error);
-    const r = data as { sent: number; without_account: number };
-    return { sent: r.sent, withoutAccount: r.without_account };
+    const r = data as { sent: number; without_account: number; reached: string[]; recent: string[]; unreached: string[] };
+    return { sent: r.sent, withoutAccount: r.without_account, reached: r.reached ?? [], recent: r.recent ?? [], unreached: r.unreached ?? [] };
+  },
+
+  async getEventPeopleStatus(eventId) {
+    const { data, error } = await getSupabase().rpc('event_people_status', { p_event_id: eventId });
+    fail(error);
+    return (data as { member_id: string; gets_push: boolean; asked_at: string | null }[]).map((s) => ({ memberId: s.member_id, getsPush: s.gets_push, askedAt: s.asked_at }));
+  },
+
+  async askToInvite(memberId) {
+    const { error } = await getSupabase().rpc('ask_to_invite', { p_member_id: memberId });
+    fail(error);
+  },
+
+  async announceFreePlaces(eventId, body, memberIds) {
+    const { data, error } = await getSupabase().rpc('announce_free_places', { p_event_id: eventId, p_body: body, p_member_ids: memberIds });
+    fail(error);
+    return data as number;
   },
 
   async addEventMembers(eventId, userIds) {
@@ -1000,7 +1023,7 @@ export const supabaseRepository: Repository = {
   async listEventMessages(eventId) {
     const { data, error } = await getSupabase().rpc('list_event_messages', { p_event_id: eventId });
     fail(error);
-    type Row = { id: string; body: string; created_at: string; author_id: string | null; author_name: string | null; author_avatar: string | null; seen_count: number | null; recipient_count: number | null };
+    type Row = { id: string; body: string; created_at: string; author_id: string | null; author_name: string | null; author_avatar: string | null; seen_count: number | null; recipient_count: number | null; kind: EventMessage['kind'] };
     return (data as Row[]).map<EventMessage>((m) => ({
       id: m.id,
       body: m.body,
@@ -1008,6 +1031,7 @@ export const supabaseRepository: Repository = {
       author: { id: m.author_id ?? '', name: m.author_name || 'Arrangøren', avatarUrl: m.author_avatar },
       seenCount: m.seen_count,
       recipientCount: m.recipient_count,
+      kind: m.kind ?? null,
     }));
   },
 
@@ -1774,13 +1798,14 @@ export const supabaseRepository: Repository = {
       .order('created_at', { ascending: false })
       .limit(50);
     fail(error);
-    type Row = { id: string; type: AppNotification['type']; title: string; body: string | null; data: { url?: string } | null; created_at: string; read_at: string | null; actor: ProfileRow | null };
+    type Row = { id: string; type: AppNotification['type']; title: string; body: string | null; data: { url?: string; kind?: string } | null; created_at: string; read_at: string | null; actor: ProfileRow | null };
     return (data as unknown as Row[]).map((n) => ({
       id: n.id,
       type: n.type,
       title: n.title,
       body: n.body,
       url: n.data?.url ?? null,
+      kind: n.data?.kind ?? null,
       actor: n.actor ? toPerson(n.actor) : null,
       createdAt: n.created_at,
       readAt: n.read_at,
@@ -1817,8 +1842,24 @@ export const supabaseRepository: Repository = {
   },
 
   async registerPushToken(token, platform) {
-    const userId = await requireUserId();
-    await getSupabase().from('push_tokens').upsert({ user_id: userId, token, platform, last_seen_at: new Date().toISOString() }, { onConflict: 'token' });
+    // Through a function: a phone that was used by another account before is taken over (row security stops that here).
+    const { error } = await getSupabase().rpc('register_push_token', { p_token: token, p_platform: platform });
+    fail(error);
+    await AsyncStorage.setItem(PUSH_TOKEN_KEY, token).catch(() => {});
+  },
+
+  async unregisterPushToken() {
+    const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY).catch(() => null);
+    if (!token) return;
+    const { error } = await getSupabase().from('push_tokens').delete().eq('token', token);
+    fail(error);
+    await AsyncStorage.removeItem(PUSH_TOKEN_KEY).catch(() => {});
+  },
+
+  async canGetPush() {
+    const { data, error } = await getSupabase().rpc('can_i_get_push');
+    fail(error);
+    return data as boolean;
   },
 
   async listSponsored(placement, category) {

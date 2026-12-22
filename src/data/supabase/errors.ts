@@ -30,6 +30,13 @@ export function friendlyError(message: string) {
   if (message.includes('blocked')) return 'Det går ikke akkurat nå';
   if (message.includes('not_event_organizer')) return 'Bare arrangøren kan sende beskjeder';
   if (message.includes('message_empty')) return 'Skriv en beskjed først';
+  if (message.includes('announced_recently')) return 'Du har sagt fra de siste to dagene. Vent litt før du gjør det igjen.';
+  if (message.includes('asked_recently')) return 'Du har spurt de siste tre dagene. Vent litt før du spør igjen.';
+  if (message.includes('no_free_places')) return 'Det er ingen ledige plasser nå';
+  if (message.includes('nobody_to_tell')) return 'Ingen som kommer har konto ennå';
+  if (message.includes('event_not_ahead')) return 'Det går bare før arrangementet har startet';
+  if (message.includes('guests_cannot_invite')) return 'Slå på «Alle som kommer kan invitere» først';
+  if (message.includes('cannot_ask')) return 'Du kan bare spørre noen som kommer og får varsler';
   if (message.toLowerCase().includes('already registered')) return 'Det finnes allerede en konto med denne e-posten';
   if (message.toLowerCase().includes('invalid login credentials')) return 'Feil e-post eller passord';
   if (message.toLowerCase().includes('password should be')) return 'Passordet må ha minst 8 tegn';

@@ -28,7 +28,6 @@ import { EventMessages } from './EventMessages';
 import { useMemberActions } from './MemberMenu';
 import { DeadlineSetting, MinimumSetting } from './PlanningSettings';
 import { RemindButton } from './RemindButton';
-import { ShareSheet } from './ShareSheet';
 
 const VISIBLE = 5;
 
@@ -42,7 +41,6 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
   const polls = usePolls({ eventId: event.id });
   const activityChange = useActivityChange(event);
   const [showAll, setShowAll] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const defaultTime = {
@@ -236,7 +234,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.xxl, marginBottom: spacing.md }}>
           <Text variant="title3">Svar fra gjestene</Text>
-          <RemindButton event={event} onShareLinks={() => setShareOpen(true)} />
+          <RemindButton event={event} />
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
           {respondents.map((m) => (
@@ -294,7 +292,6 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       </BottomBar>
 
       {people.element}
-      <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} event={event} />
 
       <Sheet visible={confirmOpen} onClose={() => setConfirmOpen(false)} title={selected ? `Lås ${optionLabel({ ...selected.option, startTime: null }).replace(/^./, (c) => c.toLowerCase())}?` : ''} subtitle={`Alle ${progress.invited} får beskjed med en gang.`} scroll>
         {pending.length ? (
@@ -309,7 +306,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
               {pending.length > 6 ? `${pending.slice(0, 5).map((m) => nameOf(m.id)).join(', ')} og ${pending.length - 5} til` : pending.map((m) => nameOf(m.id)).join(', ')}
             </Text>
             <View style={{ alignSelf: 'flex-start' }}>
-              <RemindButton event={event} onShareLinks={() => setShareOpen(true)} />
+              <RemindButton event={event} />
             </View>
           </Card>
         ) : null}

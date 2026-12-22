@@ -93,10 +93,11 @@ function Message({ message: m, reactions, onReact }: { message: EventMessage; re
         </Text>
         <Text variant="body">{m.body}</Text>
         {m.recipientCount ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }} accessible accessibilityLabel={`Sett av ${m.seenCount ?? 0} av ${m.recipientCount}`}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }} accessible accessibilityLabel={`${m.kind === 'seats_open' ? `Sendt til ${m.recipientCount}. ` : ''}Sett av ${m.seenCount ?? 0} av ${m.recipientCount}`}>
             <Icon name="eye" size={13} color="textTertiary" />
             <Text variant="caption" color="textTertiary">
-              {m.seenCount === m.recipientCount ? 'Alle har sett den' : `Sett av ${m.seenCount ?? 0} av ${m.recipientCount}`}
+              {m.kind === 'seats_open' ? `Bare til ${m.recipientCount} som kommer · ` : ''}
+              {m.seenCount === m.recipientCount ? (m.kind === 'seats_open' ? 'alle har sett den' : 'Alle har sett den') : `${m.kind === 'seats_open' ? 'sett' : 'Sett'} av ${m.seenCount ?? 0} av ${m.recipientCount}`}
             </Text>
           </View>
         ) : null}

@@ -9,10 +9,11 @@ import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { KitParty } from '@/components/kit/KitParty';
 import { PollCard } from '@/components/poll/PollCard';
 import { BottomBar, Button, Card, Icon, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
-import { useEventKit, useInvite, usePolls } from '@/data/hooks';
+import { useCanGetPush, useEventKit, useInvite, usePolls } from '@/data/hooks';
 import { kitActivity } from '@/lib/activities';
-import { APP_STORE_URL, inviteUrl, PLAY_STORE_URL } from '@/lib/config';
+import { APP_STORE_URL, PLAY_STORE_URL } from '@/lib/config';
 import { firstName } from '@/lib/eventText';
+import { isIosWeb, openAppStore } from '@/lib/getApp';
 import { getGuestSecret } from '@/lib/guestIdentity';
 import { useIsSignedIn } from '@/state/session';
 import { spacing, useColors } from '@/theme';
@@ -25,25 +26,6 @@ function benefits(organizer: string): { icon: IconName; text: string }[] {
     { icon: 'calendar', text: 'Alt dere skal i kalenderen din og på hjemskjermen' },
     { icon: 'user-plus', text: `Du og ${organizer} blir venner, så ${organizer} kan invitere deg rett i appen` },
   ];
-}
-
-/** Safari on an iPhone or iPad (where the App Store link leads somewhere). */
-function isIosWeb() {
-  if (Platform.OS !== 'web' || typeof navigator === 'undefined') return false;
-  const ua = navigator.userAgent;
-  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
-}
-
-/**
- * «Hent appen»: the invitation goes along on the clipboard, so the app can open it (and link this
- * answer) the first time it starts. Written straight away, while the tap still counts as the user's.
- */
-function copyForApp(token: string, secret: string | null, name: string | undefined) {
-  // A personal link already links the answer by itself; only an open link needs the answer key.
-  const text = `${inviteUrl(token)}${secret ? `#k=${secret}${name ? `&n=${encodeURIComponent(name)}` : ''}` : ''}`;
-  try {
-    void navigator.clipboard?.writeText(text).catch(() => {});
-  } catch {}
 }
 
 /** Thanks! Then the app, with what it gives you for this plan — answering without it still works. */
@@ -66,10 +48,7 @@ export default function Done() {
     getGuestSecret().then(setSecret);
   }, []);
   const toSignup = () => router.push({ pathname: '/signup', params: { token, ...(name ? { name } : {}) } });
-  const getApp = () => {
-    copyForApp(token, invite.data?.personal ? null : secret, name);
-    Linking.openURL(APP_STORE_URL!);
-  };
+  const getApp = () => openAppStore({ token, secret: invite.data?.personal ? null : secret, name });
 
   const scale = useSharedValue(0);
   useEffect(() => {
@@ -79,15 +58,16 @@ export default function Done() {
 
   // Said «Kommer», but it was full: on the waiting list.
   const waitlisted = attending === '1' && invite.data?.myResponse?.status === 'waitlisted';
+  const canGetPush = useCanGetPush(waitlisted);
   const title = waitlisted ? 'Det er fullt' : attending === '0' ? 'Takk for beskjed' : name ? `Takk, ${firstName(name)}!` : 'Takk for svaret!';
   // No date yet: «Jeg er med» / «Ikke denne gangen».
   const undecided = invite.data?.event.status === 'draft';
   // Said yes: what's still open to vote on (middag, aktiviteter) comes right here, while they're at it.
   const openPolls = attending === '1' && !waitlisted ? (polls.data ?? []).filter((p) => !p.closed && p.options.length) : [];
   const body = waitlisted
-    ? signedIn
+    ? signedIn && canGetPush !== false
       ? 'Du står på venteliste. Du får beskjed i appen hvis det blir ledig plass.'
-      : 'Du står på venteliste. Åpne lenken igjen senere for å se om du har fått plass.'
+      : `Du står på venteliste. Åpne lenken igjen senere for å se om du har fått plass, eller spør ${organizer}.`
     : undecided
     ? attending === '1'
       ? signedIn

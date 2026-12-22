@@ -6,7 +6,7 @@ import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { canRemind, useSendReminder } from '@/components/event/RemindButton';
 import { Card, Divider, Icon, ListRow, PressableScale, Text, Toggle, useToast, type IconName } from '@/components/ui';
 import { useUpdateEvent } from '@/data/hooks';
-import type { PlannerEvent } from '@/data/types';
+import type { PlannerEvent, RemindResult } from '@/data/types';
 import { kitActivity, placesLimit } from '@/lib/activities';
 import { repeatSummary } from '@/lib/recurrence';
 import { radius, spacing, useColors } from '@/theme';
@@ -20,6 +20,8 @@ type Props = {
   /** The theme (Aufguss) can be set here, under this name. */
   theme: { label: string } | null;
   onShare: () => void;
+  /** «Minn på» could not reach everyone: the page shows who, once this menu has closed. */
+  onReminded: (result: RemindResult) => void;
   onCalendar: () => void;
   onEdit: () => void;
   onTheme: () => void;
@@ -42,7 +44,7 @@ export function EventMenu(p: Props) {
   const e = p.event;
   const active = e.status !== 'completed' && e.status !== 'cancelled';
   const series = e.series && e.series.status !== 'ended' ? e.series : null;
-  const reminder = useSendReminder(e, p.onShare);
+  const reminder = useSendReminder(e, p.onReminded);
   const others = e.members.some((m) => m.role !== 'organizer' && (m.status === 'attending' || m.status === 'responded'));
 
   const tiles: { key: string; icon: IconName; label: string; onPress: () => void; strong?: boolean }[] = [

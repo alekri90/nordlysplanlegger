@@ -4,7 +4,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { Button, Icon, PressableScale, Text, useToast } from '@/components/ui';
-import { useSubmitRsvp } from '@/data/hooks';
+import { useCanGetPush, useSubmitRsvp } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import { thumb } from '@/lib/categories';
 import { formatShort, formatTime } from '@/lib/dates';
@@ -24,6 +24,8 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
   const poll = e.status === 'polling';
   const interest = e.status === 'draft';
   const full = !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
+  // The waiting list needs notifications: without them the invitation says what to do.
+  const canWait = useCanGetPush(full) !== false;
 
   const time = e.startTime ? `kl. ${formatTime(e.startTime)}` : null;
   const when = poll
@@ -48,7 +50,7 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
       toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' });
     }
   };
-  const accept = () => (poll ? router.push({ pathname: '/i/[token]/respond', params: { token } }) : answer(true));
+  const accept = () => (poll ? router.push({ pathname: '/i/[token]/respond', params: { token } }) : full && !interest && !canWait ? open() : answer(true));
   const decline = () => confirmDecline(host, true, () => void answer(false));
 
   return (

@@ -13,14 +13,13 @@ type Props = {
   event: PlannerEvent;
   kit: EventKit;
   bringOn: boolean;
-  onShareLinks?: () => void;
 };
 
 /**
  * For the one arranging: what needs doing now, in one place — people who haven't answered, the
  * menu question and when it closes, things nobody has taken, allergies to plan for.
  */
-export function HolidayStatus({ event, kit, bringOn, onShareLinks }: Props) {
+export function HolidayStatus({ event, kit, bringOn }: Props) {
   const colors = useColors();
   const polls = usePolls({ eventId: event.id });
 
@@ -39,7 +38,7 @@ export function HolidayStatus({ event, kit, bringOn, onShareLinks }: Props) {
     lines.push({
       icon: 'users',
       text: `${coming} kommer · ${pending.length} har ikke svart`,
-      action: <RemindButton event={event} onShareLinks={onShareLinks} />,
+      action: <RemindButton event={event} />,
     });
   }
   if (party?.unknown) {

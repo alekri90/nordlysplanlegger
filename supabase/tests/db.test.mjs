@@ -81,6 +81,8 @@ const q = async (sql, params) => (await db.query(sql, params)).rows;
 const as = async (uid) => db.exec(`set request.jwt.claim.sub = '${uid ?? ''}'`);
 const newUser = async (email, meta) =>
   (await q(`insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id`, [email, meta]))[0].id;
+/** Gives accounts a phone that gets notifications: the waiting list is only for those who can be told. */
+const phones = async (...uids) => { for (const u of uids) await q(`insert into push_tokens (user_id, token, platform) values ($1::uuid, 'ExponentPushToken[' || $1 || ']', 'ios')`, [u]); };
 let failures = 0;
 const check = async (name, fn) => {
   try {
@@ -873,6 +875,7 @@ console.log('\nPlaces, waiting list, co-hosts and fixed guests');
   void a; void b; void c; void d;
   for (const u of people) { await as(org); await q(`select send_friend_request($1)`, [u]); await as(u); await q(`select send_friend_request($1)`, [org]); }
   const [anna, bjorn, cecilie, didrik] = people;
+  await phones(...people);
   const statusOf = async (ev, u) => (await q(`select status::text s from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0].s;
   const answer = async (ev, u, s) => { await as(u); await q(`update event_members set status = $3, responded_at = now() where event_id = $1 and user_id = $2`, [ev, u, s]); };
 
@@ -1014,7 +1017,8 @@ console.log('\nReminding, removing, roles on single events');
   await check('«Minn på» reaches those who haven\'t answered, once per 12 hours', async () => {
     await as(org);
     const [{ x }] = await q(`select remind_pending($1) x`, [ev]);
-    assert.deepEqual(x, { sent: 2, without_account: 1 });
+    assert.equal(x.sent, 2);
+    assert.equal(x.without_account, 1);
     const n = await q(`select user_id, title, body from notifications where event_id = $1 and data ->> 'kind' = 'manual_reminder' order by user_id`, [ev]);
     assert.deepEqual(new Set(n.map((m) => m.user_id)), new Set([slow, other]));
     assert.equal(n[0].title, 'Mira venter på svaret ditt');
@@ -1229,6 +1233,7 @@ console.log('\nPrice, who pays, and answers set by the organizer');
   for (const [i, n] of ['Bade', 'Mester', 'Kari', 'Lise'].entries()) people.push(await newUser(`pris-${i}@example.com`, { display_name: `${n} P`, username: `prisx${i}` }));
   for (const u of people) { await as(org); await q(`select send_friend_request($1)`, [u]); await as(u); await q(`select send_friend_request($1)`, [org]); }
   const [bade, mester, kari, lise] = people;
+  await phones(...people);
   const member = async (ev, u) => (await q(`select id, status::text s, pays_share, answer_set_by from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0];
   await as(org);
   const [{ r }] = await q(`select create_event($1) r`, [{ title: 'Badstu', category: 'sauna', date_mode: 'fixed', fixed_date: '2027-10-05', time_hint: 'evening', member_user_ids: people }]);
@@ -2574,6 +2579,7 @@ console.log('\nMember rows: the app itself changes only the answer and «betaler
   const ole = await newUser('las-2@example.com', { display_name: 'Ole Lås', username: 'las2x' });
   const stranger = await newUser('las-3@example.com', { display_name: 'Ukjent', username: 'las3x' });
   for (const u of [mia, ole]) { await as(org); await q(`select send_friend_request($1)`, [u]); await as(u); await q(`select send_friend_request($1)`, [org]); }
+  await phones(mia, ole);
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
   const row = async (ev, u) => (await q(`select * from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0];
 
@@ -2839,6 +2845,7 @@ console.log('\nNotification settings by content; cancelling tells the members; t
     const ev = await make('Sommerfest', [people.ada, people.bo, people.cid, people.dag]);
     await setStatus(ev, people.ada, 'attending');
     await setStatus(ev, people.cid, 'declined');
+    await phones(people.dag);
     await setStatus(ev, people.dag, 'waitlisted');
     await asUser(host, `update events set status = 'cancelled', cancelled_at = now() where id = $1`, [ev]);
     assert.deepEqual(await who(ev), [people.ada, people.bo, people.dag].sort(), 'yes, not answered, and waiting; not Cid (said no), not the organizer');
@@ -3479,6 +3486,284 @@ console.log('\nInvitation links: who sees which');
       const [{ g }] = await asU(u, `select add_event_guests($1, $2, '{}') g`, [ev, [hilde.guest_id]]);
       assert.equal(g[0].token, hilde.token);
     }
+  });
+}
+
+console.log('\nInvitations, part two: who can be told, the waiting list, free places and asking someone to invite');
+{
+  const org = await newUser('del2-org@example.com', { display_name: 'Ingrid Del', username: 'ingriddel' });
+  const co = await newUser('del2-co@example.com', { display_name: 'Cato Del', username: 'catodel' });
+  const markus = await newUser('del2-markus@example.com', { display_name: 'Markus Del', username: 'markusdel' });
+  const sofie = await newUser('del2-sofie@example.com', { display_name: 'Sofie Del', username: 'sofiedel' });
+  const nora = await newUser('del2-nora@example.com', { display_name: 'Nora Del', username: 'noradel' }); // only the website
+  const out = await newUser('del2-out@example.com', { display_name: 'Ute Del', username: 'utedel' });
+  const all = [co, markus, sofie, nora];
+  for (const u of all) { await as(org); await q(`select send_friend_request($1)`, [u]); await as(u); await q(`select send_friend_request($1)`, [org]); }
+  await phones(org, co, markus, sofie);
+  const asU = async (u, sql, args) => { await as(u); await db.exec(`set role ${u ? 'authenticated' : 'anon'}`); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const make = async (over = {}) => {
+    const [{ r }] = await asU(org, `select create_event($1) r`, [{ title: 'Pizzakveld', category: 'food', date_mode: 'fixed', fixed_date: '2030-01-09', time_hint: 'evening', member_user_ids: all, guest_names: ['Jonas'], ...over }]);
+    return { ev: r.event_id, open: r.invite_token, jonas: r.guests?.[0] };
+  };
+  const rowOf = async (ev, u) => (await q(`select * from event_members where event_id = $1 and (user_id = $2 or guest_id = $2)`, [ev, u]))[0];
+  const answer = (ev, u, s) => asU(u, `update event_members set status = $3, responded_at = now() where event_id = $1 and user_id = $2`, [ev, u, s]);
+  const rsvp = (token, yes, name = null, secret = null) => asU(null, `select respond_rsvp($1, $2, $3, $4) r`, [token, yes, name, secret]);
+  const notes = (ev, u, kind) => q(`select type, title, body, data from notifications where event_id = $1 and user_id = $2 and data ->> 'kind' = $3 order by created_at`, [ev, u, kind]);
+
+  await check('a phone seen lately can be told; the website, no account, and a phone not seen for 60 days can not', async () => {
+    const can = async (u) => (await q(`select can_get_push($1) c`, [u]))[0].c;
+    assert.deepEqual([await can(markus), await can(nora), await can(null)], [true, false, false]);
+    assert.equal((await asU(markus, `select can_i_get_push() c`))[0].c, true);
+    assert.equal((await asU(nora, `select can_i_get_push() c`))[0].c, false);
+    await q(`update push_tokens set last_seen_at = now() - interval '61 days' where user_id = $1`, [markus]);
+    assert.equal(await can(markus), false, 'not seen for 61 days');
+    await q(`update push_tokens set last_seen_at = now() - interval '59 days' where user_id = $1`, [markus]);
+    assert.equal(await can(markus), true);
+    await q(`insert into push_tokens (user_id, token, platform) values ($1, 'web-nora', 'web')`, [nora]);
+    assert.equal(await can(nora), false, 'a browser is not a phone');
+  });
+
+  await check('nobody can ask about someone else\'s phone, or read the internal functions', async () => {
+    await assert.rejects(asU(markus, `select can_get_push($1)`, [org]), /permission denied/);
+    await assert.rejects(asU(null, `select can_i_get_push()`), /permission denied/);
+    for (const u of [null, markus]) await assert.rejects(asU(u, `select * from event_message_recipients`), /permission denied/);
+    const { ev } = await make();
+    assert.deepEqual(await asU(markus, `select * from event_people_status($1)`, [ev]), [], 'a guest gets nothing');
+    assert.deepEqual(await asU(out, `select * from event_people_status($1)`, [ev]), []);
+    await as(org);
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, co]);
+    for (const u of [org, co]) {
+      const rows = await asU(u, `select * from event_people_status($1)`, [ev]);
+      const by = Object.fromEntries(rows.map((r) => [r.member_id, r.gets_push]));
+      assert.equal(rows.length, 5, 'every guest, not the organizer');
+      assert.equal(by[(await rowOf(ev, markus)).id], true);
+      assert.equal(by[(await rowOf(ev, nora)).id], false);
+      assert.deepEqual(Object.keys(rows[0]).sort(), ['asked_at', 'gets_push', 'member_id'], 'yes or no, no reason');
+    }
+  });
+
+  await check('a phone follows the account that is signed in on it', async () => {
+    const token = 'ExponentPushToken[delt-telefon]';
+    await asU(markus, `select register_push_token($1, 'ios')`, [token]);
+    await q(`update push_tokens set created_at = now() - interval '9 days' where token = $1`, [token]);
+    await asU(markus, `select register_push_token($1, 'ios')`, [token]);
+    let [t] = await q(`select user_id, created_at < now() - interval '8 days' as old from push_tokens where token = $1`, [token]);
+    assert.deepEqual([t.user_id, t.old], [markus, true], 'the same person: first seen stays');
+    await asU(out, `select register_push_token($1, 'ios')`, [token]);
+    [t] = await q(`select user_id, created_at < now() - interval '8 days' as old from push_tokens where token = $1`, [token]);
+    assert.deepEqual([t.user_id, t.old], [out, false], 'someone else signed in');
+    await assert.rejects(asU(null, `select register_push_token($1, 'ios')`, [token]), /permission denied/);
+    await assert.rejects(asU(out, `select register_push_token($1, 'web')`, [token]), /bad_platform/);
+    await assert.rejects(asU(out, `select register_push_token('hei', 'ios')`), /bad_token/);
+    // What the app does when notifications are turned off, or on the way out.
+    await asU(out, `delete from push_tokens where token = $1`, [token]);
+    assert.equal((await q(`select count(*)::int n from push_tokens where token = $1`, [token]))[0].n, 0);
+  });
+
+  await check('full: only someone who can be told gets in line; the others get a clear no and nothing is saved', async () => {
+    const { ev, open, jonas } = await make();
+    await q(`update events set max_participants = 2 where id = $1`, [ev]);
+    await answer(ev, sofie, 'attending');
+    await answer(ev, markus, 'attending');
+    assert.equal((await rowOf(ev, markus)).status, 'waitlisted');
+    await assert.rejects(answer(ev, nora, 'attending'), /Slå på varsler i appen/);
+    await assert.rejects(answer(ev, nora, 'waitlisted'), /Slå på varsler i appen/, 'nor straight onto the list');
+    assert.equal((await rowOf(ev, nora)).status, 'invited');
+    await assert.rejects(asU(nora, `select respond_rsvp($1, true)`, [open]), /Slå på varsler i appen/, 'the same on the link when signed in');
+    await assert.rejects(rsvp(jonas.token, true), /Last ned appen/);
+    assert.equal((await rowOf(ev, jonas.guest_id)).status, 'invited');
+    const before = (await q(`select count(*)::int n from guest_profiles`))[0].n;
+    await assert.rejects(rsvp(open, true, 'Nykommer'), /Last ned appen/);
+    assert.equal((await q(`select count(*)::int n from guest_profiles`))[0].n, before, 'no half-made guest left behind');
+    await rsvp(jonas.token, false);
+    assert.equal((await rowOf(ev, jonas.guest_id)).status, 'declined', '«Kan ikke» still works');
+    // The organizer can't put them there either, but can when there is room.
+    const n = await rowOf(ev, nora);
+    await assert.rejects(asU(org, `select set_member_answer($1, 'attending')`, [n.id]), /Nora kan ikke stå på venteliste uten varsler/);
+    await q(`update events set max_participants = 4 where id = $1`, [ev]);
+    assert.equal((await rowOf(ev, markus)).status, 'attending');
+    assert.equal((await asU(org, `select set_member_answer($1, 'attending') s`, [n.id]))[0].s, 'attending');
+  });
+
+  await check('without a limit, before the date, and for co-hosts and fixed guests nothing has changed', async () => {
+    const { ev, open } = await make();
+    await rsvp(open, true, 'Petter');
+    await answer(ev, nora, 'attending');
+    assert.equal((await rowOf(ev, nora)).status, 'attending');
+    const { ev: ev2 } = await make();
+    await q(`update events set max_participants = 1 where id = $1`, [ev2]);
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev2, nora]);
+    await answer(ev2, nora, 'attending');
+    assert.equal((await rowOf(ev2, nora)).status, 'attending', 'a co-host always has a place');
+  });
+
+  await check('locking the date on a full plan: nobody loses their answer, and the organizer is told who can\'t be reached', async () => {
+    const lock = async (title, guests) => {
+      const [{ r }] = await asU(org, `select create_event($1) r`, [{ title, category: 'food', date_mode: 'poll', option_dates: ['2030-02-01', '2030-02-08'], time_hint: 'evening', member_user_ids: [sofie, markus], guest_names: guests }]);
+      await q(`update events set max_participants = 2 where id = $1`, [r.event_id]);
+      await q(`update event_members set status = 'responded', responded_at = now() - interval '2 hours' where event_id = $1 and user_id = $2`, [r.event_id, sofie]);
+      await q(`update event_members set status = 'responded', responded_at = now() - interval '1 hour' where event_id = $1 and (guest_id is not null or user_id = $2)`, [r.event_id, markus]);
+      const [o] = await q(`select id from event_date_options where event_id = $1 order by date limit 1`, [r.event_id]);
+      await asU(org, `select lock_event_date($1, $2)`, [r.event_id, o.id]);
+      return r;
+    };
+    const one = await lock('Taco', ['Jonas']);
+    const j = await rowOf(one.event_id, one.guests[0].guest_id);
+    assert.equal(j.status, 'waitlisted', 'keeps the answer, in line');
+    let n = await notes(one.event_id, org, 'waitlisted_without_push');
+    assert.equal(n.length, 1);
+    assert.deepEqual([n[0].type, n[0].title, n[0].body], ['event_updated', 'Jonas fikk ikke plass på Taco', 'Planen ble full, og Jonas får ikke varsel. Si fra selv.']);
+    assert.equal(n[0].data.url, `/event/${one.event_id}?folg=${j.id}`);
+    assert.equal((await notes(one.event_id, markus, 'waitlisted')).length, 1, 'Markus is told himself');
+    const two = await lock('Quiz', ['Jonas', 'Emil']);
+    n = await notes(two.event_id, org, 'waitlisted_without_push');
+    assert.equal(n.length, 1, 'one message about both');
+    assert.equal(n[0].title, '2 som ikke får varsler, fikk ikke plass');
+    assert.match(n[0].body, /^Quiz ble full\. Si fra til (Jonas og Emil|Emil og Jonas)\.$/);
+    assert.equal(n[0].data.url, `/event/${two.event_id}`);
+    const none = await lock('Kun app', []);
+    assert.equal((await notes(none.event_id, org, 'waitlisted_without_push')).length, 0);
+
+    // Already in line without notifications: answering again keeps the place in line.
+    const was = j.waitlisted_at;
+    await rsvp(one.guests[0].token, true);
+    const again = await rowOf(one.event_id, one.guests[0].guest_id);
+    assert.deepEqual([again.status, String(again.waitlisted_at)], ['waitlisted', String(was)]);
+
+    // A place comes free: Jonas and Markus are in line, both get one, and only Jonas needs telling.
+    await asU(org, `update events set max_participants = 4 where id = $1`, [one.event_id]);
+    assert.equal((await rowOf(one.event_id, one.guests[0].guest_id)).status, 'attending');
+    n = await notes(one.event_id, org, 'place_without_push');
+    assert.equal(n.length, 1);
+    assert.deepEqual([n[0].title, n[0].body, n[0].data.url], ['Jonas fikk plass på Taco', 'Jonas får ikke varsel. Si fra selv.', `/event/${one.event_id}?folg=${j.id}`]);
+    assert.equal((await notes(one.event_id, markus, 'waitlist_promoted')).length, 1);
+    await asU(org, `update events set max_participants = 5 where id = $1`, [two.event_id]);
+    n = await notes(two.event_id, org, 'place_without_push');
+    assert.equal(n.length, 1, 'two places at once, one message');
+    assert.match(n[0].title, /^(Jonas og Emil|Emil og Jonas) fikk plass på Quiz$/);
+  });
+
+  await check('someone else leaves: the organizer gets one message about the one who can\'t be reached, not «er med» too', async () => {
+    const { ev, jonas } = await make();
+    await q(`update events set max_participants = 2 where id = $1`, [ev]);
+    await answer(ev, sofie, 'attending');
+    await db.exec(`select set_config('planlegger.capacity_bulk', 'on', false)`);
+    await q(`update event_members set status = 'waitlisted', waitlisted_at = now(), responded_at = now() - interval '1 hour' where event_id = $1 and guest_id = $2`, [ev, jonas.guest_id]);
+    await db.exec(`select set_config('planlegger.capacity_bulk', '', false)`);
+    await answer(ev, markus, 'attending');
+    await answer(ev, sofie, 'declined');
+    assert.equal((await rowOf(ev, jonas.guest_id)).status, 'attending');
+    assert.equal((await notes(ev, org, 'place_without_push')).length, 1);
+    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and user_id = $2 and title = 'Jonas er med'`, [ev, org]))[0].n, 0);
+    await answer(ev, sofie, 'invited');
+    await q(`update events set max_participants = 3 where id = $1`, [ev]);
+    assert.equal((await rowOf(ev, markus)).status, 'attending');
+    await answer(ev, markus, 'declined');
+    await answer(ev, sofie, 'attending');
+    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and user_id = $2 and title = 'Sofie er med'`, [ev, org]))[0].n, 2, 'the ordinary «er med» still goes out afterwards');
+  });
+
+  await check('«Minn på» says who was reached, who got one lately and who can\'t be reached', async () => {
+    const { ev, jonas } = await make();
+    const id = async (u) => (await rowOf(ev, u)).id;
+    const [{ x }] = await asU(org, `select remind_pending($1) x`, [ev]);
+    assert.equal(x.sent, 4, 'as before: everyone with an account');
+    assert.equal(x.without_account, 1);
+    assert.deepEqual(x.reached.sort(), [await id(co), await id(markus), await id(sofie)].sort());
+    assert.deepEqual(x.unreached.sort(), [await id(nora), await id(jonas.guest_id)].sort());
+    assert.deepEqual(x.recent, []);
+    const [{ x: y }] = await asU(org, `select remind_pending($1) x`, [ev]);
+    assert.deepEqual([y.sent, y.reached, y.recent.length, y.unreached.length], [0, [], 3, 2]);
+  });
+
+  await check('«Si fra om ledige plasser»: only to those who are coming, only they see it, at most every other day', async () => {
+    const { ev } = await make();
+    const say = (u, body = 'Det er 3 ledige plasser', ids = null) => asU(u, `select announce_free_places($1, $2, $3) n`, [ev, body, ids]);
+    await assert.rejects(say(org), /no_free_places/, 'no limit, so no free places to tell about');
+    await q(`update events set max_participants = 6 where id = $1`, [ev]);
+    await assert.rejects(say(org), /nobody_to_tell/);
+    await answer(ev, markus, 'attending');
+    await answer(ev, nora, 'attending');
+    for (const u of [markus, out]) await assert.rejects(say(u), /not_organizer/);
+    await assert.rejects(asU(null, `select announce_free_places($1, 'x')`, [ev]), /permission denied/);
+    await assert.rejects(say(org, '   '), /message_empty/);
+    assert.equal((await say(org))[0].n, 2, 'Markus and Nora, not Sofie and Cato who haven\'t answered');
+    const got = await q(`select user_id, type, title, body, data ->> 'kind' k from notifications where event_id = $1 and type = 'event_message'`, [ev]);
+    assert.deepEqual(got.map((x) => x.user_id).sort(), [markus, nora].sort());
+    assert.deepEqual([got[0].title, got[0].body, got[0].k], ['Ingrid · Pizzakveld', 'Det er 3 ledige plasser', 'seats_open']);
+    await assert.rejects(say(org), /announced_recently/);
+    const list = async (u) => asU(u, `select id, kind, recipient_count, seen_count from list_event_messages($1)`, [ev]);
+    assert.equal((await list(markus)).length, 1);
+    assert.deepEqual(await list(sofie), [], 'not for someone it was not sent to');
+    assert.deepEqual(await asU(sofie, `select id from event_messages where event_id = $1`, [ev]), [], 'nor past the function');
+    assert.equal((await asU(markus, `select id from event_messages where event_id = $1`, [ev])).length, 1);
+    const [mine] = await list(org);
+    assert.deepEqual([mine.kind, mine.recipient_count, mine.seen_count], ['seats_open', 2, 0]);
+    await asU(markus, `select mark_event_messages_seen($1)`, [ev]);
+    await asU(sofie, `select mark_event_messages_seen($1)`, [ev]);
+    assert.equal((await list(org))[0].seen_count, 1, 'Sofie looked at the page, but not at this');
+    await assert.rejects(asU(sofie, `select toggle_message_reaction($1, '👍')`, [mine.id]), /not_member/);
+    await asU(markus, `select toggle_message_reaction($1, '👍')`, [mine.id]);
+    assert.deepEqual(await asU(sofie, `select * from list_message_reactions($1)`, [ev]), []);
+    assert.equal((await asU(nora, `select * from list_message_reactions($1)`, [ev])).length, 1);
+    // An ordinary message still goes to everyone.
+    await asU(org, `select post_event_message($1, 'Husk sokker')`, [ev]);
+    assert.equal((await list(sofie)).length, 1);
+    assert.equal((await list(sofie))[0].kind, null);
+    // Two days later, to one of them; someone who has not said yes is left out even when named.
+    await q(`update event_messages set created_at = now() - interval '49 hours' where event_id = $1 and kind = 'seats_open'`, [ev]);
+    assert.equal((await say(org, 'Igjen', [(await rowOf(ev, markus)).id, (await rowOf(ev, sofie)).id]))[0].n, 1);
+  });
+
+  await check('no asking for more people when it is full, over, cancelled or without a date', async () => {
+    const { ev } = await make();
+    await q(`update events set max_participants = 3, guests_can_invite = true where id = $1`, [ev]);
+    await answer(ev, markus, 'attending');
+    const both = async (re, why) => {
+      await assert.rejects(asU(org, `select announce_free_places($1, 'x')`, [ev]), re, why);
+      await assert.rejects(asU(org, `select ask_to_invite($1)`, [(await rowOf(ev, markus)).id]), re, why);
+    };
+    await answer(ev, sofie, 'attending');
+    await both(/no_free_places/, 'full');
+    await q(`update events set max_participants = 6, selected_date = current_date - 1 where id = $1`, [ev]);
+    await both(/event_not_ahead/, 'yesterday');
+    await q(`update events set selected_date = (now() at time zone timezone)::date, start_time = (now() at time zone timezone)::time - interval '1 minute' where id = $1`, [ev]);
+    await both(/event_not_ahead/, 'started');
+    await q(`update events set selected_date = '2030-01-09', start_time = null, status = 'cancelled' where id = $1`, [ev]);
+    await both(/event_not_ahead/, 'cancelled');
+  });
+
+  await check('«Be om å invitere»: one push to someone who is coming and may invite, at most every third day', async () => {
+    const { ev, jonas } = await make();
+    const ask = async (by, who) => asU(by, `select ask_to_invite($1)`, [(await rowOf(ev, who)).id]);
+    await answer(ev, markus, 'attending');
+    await answer(ev, nora, 'attending');
+    await rsvp(jonas.token, true);
+    await assert.rejects(ask(org, markus), /guests_cannot_invite/, 'the switch is off');
+    await q(`update events set guests_can_invite = true, max_participants = 6 where id = $1`, [ev]);
+    await assert.rejects(ask(markus, nora), /not_organizer/);
+    for (const [u, why] of [[sofie, 'has not answered'], [nora, 'no notifications'], [jonas.guest_id, 'no account'], [org, 'the organizer']]) await assert.rejects(ask(org, u), /cannot_ask/, why);
+    await ask(org, markus);
+    const [n] = await notes(ev, markus, 'invite_nudge');
+    assert.deepEqual([n.type, n.title, n.body], ['event_updated', 'Ingrid lurer på om du vil invitere noen', 'Pizzakveld har 2 ledige plasser.']);
+    await assert.rejects(ask(org, markus), /asked_recently/);
+    const status = (await asU(org, `select * from event_people_status($1)`, [ev])).find((s) => s.asked_at);
+    assert.equal(status.member_id, (await rowOf(ev, markus)).id);
+    // A co-host may be asked with the switch off, and may ask; without a limit there is always room.
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, co]);
+    await answer(ev, co, 'attending');
+    await q(`update events set guests_can_invite = false, max_participants = null where id = $1`, [ev]);
+    await ask(org, co);
+    assert.equal((await notes(ev, co, 'invite_nudge'))[0].body, 'Det er plass til flere på Pizzakveld.');
+    await q(`update events set guests_can_invite = true where id = $1`, [ev]);
+    await q(`update notifications set created_at = now() - interval '73 hours' where user_id = $1 and data ->> 'kind' = 'invite_nudge'`, [markus]);
+    await ask(co, markus);
+    assert.equal((await notes(ev, markus, 'invite_nudge')).length, 2);
+  });
+
+  await check('names in one line', async () => {
+    const line = async (names) => (await q(`select names_line($1::text[]) l`, [names]))[0].l;
+    assert.deepEqual([await line([]), await line(['A']), await line(['A', 'B']), await line(['A', 'B', 'C']), await line(['A', 'B', 'C', 'D'])], ['', 'A', 'A og B', 'A, B og C', 'A, B og 2 til']);
   });
 }
 

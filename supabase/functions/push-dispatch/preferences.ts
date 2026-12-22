@@ -32,14 +32,24 @@ export const ALWAYS_SENT_KINDS: readonly string[] = [
   'tickets_booked',
   'ticket_paid',
   'waitlist_promoted',
+  // The organizer is asked to tell someone a push can't reach (migration 20261225000001).
+  'place_without_push',
+  'waitlisted_without_push',
   // A step in the 15-minute job failed: only ever sent to the owner (migration 20261222000002).
   'cron_failed',
 ];
+
+/** Kinds of event_updated that belong under another setting than «Datoer og endringer». */
+const BY_KIND: Record<string, PreferenceColumn> = {
+  // «Be om å invitere».
+  invite_nudge: 'invites',
+};
 
 /** The setting that can mute this notification, or null when it is always sent (or has no setting). */
 export function preferenceFor(type: string, kind?: string | null): PreferenceColumn | null {
   if (type === 'event_cancelled') return null;
   if (type === 'event_updated' && kind && ALWAYS_SENT_KINDS.includes(kind)) return null;
+  if (type === 'event_updated' && kind && Object.hasOwn(BY_KIND, kind)) return BY_KIND[kind];
   return BY_TYPE[type] ?? null;
 }
 

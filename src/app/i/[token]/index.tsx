@@ -14,6 +14,8 @@ import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
 import { EventFacts } from '@/components/event/EventFacts';
+import { useWaitlistGate } from '@/components/event/useWaitlistGate';
+import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { PaymentCard } from '@/components/payments/PaymentCard';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
@@ -23,7 +25,7 @@ import { trackInviteOpened, useCinema, useCinemaActions, useEventKit, useInvite,
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
-import { getGuestName } from '@/lib/guestIdentity';
+import { getGuestName, getGuestSecret } from '@/lib/guestIdentity';
 import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
@@ -90,8 +92,11 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const joinNext = useRef(false);
   const ticketsBooked = cinema && !!cinemaQ.data?.booked;
 
+  const [secret, setSecret] = useState<string | null>(null);
+
   useEffect(() => {
     getGuestName().then(setKnownName);
+    getGuestSecret().then(setSecret);
   }, []);
 
   const e = invite.event;
@@ -103,9 +108,13 @@ function InvitationView({ invite }: { invite: InviteView }) {
 
   const pricing = invite.pricing;
   const full = !!pricing?.maxParticipants && (pricing.placesTaken ?? 0) >= pricing.maxParticipants;
+  // Full, and a push can't reach them: the waiting list is not for them yet.
+  const wait = useWaitlistGate({ full: full && isDated && !isOrganizer, status: invite.myResponse?.status, organizer: firstName(invite.organizer.name) });
   const placesLabel = pricing?.maxParticipants
     ? full
-      ? 'Fullt · venteliste'
+      ? wait.gate
+        ? 'Fullt'
+        : 'Fullt · venteliste'
       : `${pricing.maxParticipants - (pricing.placesTaken ?? 0)} av ${pricing.maxParticipants} plasser ledige`
     : null;
   // An activity type (Aufguss): the role comes on top of the places, and the shared total is an estimate until full.
@@ -125,7 +134,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const days = isDated && e.endDate && e.endDate > e.selectedDate! ? formatRange(e.selectedDate!, e.endDate) : null;
   const whenLine = [isDated ? (days ?? formatMedium(e.selectedDate!)) : e.options.length ? optionsSummary(e.options.map((o) => o.date)) : 'Dato kommer', timePart].join(' · ');
   const free = pricing?.maxParticipants ? Math.max(0, pricing.maxParticipants - (pricing.placesTaken ?? 0)) : null;
-  const peopleLine = [invite.respondents.length > 1 ? `${invite.respondents.length} har svart` : null, full ? 'fullt, venteliste' : free !== null ? `${free} ${free === 1 ? 'ledig plass' : 'ledige plasser'}` : null]
+  const peopleLine = [invite.respondents.length > 1 ? `${invite.respondents.length} har svart` : null, full ? (wait.gate ? 'fullt' : 'fullt, venteliste') : free !== null ? `${free} ${free === 1 ? 'ledig plass' : 'ledige plasser'}` : null]
     .filter(Boolean)
     .join(' · ');
   const canSeeWho = attendees.length > 0 || (!!activity && role?.status === 'confirmed');
@@ -268,6 +277,19 @@ function InvitationView({ invite }: { invite: InviteView }) {
                   </PressableScale>
                 ) : null}
               </>
+            ) : isDated && wait.gate && !ticketsBooked ? (
+              <WaitlistGatePanel
+                onDark
+                wait={wait}
+                places={pricing?.maxParticipants}
+                token={invite.token}
+                secret={me || invite.personal ? null : secret}
+                name={knownName}
+                personal={invite.personal}
+                declined={declined}
+                pending={rsvp.isPending}
+                onDecline={declineRsvp}
+              />
             ) : isDated ? (
               <>
                 {!responded ? <CalendarConflict onDark when={{ date: e.selectedDate!, startTime: e.startTime, timeHint: e.timeHint, eventId: e.id }} style={{ marginBottom: spacing.sm }} /> : null}

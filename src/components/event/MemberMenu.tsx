@@ -81,8 +81,9 @@ export function MemberMenu({ event: e, member, anchor, isOwner, onClose }: { eve
             ? `${name} står som ikke svart`
             : `${name} er satt til «${status === 'attending' ? 'Kommer' : 'Kan ikke'}»${m.userId ? ' og får beskjed' : ''}`,
       );
-    } catch {
-      toast({ message: 'Kunne ikke endre svaret', tone: 'error' });
+    } catch (err) {
+      // Full, and they can't be told when a place comes free: the server says so in a sentence.
+      toast({ message: err instanceof Error && err.message.startsWith('Det er fullt') ? err.message : 'Kunne ikke endre svaret', tone: 'error' });
     }
   };
 
@@ -246,5 +247,5 @@ export function useMemberActions(event: PlannerEvent, { meId, isOwner, canManage
       <PersonSheet person={sheet?.person ?? null} onClose={() => setSheet(null)} />
     </>
   );
-  return { onPress, onLongPress, canHold: (m: EventMember) => manageable(m), element };
+  return { onPress, onLongPress, openMenu, canHold: (m: EventMember) => manageable(m), element };
 }

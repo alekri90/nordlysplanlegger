@@ -29,6 +29,8 @@ export const keys = {
   friendRequests: ['friendRequests'] as const,
   notifications: ['notifications'] as const,
   prefs: ['prefs'] as const,
+  eventPeople: (id: string) => ['eventPeople', id] as const,
+  canGetPush: ['canGetPush'] as const,
 };
 
 /** Everything that depends on events/groups. Called after any write. */
@@ -61,6 +63,7 @@ export function useEventRealtime(id: string | undefined, onChange?: () => void) 
     if (!id) return;
     return repo.subscribeToEvent(id, () => {
       qc.invalidateQueries({ queryKey: keys.event(id) });
+      qc.invalidateQueries({ queryKey: keys.eventPeople(id) });
       qc.invalidateQueries({ queryKey: keys.events });
       qc.invalidateQueries({ queryKey: keys.notifications });
       onChange?.();
@@ -265,6 +268,31 @@ export function useSetSeriesCover() {
 export function useRemindPending(eventId: string) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: () => repo.remindPending(eventId), onSuccess: () => qc.invalidateQueries({ queryKey: keys.event(eventId) }) });
+}
+
+/** Organizer side: who gets notifications, and when each was last asked to invite. */
+export function useEventPeopleStatus(eventId: string, enabled: boolean) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: keys.eventPeople(eventId), queryFn: () => repo.getEventPeopleStatus(eventId), enabled: enabled && signedIn });
+}
+
+export function useAskToInvite(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (memberId: string) => repo.askToInvite(memberId), onSettled: () => qc.invalidateQueries({ queryKey: keys.eventPeople(eventId) }) });
+}
+
+export function useAnnounceFreePlaces(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, memberIds }: { body: string; memberIds: string[] | null }) => repo.announceFreePlaces(eventId, body, memberIds),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['eventMessages', eventId] }),
+  });
+}
+
+/** Can a notification reach me on some phone? Undefined until we know. */
+export function useCanGetPush(enabled = true) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: keys.canGetPush, queryFn: () => repo.canGetPush(), enabled: enabled && signedIn }).data;
 }
 
 export function useAddEventMembers(eventId: string) {

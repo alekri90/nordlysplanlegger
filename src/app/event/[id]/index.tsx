@@ -23,6 +23,13 @@ import { PhotoViewer } from '@/components/event/PhotoViewer';
 import { useActivityChange } from '@/components/event/ChangeActivity';
 import { PollList, type PollActivity } from '@/components/poll/PollCard';
 import { GuestList } from '@/components/event/GuestList';
+import { NoPushSheet } from '@/components/event/NoPushSheet';
+import { OrganizerGuestList } from '@/components/event/OrganizerGuestList';
+import { RemindSheet } from '@/components/event/RemindSheet';
+import { useWaitlistGate } from '@/components/event/useWaitlistGate';
+import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
+import { withoutPush } from '@/lib/reach';
+import { profilePath } from '@/lib/username';
 import { EventFacts } from '@/components/event/EventFacts';
 import { InviteRightsCard } from '@/components/event/InviteRightsCard';
 import { datePassed, inviteRightView } from '@/lib/inviteRights';
@@ -34,8 +41,8 @@ import { ShareSheet } from '@/components/event/ShareSheet';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
 import { Avatar, AvatarStack, BottomBar, Button, Card, EmptyState, ErrorState, Icon, IconButton, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
-import { queryClient, useAddEventPhotos, useCancelEvent, useDeleteEvent, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
-import type { EventMember, EventSeriesInfo, PlannerEvent, SeriesPeople } from '@/data/types';
+import { queryClient, useAddEventPhotos, useCancelEvent, useDeleteEvent, useEventPeopleStatus, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
+import type { EventMember, EventSeriesInfo, PlannerEvent, RemindResult, SeriesPeople } from '@/data/types';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
 import { thumb } from '@/lib/categories';
@@ -57,7 +64,8 @@ import { gutter, radius, spacing, useColors } from '@/theme';
  * polling + organizer → results · polling + guest → the invitation · otherwise the event page.
  */
 export default function EventScreen() {
-  const { id, fane } = useLocalSearchParams<{ id: string; fane?: string }>();
+  // `folg`: from a notification about someone it can't reach («Del lenken»): opens their link.
+  const { id, fane, folg } = useLocalSearchParams<{ id: string; fane?: string; folg?: string }>();
   const me = useMe();
   const event = useEvent(id);
 
@@ -82,12 +90,14 @@ export default function EventScreen() {
   const isOrganizer = isOwner || !!e.members.find((m) => m.userId === me?.id)?.isCohost;
   if (e.status === 'polling' && isOrganizer) return <ResultsView event={e} />;
   if (e.status === 'polling' && e.inviteToken) return <Redirect href={`/i/${e.inviteToken}`} />;
-  return <EventDetail event={e} isOrganizer={isOrganizer} isOwner={isOwner} meId={me?.id} initialTab={fane === 'bilder' ? 'photos' : fane === 'detaljer' ? 'details' : undefined} />;
+  return <EventDetail event={e} isOrganizer={isOrganizer} isOwner={isOwner} meId={me?.id} initialTab={fane === 'bilder' ? 'photos' : fane === 'detaljer' ? 'details' : undefined} followUp={folg} />;
 }
 
 type Tab = 'guests' | 'details' | 'photos';
 
-function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { event: PlannerEvent; isOrganizer: boolean; isOwner: boolean; meId?: string; /** From a push: «Del bildene» opens the photos. */ initialTab?: Tab }) {
+const NOBODY: Set<string> = new Set();
+
+function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followUp }: { event: PlannerEvent; isOrganizer: boolean; isOwner: boolean; meId?: string; /** From a push: «Del bildene» opens the photos. */ initialTab?: Tab; /** A member id: opens the sheet to tell them. */ followUp?: string }) {
   const colors = useColors();
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -120,13 +130,19 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
   const updateSeries = useUpdateEventSeries();
   // A tap on someone opens their profile; organizers hold for a small menu (answer, co-organizer, remove).
   const people = useMemberActions(e, { meId, isOwner, canManage: isOrganizer && e.status !== 'cancelled' });
+  // Who notifications don't reach: the organizer side tells them (a yes or no from the server).
+  const peopleStatus = useEventPeopleStatus(e.id, isOrganizer && e.status !== 'completed');
+  const noPush = isOrganizer && e.status !== 'completed' ? withoutPush(e.members, peopleStatus.data) : NOBODY;
+  const [telling, setTelling] = useState<string | null>(followUp ?? null);
+  const tellMember = telling && noPush.has(telling) ? (e.members.find((m) => m.id === telling) ?? null) : null;
+  const [reminded, setReminded] = useState<RemindResult | null>(null);
   // From «N kommer»: the list closes first, then the profile or the menu opens (same iOS rule as above).
   const afterWho = useRef<(() => void) | null>(null);
   const fromWho = (id: string, ev: GestureResponderEvent, act: (m: EventMember, ev?: GestureResponderEvent) => void) => {
     const m = e.members.find((x) => x.id === id);
     if (!m || (m.userId && m.userId === meId)) return;
     const at = { nativeEvent: { pageX: ev.nativeEvent?.pageX, pageY: ev.nativeEvent?.pageY } } as GestureResponderEvent;
-    afterWho.current = () => act(m, at);
+    afterWho.current = () => (act === people.onPress && noPush.has(m.id) ? setTelling(m.id) : act(m, at));
     setWhoOpen(false);
   };
   const holdPerson = people.onLongPress;
@@ -244,6 +260,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
   const showRsvp = !isOrganizer && !!mine && (e.status === 'confirmed' || e.status === 'date_selected');
   const waitlist = e.members.filter((m) => m.status === 'waitlisted').sort((a, b) => (a.waitlistedAt ?? '').localeCompare(b.waitlistedAt ?? ''));
   const full = !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
+  // Full, and a push can't reach me: what to do first instead of «Sett meg på venteliste».
+  const wait = useWaitlistGate({ full: full && showRsvp, status: mine?.status, organizer: firstName(e.organizer.name) });
   // Aufguss (a key person confirms), or a type made of building blocks (poker, dinner …).
   const activity = roleActivity(e.activityType);
   const kit = kitActivity(e.activityType);
@@ -391,6 +409,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
               event={e}
               meId={meId}
               isOwner={isOwner}
+              noPush={noPush}
               onInvite={() => router.push(`/event/${e.id}/invite`)}
               onShareLink={() => setShareOpen(true)}
               style={{ marginTop: spacing.md }}
@@ -401,7 +420,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
             <ActivityRoleCard activity={e.activityType} role={e.activityRole} isOrganizer={isOrganizer} style={{ marginTop: spacing.xl }} />
           ) : null}
           {kit && e.status !== 'cancelled' ? (
-            <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} isMember={!!mine} onShareLinks={() => setShareOpen(true)} style={{ marginTop: spacing.xl }} />
+            <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} isMember={!!mine} style={{ marginTop: spacing.xl }} />
           ) : null}
           {activity && isOrganizer && canInvite && e.activityRole?.status === 'confirmed' && !e.members.some((m) => m.role !== 'organizer') ? (
             <Card style={{ marginTop: spacing.md, gap: spacing.md }}>
@@ -491,17 +510,23 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
 
           <View style={{ paddingTop: spacing.xl }}>
             {tab === 'guests' ? (
-                <GuestList
-                  members={e.members}
-                  interest={e.status === 'draft'}
-                  showSeen={isOrganizer}
-                  pendingAction={isOrganizer ? <RemindButton event={e} onShareLinks={() => setShareOpen(true)} /> : undefined}
+              isOrganizer ? (
+                <OrganizerGuestList
+                  event={e}
+                  meId={meId}
+                  status={peopleStatus.data}
+                  noPush={noPush}
+                  pendingAction={<RemindButton event={e} />}
                   onPressMember={people.onPress}
+                  onPressNoPush={(m) => setTelling(m.id)}
                   onLongPressMember={people.onLongPress}
                   canHold={people.canHold}
                   onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined}
                 />
-              ) : null}
+              ) : (
+                <GuestList members={e.members} interest={e.status === 'draft'} onPressMember={people.onPress} onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined} />
+              )
+            ) : null}
             {tab === 'details' ? (
               <View style={{ gap: spacing.lg }}>
                 {e.description ? <Text variant="body">{e.description}</Text> : <Text variant="body" color="textSecondary">Ingen detaljer ennå.</Text>}
@@ -595,7 +620,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
             <View style={{ flex: 1 }}>
               <Text variant="headline">Du står på venteliste{myQueue ? ` (nr. ${myQueue})` : ''}</Text>
               <Text variant="footnote" color="textSecondary">
-                Du får beskjed hvis det blir ledig plass.
+                {wait.waitingUnreached ? `Varsler når deg ikke, så ${firstName(e.organizer.name)} må si fra hvis det blir plass.` : 'Du får beskjed hvis det blir ledig plass.'}
               </Text>
             </View>
             <Button
@@ -629,6 +654,17 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
             />}
           </View>
         </BottomBar>
+      ) : showRsvp && wait.gate && !ticketsBooked ? (
+        <BottomBar>
+          <WaitlistGatePanel
+            wait={wait}
+            places={e.maxParticipants}
+            token={e.inviteToken}
+            declined={mine!.status === 'declined'}
+            pending={rsvp.isPending}
+            onDecline={() => confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Svaret ditt er sendt') }))}
+          />
+        </BottomBar>
       ) : showRsvp ? (
         <BottomBar>
           {mine!.status !== 'declined' ? <CalendarConflict when={{ date: e.selectedDate!, startTime: e.startTime, timeHint: e.timeHint, eventId: e.id }} /> : null}
@@ -652,6 +688,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
                 sayYes(() =>
                   rsvp.mutate(true, {
                     onSuccess: () => toast(full ? { message: 'Du står på ventelisten – du får beskjed om det blir plass', icon: 'clock' } : { message: 'Så gøy! Vi sees.', tone: 'success' }),
+                    onError: (err) => toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' }),
                   }),
                 )
               }
@@ -684,6 +721,15 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
       ) : null}
       <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} event={e} />
       {people.element}
+      <NoPushSheet
+        event={e}
+        member={tellMember}
+        onClose={() => setTelling(null)}
+        onProfile={(m) => m.person.username && router.push(profilePath(m.person.username) as never)}
+        onManage={(m) => people.openMenu(m)}
+        canManage={people.canHold}
+      />
+      <RemindSheet event={e} result={reminded} onClose={() => setReminded(null)} />
       {isOwner ? (
         <Sheet visible={rolesOpen} onClose={() => setRolesOpen(false)} title="Medarrangører og plasser" scroll>
           {roles ? <SeriesPeopleEditor members={e.members} value={roles} onChange={setRoles} recurring={!!e.series} /> : null}
@@ -740,8 +786,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
         onClose={() => setWhoOpen(false)}
         subtitle={e.maxParticipants ? placesLabel : undefined}
         role={activity && e.activityRole?.status === 'confirmed' && e.activityRole.name ? { label: activity.role.label, name: e.activityRole.name } : null}
-        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined }))}
-        waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl }))}
+        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined, noPush: noPush.has(m.id) }))}
+        waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, noPush: noPush.has(m.id) }))}
         onPressPerson={(id, ev) => fromWho(id, ev, people.onPress)}
         onLongPressPerson={holdPerson ? (id, ev) => fromWho(id, ev, holdPerson) : undefined}
         canHold={(id) => {
@@ -786,6 +832,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab }: { eve
             canAddToCalendar={canAddToCalendar}
             theme={canTheme ? { label: themeSpec!.label } : null}
             onShare={() => openAfterMore(() => setShareOpen(true))}
+            onReminded={(r) => openAfterMore(() => setReminded(r))}
             onCalendar={() => {
               setMoreOpen(false);
               void calendar();

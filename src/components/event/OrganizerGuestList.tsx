@@ -1,0 +1,180 @@
+import { useState, type ReactNode } from 'react';
+import { View, type GestureResponderEvent } from 'react-native';
+
+import { Avatar, Button, Card, Divider, Icon, PressableScale, Tag, Text, useToast } from '@/components/ui';
+import { useAskToInvite } from '@/data/hooks';
+import type { EventMember, EventPersonStatus, PlannerEvent } from '@/data/types';
+import { firstName } from '@/lib/eventText';
+import { guestGroups } from '@/lib/guestGroups';
+import { askState, NO_PUSH_LABEL } from '@/lib/reach';
+import { spacing } from '@/theme';
+import { InviteMore } from './GuestList';
+import { NoPushTag } from './NoPushSheet';
+
+/** More than this many in a part: the first ones, then «Vis alle». */
+const FOLD_OVER = 6;
+const FOLDED = 5;
+
+type Press = (m: EventMember, e: GestureResponderEvent) => void;
+type Props = {
+  event: PlannerEvent;
+  meId?: string | null;
+  /** From the server; undefined until it has answered. */
+  status?: EventPersonStatus[];
+  /** Member ids notifications don't reach. */
+  noPush: Set<string>;
+  onPressMember: Press;
+  /** Someone notifications don't reach: tell them yourself. */
+  onPressNoPush: (m: EventMember) => void;
+  onLongPressMember?: Press;
+  canHold?: (m: EventMember) => boolean;
+  /** Beside «Har ikke svart»: «Minn på». */
+  pendingAction?: ReactNode;
+  onInvite?: () => void;
+};
+
+/**
+ * The guest list for the organizer side: one row per person, so there is room for «Får ikke varsler» and
+ * «Be om å invitere». Everyone else sees the pictures (GuestList).
+ */
+export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, onInvite }: Props) {
+  const g = guestGroups(e.members, true);
+  const interest = e.status === 'draft';
+  const toast = useToast();
+  const ask = useAskToInvite(e.id);
+  const askThem = async (m: EventMember) => {
+    try {
+      await ask.mutateAsync(m.id);
+      toast({ message: `${firstName(m.person.name)} har fått spørsmålet`, tone: 'success', icon: 'send' });
+    } catch (err) {
+      toast({ message: err instanceof Error ? err.message : 'Kunne ikke spørre', tone: 'error' });
+    }
+  };
+
+  const row = (m: EventMember) => {
+    const silent = noPush.has(m.id);
+    const holds = !!onLongPressMember && !!canHold?.(m);
+    const state = askState(e, m, { meId, status });
+    const notes = [
+      m.isCohost ? 'Medarrangør' : null,
+      m.answerSetBy ? `Satt av ${m.answerSetBy}` : null,
+      m.paysShare === false && e.price ? 'Betaler ikke andel' : null,
+      silent && m.status === 'waitlisted' ? 'Får ikke beskjed når det blir plass. Følg opp selv.' : null,
+    ].filter(Boolean);
+    const mine = !!m.userId && m.userId === meId;
+    const label = [m.person.name, mine ? 'deg' : null, m.role === 'organizer' ? 'arrangør' : null, silent ? NO_PUSH_LABEL.toLowerCase() : null, ...notes].filter(Boolean).join(', ');
+    return (
+      <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <PressableScale
+          onPress={(ev) => (silent ? onPressNoPush(m) : onPressMember(m, ev))}
+          onLongPress={holds ? (ev) => onLongPressMember!(m, ev) : undefined}
+          delayLongPress={350}
+          disabled={mine}
+          scaleTo={0.985}
+          accessibilityLabel={label}
+          accessibilityHint={silent ? 'Åpner lenken deres, så du kan si fra selv.' : holds ? 'Åpner profilen. Hold inne for å overstyre svaret, gjøre til medarrangør eller fjerne.' : undefined}
+          accessibilityActions={holds ? [{ name: 'longpress', label: 'Flere valg' }] : undefined}
+          onAccessibilityAction={(ev) => {
+            if (ev.nativeEvent.actionName === 'longpress' && holds) onLongPressMember!(m, ev as unknown as GestureResponderEvent);
+          }}
+          style={{ flex: 1, minWidth: 0, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}
+        >
+          <Avatar name={m.person.name} uri={m.person.avatarUrl} size={40} />
+          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+            <Text variant="headline" numberOfLines={1}>
+              {m.person.name}
+              {mine ? (
+                <Text variant="headline" color="textSecondary">
+                  {' '}
+                  (deg)
+                </Text>
+              ) : null}
+            </Text>
+            {silent ? <NoPushTag /> : null}
+            {notes.length ? (
+              <Text variant="footnote" color="textSecondary">
+                {notes.join(' · ')}
+              </Text>
+            ) : null}
+          </View>
+        </PressableScale>
+        {m.role === 'organizer' ? (
+          <Tag label="Arrangør" />
+        ) : state?.kind === 'asked' ? (
+          <Tag label={state.label} />
+        ) : state ? (
+          <Button
+            title="Be om å invitere"
+            size="sm"
+            variant="outline"
+            accessibilityLabel={`Be ${firstName(m.person.name)} om å invitere noen`}
+            loading={ask.isPending && ask.variables === m.id}
+            disabled={ask.isPending}
+            onPress={() => askThem(m)}
+          />
+        ) : null}
+      </View>
+    );
+  };
+
+  return (
+    <View>
+      <Part title={interest ? 'Er med' : 'Kommer'} members={first(g.coming, noPush)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} />
+      <Part title="Venteliste" members={g.waitlist} row={row} />
+      <Part title={interest ? 'Ikke denne gangen' : 'Kan ikke'} members={g.notComing} row={row} />
+      <Part title="Har sett, ikke svart" members={first(g.seen, noPush)} row={row} action={pendingAction} />
+      <Part title="Har ikke sett ennå" members={first(g.unseen, noPush)} row={row} action={g.seen.length ? undefined : pendingAction} />
+      {e.members.some((m) => noPush.has(m.id)) ? (
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Icon name="info" size={16} color="textSecondary" />
+          <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
+            {NO_PUSH_LABEL} betyr at beskjeder og påminnelser fra appen ikke kommer fram. Følg dem opp selv, for eksempel ved å dele lenken på nytt.
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The organizer, then those to follow up, so a long list never folds them away first. */
+function first(members: EventMember[], noPush: Set<string>): EventMember[] {
+  const rank = (m: EventMember) => (m.role === 'organizer' ? 0 : noPush.has(m.id) ? 1 : 2);
+  return [...members].sort((a, b) => rank(a) - rank(b));
+}
+
+function Part({ title, members, row, action, keepEmpty }: { title: string; members: EventMember[]; row: (m: EventMember) => ReactNode; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
+  const [all, setAll] = useState(false);
+  if (!members.length && !keepEmpty) return null;
+  const folded = !all && members.length > FOLD_OVER;
+  const shown = folded ? members.slice(0, FOLDED) : members;
+  return (
+    <View style={{ marginBottom: spacing.xl }}>
+      <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.xs }}>
+        <Text variant="headline" accessibilityRole="header">
+          {title} ({members.length})
+        </Text>
+        {action}
+      </View>
+      {members.length ? (
+        <Card style={{ paddingVertical: spacing.xs }}>
+          {shown.map((m, i) => (
+            <View key={m.id}>
+              {i ? <Divider /> : null}
+              {row(m)}
+            </View>
+          ))}
+          {members.length > FOLD_OVER ? (
+            <>
+              <Divider />
+              <PressableScale onPress={() => setAll(!all)} style={{ minHeight: 44, justifyContent: 'center' }} accessibilityLabel={folded ? `Vis alle ${members.length}` : 'Vis færre'}>
+                <Text variant="callout" color="primary">
+                  {folded ? `Vis alle ${members.length}` : 'Vis færre'}
+                </Text>
+              </PressableScale>
+            </>
+          ) : null}
+        </Card>
+      ) : null}
+    </View>
+  );
+}

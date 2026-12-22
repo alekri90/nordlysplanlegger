@@ -1,0 +1,58 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Avatar, Button, Divider, Icon, Sheet, Text } from '@/components/ui';
+import type { EventMember, PlannerEvent, RemindResult } from '@/data/types';
+import { firstNames } from '@/lib/reach';
+import { spacing, useColors } from '@/theme';
+import { NoPushTag } from './NoPushSheet';
+import { useMemberLink } from './useMemberLink';
+
+/** After «Minn på», when some of them can't be reached: who got it, and a link for each of the rest. */
+export function RemindSheet({ event, result, onClose }: { event: PlannerEvent; /** Open while set. */ result: RemindResult | null; onClose: () => void }) {
+  const colors = useColors();
+  const [shown, setShown] = useState(result);
+  if (result && result !== shown) setShown(result);
+  const { send, busy } = useMemberLink(event);
+  const pick = (ids: string[] | undefined) => (ids ?? []).map((id) => event.members.find((m) => m.id === id)).filter((m): m is EventMember => !!m);
+  const reached = pick(shown?.reached);
+  const recent = pick(shown?.recent);
+  const unreached = pick(shown?.unreached);
+
+  return (
+    <Sheet visible={!!result} onClose={onClose} title={reached.length ? 'Påminnelse sendt' : 'Si fra til dem selv'} scroll>
+      <View style={{ gap: spacing.md }}>
+        {reached.length || recent.length ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.successSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="check" size={16} color="success" />
+            </View>
+            <Text variant="body" style={{ flex: 1 }}>
+              {[reached.length ? `${firstNames(reached)} fikk påminnelse i appen.` : null, recent.length ? `${firstNames(recent)} fikk en nylig, så ikke igjen nå.` : null].filter(Boolean).join(' ')}
+            </Text>
+          </View>
+        ) : null}
+        {reached.length || recent.length ? <Divider /> : null}
+        <Text variant="overline" color="textSecondary">
+          Får ikke varsler ({unreached.length})
+        </Text>
+        {unreached.map((m) => (
+          <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <Avatar name={m.person.name} uri={m.person.avatarUrl} size={40} />
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <Text variant="headline" numberOfLines={1}>
+                {m.person.name}
+              </Text>
+              <NoPushTag />
+            </View>
+            <Button title="Del lenken" size="sm" variant="outline" accessibilityLabel={`Del lenken med ${m.person.name}`} loading={busy?.id === m.id} disabled={!!busy} onPress={() => send(m, 'more')} />
+          </View>
+        ))}
+        <Text variant="footnote" color="textSecondary">
+          {unreached.length === 1 ? `${firstNames(unreached)} får ikke påminnelsen fra appen. Send lenken selv.` : 'De får ikke påminnelsen fra appen. Send dem lenken selv.'}
+        </Text>
+        <Button title="Ferdig" variant="ink" onPress={onClose} />
+      </View>
+    </Sheet>
+  );
+}

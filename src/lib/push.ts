@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { repo } from '@/data';
+import { keys, queryClient } from '@/data/hooks';
 import { env } from './config';
 
 if (Platform.OS !== 'web') {
@@ -39,6 +40,8 @@ export async function registerForPush(): Promise<boolean> {
   try {
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId: env.easProjectId });
     await repo.registerPushToken(data, Platform.OS as 'ios' | 'android');
+    // The waiting list opens up («Slå på varsler»).
+    await queryClient.invalidateQueries({ queryKey: keys.canGetPush });
     return true;
   } catch {
     return false;
@@ -66,11 +69,22 @@ export function usePushPermission() {
   return permission;
 }
 
-/** Keeps this phone registered for whoever is signed in. Mount once at the root. */
+/**
+ * Keeps this phone registered for whoever is signed in, and takes it out when notifications are turned
+ * off in the phone's settings, so organizers see that they have to tell this person themselves.
+ * Mount once at the root.
+ */
 export function usePushRegistration(userId: string | null) {
   const permission = usePushPermission();
   useEffect(() => {
-    if (!userId || !permission || permission === 'denied') return;
+    if (!userId || !permission) return;
+    if (permission === 'denied') {
+      repo
+        .unregisterPushToken()
+        .then(() => queryClient.invalidateQueries({ queryKey: keys.canGetPush }))
+        .catch(() => {});
+      return;
+    }
     registerForPush().catch(() => {});
   }, [userId, permission]);
 }
