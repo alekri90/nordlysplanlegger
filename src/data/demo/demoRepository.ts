@@ -1062,7 +1062,7 @@ export const demoRepository: Repository = {
     for (const id of new Set(userIds)) {
       const p = dir.get(id);
       if (!p || id === meId() || !canAddPerson(id) || e.members.some((m) => m.userId === id)) continue;
-      e.members.push({ id: uid('m'), person: { id: p.id, name: p.name, avatarUrl: p.avatarUrl, username: p.username }, userId: p.id, role: 'guest', status: 'invited', unavailableOptionIds: [] });
+      e.members.push({ id: uid('m'), person: { id: p.id, name: p.name, avatarUrl: p.avatarUrl, username: p.username }, userId: p.id, role: 'guest', status: 'invited', unavailableOptionIds: [], invitedBy: meId() });
       added++;
     }
     return added;
@@ -1072,6 +1072,10 @@ export const demoRepository: Repository = {
     await wait(200);
     const e = findEvent(eventId);
     return [...guests.map((g) => addGuestToEvent(e, g.guestId, g.name)), ...names.map((name) => addGuestToEvent(e, uid('guest'), name.trim().slice(0, 60)))];
+  },
+
+  async getMyInviteLink(eventId) {
+    return findEvent(eventId).inviteToken;
   },
 
   async markEventOpened(eventId) {

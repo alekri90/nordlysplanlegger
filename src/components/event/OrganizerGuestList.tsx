@@ -6,6 +6,7 @@ import { useAskToInvite } from '@/data/hooks';
 import type { EventMember, EventPersonStatus, PlannerEvent } from '@/data/types';
 import { firstName } from '@/lib/eventText';
 import { guestGroups } from '@/lib/guestGroups';
+import { invitedLine, inviters } from '@/lib/inviters';
 import { askState, NO_PUSH_LABEL } from '@/lib/reach';
 import { spacing } from '@/theme';
 import { InviteMore } from './GuestList';
@@ -39,6 +40,7 @@ type Props = {
  */
 export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, onInvite }: Props) {
   const g = guestGroups(e.members, true);
+  const invitedBy = inviters(e, meId);
   const interest = e.status === 'draft';
   const toast = useToast();
   const ask = useAskToInvite(e.id);
@@ -57,6 +59,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
     const state = askState(e, m, { meId, status });
     const notes = [
       m.isCohost ? 'Medarrangør' : null,
+      invitedLine(invitedBy.get(m.id)),
       m.answerSetBy ? `Satt av ${m.answerSetBy}` : null,
       m.paysShare === false && e.price ? 'Betaler ikke andel' : null,
       silent && m.status === 'waitlisted' ? 'Får ikke beskjed når det blir plass. Følg opp selv.' : null,

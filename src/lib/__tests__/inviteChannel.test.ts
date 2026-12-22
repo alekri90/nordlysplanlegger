@@ -93,6 +93,13 @@ describe('open link of the plan', () => {
     assert.equal(openInviteToken(null), '');
   });
 
+  it('is the organizer\'s link when others in the plan have one of their own', () => {
+    const mine = { token: 'maja1', revoked_at: null, guest_profile_id: null, created_by: 'maja' };
+    const plans = { token: 'plan1', revoked_at: null, guest_profile_id: null, created_by: 'org' };
+    assert.equal(openInviteToken([mine, plans], 'org'), 'plan1');
+    assert.equal(openInviteToken([mine], 'org'), 'maja1', 'better than nothing');
+  });
+
   it('reads rows from an older query without the guest column as open links', () => {
     assert.equal(openInviteToken([{ token: 'open1', revoked_at: null }]), 'open1');
   });

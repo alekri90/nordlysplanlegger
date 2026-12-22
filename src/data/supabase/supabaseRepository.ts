@@ -111,10 +111,11 @@ type EventRow = {
     waitlisted_at: string | null;
     pays_share: boolean;
     answer_set_by: string | null;
+    invited_by: string | null;
     profile: ProfileRow | null;
     availability: { date_option_id: string; status: string }[];
   }[];
-  invites: { token: string; revoked_at: string | null; guest_profile_id: string | null }[];
+  invites: { token: string; revoked_at: string | null; guest_profile_id: string | null; created_by: string | null }[];
   images: { url: string; kind: string }[];
   series: {
     id: string;
@@ -148,10 +149,10 @@ const EVENT_SELECT = `
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
   location:event_locations(name, address, details_pending),
   options:event_date_options!event_date_options_event_id_fkey(id, date, start_time, end_date),
-  members:event_members!event_members_event_id_fkey(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by,
+  members:event_members!event_members_event_id_fkey(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by, invited_by,
     profile:profiles(id, display_name, avatar_url, username),
     availability:event_availability(date_option_id, status)),
-  invites:event_invites(token, revoked_at, guest_profile_id),
+  invites:event_invites(token, revoked_at, guest_profile_id, created_by),
   images:event_images(url, kind),
   series:event_series(id, interval_unit, interval_count, date_mode, weekdays, requires_confirmation, confirmation_lead_days, auto_invite_group, status,
     organizer_id, anchor_date, end_date, title, time_hint, start_time, location_name, skips:event_series_skips(date))
@@ -318,6 +319,7 @@ function toEvent(r: EventRow): PlannerEvent {
       waitlistedAt: m.waitlisted_at,
       paysShare: m.pays_share,
       answerSetBy: m.answer_set_by,
+      invitedBy: m.invited_by,
     })),
     maxParticipants: r.max_participants,
     placesTaken: r.places_taken,
@@ -337,7 +339,7 @@ function toEvent(r: EventRow): PlannerEvent {
     minReached: !!r.min_reached_at,
     endDate: r.end_date,
     spontaneous: r.spontaneous,
-    inviteToken: openInviteToken(r.invites),
+    inviteToken: openInviteToken(r.invites, r.organizer?.id),
     photos: (r.images ?? []).filter((i) => i.kind === 'memory').map((i) => i.url),
     createdAt: r.created_at,
     lockedAt: r.locked_at,
@@ -949,6 +951,12 @@ export const supabaseRepository: Repository = {
     const { data, error } = await getSupabase().rpc('add_event_guests', { p_event_id: eventId, p_guest_ids: guests.map((g) => g.guestId), p_names: names });
     fail(error);
     return (data as { guest_id: string; name: string; token: string }[]).map((g) => ({ guestId: g.guest_id, name: g.name, token: g.token }));
+  },
+
+  async getMyInviteLink(eventId) {
+    const { data, error } = await getSupabase().rpc('my_invite_link', { p_event_id: eventId });
+    fail(error);
+    return data as string;
   },
 
   async markEventOpened(eventId) {

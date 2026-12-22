@@ -1,7 +1,7 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
-import { useIsSignedIn } from '@/state/session';
+import { useIsSignedIn, useMe } from '@/state/session';
 import { repo } from './index';
 import type { GuestResponseInput, PollSetup, ProfilePatch, SeriesBasics } from './repository';
 import { roleActivity, type ActivityTypeId } from '@/lib/activities';
@@ -86,6 +86,18 @@ export function useGroup(id: string | undefined) {
 }
 
 /** Gangs, with plans most of the gang is in counted as theirs (see withGangPlans). */
+/**
+ * The open link I share: my own, so an answer through it says who invited. The organizer's is the plan's link.
+ * Null while I or my link is being fetched; if that fails, the plan's link still works.
+ */
+export function useInviteLink(event: Pick<PlannerEvent, 'id' | 'organizer' | 'inviteToken'>, enabled: boolean): string | null {
+  const me = useMe();
+  const own = me?.id !== event.organizer.id;
+  const mine = useQuery({ queryKey: ['inviteLink', event.id, me?.id], queryFn: () => repo.getMyInviteLink(event.id), enabled: enabled && own && !!me, staleTime: Infinity, retry: 1 });
+  if (!own) return event.inviteToken;
+  return mine.data ?? (mine.isError ? event.inviteToken : null);
+}
+
 export function useGangPlans(groups: Group[] | undefined): Group[] | undefined {
   const events = useEvents();
   return useMemo(() => groups?.map((g) => withGangPlans(g, events.data)), [groups, events.data]);

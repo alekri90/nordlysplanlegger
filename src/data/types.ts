@@ -175,6 +175,8 @@ export interface EventMember {
   paysShare?: boolean;
   /** First name of the organizer who set this answer («Satt av Pål»); cleared when they answer themselves. */
   answerSetBy?: string | null;
+  /** The account that invited them, also when they answer through a link without an account. Null: not known. */
+  invitedBy?: string | null;
 }
 
 /** For the organizer side, per guest: a yes or no, never why. */
