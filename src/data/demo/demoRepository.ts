@@ -168,7 +168,9 @@ function friendshipState(other: string): FriendshipState {
 function contextLabel(other: string): string | null {
   const me = meId();
   const event = state.events
-    .filter((e) => e.status !== 'cancelled' && e.members.some((m) => m.userId === me) && e.members.some((m) => m.userId === other))
+    // A plan that has been, and that both went to (as shared_context_label in the database).
+    .filter((e) => e.status === 'completed' || (e.status !== 'cancelled' && !!e.selectedDate && e.selectedDate < today()))
+    .filter((e) => [me, other].every((id) => e.members.some((m) => m.userId === id && (m.role === 'organizer' || m.status === 'attending'))))
     .sort((a, b) => (b.selectedDate ?? b.createdAt).localeCompare(a.selectedDate ?? a.createdAt))[0];
   if (event) return `Dere var sammen på ${event.title}`;
   const group = mutualGroups(me, other)[0];

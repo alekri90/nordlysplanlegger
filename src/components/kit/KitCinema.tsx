@@ -266,7 +266,7 @@ function OrganizerPart({ c, eventId, options, run, busy, bookBy }: { c: CinemaVi
         </View>
       ) : (
         <Text variant="footnote" color="textSecondary">
-          De som svarer «Kommer», bekrefter at påmeldingen er bindende. Når du har kjøpt billettene, trykker du «Jeg har bestilt billettene». Da låses lista, og alle får beskjed om hva de skylder deg.
+          De som svarer «Kommer», bekrefter at påmeldingen er bindende. Når du har kjøpt billettene, trykker du «Jeg har bestilt billettene». Da låses lista, og alle med appen får varsel om hva de skylder deg.
         </Text>
       )}
 
@@ -457,7 +457,7 @@ function BookForm({ c, count, totalOre, bookBy, onBook, loading, noPrice }: { c:
         accessibilityLabel="Ditt Vipps-nummer"
       />
       <Text variant="footnote" color="textSecondary">
-        Bare de som er med, ser nummeret. {c.booked ? 'De nye får beskjed om hva de skylder deg.' : 'Når du trykker, låses lista: ingen kan melde seg av eller på selv, og alle får beskjed om hva de skylder deg.'}
+        Bare de som er med, ser nummeret. {c.booked ? 'De nye med appen får varsel om hva de skylder deg.' : 'Når du trykker, låses lista: ingen kan melde seg av eller på selv, og alle med appen får varsel om hva de skylder deg.'}
       </Text>
       <Button title={c.booked ? 'Lagre' : 'Ja, billettene er bestilt'} variant="ink" icon="check" disabled={!phone} loading={loading} onPress={() => phone && onBook(phone)} />
     </View>

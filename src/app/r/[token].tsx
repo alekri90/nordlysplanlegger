@@ -122,7 +122,7 @@ function Answering({ v }: { v: RoleRequestView }) {
     const outcome = mineNow
       ? `Du er ${roleLabel} på ${mineNow} ${mineNow === 1 ? 'dato' : 'datoer'}${rest > 0 ? `, og ${org} velger for ${rest} til` : ''}.`
       : can
-        ? `Du kan ${can} ${can === 1 ? 'dato' : 'datoer'}. ${org} velger hvem som blir ${roleLabel}, og du får beskjed.`
+        ? `Du kan ${can} ${can === 1 ? 'dato' : 'datoer'}. ${org} velger hvem som blir ${roleLabel}. Åpne lenken igjen for å se det.`
         : '';
     return (
       <Screen>
@@ -160,7 +160,7 @@ function Answering({ v }: { v: RoleRequestView }) {
             </Text>
           ) : null}
           <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.sm }}>
-            Svar på hver dato. Du får beskjed når en dato er bekreftet.
+            Svar på hver dato. Åpne lenken igjen for å se hvilke som er bekreftet.
           </Text>
         </Card>
 
