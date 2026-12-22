@@ -34,7 +34,7 @@ export function PlacesSetting({
       <ListRow
         icon="users"
         title="Begrens antall plasser"
-        subtitle={atMax && maxNote ? maxNote : on ? 'Blir det fullt, havner resten på venteliste' : 'Ubegrenset'}
+        subtitle={atMax && maxNote ? maxNote : on ? 'Blir det fullt, kan de med appen stå på venteliste' : 'Ubegrenset'}
         trailing={<Toggle value={on} onValueChange={(v) => onChange(v ? Math.min(defaultPlaces, top) : null)} accessibilityLabel="Begrens antall plasser" />}
       />
       {on ? (

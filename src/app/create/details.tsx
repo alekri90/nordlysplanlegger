@@ -231,7 +231,7 @@ export default function CreateDetails() {
                 </View>
                 <Divider />
                 <Text variant="footnote" color="textSecondary">
-                  Du er selv med. Når det er fullt, havner resten på venteliste og rykker opp hvis noen melder avbud.
+                  Du er selv med. Når det er fullt, kan de med appen stå på venteliste og rykke opp hvis noen melder avbud.
                 </Text>
               </Card>
             </View>

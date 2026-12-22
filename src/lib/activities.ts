@@ -336,7 +336,7 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       placeLabel: 'Hvor',
       placePlaceholder: 'F.eks. Padel Oslo, Økern',
       detailsTitle: 'Banen',
-      detailsSubtitle: 'Plassene fylles i den rekkefølgen folk svarer. Resten havner på venteliste.',
+      detailsSubtitle: 'Plassene fylles i den rekkefølgen folk svarer. Etterpå kan de med appen stå på venteliste.',
       fields: [
         { key: 'sport', label: 'Sport', kind: 'choice', options: ['Padel', 'Tennis', 'Squash', 'Badminton'] },
         { key: 'court', label: 'Bane', kind: 'text', placeholder: 'F.eks. Bane 3' },
