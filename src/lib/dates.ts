@@ -75,6 +75,14 @@ export function monthDates(key: string): string[] {
   return dateRange(`${key}-01`, `${key}-${pad(daysInMonth(key))}`);
 }
 
+/** The month as weeks from Monday, with null for the days that belong to the months around it. */
+export function monthWeeks(key: string): (string | null)[][] {
+  const dates = monthDates(key);
+  const cells: (string | null)[] = [...Array<null>(weekday(dates[0])).fill(null), ...dates];
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+}
+
 // ---------------------------------------------------------------------------
 // Formatting
 // ---------------------------------------------------------------------------

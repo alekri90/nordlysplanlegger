@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { coverOptionsFor, coverUrl, defaultCover, defaultCoverFor, PHOTO_SETS, photoSetFor, photoUrl, suggestCategory, thumb } from '../categories.ts';
 import { easterSunday, seasonalIdeas, suggestIdeas } from '../ideas.ts';
 import { activitiesFor, activity, ALL_ACTIVITIES, INSPIRATION_GROUPS, searchActivities } from '../inspiration.ts';
-import { addDays, countWeekends, dateRange, formatDayMonth, formatLong, periodLabelFor, weekday } from '../dates.ts';
+import { addDays, countWeekends, dateRange, formatDayMonth, formatLong, periodLabelFor, weekday, monthWeeks } from '../dates.ts';
 import { rankDateOptions, responseProgress } from '../ranking.ts';
 
 type M = Parameters<typeof rankDateOptions>[1][number];
@@ -218,13 +218,25 @@ describe('rankDateOptions with someone who can\'t come', () => {
   });
 });
 
+describe('the month as weeks', () => {
+  it('starts on Monday and fills the first and last week with nothing', () => {
+    // 1 December 2026 is a Tuesday; the month has five weeks here.
+    const weeks = monthWeeks('2026-12');
+    assert.deepEqual(weeks[0], [null, '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+    assert.equal(weeks.length, 5);
+    assert.deepEqual(weeks[4], ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', null, null, null]);
+    assert.equal(monthWeeks('2027-02').length, 4, 'a February that starts on a Monday');
+    for (let m = 1; m <= 12; m++) assert.ok(monthWeeks(`2027-${String(m).padStart(2, '0')}`).every((w) => w.length === 7));
+  });
+});
+
 describe('inspiration', () => {
   // Activities whose theme photos show exactly that; everything else needs its own photo set.
   const THEME_FITS: Record<string, string> = {
     Spillkveld: 'games', Kortkveld: 'games', Hyttetur: 'cabin', 'Badstu og bading': 'sauna', 'Badstu med jentene': 'sauna',
     Quizkveld: 'quiz', Sommerfest: 'beach', 'Middag hjemme': 'dinner', 'Felles middag': 'dinner', Konsert: 'concert',
     Stranddag: 'beach', Strandtur: 'beach', Padelturnering: 'sport', Gamingkveld: 'gaming', Skitur: 'ski', Brunsj: 'brunch',
-    Julebord: 'christmas', Filmkveld: 'movie', Kino: 'movie', Bursdagsfeiring: 'birthday', Bursdagsfest: 'birthday', Weekendtur: 'cabin',
+    Julebord: 'christmas', Filmkveld: 'movie', Kino: 'movie', Bursdagsfeiring: 'birthday', Bursdagsfest: 'birthday', Weekendtur: 'cabin', Middagsselskap: 'dinner', Søndagstur: 'outdoor', Padel: 'sport', 'Badstu og kaldkulp': 'sauna',
   };
 
   it('every activity has pictures that show it', () => {

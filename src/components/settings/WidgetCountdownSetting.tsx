@@ -7,7 +7,7 @@ import { spacing } from '@/theme';
 const hoursText = (h: number) => `${h} ${h === 1 ? 'time' : 'timer'}`;
 
 /**
- * Profil → Nedtelling i widgeten (iPhone): how long before a plan starts the widget on the lock screen
+ * Meg → Nedtelling i widgeten (iPhone): how long before a plan starts the widget on the lock screen
  * and home screen counts down («Starter om 5:42:10»). Before that it shows the day and time.
  */
 export function WidgetCountdownSetting() {

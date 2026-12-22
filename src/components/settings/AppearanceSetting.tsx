@@ -11,7 +11,7 @@ const OPTIONS: { id: AppearancePreference; label: string; icon: IconName }[] = [
   { id: 'dark', label: 'Mørk', icon: 'moon' },
 ];
 
-/** Profil → Utseende. Applies at once and is remembered on this phone. */
+/** Meg → Utseende. Applies at once and is remembered on this phone. */
 export function AppearanceSetting() {
   const preference = useAppearance((s) => s.preference);
   const setPreference = useAppearance((s) => s.setPreference);

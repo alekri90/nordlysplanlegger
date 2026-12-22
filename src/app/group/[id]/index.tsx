@@ -81,7 +81,7 @@ export default function GroupScreen() {
       try {
         await leave.mutateAsync();
         toast(`Du har forlatt ${g.name}`);
-        router.replace('/(tabs)/groups');
+        router.dismissTo('/(tabs)/profile');
       } catch (e) {
         toast({ message: e instanceof Error ? e.message : 'Noe gikk galt', tone: 'error' });
       }

@@ -111,7 +111,7 @@ Versjonsnotat (lim inn i Publiseringsoversikt → utgivelsen i lukket test, «nb
 > - Ledige plasser? Si fra til dem som kommer, eller be en av dem invitere flere.
 > - Arrangøren ser hvem som ikke får varsler, og kan dele lenken med dem på nytt.
 > - Gjester svarer på invitasjonen rett i nettleseren, uten app.
-> - Velg selv hva du vil få varsel om, i innstillingene under Profil.
+> - Velg selv hva du vil få varsel om, i innstillingene.
 > - Ingen kan svare på en plan som er avlyst.
 > - Appen er for alle fra 13 år.
 > - Mange små forbedringer og rettelser.

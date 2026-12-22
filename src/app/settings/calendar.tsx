@@ -18,7 +18,7 @@ function confirm(title: string, message: string, action: string, run: () => void
   ]);
 }
 
-/** Profil → Kalendersynk: pick the calendar, and whether to hear about collisions. The first time, the phone asks for access. */
+/** Meg → Kalendersynk: pick the calendar, and whether to hear about collisions. The first time, the phone asks for access. */
 export default function CalendarSettings() {
   const me = useMe();
   const toast = useToast();

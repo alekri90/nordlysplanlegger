@@ -1,0 +1,210 @@
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+
+import { ImageCard } from '@/components/create/ImageCard';
+import { Filters } from '@/components/discover/Filters';
+import { IdeaCard } from '@/components/discover/IdeaCard';
+import { IdeaGrid } from '@/components/discover/IdeaGrid';
+import { IdeaOfTheDay } from '@/components/discover/IdeaOfTheDay';
+import { Shelf } from '@/components/discover/Shelf';
+import { useIdeas, useToday } from '@/components/discover/useIdeas';
+import { useFrame } from '@/components/shell/frame';
+import { Button, Card, Icon, Input, PressableScale, Screen, SectionHeader, Text } from '@/components/ui';
+import { useEvents } from '@/data/hooks';
+import type { PlannerEvent } from '@/data/types';
+import { CATALOG, findIdeas, ideaByTitle, ideaCover, ideasOfTheDay, rightNow, THEMES, tonight, type FilterId, type Idea } from '@/lib/catalog';
+import { thumb } from '@/lib/categories';
+import { formatDayMonth, today } from '@/lib/dates';
+import { groupPhoto, INSPIRATION_GROUPS } from '@/lib/inspiration';
+import { earlierPlans } from '@/lib/tempting';
+import { useCreateDraft } from '@/state/createDraft';
+import { useMe } from '@/state/session';
+import { radius, spacing, useColors } from '@/theme';
+
+/** Colleagues and the holidays are among the themes above already. */
+const COMPANY = INSPIRATION_GROUPS.filter((g) => g.id !== 'colleagues' && g.id !== 'holidays');
+
+/**
+ * Oppdag — something to say yes to: the idea of the day, what fits now and what can happen tonight, then
+ * everything by mood. A tap opens the activity, and from there it is one step to finding a day. Put a heart
+ * on two or more, and a gang can vote. Everything is local: it changes with the date, not with a server.
+ */
+export default function Discover() {
+  const colors = useColors();
+  const me = useMe();
+  const day = useToday();
+  const ideas = useIdeas();
+  const events = useEvents();
+  const wide = useFrame().kind === 'shell';
+  const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState<FilterId[]>([]);
+  const searching = !!query.trim() || filters.length > 0;
+
+  const daily = useMemo(() => ideasOfTheDay(day), [day]);
+  // The idea of the day is not on the shelves below it as well.
+  const now = useMemo(() => rightNow(day, 11).filter((i) => i !== daily[0]), [day, daily]);
+  const evening = useMemo(() => tonight(day, 9).filter((i) => i !== daily[0]), [day, daily]);
+  const again = useMemo(() => earlierPlans(events.data ?? [], me?.id, today(), 8), [events.data, me?.id]);
+  const found = useMemo(() => (searching ? findIdeas({ query, filters, today: day }) : []), [searching, query, filters, day]);
+
+  const card = (i: Idea) => <IdeaCard key={i.title} idea={i} onOpen={ideas.show} favorite={ideas.isFavorite(i)} onFavorite={ideas.toggleFavorite} />;
+  const planOwn = () => {
+    const title = query.trim().replace(/^./, (c) => c.toUpperCase());
+    useCreateDraft.getState().startFromIdea({ title, kit: null, again: null }, me?.id);
+    router.push('/create/when');
+  };
+  const repeat = (e: PlannerEvent) => {
+    useCreateDraft.getState().duplicateEvent(e, me?.id);
+    router.push('/create');
+  };
+
+  const top = (
+    <View style={{ paddingTop: wide ? 0 : spacing.lg, gap: spacing.md, marginBottom: spacing.xl }}>
+      <View>
+        <Text variant="title1" accessibilityRole="header">
+          Oppdag
+        </Text>
+        <Text variant="body" color="textSecondary" style={{ marginTop: 2 }}>
+          Finn noe dere har lyst på, og samle gjengen.
+        </Text>
+      </View>
+      <Input icon="search" placeholder={`Søk blant ${CATALOG.length} aktiviteter`} value={query} onChangeText={setQuery} clearable accessibilityLabel="Søk etter aktiviteter" returnKeyType="search" />
+      <Filters chosen={filters} onChange={setFilters} />
+    </View>
+  );
+
+  if (searching) {
+    return (
+      <Screen>
+        <IdeaGrid
+          ideas={found}
+          onOpen={ideas.show}
+          isFavorite={ideas.isFavorite}
+          onFavorite={ideas.toggleFavorite}
+          header={
+            <>
+              {top}
+              {found.length ? (
+                <SectionHeader
+                  title={found.length === 1 ? '1 idé' : `${found.length} ideer`}
+                  action="Nullstill"
+                  onAction={() => {
+                    setQuery('');
+                    setFilters([]);
+                  }}
+                />
+              ) : null}
+            </>
+          }
+          empty={
+            <Card muted style={{ gap: spacing.md }}>
+              <Text variant="headline">{query.trim() ? `Vi har ikke «${query.trim()}» ennå` : 'Ingen treff med alt dette'}</Text>
+              <Text variant="subhead" color="textSecondary">
+                {query.trim() ? 'Det betyr ikke at dere ikke kan gjøre det.' : 'Ta bort ett valg, så dukker det opp mer.'}
+              </Text>
+              {query.trim() ? <Button title={`Planlegg «${query.trim()}»`} variant="ink" size="md" onPress={planOwn} /> : <Button title="Nullstill" variant="secondary" size="md" onPress={() => setFilters([])} />}
+            </Card>
+          }
+        />
+        {ideas.sheets}
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <IdeaGrid
+        ideas={[]}
+        onOpen={ideas.show}
+        isFavorite={ideas.isFavorite}
+        onFavorite={ideas.toggleFavorite}
+        header={
+          <>
+            {top}
+            <IdeaOfTheDay ideas={daily} onOpen={ideas.show} onStart={(i) => ideas.start(i)} isFavorite={ideas.isFavorite} onFavorite={ideas.toggleFavorite} />
+
+            <Shelf title="Passer nå" subtitle="Ting som hører til akkurat denne tiden av året.">
+              {now.map(card)}
+            </Shelf>
+
+            <Vote ideas={ideas.favorites} onVote={ideas.vote} render={card} wide={wide} />
+
+            <Shelf title="Lett å få til i kveld" subtitle="Lite å ordne. En tur på butikken holder." action="Se alle" onAction={() => router.push('/ideas/i-kveld')}>
+              {evening.map(card)}
+            </Shelf>
+
+            <View style={{ marginTop: spacing.xxxl }}>
+              <SectionHeader title="Hva har dere lyst på?" action={`Se alle ${CATALOG.length}`} onAction={() => router.push('/ideas/alle')} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+                {THEMES.map((t) => (
+                  <View key={t.id} style={{ flexBasis: wide ? '18%' : '47%', flexGrow: 1 }}>
+                    <ImageCard uri={ideaCover(ideaByTitle(t.cover)!)} label={t.label} onPress={() => router.push(`/ideas/${t.id}`)} aspectRatio={1.45} width="100%" />
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            {again.length ? (
+              <Shelf title="Gjør det igjen" subtitle="Samme bilde, sted og folk som sist.">
+                {again.map((e) => (
+                  <PressableScale key={e.id} onPress={() => repeat(e)} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`Gjør ${e.title} igjen`} style={{ gap: spacing.sm }}>
+                    <Image source={{ uri: thumb(e.coverImageUrl, 500) }} style={{ aspectRatio: 1.2, borderRadius: radius.lg, backgroundColor: colors.surfaceMuted }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
+                    <View>
+                      <Text variant="callout" numberOfLines={1}>
+                        {e.title}
+                      </Text>
+                      <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                        {e.selectedDate ? `Sist ${formatDayMonth(e.selectedDate)}` : 'Gjort før'}
+                      </Text>
+                    </View>
+                  </PressableScale>
+                ))}
+              </Shelf>
+            ) : null}
+
+            <Shelf title="Hvem skal være med?">
+              {COMPANY.map((g) => (
+                <ImageCard key={g.id} uri={groupPhoto(g)} label={g.label} onPress={() => router.push(`/ideas/${g.id}`)} width="100%" />
+              ))}
+            </Shelf>
+          </>
+        }
+      />
+      {ideas.sheets}
+    </Screen>
+  );
+}
+
+/** The favourites, and letting a gang choose between them. Before there are any: what the heart is for. */
+function Vote({ ideas, onVote, render, wide }: { ideas: Idea[]; onVote: () => void; render: (i: Idea) => React.ReactElement; wide: boolean }) {
+  const colors = useColors();
+  if (!ideas.length) {
+    return (
+      <Card muted style={{ marginTop: spacing.xxxl, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="heart" size={19} color="primaryOnSoft" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text variant="headline">Vanskelig å bli enige?</Text>
+          <Text variant="footnote" color="textSecondary">
+            Sett hjerte på to eller flere, og la gjengen stemme.
+          </Text>
+        </View>
+      </Card>
+    );
+  }
+  return (
+    <View>
+      <Shelf title="Favorittene dine">{ideas.map(render)}</Shelf>
+      {ideas.length > 1 ? (
+        <Button title="La gjengen stemme" icon="bar-chart-2" variant="ink" size="md" fullWidth={!wide} onPress={onVote} style={{ marginTop: spacing.md, alignSelf: wide ? 'flex-start' : undefined }} />
+      ) : (
+        <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.md }}>
+          Sett hjerte på én til, så kan gjengen stemme.
+        </Text>
+      )}
+    </View>
+  );
+}

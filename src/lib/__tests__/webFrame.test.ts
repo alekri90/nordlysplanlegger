@@ -25,7 +25,8 @@ describe('the frame around the screens on the web', () => {
   it('puts the menu beside the pages of someone signed in, also while the session loads', () => {
     assert.deepEqual(at({}), { kind: 'shell', width: 1120, height: 900, columns: true, bleed: true });
     assert.equal(at({ status: 'loading', ...page('/event/1', 'event', '[id]') }).kind, 'shell');
-    assert.equal(at(page('/groups', '(tabs)', 'groups')).width, 720);
+    assert.equal(at(page('/groups', 'groups')).width, 720);
+    for (const tab of ['calendar', 'discover', 'profile']) assert.equal(at(page(`/${tab}`, '(tabs)', tab)).width, 1120);
     assert.equal(at(page('/event/1/edit', 'event', '[id]', 'edit')).width, 720);
     assert.equal(at(page('/event/1/results', 'event', '[id]', 'results')).width, 1120);
   });

@@ -17,9 +17,9 @@ const tab = (s: string[]) => (s[0] === '(tabs)' ? (s[1] ?? 'index') : null);
 const ITEMS: Item[] = [
   { label: 'Hjem', icon: 'home', href: '/(tabs)', under: (s) => tab(s) === 'index' || s[0] === 'event' },
   { label: 'Kalender', icon: 'calendar', href: '/(tabs)/calendar', under: (s) => tab(s) === 'calendar' },
-  { label: 'Gjenger', icon: 'users', href: '/(tabs)/groups', under: (s) => tab(s) === 'groups' || s[0] === 'group' },
+  { label: 'Oppdag', icon: 'compass', href: '/(tabs)/discover', under: (s) => tab(s) === 'discover' || s[0] === 'ideas' },
   { label: 'Varsler', icon: 'bell', href: '/notifications', under: (s) => s[0] === 'notifications' },
-  { label: 'Profil', icon: 'user', href: '/(tabs)/profile', under: (s) => tab(s) === 'profile' || s[0] === 'settings' || s[0] === 'friends' },
+  { label: 'Meg', icon: 'user', href: '/(tabs)/profile', under: (s) => tab(s) === 'profile' || ['settings', 'friends', 'groups', 'group'].includes(s[0]) },
 ];
 
 /** The menu on a computer: the same places as the tabs in the app, and notifications. Only on the web. */

@@ -1,31 +1,38 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
-import { CalendarLegend, MonthCalendar } from '@/components/calendar/MonthCalendar';
-import { SeriesDateRow, SeriesDateSheet } from '@/components/calendar/SeriesDates';
+import { DayPlans } from '@/components/calendar/DayPlans';
+import { CalendarLegend } from '@/components/calendar/MonthCalendar';
+import { PlanMonth } from '@/components/calendar/PlanMonth';
+import { SeriesDateSheet } from '@/components/calendar/SeriesDates';
 import { useSeriesDates } from '@/components/calendar/usePlannedDays';
 import { EventCard } from '@/components/event/EventCard';
 import { DecidingSection, PastSection, splitEvents } from '@/components/event/EventSections';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
-import { Button, Card, Chip, Divider, EmptyState, ErrorState, EventListSkeleton, ListRow, PageTitle, Screen, SectionHeader, Text } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, EventListSkeleton, Icon, PageTitle, PressableScale, Screen, SectionHeader, Sheet, Text } from '@/components/ui';
 import { useEvents } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import { useBusyItems } from '@/lib/calendarBusy';
-import { busyOnDay, conflictTime, entryRef, planFromCalendar, type BusyItem } from '@/lib/calendarConflicts';
-import { addMonths, formatLong, monthDates, monthKey, today } from '@/lib/dates';
+import { busyOnDay, entryRef, planFromCalendar, type BusyItem } from '@/lib/calendarConflicts';
+import { formatLong, monthDates, monthKey, today } from '@/lib/dates';
 import { eventDays } from '@/lib/planning';
+import type { SeriesDate } from '@/lib/seriesDates';
 import { useCalendarSyncState } from '@/state/calendarSync';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
-import type { SeriesDate } from '@/lib/seriesDates';
 import { gutter, spacing, useColors } from '@/theme';
 
+/** What shows of the lists below the month: enough to see there is more. */
+const PEEK = 56;
+const NOTHING: PlannerEvent[] = [];
+
 /**
- * Kalender — the overview: a month with your plans marked, then what's coming, what's still
- * finding a date, and what you've done (with «Gjør igjen»). Tap a day to see it, or plan something then.
+ * Kalender — the month fills the screen, with the pictures of your plans on their days. Below it: what's
+ * coming, what's still finding a date, and what you've done (with «Gjør igjen»). Tap a day to see it, or
+ * plan something then.
  */
 export default function CalendarTab() {
   const colors = useColors();
@@ -39,6 +46,11 @@ export default function CalendarTab() {
   const [day, setDay] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const frame = useFrame();
+  const window = useWindowDimensions();
+  const scroll = useRef<ScrollView>(null);
+  const [height, setHeight] = useState(window.height - 140);
+  const [monthEnd, setMonthEnd] = useState(0);
+  const [down, setDown] = useState(false);
 
   const { upcoming, deciding, past } = useMemo(() => splitEvents(events.data ?? [], me?.id), [events.data, me?.id]);
   // Dated plans you're part of (not ones you said no to), by day.
@@ -49,7 +61,6 @@ export default function CalendarTab() {
     }
     return map;
   }, [upcoming, past]);
-  const onDay = day ? (byDay.get(day) ?? []) : [];
   // The dates ahead of a series («Hver torsdag»): a ring in the month, a lighter row on the day.
   const seriesDates = useSeriesDates();
   const seriesByDay = useMemo(() => {
@@ -57,7 +68,6 @@ export default function CalendarTab() {
     for (const s of seriesDates) map.set(s.date, [...(map.get(s.date) ?? []), s]);
     return map;
   }, [seriesDates]);
-  const seriesOnDay = day ? (seriesByDay.get(day) ?? []) : [];
   const repeatsThisMonth = seriesDates.some((s) => !s.skipped && s.date.startsWith(month));
   const [seriesOpen, setSeriesOpen] = useState<SeriesDate | null>(null);
 
@@ -71,8 +81,32 @@ export default function CalendarTab() {
     const ours = new Set((events.data ?? []).map((e) => e.id));
     return allBusy.filter((i) => !i.eventId || !ours.has(i.eventId));
   }, [allBusy, events.data]);
-  const busyDay = day ? busyOnDay(busy, day, eveningOnly) : [];
-  const hidden = day ? busyOnDay(busy, day).length - busyDay.length : 0;
+
+  // Beside the month there is room for the day; otherwise it comes up in a sheet.
+  const beside = frame.kind === 'shell' && frame.columns;
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // What was tapped in the sheet opens once it has closed.
+  const afterSheet = useRef<(() => void) | null>(null);
+  const pressDay = (d: string) => {
+    if (beside) setDay((cur) => (cur === d ? null : d));
+    else {
+      setDay(d);
+      setSheetOpen(true);
+    }
+  };
+  const leaveDay = (then: () => void) => {
+    if (beside) then();
+    else {
+      afterSheet.current = then;
+      setSheetOpen(false);
+    }
+  };
+  const sheetClosed = () => {
+    setDay(null);
+    const then = afterSheet.current;
+    afterSheet.current = null;
+    then?.();
+  };
 
   const planOn = (date: string) => {
     resetDraft();
@@ -95,20 +129,36 @@ export default function CalendarTab() {
     setRefreshing(false);
   };
 
+  const dayPlans = (date: string) => {
+    const shown = busyOnDay(busy, date, eveningOnly);
+    return (
+      <DayPlans
+        date={date}
+        meId={me?.id}
+        plans={byDay.get(date) ?? []}
+        series={seriesByDay.get(date) ?? []}
+        busy={shown}
+        hidden={busyOnDay(busy, date).length - shown.length}
+        onOpen={(e) => leaveDay(() => router.push(`/event/${e.id}`))}
+        onSeries={(s) => leaveDay(() => setSeriesOpen(s))}
+        onPlan={() => leaveDay(() => planOn(date))}
+        onPlanFrom={(b) => leaveDay(() => planFrom(b, date))}
+      />
+    );
+  };
+
   const monthPart = (
     <>
-      <MonthCalendar
+      <PlanMonth
         month={month}
-        getState={(d) => (d === day ? 'selected' : byDay.has(d) ? 'event' : 'idle')}
-        onPressDay={(d) => setDay((cur) => (cur === d ? null : d))}
-        onPrev={() => setMonth(addMonths(month, -1))}
-        onNext={() => setMonth(addMonths(month, 1))}
-        dayHint="Trykk for å se dagen"
-        isBusy={(d) => busyOnDay(busy, d, eveningOnly).length > 0}
-        hasPlan={(d) => !byDay.has(d) && !!seriesByDay.get(d)?.some((s) => !s.skipped)}
+        onMonth={setMonth}
+        selected={day}
+        onPressDay={pressDay}
+        dayInfo={(d) => ({ plans: byDay.get(d) ?? NOTHING, repeats: !!seriesByDay.get(d)?.some((s) => !s.skipped), busy: busyOnDay(busy, d, eveningOnly).length > 0 })}
+        titleLevel={frame.kind === 'shell' ? 2 : 1}
       />
       {showsBusy || repeatsThisMonth ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm }}>
           <CalendarLegend
             items={[...(repeatsThisMonth ? [{ state: 'plan' as const, label: 'Gjentas' }] : []), ...(showsBusy ? [{ state: 'busy' as const, label: 'Noe i kalenderen' }] : [])]}
             style={{ marginTop: 0 }}
@@ -118,117 +168,121 @@ export default function CalendarTab() {
       ) : null}
     </>
   );
-  // Beside the month on a computer, under it on a phone.
-  const listPart = events.isError ? (
-    <ErrorState onRetry={() => events.refetch()} />
-  ) : events.isLoading ? (
-    <View style={{ marginTop: spacing.xxl }}>
-      <EventListSkeleton count={2} />
+
+  const coming = upcoming.length ? (
+    <View style={{ gap: spacing.md }}>
+      {upcoming.map((e, i) => (
+        <Animated.View key={e.id} entering={FadeInDown.delay(Math.min(i, 6) * 40).duration(300)}>
+          <EventCard event={e} meId={me?.id} onPress={() => router.push(`/event/${e.id}`)} />
+        </Animated.View>
+      ))}
     </View>
-  ) : day ? (
-    <Animated.View key={day} entering={FadeIn.duration(200)} style={{ marginTop: spacing.xxl }}>
-      <SectionHeader title={formatLong(day)} action="Lukk" onAction={() => setDay(null)} />
-      {onDay.length || seriesOnDay.length ? (
-        <View style={{ gap: spacing.md }}>
-          {onDay.map((e) => (
-            <EventCard key={e.id} event={e} meId={me?.id} onPress={() => router.push(`/event/${e.id}`)} />
-          ))}
-          {seriesOnDay.map((s) => (
-            <SeriesDateRow key={s.key} item={s} onPress={() => setSeriesOpen(s)} />
-          ))}
-        </View>
-      ) : !busyDay.length ? (
-        <Card muted>
-          <Text variant="body" color="textSecondary">
-            Ingenting planlagt denne dagen.
-          </Text>
-        </Card>
-      ) : null}
-      {busyDay.length ? (
-        <View style={{ marginTop: onDay.length ? spacing.lg : 0 }}>
-          <Text variant="subhead" color="textSecondary" style={{ marginBottom: spacing.sm }}>
-            I kalenderen
-          </Text>
-          <Card style={{ paddingVertical: spacing.xs }}>
-            {busyDay.map((b, i) => (
-              <View key={`${b.title}${b.start.getTime()}${b.calendar}`}>
-                {i ? <Divider /> : null}
-                <ListRow
-                  title={b.title}
-                  subtitle={[conflictTime(b, day!), b.location, b.calendar].filter(Boolean).join(' · ')}
-                  trailing={
-                    day! >= t ? (
-                      <Button
-                        title="Opprett"
-                        icon="plus"
-                        size="sm"
-                        variant="secondary"
-                        fullWidth={false}
-                        onPress={() => planFrom(b, day!)}
-                        accessibilityLabel={`Opprett «${b.title}» i planleggeren`}
-                        accessibilityHint="Lager et arrangement med samme navn, dag, tid og sted, så du kan invitere folk"
-                      />
-                    ) : undefined
-                  }
-                />
-              </View>
-            ))}
-          </Card>
-        </View>
-      ) : null}
-      {hidden ? (
-        <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.sm }}>
-          {hidden === 1 ? '1 ting' : `${hidden} ting`} tidligere på dagen er skjult
-        </Text>
-      ) : null}
-      {day >= t ? <Button title="Planlegg noe denne dagen" icon="plus" variant="secondary" onPress={() => planOn(day)} style={{ marginTop: spacing.md }} /> : null}
-    </Animated.View>
   ) : (
-    <>
-      <View style={{ marginTop: spacing.xxl }}>
-        <SectionHeader title="Kommende" />
-        {upcoming.length ? (
-          <View style={{ gap: spacing.md }}>
-            {upcoming.map((e, i) => (
-              <Animated.View key={e.id} entering={FadeInDown.delay(i * 40).duration(300)}>
-                <EventCard event={e} meId={me?.id} onPress={() => router.push(`/event/${e.id}`)} />
-              </Animated.View>
-            ))}
-          </View>
-        ) : (
-          <Card muted padded={false}>
-            <EmptyState icon="calendar" title="Ingen datoer satt ennå" body="Når en dato er låst, kommer arrangementet her og i kalenderen over." />
-          </Card>
-        )}
-      </View>
-      <DecidingSection events={deciding} meId={me?.id} />
-      <PastSection events={past} meId={me?.id} />
-    </>
+    <Card muted padded={false}>
+      <EmptyState
+        icon="calendar"
+        title="Ingen datoer satt ennå"
+        body="Når en dato er låst, kommer arrangementet her og i kalenderen."
+        action="Finn på noe"
+        onAction={() => router.push('/(tabs)/discover')}
+      />
+    </Card>
   );
+  const comingTitle = upcoming.length ? `Kommende (${upcoming.length})` : 'Kommende';
+  const lists = (heading: React.ReactNode) =>
+    events.isError ? (
+      <ErrorState onRetry={() => events.refetch()} />
+    ) : events.isLoading ? (
+      <View style={{ marginTop: spacing.md }}>
+        <EventListSkeleton count={2} />
+      </View>
+    ) : (
+      <>
+        {heading}
+        {coming}
+        <DecidingSection events={deciding} meId={me?.id} />
+        <PastSection events={past} meId={me?.id} initiallyOpen />
+      </>
+    );
+
+  if (frame.kind === 'shell') {
+    const month = <Card style={{ padding: spacing.xl, minHeight: Math.max(560, Math.min(frame.height - 150, 860)) }}>{monthPart}</Card>;
+    return (
+      <Screen>
+        <ScrollView contentContainerStyle={pageContent(frame)}>
+          <PageTitle title="Kalender" style={{ marginTop: 0 }} />
+          {beside ? (
+            <Columns
+              gap={0}
+              sideWidth={420}
+              main={month}
+              side={
+                day ? (
+                  <Animated.View key={day} entering={FadeIn.duration(200)}>
+                    <SectionHeader title={formatLong(day)} action="Lukk" onAction={() => setDay(null)} />
+                    {dayPlans(day)}
+                  </Animated.View>
+                ) : (
+                  <View>{lists(<SectionHeader title={comingTitle} />)}</View>
+                )
+              }
+            />
+          ) : (
+            <View style={{ gap: spacing.xxl }}>
+              {month}
+              <View>{lists(<SectionHeader title={comingTitle} />)}</View>
+            </View>
+          )}
+        </ScrollView>
+        {beside ? null : (
+          <Sheet visible={sheetOpen} onClose={() => setSheetOpen(false)} onClosed={sheetClosed} title={day ? formatLong(day) : undefined} scroll>
+            {day ? dayPlans(day) : null}
+          </Sheet>
+        )}
+        <SeriesDateSheet item={seriesOpen} onClose={() => setSeriesOpen(null)} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
-      {frame.kind === 'shell' ? (
-        <ScrollView contentContainerStyle={pageContent(frame)}>
-          <PageTitle title="Kalender" style={{ marginTop: 0 }} />
-          {frame.columns ? <Columns gap={0} sideWidth={420} main={<Card style={{ padding: spacing.xl }}>{monthPart}</Card>} side={<View style={{ marginTop: -spacing.xxl }}>{listPart}</View>} /> : (
-            <>
-              <Card style={{ padding: spacing.xl }}>{monthPart}</Card>
-              {listPart}
-            </>
-          )}
-        </ScrollView>
-      ) : (
-        <ScrollView
-          contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: spacing.huge }}
-          showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
-        >
-          <PageTitle title="Kalender" style={{ marginTop: spacing.lg }} />
+      <ScrollView
+        ref={scroll}
+        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+        onScroll={(e) => setDown(e.nativeEvent.contentOffset.y > 120)}
+        scrollEventThrottle={64}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: spacing.huge }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
+      >
+        <View onLayout={(e) => setMonthEnd(e.nativeEvent.layout.height)} style={{ minHeight: height - PEEK, paddingTop: spacing.sm, paddingBottom: spacing.sm }}>
           {monthPart}
-          {listPart}
-        </ScrollView>
-      )}
+        </View>
+        {lists(
+          // Peeks in under the month: tap or scroll to get there, and tap again to go back up.
+          <PressableScale
+            onPress={() => scroll.current?.scrollTo({ y: down ? 0 : monthEnd, animated: true })}
+            scaleTo={0.99}
+            accessibilityRole="button"
+            accessibilityLabel={`${comingTitle}${deciding.length ? `, ${deciding.length} finner dato` : ''}`}
+            accessibilityHint={down ? 'Tilbake til måneden' : 'Går til listen under måneden'}
+            style={{ height: PEEK, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}
+          >
+            <Text variant="title3" style={{ flex: 1 }}>
+              {comingTitle}
+            </Text>
+            {deciding.length && !down ? (
+              <Text variant="footnote" color="textSecondary">
+                {deciding.length} finner dato
+              </Text>
+            ) : null}
+            <Icon name={down ? 'chevron-up' : 'chevron-down'} size={20} color="textSecondary" />
+          </PressableScale>,
+        )}
+      </ScrollView>
+      <Sheet visible={sheetOpen} onClose={() => setSheetOpen(false)} onClosed={sheetClosed} title={day ? formatLong(day) : undefined} scroll>
+        {day ? dayPlans(day) : null}
+      </Sheet>
       <SeriesDateSheet item={seriesOpen} onClose={() => setSeriesOpen(null)} />
     </Screen>
   );

@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { Text } from '@/components/ui/Text';
-import { formatLong, monthDates, monthTitle, today, weekday, WEEKDAYS_SHORT } from '@/lib/dates';
+import { formatLong, monthTitle, monthWeeks, today, WEEKDAYS_SHORT } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { fonts, motion, radius, spacing, useColors } from '@/theme';
 
@@ -132,11 +132,7 @@ const Day = memo(function Day({ date, state, busy, plan, onPress, hint }: { date
 
 /** Monday-first month grid. Simple on purpose: tap a day, see its state change. */
 export function MonthCalendar({ month, getState, onPressDay, onPrev, onNext, dayHint, isBusy, hasPlan }: Props) {
-  const dates = monthDates(month);
-  const leading = weekday(dates[0]);
-  const cells: (string | null)[] = [...Array(leading).fill(null), ...dates];
-  while (cells.length % 7) cells.push(null);
-  const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+  const weeks = monthWeeks(month);
 
   return (
     <View>

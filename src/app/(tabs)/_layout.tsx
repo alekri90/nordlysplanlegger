@@ -13,8 +13,8 @@ import { shadows, spacing, useColors } from '@/theme';
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Hjem', icon: 'home' },
   calendar: { label: 'Kalender', icon: 'calendar' },
-  groups: { label: 'Gjenger', icon: 'users' },
-  profile: { label: 'Profil', icon: 'user' },
+  discover: { label: 'Oppdag', icon: 'compass' },
+  profile: { label: 'Meg', icon: 'user' },
 };
 
 export default function TabsLayout() {
@@ -24,13 +24,13 @@ export default function TabsLayout() {
     <Tabs screenOptions={{ headerShown: false, animation: 'fade' }} tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="calendar" />
-      <Tabs.Screen name="groups" />
+      <Tabs.Screen name="discover" />
       <Tabs.Screen name="profile" />
     </Tabs>
   );
 }
 
-/** Hjem · Kalender · [ + ] · Gjenger · Profil — the create button is always one thumb away. */
+/** Hjem · Kalender · [ + ] · Oppdag · Meg — the create button is always one thumb away. */
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
