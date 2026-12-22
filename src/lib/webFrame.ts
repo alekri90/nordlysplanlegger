@@ -28,6 +28,7 @@ const OPEN_PAGES = ['personvern', 'vilkar', 'support', 'barnesikkerhet', '[handl
 const PHONE_MAX = 520;
 const CARD_MAX = 560;
 const CARD_HEIGHT = 940;
+const CARD_MIN = 360;
 /** Above the card (the logo) and below it. */
 export const CARD_TOP = 72;
 export const CARD_BOTTOM = 32;
@@ -41,7 +42,7 @@ export function frameFor({ width, height, segments, path, status }: FrameInput):
   const task = !!first && TASKS.includes(first);
   // The app's own pages need an account, so they get the menu already while the session loads.
   const guest = status === 'signedOut' || (status === 'loading' && (!first || OPEN_PAGES.includes(first)));
-  if (task || guest) return { kind: 'card', width: CARD_MAX, height: Math.min(height - CARD_TOP - CARD_BOTTOM, CARD_HEIGHT), columns: false };
+  if (task || guest) return { kind: 'card', width: CARD_MAX, height: Math.max(CARD_MIN, Math.min(height - CARD_TOP - CARD_BOTTOM, CARD_HEIGHT)), columns: false };
 
   const room = width - SIDEBAR - SHELL_PAD * 2;
   const bleed = usesWidth(segments);

@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 
 import { Icon, PressableScale, Text } from '@/components/ui';
 import { thumb } from '@/lib/categories';
+import { HAS_MOUSE } from '@/lib/pointer';
 import { radius, spacing, useColors } from '@/theme';
 
 export const GROUP_EMOJI = ['🃏', '🧖‍♀️', '🎾', '🏡', '🍷', '🍕', '⛷️', '🥾', '🎉', '⚽️', '🎮', '🍻'];
@@ -30,7 +31,7 @@ export function GroupLookPicker({
   };
   return (
     <View style={{ gap: spacing.lg }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }} keyboardShouldPersistTaps="handled">
+      <ScrollView horizontal showsHorizontalScrollIndicator={HAS_MOUSE} contentContainerStyle={{ gap: spacing.sm }} keyboardShouldPersistTaps="handled">
         {all.map((url, i) => {
           const selected = photo === url;
           return (

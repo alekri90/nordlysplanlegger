@@ -6,6 +6,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Chip, Icon, PressableScale, Text } from '@/components/ui';
 import type { CategoryId } from '@/data/types';
 import { CATEGORY_LIST, coverOptionsFor, thumb } from '@/lib/categories';
+import { HAS_MOUSE } from '@/lib/pointer';
 import { gutter, radius, spacing, useColors } from '@/theme';
 
 /** Every theme, the catch-all last. */
@@ -45,7 +46,7 @@ export function CoverPicker({ title, category, activity, onCategory, value, onCh
     <View>
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator={false}
+        showsHorizontalScrollIndicator={HAS_MOUSE}
         keyboardShouldPersistTaps="handled"
         style={{ marginHorizontal: -gutter, marginBottom: spacing.md }}
         contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: gutter }}

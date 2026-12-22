@@ -6,6 +6,7 @@ import { GroupBubble } from '@/components/group/GroupBubble';
 import { Button, Icon, Sheet, Text, useToast } from '@/components/ui';
 import { useAskToJoinGroup, useVisibleGroups } from '@/data/hooks';
 import type { VisibleGroup } from '@/data/types';
+import { HAS_MOUSE } from '@/lib/pointer';
 import { gutter, radius, spacing } from '@/theme';
 
 /**
@@ -23,7 +24,7 @@ export function VisibleGroups({ userId, ownerName, title }: { userId: string; ow
   return (
     <>
       {title(
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.lg, paddingRight: spacing.lg }} style={{ marginHorizontal: -gutter, paddingHorizontal: gutter }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={HAS_MOUSE} contentContainerStyle={{ gap: spacing.lg, paddingRight: spacing.lg }} style={{ marginHorizontal: -gutter, paddingHorizontal: gutter }}>
           {list.map((g) => (
             <GroupBubble key={g.id} name={`${g.emoji ? `${g.emoji} ` : ''}${g.name}`} imageUrl={g.imageUrl ?? undefined} size={64} onPress={() => setOpen(g)} />
           ))}

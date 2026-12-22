@@ -80,8 +80,8 @@ function NavItem({ item, current, badge, onTop }: { item: Item; current: boolean
           {item.label}
         </Text>
         {badge ? (
-          <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary }}>
-            <Text variant="caption" style={{ color: '#fff', fontFamily: fonts.bold }}>
+          <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryOnSoft }}>
+            <Text variant="caption" style={{ color: colors.surface, fontFamily: fonts.bold }}>
               {badge > 9 ? '9+' : badge}
             </Text>
           </View>

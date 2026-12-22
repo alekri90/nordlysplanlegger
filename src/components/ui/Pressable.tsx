@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { Pressable as RNPressable, type PressableProps as RNPressableProps, type View } from 'react-native';
+import { Platform, Pressable as RNPressable, type GestureResponderEvent, type PressableProps as RNPressableProps, type View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { haptics } from '@/lib/haptics';
@@ -40,6 +40,15 @@ export const PressableScale = forwardRef<View, PressableScaleProps>(function Pre
         onPress?.(e);
       }}
       style={[animatedStyle, style as object]}
+      // With a mouse a right click does what holding does on a phone.
+      {...(Platform.OS === 'web' && rest.onLongPress
+        ? {
+            onContextMenu: (e: GestureResponderEvent) => {
+              e.preventDefault();
+              rest.onLongPress?.(e);
+            },
+          }
+        : null)}
       {...rest}
     />
   );

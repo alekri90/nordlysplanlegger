@@ -76,7 +76,8 @@ function scrollFromMargin(e: WheelEvent, column: HTMLElement | null) {
   let el = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
   while (el && column.contains(el)) {
     if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) {
-      el.scrollBy({ top: e.deltaY });
+      // Firefox counts in lines.
+      el.scrollBy({ top: e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY });
       return;
     }
     el = el.parentElement;

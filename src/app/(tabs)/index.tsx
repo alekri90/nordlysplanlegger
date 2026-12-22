@@ -21,6 +21,7 @@ import type { Group } from '@/data/types';
 import { thumb } from '@/lib/categories';
 import { daysBetween, formatLong, formatShort, today } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
+import { HAS_MOUSE } from '@/lib/pointer';
 import { usePushPermission } from '@/lib/push';
 import { featuredCards, GANG_PHOTO, type TemptingCard } from '@/lib/tempting';
 import { useCreateDraft } from '@/state/createDraft';
@@ -305,7 +306,7 @@ export default function Home() {
                 {invitations.length > 1 ? (
                   <ScrollView
                     horizontal
-                    showsHorizontalScrollIndicator={false}
+                    showsHorizontalScrollIndicator={HAS_MOUSE}
                     decelerationRate="fast"
                     snapToInterval={cardWidth + spacing.md}
                     snapToAlignment="start"
@@ -351,7 +352,7 @@ export default function Home() {
         ) : (
           <View style={{ marginTop: 'auto', paddingTop: spacing.xxl }}>
             <SectionHeader title="Dine gjenger" action={groups.data?.length ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/groups')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs, paddingRight: gutter }} style={{ marginHorizontal: -spacing.sm }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={HAS_MOUSE} contentContainerStyle={{ gap: spacing.xs, paddingRight: gutter }} style={{ marginHorizontal: -spacing.sm }}>
               {groups.isLoading
                 ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} width={76} height={76} rounded={radius.pill} style={{ marginHorizontal: spacing.sm }} />)
                 : (groups.data ?? []).map((g) => <GroupBubble key={g.id} name={g.name} imageUrl={g.coverImageUrl} size={76} onPress={() => router.push(`/group/${g.id}`)} />)}

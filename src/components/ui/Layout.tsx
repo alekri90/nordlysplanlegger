@@ -6,6 +6,8 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboa
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useFrame } from '@/components/shell/frame';
+import { HAS_MOUSE } from '@/lib/pointer';
 import { gutter, radius, shadows, spacing, useColors } from '@/theme';
 import { IconButton } from './IconButton';
 import { PressableScale } from './Pressable';
@@ -34,12 +36,14 @@ export function Screen({ children, style, edges = ['top'] }: { children: ReactNo
 
 /** Scrollable page body with the standard gutter. Leaves room for a BottomBar, and lifts the focused field above it and the keyboard. */
 export function ScreenScroll({ children, contentContainerStyle, bottomInset = 120, ...rest }: ScrollViewProps & { bottomInset?: number }) {
+  // In a card on a computer the scrollbar shows there is more below.
+  const inCard = useFrame().kind === 'card';
   return (
     <KeyboardAwareScrollView
       bottomOffset={bottomInset}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      showsVerticalScrollIndicator={false}
+      showsVerticalScrollIndicator={inCard && HAS_MOUSE}
       contentContainerStyle={[{ paddingHorizontal: gutter, paddingBottom: bottomInset }, contentContainerStyle]}
       {...rest}
     >

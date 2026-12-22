@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { UsernameField } from '@/components/people/UsernameField';
 import { Avatar, BottomBar, Button, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { useUpdateProfile } from '@/data/hooks';
+import { onEnter } from '@/lib/onEnter';
 import { useMe, useSession } from '@/state/session';
 import { spacing, useColors } from '@/theme';
 
@@ -53,7 +54,7 @@ export default function ProfileSetup() {
           </View>
         </PressableScale>
         <View style={{ gap: spacing.xl }}>
-          <Input label="Visningsnavn" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} />
+          <Input label="Visningsnavn" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} {...onEnter(save, !!name.trim() && valid && !update.isPending)} />
           <View>
             <Text variant="footnote" color="textSecondary" style={{ marginBottom: spacing.sm, marginLeft: 4 }}>
               Brukernavn – brukes for å finne og legge deg til

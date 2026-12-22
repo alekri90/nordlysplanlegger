@@ -21,6 +21,7 @@ import { addMonths, hasWholeWeekday, monthDates, monthKey, monthName, today, tog
 import { haptics } from '@/lib/haptics';
 import { deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { applyQuickPick, periodDates, periodMonths, QUICK_PICKS, suggestedMonth, type Period, type QuickPick } from '@/lib/period';
+import { HAS_MOUSE } from '@/lib/pointer';
 import { useCreateDraft } from '@/state/createDraft';
 import { gutter, spacing } from '@/theme';
 
@@ -140,7 +141,7 @@ export default function CreateDates() {
           </View>
         ) : null}
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: gutter }} style={{ marginHorizontal: -gutter }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={HAS_MOUSE} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: gutter }} style={{ marginHorizontal: -gutter }}>
           {periods.map((p) => (
             <Chip key={p.label} label={p.label} selected={isPeriodSelected(p.period)} onPress={() => selectPeriod(p.period)} />
           ))}

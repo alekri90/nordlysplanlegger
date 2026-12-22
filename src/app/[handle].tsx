@@ -18,6 +18,7 @@ import type { PublicProfile } from '@/data/types';
 import { formatLong, MONTHS } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
 import { EVENTS_LOAD_LIMIT, together } from '@/lib/friendPlans';
+import { HAS_MOUSE } from '@/lib/pointer';
 import { useMe, useSession } from '@/state/session';
 import { gutter, spacing } from '@/theme';
 
@@ -183,7 +184,7 @@ function OtherProfile({ profile: p }: { profile: PublicProfile }) {
 
       {p.mutualGroups.length ? (
         <Section title="Gjenger dere er i">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.lg, paddingRight: spacing.lg }} style={{ marginHorizontal: -gutter, paddingHorizontal: gutter }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={HAS_MOUSE} contentContainerStyle={{ gap: spacing.lg, paddingRight: spacing.lg }} style={{ marginHorizontal: -gutter, paddingHorizontal: gutter }}>
             {p.mutualGroups.map((g) => (
               <GroupBubble key={g.id} name={`${g.emoji ? `${g.emoji} ` : ''}${g.name}`} imageUrl={g.imageUrl ?? undefined} size={64} onPress={() => router.push(`/group/${g.id}`)} />
             ))}

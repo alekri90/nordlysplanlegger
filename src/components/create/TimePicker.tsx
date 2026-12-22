@@ -5,6 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Card, Chip, Icon, PressableScale, Text } from '@/components/ui';
 import type { TimeHint } from '@/data/types';
 import { haptics } from '@/lib/haptics';
+import { HAS_MOUSE } from '@/lib/pointer';
 import { fonts, radius, spacing, useColors } from '@/theme';
 
 const HINTS: { id: TimeHint; label: string }[] = [
@@ -70,7 +71,7 @@ export function TimePicker({
       {hint === 'exact' ? (
         <Animated.View entering={FadeIn.duration(200)} style={{ marginTop: spacing.md, gap: spacing.md }}>
           <ClockDial value={current ?? '18:00'} onChange={(t) => onChange('exact', t)} />
-          <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+          <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={HAS_MOUSE} contentContainerStyle={{ gap: spacing.sm }}>
             {TIMES.map((t) => (
               <Chip key={t} label={t} selected={current === t} onPress={() => onChange('exact', t)} />
             ))}

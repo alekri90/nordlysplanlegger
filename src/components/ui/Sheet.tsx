@@ -6,6 +6,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTim
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HAS_MOUSE } from '@/lib/pointer';
 import { gutter, motion, radius, spacing, useColors } from '@/theme';
 import { IconButton } from './IconButton';
 import { Text } from './Text';
@@ -88,7 +89,12 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, backdrop]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Lukk" />
+          {dialog ? (
+            // Only for the mouse: the keyboard has Esc, and starts on ✕ instead of on something unseen.
+            <View style={StyleSheet.absoluteFill} aria-hidden {...({ onClick: onClose } as object)} />
+          ) : (
+            <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Lukk" />
+          )}
         </Animated.View>
         <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, dialog ? { alignItems: 'center', justifyContent: 'center' } : null]}>
         <Animated.View
@@ -132,7 +138,7 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
             </View>
           </GestureDetector>
           {scroll ? (
-            <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={dialog && HAS_MOUSE}>
               {children}
             </ScrollView>
           ) : (
