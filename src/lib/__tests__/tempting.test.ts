@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import type { PlannerEvent } from '../../data/types.ts';
 import { ACTIVITY_TYPES } from '../activities.ts';
-import { defaultCover, defaultCoverFor, photoSetFor, suggestCategory } from '../categories.ts';
+import { defaultCover, defaultCoverFor, OWN_PHOTOS, photoSetFor, suggestCategory } from '../categories.ts';
 import { earlierPlans, featuredCards, GANG_PHOTO, GATHER_PHOTO, TEMPTING, temptingNow } from '../tempting.ts';
 
 const ME = 'me';
@@ -35,6 +35,8 @@ describe('Hva frister?', () => {
         ['Søndagstur', 'sondagstur.jpg'],
       ],
     );
+    // samlegjengen.no shows them too, and asks no other site for anything (components/landing/photos.ts).
+    for (const c of cards) assert.ok(c.cover.startsWith(OWN_PHOTOS), c.cover);
     // A plan started from a card gets the same picture by default.
     for (const c of cards) assert.equal(defaultCoverFor(c.title, c.category), c.cover);
     assert.ok(GATHER_PHOTO.endsWith('/samle.jpg') && GANG_PHOTO.endsWith('/gjeng-480.jpg'));

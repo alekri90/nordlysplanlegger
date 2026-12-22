@@ -1,8 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Link, router, type Href } from 'expo-router';
-import Head from 'expo-router/head';
-import { useMemo, useState } from 'react';
+import { Link, router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
@@ -68,6 +67,17 @@ export function Landing() {
   const pad = medium ? spacing.xxxl : gutter;
   const gap = wide ? 112 : 72;
 
+  // The tab says what this is while the page shows, and just the name again further in.
+  useFocusEffect(
+    useCallback(() => {
+      const before = document.title;
+      document.title = 'Samle gjengen – finn en dag som passer alle';
+      return () => {
+        document.title = before;
+      };
+    }, []),
+  );
+
   const options = useMemo(() => demoOptions(), []);
   const [mine, setMine] = useState<ReadonlySet<string>>(new Set());
   const results = useMemo(() => demoResults(options, mine), [options, mine]);
@@ -84,10 +94,6 @@ export function Landing() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ overflow: 'hidden' }}>
-      <Head>
-        <title>Samle gjengen – finn en dag som passer alle</title>
-      </Head>
-
       <View role="banner" style={[inner, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.lg }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <AppLogo size={40} />
@@ -114,7 +120,7 @@ export function Landing() {
                 <Button title="Hent iPhone-appen" variant="secondary" fullWidth={!medium} leading={<AppleIcon size={17} color={colors.text} />} onPress={openAppStore} />
               ) : null}
             </View>
-            <Text variant="subhead" color="textSecondary" style={{ marginTop: spacing.lg }}>
+            <Text variant="subhead" color="textSecondary" style={{ marginTop: spacing.lg, maxWidth: 440 }}>
               Gratis. Du trenger ikke konto før du sender invitasjonen, og vennene dine trenger ikke appen for å svare.
             </Text>
           </View>
@@ -223,7 +229,7 @@ export function Landing() {
           <View style={{ borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.feature, flexDirection: wide ? 'row' : 'column' }}>
             <View style={{ flex: wide ? 1 : undefined, padding: wide ? 56 : spacing.xxl, gap: spacing.lg, justifyContent: 'center' }}>
               <Text {...heading(2)} style={[typography.display, h2, { color: colors.textOnFeature }]}>
-                Hvem skal du samle?
+                Hvem vil du samle?
               </Text>
               <Text style={{ fontSize: 18, lineHeight: 28, color: colors.textOnFeature, opacity: 0.78, maxWidth: 440 }}>
                 {where === 'android-web'
