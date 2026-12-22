@@ -101,7 +101,7 @@ Apple kan ikke motta e-postkoder. Lag en egen testbruker **med passord**:
 >
 > User-generated content (guideline 1.2): users can report a person (tap the person → "Rapporter"), an event or its photos (event → "Mer" → "Rapporter arrangementet") and a group (group → "…" → "Rapporter gjengen"), and block a person (tap the person → "Blokker"; blocked users are listed under Profil → Innstillinger → Personvern). Reports are reviewed by the developer within 24 hours. The terms (/vilkar) state zero tolerance for objectionable content.
 >
-> Account deletion: Profil → Innstillinger → Personvern → "Slett kontoen" (in the build as submitted, before the over-the-air update: Profil → Personvern).
+> Account deletion: Profil → Innstillinger → Personvern → "Slett kontoen".
 
 ## 6. Skjermbilder
 
@@ -117,12 +117,15 @@ Har du ikke en så stor iPhone, si fra, så lager jeg dem fra simulator/nettvers
 
 ## Versjon 1.5.5 (desember 2026)
 
-Lim inn i App Store Connect → versjon 1.5.5:
+Lim inn i App Store Connect → versjon 1.5.5. Bruk siste bygg (33 eller nyere), ikke 32:
 
 - **Undertittel:** Finn en dag som passer alle
 - **Hva er nytt i denne versjonen:**
 
 > Hva er nytt:
+> - Ny profil og venneliste. Du ser neste plan dere har sammen, og kan planlegge noe med en venn med ett trykk.
+> - Ledige plasser? Si fra til dem som kommer, eller be en av dem invitere flere.
+> - Arrangøren ser hvem som ikke får varsler, og kan dele lenken med dem på nytt.
 > - Gjester svarer på invitasjonen rett i nettleseren. Henter de appen fra invitasjonen, kan de lime den inn når appen åpnes første gang.
 > - Velg selv hva du vil få varsel om, i innstillingene under Profil.
 > - Ingen kan svare på en plan som er avlyst.

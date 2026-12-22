@@ -156,7 +156,7 @@ export default function SignUp() {
 
         <View style={{ gap: spacing.xl, marginTop: spacing.xxl }}>
           <Field label="Visningsnavn" visibility="public" hint="Dette er navnet vennene dine ser.">
-            <Input value={displayName} onChangeText={setDisplayName} placeholder="Alexander Kristensen" autoCapitalize="words" textContentType="name" autoComplete="name" maxLength={60} accessibilityLabel="Visningsnavn" />
+            <Input value={displayName} onChangeText={setDisplayName} placeholder="Navnet ditt" autoCapitalize="words" textContentType="name" autoComplete="name" maxLength={60} accessibilityLabel="Visningsnavn" />
           </Field>
           <Field label="Brukernavn" visibility="public" hint="Brukes for å finne og legge deg til.">
             <UsernameField value={username} onChange={setUsername} displayName={displayName} onValidChange={onValid} />

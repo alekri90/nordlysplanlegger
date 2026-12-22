@@ -107,6 +107,9 @@ For hver datatype: **Samlet inn** ja, **Delt** nei, **Behandles midlertidig** ne
 Versjonsnotat (lim inn i Publiseringsoversikt → utgivelsen i lukket test, «nb-NO»):
 
 > Hva er nytt:
+> - Ny profil og venneliste, med neste plan dere har sammen.
+> - Ledige plasser? Si fra til dem som kommer, eller be en av dem invitere flere.
+> - Arrangøren ser hvem som ikke får varsler, og kan dele lenken med dem på nytt.
 > - Gjester svarer på invitasjonen rett i nettleseren, uten app.
 > - Velg selv hva du vil få varsel om, i innstillingene under Profil.
 > - Ingen kan svare på en plan som er avlyst.
