@@ -1185,7 +1185,7 @@ export const demoRepository: Repository = {
   async postEventMessage(eventId, body) {
     await wait(300);
     const e = findEvent(eventId);
-    if (e.organizer.id !== meId()) throw new Error('Bare arrangøren kan sende beskjeder');
+    if (e.organizer.id !== meId() && !e.members.find((m) => m.userId === meId())?.isCohost) throw new Error('Bare arrangøren kan sende beskjeder');
     if (!body.trim()) throw new Error('Skriv en beskjed først');
     const me = state.me;
     messages.push({ id: uid('msg'), eventId, body: body.trim().slice(0, 1000), createdAt: now(), author: { id: me.id, name: me.name, avatarUrl: me.avatarUrl }, seenBy: [] });

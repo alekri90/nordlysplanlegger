@@ -3793,6 +3793,24 @@ console.log('\nInvitations, part two: who can be told, the waiting list, free pl
     assert.equal((await notes(ev, markus, 'invite_nudge')).length, 2);
   });
 
+  await check('a co-host can send a message: the others are told, the organizer too; a guest still can\'t', async () => {
+    const { ev } = await make();
+    await as(org);
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, co]);
+    await answer(ev, sofie, 'declined');
+    await asU(co, `select post_event_message($1, 'Vi møtes ved inngangen')`, [ev]);
+    const got = await q(`select user_id, title, body from notifications where event_id = $1 and type = 'event_message'`, [ev]);
+    assert.deepEqual(got.map((n) => n.user_id).sort(), [org, markus, nora].sort(), 'not the co-host, and not Sofie who said no');
+    assert.deepEqual([got[0].title, got[0].body], ['Cato · Pizzakveld', 'Vi møtes ved inngangen']);
+    const [m] = await asU(co, `select author_name, recipient_count, seen_count from list_event_messages($1)`, [ev]);
+    assert.deepEqual([m.author_name, m.recipient_count, m.seen_count], ['Cato Del', 3, 0]);
+    assert.equal((await asU(markus, `select id from list_event_messages($1)`, [ev])).length, 1);
+    for (const u of [markus, out]) await assert.rejects(asU(u, `select post_event_message($1, 'Hei')`, [ev]), /not_event_organizer/);
+    await assert.rejects(asU(null, `select post_event_message($1, 'Hei')`, [ev]), /permission denied/);
+    await q(`update event_members set is_cohost = false where event_id = $1 and user_id = $2`, [ev, co]);
+    await assert.rejects(asU(co, `select post_event_message($1, 'Hei')`, [ev]), /not_event_organizer/, 'no longer a co-host');
+  });
+
   await check('names in one line', async () => {
     const line = async (names) => (await q(`select names_line($1::text[]) l`, [names]))[0].l;
     assert.deepEqual([await line([]), await line(['A']), await line(['A', 'B']), await line(['A', 'B', 'C']), await line(['A', 'B', 'C', 'D'])], ['', 'A', 'A og B', 'A, B og C', 'A, B og 2 til']);
