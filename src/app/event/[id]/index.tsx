@@ -50,6 +50,7 @@ import { ReportForm } from '@/components/people/ReportSheet';
 import { thumb } from '@/lib/categories';
 import { formatLong, formatMedium, formatTime, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
+import { invitedLine, inviters } from '@/lib/inviters';
 import { countdown, firstName, timeHintLabel } from '@/lib/eventText';
 import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
 import { ticketOptions, type TicketCounts } from '@/lib/cinema';
@@ -288,6 +289,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
     }
   };
   // Who is coming: the organizer first, then the rest. Whole names in the list.
+  const invitedBy = inviters(e, meId);
   const coming = e.members.filter((m) => m.status === 'attending').sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'));
   const placesLabel = e.maxParticipants
     ? full
@@ -539,7 +541,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined}
         />
       ) : (
-        <GuestList members={e.members} interest={e.status === 'draft'} onPressMember={people.onPress} onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined} />
+        <GuestList event={e} meId={meId} interest={e.status === 'draft'} onPressMember={people.onPress} onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined} />
       )
     ) : null}
     {tab === 'details' ? (
@@ -862,8 +864,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
         onClose={() => setWhoOpen(false)}
         subtitle={e.maxParticipants ? placesLabel : undefined}
         role={activity && e.activityRole?.status === 'confirmed' && e.activityRole.name ? { label: activity.role.label, name: e.activityRole.name } : null}
-        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined, noPush: noPush.has(m.id) }))}
-        waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, noPush: noPush.has(m.id) }))}
+        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined, note: invitedLine(invitedBy.get(m.id)), noPush: noPush.has(m.id) }))}
+        waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, note: invitedLine(invitedBy.get(m.id)), noPush: noPush.has(m.id) }))}
         onPressPerson={(id, ev) => fromWho(id, ev, people.onPress)}
         onLongPressPerson={holdPerson ? (id, ev) => fromWho(id, ev, holdPerson) : undefined}
         canHold={(id) => {

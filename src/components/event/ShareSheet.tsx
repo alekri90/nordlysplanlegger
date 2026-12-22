@@ -1,8 +1,9 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
+import { useInviteLink } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import { inviteUrl } from '@/lib/config';
 import { inviteTokenOf } from '@/lib/inviteChannel';
@@ -26,10 +27,18 @@ type Props = {
 
 /** Share an invitation to the apps people actually use. */
 export function ShareSheet({ visible, onClose, event }: Props) {
-  const url = inviteUrl(event.inviteToken);
+  const colors = useColors();
+  const token = useInviteLink(event, visible);
+  const url = inviteUrl(token ?? '');
   return (
     <Sheet visible={visible} onClose={onClose} title="Del invitasjonen" subtitle="Gjestene svarer rett i nettleseren – ingen app eller konto.">
-      <ShareGrid url={url} title={event.title} message={eventInviteMessage(event, url)} onDone={onClose} />
+      {token === null ? (
+        <View style={{ height: 160, justifyContent: 'center' }} accessibilityLabel="Henter lenken" accessibilityRole="progressbar">
+          <ActivityIndicator color={colors.primary} />
+        </View>
+      ) : (
+        <ShareGrid url={url} title={event.title} message={eventInviteMessage(event, url)} onDone={onClose} />
+      )}
     </Sheet>
   );
 }

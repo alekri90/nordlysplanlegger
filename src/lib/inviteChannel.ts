@@ -53,7 +53,11 @@ export function firstCount(token: string, kind: CountKind, channel: InviteChanne
   return true;
 }
 
-/** The plan's open link: never a personal link made for one guest, never one taken back. '' when there is none. */
-export function openInviteToken(invites: readonly { token: string; revoked_at: string | null; guest_profile_id?: string | null }[] | null | undefined): string {
-  return invites?.find((i) => !i.revoked_at && !i.guest_profile_id)?.token ?? '';
+/**
+ * The plan's open link, the organizer's: never a personal link made for one guest, never one taken back. ''
+ * when there is none. Others who may invite have an open link of their own (useInviteLink).
+ */
+export function openInviteToken(invites: readonly { token: string; revoked_at: string | null; guest_profile_id?: string | null; created_by?: string | null }[] | null | undefined, organizerId?: string): string {
+  const open = invites?.filter((i) => !i.revoked_at && !i.guest_profile_id) ?? [];
+  return (open.find((i) => i.created_by === organizerId) ?? open[0])?.token ?? '';
 }

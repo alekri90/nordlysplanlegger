@@ -3817,6 +3817,148 @@ console.log('\nInvitations, part two: who can be told, the waiting list, free pl
   });
 }
 
+console.log('\nWho invited whom');
+{
+  const org = await newUser('inv-org@example.com', { display_name: 'Ingrid Vert', username: 'ingridvert' });
+  const maja = await newUser('inv-maja@example.com', { display_name: 'Maja Vert', username: 'majavert' });
+  const siri = await newUser('inv-siri@example.com', { display_name: 'Siri Vert', username: 'sirivert' });
+  const per = await newUser('inv-per@example.com', { display_name: 'Per Vert', username: 'perjovert' });
+  const ute = await newUser('inv-ute@example.com', { display_name: 'Ute Vert', username: 'utevert' });
+  for (const [a, b] of [[org, maja], [maja, siri]]) { await as(a); await q(`select send_friend_request($1)`, [b]); await as(b); await q(`select send_friend_request($1)`, [a]); }
+  const asU = async (u, sql, args) => { await as(u); await db.exec(`set role ${u ? 'authenticated' : 'anon'}`); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const make = async (over = {}) => {
+    const [{ r }] = await asU(org, `select create_event($1) r`, [{ title: 'Tacokveld', category: 'food', date_mode: 'fixed', fixed_date: '2030-02-09', time_hint: 'evening', member_user_ids: [maja], guest_names: ['Jonas'], ...over }]);
+    await asU(org, `update events set guests_can_invite = true where id = $1`, [r.event_id]);
+    return { ev: r.event_id, open: r.invite_token, jonas: r.guests?.[0] };
+  };
+  const by = async (ev, name) => (await q(`select invited_by from event_members where event_id = $1 and display_name = $2`, [ev, name]))[0]?.invited_by;
+  const link = async (u, ev) => (await asU(u, `select my_invite_link($1) t`, [ev]))[0].t;
+  const rsvp = async (token, yes, name = null, secret = null, u = null) => (await asU(u, `select respond_rsvp($1, $2, $3, $4) r`, [token, yes, name, secret]))[0].r;
+  const yes = (ev, u) => asU(u, `update event_members set status = 'attending', responded_at = now() where event_id = $1 and user_id = $2`, [ev, u]);
+
+  await check('added in the app: whoever added them, with and without an account; nobody invited the organizer', async () => {
+    const { ev } = await make();
+    assert.equal(await by(ev, 'Ingrid Vert'), null);
+    assert.equal(await by(ev, 'Maja Vert'), org);
+    assert.equal(await by(ev, 'Jonas'), org);
+    await yes(ev, maja);
+    await asU(maja, `select add_event_members($1, $2)`, [ev, [siri]]);
+    const [{ g: [ola] }] = await asU(maja, `select add_event_guests($1, '{}', $2) g`, [ev, ['Ola']]);
+    assert.equal(await by(ev, 'Siri Vert'), maja);
+    assert.equal(await by(ev, 'Ola'), maja);
+    // Answering on that personal link, from any phone, changes nothing.
+    await rsvp(ola.token, true);
+    assert.equal(await by(ev, 'Ola'), maja);
+  });
+
+  await check('through a link without an account: whose link it was', async () => {
+    const { ev, open } = await make();
+    await yes(ev, maja);
+    const majas = await link(maja, ev);
+    assert.notEqual(majas, open);
+    assert.equal(await link(maja, ev), majas, 'the same one every time');
+    assert.equal(await link(org, ev), open, 'the organizer has the plan\'s own');
+    const a = await rsvp(majas, true, 'Gjest Maja');
+    await rsvp(open, true, 'Gjest Ingrid');
+    assert.equal(await by(ev, 'Gjest Maja'), maja);
+    assert.equal(await by(ev, 'Gjest Ingrid'), org);
+    // The first one who got them there counts, also when they open another link later or make an account.
+    await rsvp(open, false, null, a.guest_secret);
+    assert.equal(await by(ev, 'Gjest Maja'), maja);
+    await asU(ute, `select claim_guest_identity($1)`, [a.guest_secret]);
+    assert.equal((await q(`select invited_by from event_members where event_id = $1 and user_id = $2`, [ev, ute]))[0].invited_by, maja);
+    // Signed in on a link; and nobody has invited themselves.
+    await rsvp(majas, true, null, null, per);
+    assert.equal((await q(`select invited_by from event_members where event_id = $1 and user_id = $2`, [ev, per]))[0].invited_by, maja);
+  });
+
+  await check('choosing days on a link says it too', async () => {
+    const { ev } = await make({ date_mode: 'poll', option_dates: ['2030-02-09', '2030-02-16'], fixed_date: null });
+    const majas = await link(maja, ev);
+    await asU(null, `select submit_guest_response($1, 'Dag Gjest', '{}')`, [majas]);
+    assert.equal(await by(ev, 'Dag Gjest'), maja);
+  });
+
+  await check('a link of your own only for those who may invite', async () => {
+    const { ev } = await make();
+    await yes(ev, maja);
+    await assert.rejects(link(siri, ev), /not_organizer/);
+    await assert.rejects(link(null, ev), /permission denied/);
+    await asU(org, `update events set guests_can_invite = false where id = $1`, [ev]);
+    await assert.rejects(link(maja, ev), /not_organizer/);
+    await as(org);
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, maja]);
+    assert.ok(await link(maja, ev));
+  });
+
+  await check('everyone sees the plan\'s link and their own, never somebody else\'s; personal ones are for the organizer side', async () => {
+    const { ev, open, jonas } = await make();
+    await yes(ev, maja);
+    await asU(maja, `select add_event_members($1, $2)`, [ev, [siri]]);
+    await yes(ev, siri);
+    const [majas, siris] = [await link(maja, ev), await link(siri, ev)];
+    const sees = async (u) => (await asU(u, `select token from event_invites where event_id = $1`, [ev])).map((r) => r.token).sort();
+    assert.deepEqual(await sees(maja), [open, majas].sort());
+    assert.deepEqual(await sees(siri), [open, siris].sort());
+    // The apps already installed take the first open link they get: for the organizer that is still only the plan's.
+    assert.deepEqual(await sees(org), [open, jonas.token].sort());
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, maja]);
+    assert.deepEqual(await sees(maja), [open, majas, jonas.token].sort());
+    assert.deepEqual(await sees(ute), []);
+    assert.deepEqual(await sees(null), []);
+  });
+
+  await check('a client can\'t write who invited, and the app can still read a participant with their profile', async () => {
+    const { ev } = await make();
+    await assert.rejects(asU(maja, `update event_members set invited_by = $2 where event_id = $1 and user_id = $2`, [ev, maja]), /permission denied/);
+    // A second reference to profiles would make «profile:profiles(…)» ambiguous in every installed app.
+    const refs = await q(`select conname from pg_constraint where conrelid = 'event_members'::regclass and contype = 'f' and confrelid = 'profiles'::regclass`);
+    assert.deepEqual(refs.map((r) => r.conname), ['event_members_user_id_fkey']);
+  });
+
+  await check('the one who invited deletes their account: the participant stays, without the name', async () => {
+    const kort = await newUser('inv-kort@example.com', { display_name: 'Kort Tid', username: 'korttid' });
+    await as(org); await q(`select send_friend_request($1)`, [kort]); await as(kort); await q(`select send_friend_request($1)`, [org]);
+    const { ev } = await make({ member_user_ids: [kort] });
+    await yes(ev, kort);
+    await rsvp(await link(kort, ev), true, 'Venn av Kort');
+    assert.equal(await by(ev, 'Venn av Kort'), kort);
+    await asU(kort, `select delete_my_account()`);
+    const [row] = await q(`select status::text, invited_by from event_members where event_id = $1 and display_name = 'Venn av Kort'`, [ev]);
+    assert.deepEqual(row, { status: 'attending', invited_by: null });
+  });
+
+  await check('a round of a series: the organizer invited them', async () => {
+    const { ev } = await make();
+    await asU(org, `select create_event_series($1, $2)`, [ev, { interval_unit: 'week', interval_count: 1, date_mode: 'fixed' }]);
+    const [{ series_id }] = await q(`select series_id from events where id = $1`, [ev]);
+    await as(null);
+    await q(`insert into event_members (event_id, user_id, display_name, status) values ($1, $2, 'Siri Vert', 'invited')`, [ev, siri]);
+    assert.equal(await by(ev, 'Siri Vert'), org);
+    assert.ok(series_id);
+  });
+
+  await check('those who were in a plan already: from the link, the notification, or the organizer', async () => {
+    const sql = readFileSync(new URL('../migrations/20261228000001_invited_by.sql', import.meta.url), 'utf8');
+    const backfill = sql.slice(sql.indexOf('-- 1. Without an account'));
+    const { ev, open } = await make();
+    await yes(ev, maja);
+    await asU(maja, `select add_event_guests($1, '{}', $2) g`, [ev, ['Ola']]);
+    await asU(maja, `select add_event_members($1, $2)`, [ev, [siri]]);
+    await rsvp(open, true, 'Ukjent');
+    const clear = () => q(`update event_members set invited_by = null where event_id = $1`, [ev]);
+    await clear();
+    await db.exec(backfill);
+    assert.deepEqual([await by(ev, 'Ola'), await by(ev, 'Siri Vert'), await by(ev, 'Maja Vert'), await by(ev, 'Jonas')], [maja, maja, org, org]);
+    assert.equal(await by(ev, 'Ukjent'), null, 'everyone could share that link, so nobody knows');
+    assert.equal(await by(ev, 'Ingrid Vert'), null);
+    await q(`update events set guests_can_invite = false where id = $1`, [ev]);
+    await clear();
+    await db.exec(backfill);
+    assert.equal(await by(ev, 'Ukjent'), org);
+  });
+}
+
 console.log('\nLimits on links and lookups, and what clients can call');
 {
   const org = await newUser('grense-org@example.com', { display_name: 'Ingrid Grense', username: 'ingridgrense' });

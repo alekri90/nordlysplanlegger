@@ -136,7 +136,7 @@ function member(
   eventId: string,
   person: Person,
   status: EventMember['status'],
-  opts: { organizer?: boolean; unavailable?: string[] } = {},
+  opts: { organizer?: boolean; unavailable?: string[]; /** Who invited them; the organizer unless said. */ by?: Person } = {},
 ): EventMember {
   return {
     id: `${eventId}-m-${person.id}`,
@@ -146,6 +146,7 @@ function member(
     status,
     unavailableOptionIds: opts.unavailable ?? [],
     respondedAt: status === 'invited' || status === 'opened' ? null : iso(60 * 20),
+    invitedBy: opts.organizer ? null : (opts.by ?? ME).id,
   };
 }
 
@@ -192,8 +193,8 @@ export function createSeed(): DemoState {
       member('ev-badstu', P.sofie, 'attending'),
       member('ev-badstu', P.ida, 'attending', { unavailable: ['ev-badstu-o0'] }),
       member('ev-badstu', P.nora, 'attending'),
-      member('ev-badstu', P.thea, 'attending', { unavailable: ['ev-badstu-o3'] }),
-      member('ev-badstu', P.ingrid, 'attending'),
+      member('ev-badstu', P.thea, 'attending', { unavailable: ['ev-badstu-o3'], by: P.maja }),
+      member('ev-badstu', P.ingrid, 'attending', { by: P.maja }),
       member('ev-badstu', P.hanna, 'declined', { unavailable: ['ev-badstu-o1', 'ev-badstu-o2'] }),
     ],
     inviteToken: 'badstu-demo',
