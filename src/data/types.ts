@@ -1,5 +1,6 @@
 import type { TicketCounts, TicketRow } from '@/lib/cinema';
 import type { PaymentBreakdown, SplitBy } from '@/lib/payments';
+import type { PlanStep } from '@/lib/planSteps';
 import type { Price } from '@/lib/price';
 import type { RepeatConfig } from '@/lib/recurrence';
 import type { TripKind, TripLength, TripLinkKind, TripPhase } from '@/lib/trip';
@@ -671,6 +672,8 @@ export interface OwnerStats {
   /** The last five weeks. */
   push: { sent: number; muted: number; noPhone: number; failed: number };
   health: { errors7: number; reports: number };
+  /** How far those who begin on a plan get, the last 30 days. Null when it could not be read. */
+  planSteps: { since: string | null; steps: { step: PlanStep; app: number; web: number }[] } | null;
 }
 
 export interface AppNotification {

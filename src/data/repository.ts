@@ -1,4 +1,5 @@
 import type { InviteChannel } from '@/lib/inviteChannel';
+import type { PlanStep } from '@/lib/planSteps';
 import type { RepeatConfig } from '@/lib/recurrence';
 
 import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef, PartyInput,
@@ -333,6 +334,8 @@ export interface Repository {
    * the link came through; shared names the app the organizer used. Numbers only, nothing about who.
    */
   recordInviteChannel(token: string, kind: 'shared' | 'opened' | 'answered', channel?: InviteChannel): Promise<void>;
+  /** How far a plan has come on its way to being sent. Numbers only, nothing about who or which plan. */
+  recordPlanSteps(steps: PlanStep[]): Promise<void>;
 
   // --- People & friends ----------------------------------------------------
   /** People you have planned something with, most recent first ("Nylig"). */

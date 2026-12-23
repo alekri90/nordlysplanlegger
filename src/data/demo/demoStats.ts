@@ -26,5 +26,15 @@ export function demoOwnerStats(withoutMe: boolean): OwnerStats {
     ],
     push: { sent: 1900, muted: 140, noPhone: 620, failed: 4 },
     health: { errors7: 0, reports: withoutMe ? 1 : 0 },
+    planSteps: {
+      since: addDays(today(), -29),
+      steps: [
+        { step: 'what', app: 96, web: 74 },
+        { step: 'when', app: 88, web: 58 },
+        { step: 'who', app: 81, web: 47 },
+        { step: 'sign_in', app: 2, web: 39 },
+        { step: 'sent', app: 74, web: 22 },
+      ],
+    },
   };
 }

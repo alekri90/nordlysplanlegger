@@ -3017,6 +3017,45 @@ console.log('\nNotification settings by content; cancelling tells the members; t
   });
 }
 
+console.log('\nHow far a plan gets: counted as numbers only');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const someone = await newUser('steg@example.com', { display_name: 'Kari Steg', username: 'karisteg' });
+  const boss = await newUser('steg-eier@example.com', { display_name: 'Ola Eier', username: 'olaeier' });
+  const n = async (step, place) => (await q(`select coalesce(sum(n), 0)::int n from plan_step_counts where step = $1 and place = $2`, [step, place]))[0].n;
+
+  await check('anyone can count, signed in or not, each step once per call and only the steps there are', async () => {
+    await asAnon(`select record_plan_steps(array['what', 'when', 'when', 'tull'], 'web')`);
+    await asUser(someone, `select record_plan_steps(array['what'], 'app')`);
+    assert.deepEqual([await n('what', 'web'), await n('when', 'web'), await n('what', 'app')], [1, 1, 1]);
+    for (const [steps, place] of [[['what'], 'klokke'], [['what'], null], [null, 'web'], [[], 'web']]) await asAnon(`select record_plan_steps($1::text[], $2)`, [steps, place]);
+    assert.equal((await q(`select sum(n)::int n from plan_step_counts`))[0].n, 3);
+  });
+
+  await check('there is a ceiling per day, and nobody can read or write the table itself', async () => {
+    await q(`update plan_step_counts set n = 5000 where step = 'when'`);
+    await asAnon(`select record_plan_steps(array['when'], 'web')`);
+    assert.equal(await n('when', 'web'), 5000);
+    for (const role of ['anon', 'authenticated']) for (const p of ['select', 'insert', 'update', 'delete']) {
+      assert.equal((await q(`select has_table_privilege($1, 'public.plan_step_counts', $2) s`, [role, p]))[0].s, false, `${role} ${p}`);
+    }
+  });
+
+  await check('only the owner sees the numbers, and the owner’s own plans are not in them', async () => {
+    const before = await q(`select value from ops_settings where key = 'alert_user'`);
+    await q(`insert into ops_settings (key, value) values ('alert_user', $1) on conflict (key) do update set value = excluded.value`, [boss]);
+    await asUser(boss, `select record_plan_steps(array['sent'], 'app')`);
+    assert.equal(await n('sent', 'app'), 0);
+    assert.equal((await asUser(someone, `select owner_stats_more() r`))[0].r, null);
+    await assert.rejects(asAnon(`select owner_stats_more()`), /permission denied/);
+    const r = (await asUser(boss, `select owner_stats_more() r`))[0].r.planSteps;
+    assert.deepEqual(r.steps.map((s) => s.step), ['what', 'when', 'who', 'sign_in', 'sent']);
+    assert.deepEqual(r.steps[0], { step: 'what', app: 1, web: 1 });
+    await q(before.length ? `update ops_settings set value = $1 where key = 'alert_user'` : `delete from ops_settings where key = 'alert_user' and value <> $1`, [before[0]?.value ?? '']);
+  });
+}
+
 console.log('\nInvitation channels: counted as numbers only');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };

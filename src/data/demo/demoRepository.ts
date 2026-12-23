@@ -2019,6 +2019,8 @@ export const demoRepository: Repository = {
 
   async recordInviteChannel() {},
 
+  async recordPlanSteps() {},
+
   async submitRsvp(token, attending, name) {
     await wait(400);
     const resolved = resolveToken(token);

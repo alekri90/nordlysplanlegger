@@ -28,6 +28,7 @@ import { deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { suggestDeadline } from '@/lib/trip';
 import { useCreateDraft, type TripDraft } from '@/state/createDraft';
 import { useDropSteps, useLeaveCreate } from '@/state/leaveCreate';
+import { countPlanStep } from '@/state/planSteps';
 import { forgetSentDraft } from '@/state/savedDraft';
 import { useIsSetUp, useIsSignedIn, useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
@@ -157,6 +158,7 @@ export default function CreateWho() {
         note: draft.roleNote.trim() || null,
       });
       haptics.success();
+      countPlanStep('sent');
       forgetSentDraft(draft);
       draft.reset();
       void leave({ pathname: '/rolle/[id]', params: { id: r.requestId, fresh: '1' } });
@@ -201,6 +203,7 @@ export default function CreateWho() {
         },
       });
       haptics.success();
+      countPlanStep('sent');
       forgetSentDraft(draft);
       dropSteps();
       router.replace({ pathname: '/create/sent', params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) } });
@@ -211,6 +214,7 @@ export default function CreateWho() {
 
   const send = async () => {
     if (!signedIn) {
+      countPlanStep('sign_in');
       awaitingAuth.current = true;
       router.push({ pathname: '/auth', params: { reason: 'send' } });
       return;
@@ -283,6 +287,7 @@ export default function CreateWho() {
         }
       }
       haptics.success();
+      countPlanStep('sent');
       forgetSentDraft(draft);
       dropSteps();
       router.replace({

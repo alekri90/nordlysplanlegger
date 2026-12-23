@@ -1526,6 +1526,12 @@ export const supabaseRepository: Repository = {
       .then(() => {}, () => {});
   },
 
+  async recordPlanSteps(steps) {
+    await getSupabase()
+      .rpc('record_plan_steps', { p_steps: steps, p_place: Platform.OS === 'web' ? 'web' : 'app' })
+      .then(() => {}, () => {});
+  },
+
   async listGroups() {
     const meId = await currentUserId();
     const { data, error } = await getSupabase().from('groups').select(GROUP_SELECT).is('archived_at', null).order('last_activity_at', { ascending: false });
@@ -1895,9 +1901,10 @@ export const supabaseRepository: Repository = {
   },
 
   async getOwnerStats(withoutMe) {
-    const { data, error } = await getSupabase().rpc('owner_stats', { p_without_me: withoutMe });
+    const [{ data, error }, more] = await Promise.all([getSupabase().rpc('owner_stats', { p_without_me: withoutMe }), getSupabase().rpc('owner_stats_more')]);
     fail(error);
-    return (data as OwnerStats | null) ?? null;
+    if (!data) return null;
+    return { ...(data as Omit<OwnerStats, 'planSteps'>), planSteps: null, ...(more.data as Partial<OwnerStats> | null) };
   },
 
   async listSponsored(placement, category) {
