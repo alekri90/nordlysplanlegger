@@ -33,11 +33,13 @@ export const keys = {
   prefs: ['prefs'] as const,
   eventPeople: (id: string) => ['eventPeople', id] as const,
   canGetPush: ['canGetPush'] as const,
+  appOwner: (userId: string) => ['appOwner', userId] as const,
+  ownerStats: (withoutMe: boolean) => ['ownerStats', withoutMe] as const,
 };
 
-/** Everything that depends on events/groups. Called after any write. */
+/** Everything that depends on events/groups. Called after any write. (Who owns the app doesn't.) */
 function invalidateAll(qc: QueryClient) {
-  return qc.invalidateQueries();
+  return qc.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'appOwner' });
 }
 
 // --- Queries ---------------------------------------------------------------
@@ -307,6 +309,18 @@ export function useAnnounceFreePlaces(eventId: string) {
 export function useCanGetPush(enabled = true) {
   const signedIn = useIsSignedIn();
   return useQuery({ queryKey: keys.canGetPush, queryFn: () => repo.canGetPush(), enabled: enabled && signedIn }).data;
+}
+
+/** Am I the owner of the app? Asked once; false until we know, and when it can't be asked. */
+export function useIsAppOwner() {
+  const signedIn = useIsSignedIn();
+  const me = useMe();
+  return useQuery({ queryKey: keys.appOwner(me?.id ?? ''), queryFn: () => repo.isAppOwner(), enabled: signedIn, staleTime: Infinity, retry: false });
+}
+
+/** The numbers on «Statistikk». Keeps the old ones on screen while the other view is fetched. */
+export function useOwnerStats(withoutMe: boolean, enabled: boolean) {
+  return useQuery({ queryKey: keys.ownerStats(withoutMe), queryFn: () => repo.getOwnerStats(withoutMe), enabled, placeholderData: (previous) => previous });
 }
 
 export function useAddEventMembers(eventId: string) {

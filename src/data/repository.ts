@@ -52,6 +52,7 @@ import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef,
   InviteSuggestion,
   InviteView,
   NotificationPreferences,
+  OwnerStats,
   Friend,
   Person,
   PersonResult,
@@ -363,6 +364,12 @@ export interface Repository {
   unregisterPushToken(): Promise<void>;
   /** Can a notification reach me on some phone? The waiting list is only for those who can be told. */
   canGetPush(): Promise<boolean>;
+
+  // --- For the owner of the app --------------------------------------------
+  /** The database knows who that is. False for everyone else. */
+  isAppOwner(): Promise<boolean>;
+  /** Null for everyone but the owner. `withoutMe`: leave out what the owner made and did. */
+  getOwnerStats(withoutMe: boolean): Promise<OwnerStats | null>;
 
   // --- Later ---------------------------------------------------------------
   listSponsored(placement: SponsoredSuggestion['placement'], category?: string): Promise<SponsoredSuggestion[]>;

@@ -9,7 +9,7 @@ import { ShareProfileSheet } from '@/components/people/ShareProfileSheet';
 import { pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
 import { Avatar, Button, Card, ErrorState, Icon, IconButton, ListRow, PressableScale, Screen, SectionHeader, Skeleton, Tag, Text, type IconName } from '@/components/ui';
-import { useFriendRequests, useFriends, useFriendsRealtime, useGangPlans, useGroups } from '@/data/hooks';
+import { useFriendRequests, useFriends, useFriendsRealtime, useGangPlans, useGroups, useIsAppOwner } from '@/data/hooks';
 import { GANG_PHOTO } from '@/lib/tempting';
 import { profilePath } from '@/lib/username';
 import { useCreateDraft } from '@/state/createDraft';
@@ -30,6 +30,7 @@ export default function Me() {
   const requests = useFriendRequests();
   useFriendsRealtime();
   const prefillFromGroup = useCreateDraft((s) => s.prefillFromGroup);
+  const owner = useIsAppOwner().data === true;
   const [shareOpen, setShareOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const frame = useFrame();
@@ -85,6 +86,12 @@ export default function Me() {
         {pending ? (
           <Card style={{ marginTop: spacing.md, paddingVertical: spacing.xs }}>
             <ListRow icon="user-plus" title={pending === 1 ? '1 ny venneforespørsel' : `${pending} nye venneforespørsler`} chevron onPress={() => router.push('/friends/requests')} />
+          </Card>
+        ) : null}
+
+        {owner ? (
+          <Card style={{ marginTop: spacing.md, paddingVertical: spacing.xs }}>
+            <ListRow icon="bar-chart-2" title="Statistikk" subtitle="Bare du ser denne" chevron onPress={() => router.push('/statistikk')} />
           </Card>
         ) : null}
 

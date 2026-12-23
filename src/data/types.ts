@@ -641,6 +641,37 @@ export type NotificationType =
   | 'group_added'
   | 'event_message';
 
+/** «Statistikk», for the owner of the app only. Counts, never who (owner_stats in the database). */
+export interface OwnerStats {
+  at: string;
+  users: { total: number; new30: number; active30: number; active7: number };
+  organizers: { total: number; active30: number };
+  plans: {
+    total: number;
+    new30: number;
+    done: number;
+    ahead: number;
+    polling: number;
+    undated: number;
+    cancelled: number;
+    priced: number;
+    peoplePerDone: number | null;
+    minutesToDate: number | null;
+  };
+  /** Twelve weeks, Monday first, this one last. */
+  weeks: { week: string; plans: number; users: number; answers: number }[];
+  kinds: { kind: string; n: number }[];
+  answers: { invited: number; answered: number; yes: number; no: number; minutes: number | null; guests: number; guestsWithAccount: number };
+  used: Record<'groups' | 'friendships' | 'series' | 'messages' | 'polls' | 'votes' | 'photos' | 'bring' | 'expenses' | 'rides', number>;
+  payments: { asked: number; paid: number };
+  phones: { ios: number; android: number; none: number };
+  /** The rest is always for the whole app. */
+  channels: { channel: string; shared: number; opened: number; answered: number }[];
+  /** The last five weeks. */
+  push: { sent: number; muted: number; noPhone: number; failed: number };
+  health: { errors7: number; reports: number };
+}
+
 export interface AppNotification {
   id: string;
   type: NotificationType;

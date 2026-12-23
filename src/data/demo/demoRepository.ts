@@ -9,6 +9,7 @@ import type { ProfilePatch, Repository } from '../repository';
 import { createDemoCinema } from './demoCinema';
 import { createDemoPayments } from './demoPayments';
 import { createDemoPlanning } from './demoPlanning';
+import { demoOwnerStats } from './demoStats';
 import type {
   BringCategory,
   AppNotification,
@@ -2441,6 +2442,15 @@ export const demoRepository: Repository = {
   async unregisterPushToken() {},
   async canGetPush() {
     return !websiteOnly.has(meId());
+  },
+
+  // Off, like for everyone who isn't the owner. To see the page: localStorage.setItem('demo.owner', '1').
+  async isAppOwner() {
+    return (await AsyncStorage.getItem('demo.owner').catch(() => null)) === '1';
+  },
+  async getOwnerStats(withoutMe) {
+    await wait(300);
+    return (await this.isAppOwner()) ? demoOwnerStats(withoutMe) : null;
   },
 
   async listSponsored() {
