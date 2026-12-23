@@ -64,6 +64,14 @@ import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef,
   SignUpInput,
   SponsoredSuggestion,
   UsernameCheck,
+  Trip,
+  TripAnswerInput,
+  TripDecision,
+  TripJoinInput,
+  TripLinkInput,
+  TripMoveAction,
+  TripSetup,
+  TripSuggestAction,
 } from './types';
 
 /** What «Alle gangene fremover» on Endre changes for the coming rounds. */
@@ -295,6 +303,25 @@ export interface Repository {
   /** «Jeg har bestilt billettene»: how many new tickets. */
   cinemaBook(eventId: string, payPhone: string): Promise<number>;
   cinemaUnbook(eventId: string): Promise<void>;
+
+  // --- Ferie -----------------------------------------------------------------
+  /** A plan and its holiday in one go. The date mode follows from what is decided. */
+  createTrip(input: CreateEventInput, trip: TripSetup): Promise<{ eventId: string; inviteToken: string; groupId?: string | null; guests: GuestInvite[] }>;
+  /** Null when the plan isn't a holiday, or isn't yours to see. */
+  getTrip(ref: KitRef): Promise<Trip | null>;
+  /** The questions, all at once. Makes the guest's seat the first time. */
+  tripAnswer(ref: KitRef, input: TripAnswerInput): Promise<void>;
+  tripSuggest(ref: KitRef, input: TripSuggestAction): Promise<void>;
+  /** Up to three; replaces the ones given before. */
+  tripVote(ref: KitRef, optionIds: string[]): Promise<void>;
+  /** The organizer: start the vote, open for suggestions again, or move the deadlines. */
+  tripMove(eventId: string, input: TripMoveAction): Promise<void>;
+  /** The organizer: «Det blir Kreta». Again to change it. */
+  tripDecide(eventId: string, decision: TripDecision): Promise<void>;
+  /** «Er dere med?» */
+  tripJoin(ref: KitRef, input: TripJoinInput): Promise<void>;
+  tripBooked(ref: KitRef, travel: boolean, stay: boolean): Promise<void>;
+  tripLink(ref: KitRef, input: { action: 'add'; link: TripLinkInput } | { action: 'remove'; id: string }): Promise<void>;
   toggleMessageReaction(messageId: string, emoji: ReactionEmoji): Promise<void>;
 
   // --- Invitations (work without an account) -------------------------------

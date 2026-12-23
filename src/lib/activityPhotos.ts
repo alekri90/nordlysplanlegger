@@ -782,6 +782,15 @@ export const ACTIVITY_PHOTOS: PhotoSet[] = [
     ],
   },
   {
+    id: 'trip',
+    keywords: ['ferie', 'charter', 'syden', 'utenlandstur'],
+    photos: [
+      '1511632765486-a01980e01a18', // friends at sunset, arms around each other
+      '1529156069898-49953e39b3ac', // friends sitting on a wall with a view
+      '1548957175-84f0f9af659e', // overlooking mountains
+    ],
+  },
+  {
     id: 'cityBreak',
     keywords: ['byferie'],
     photos: [

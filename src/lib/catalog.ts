@@ -218,6 +218,7 @@ export const CATALOG: Idea[] = [
   { title: 'Hyttetur', theme: 'weekend', hook: 'Ved, kortspill og ingen steder dere må være', where: ['trip'], cost: 1, people: [3, 10], also: 'hyttehelg' },
   { title: 'Skihelg', theme: 'weekend', hook: 'Bakken på dagen, spill på kvelden', where: ['trip'], cost: 2, people: [3, 10], when: months(12, 4), also: 'slalåm alpint snowboard' },
   { title: 'Påskefjellet', theme: 'weekend', hook: 'Solvegg, kakao og ski som står i snøen', where: ['trip'], cost: 1, people: [3, 10], when: { easter: [35, 1] } },
+  { title: 'Ferie', theme: 'weekend', hook: 'Alle foreslår, dere stemmer, og hver familie bestiller sitt', where: ['trip'], cost: 2, people: [2, null], kit: 'trip', also: 'sommerferie syden charter leie hus utlandet' },
   { title: 'Byferie', theme: 'weekend', hook: 'Tre dager, gode sko og ingen timeplan', where: ['trip'], cost: 2, people: [2, 8], also: 'storby weekendtur hotell' },
   { title: 'Roadtrip', theme: 'weekend', hook: 'Full tank, god musikk og ingen fast rute', where: ['trip'], cost: 2, people: [2, 5], also: 'biltur' },
   { title: 'Togtur', theme: 'weekend', hook: 'Vindusplass, niste og en by dere ikke kjenner', where: ['trip'], cost: 1, people: [2, 6] },
