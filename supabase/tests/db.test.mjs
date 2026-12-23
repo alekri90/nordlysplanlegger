@@ -4313,5 +4313,130 @@ console.log('\nLimits on links and lookups, and what clients can call');
   });
 }
 
+// ---------- the owner's statistics (20261229000001) ----------
+{
+  console.log('\nStatistikk');
+  const asU = async (u, sql, args) => { await as(u); await db.exec(`set role ${u ? 'authenticated' : 'anon'}`); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const owner = await newUser('stat-eier@example.com', { display_name: 'Tone Tall', username: 'tonetall' });
+  const other = await newUser('stat-annen@example.com', { display_name: 'Arne Annen', username: 'arneannen' });
+  const third = await newUser('stat-tredje@example.com', { display_name: 'Tuva Tredje', username: 'tuvatredje' });
+  for (const u of [other, third]) { await as(owner); await q(`select send_friend_request($1)`, [u]); await as(u); await q(`select send_friend_request($1)`, [owner]); }
+  await as(other); await q(`select send_friend_request($1)`, [third]); await as(third); await q(`select send_friend_request($1)`, [other]);
+  await q(`insert into ops_settings (key, value) values ('alert_user', $1) on conflict (key) do update set value = excluded.value`, [owner]);
+  const stats = async (without = false, u = owner) => (await asU(u, `select owner_stats($1) s`, [without]))[0].s;
+  const make = async (u, title, members) => (await asU(u, `select create_event($1) r`, [{ title, category: 'quiz', date_mode: 'fixed', fixed_date: '2099-05-05', time_hint: 'evening', member_user_ids: members }]))[0].r.event_id;
+
+  await check('only the owner gets numbers; everyone else gets nothing, and a visitor may not ask', async () => {
+    assert.equal((await asU(owner, `select is_app_owner() x`))[0].x, true);
+    assert.equal((await asU(other, `select is_app_owner() x`))[0].x, false);
+    for (const without of [false, true]) assert.equal(await stats(without, other), null);
+    await assert.rejects(asU(null, `select owner_stats(false)`), /permission denied/);
+    await assert.rejects(asU(null, `select is_app_owner()`), /permission denied/);
+    // Somebody signed in without a session user, and a setting that is taken away or broken.
+    await as(null);
+    assert.equal((await q(`select is_app_owner() x`))[0].x, false);
+    for (const value of ['not-a-uuid', other]) {
+      await q(`update ops_settings set value = $1 where key = 'alert_user'`, [value]);
+      assert.equal(await stats(), null, value);
+    }
+    await q(`delete from ops_settings where key = 'alert_user'`);
+    assert.equal(await stats(), null);
+    await q(`insert into ops_settings (key, value) values ('alert_user', $1)`, [owner]);
+    assert.ok(await stats());
+  });
+
+  await check('a plan by the owner and one by someone else: counted, and told apart by «Uten meg»', async () => {
+    const [all0, rest0] = [await stats(), await stats(true)];
+    const mine = await make(owner, 'Min quiz', [other, third]);
+    const theirs = await make(other, 'Arnes quiz', [owner, third]);
+    // Third says yes to both, the owner no to Arne's.
+    for (const [ev, u, s] of [[mine, third, 'attending'], [theirs, third, 'attending'], [theirs, owner, 'declined']]) {
+      await q(`update event_members set status = $3::invite_status, responded_at = created_at + interval '30 minutes' where event_id = $1 and user_id = $2`, [ev, u, s]);
+    }
+    const [all, rest] = [await stats(), await stats(true)];
+    const d = (a, b, f) => Number(f(a)) - Number(f(b));
+    assert.equal(d(all, all0, (s) => s.plans.total), 2);
+    assert.equal(d(rest, rest0, (s) => s.plans.total), 1);
+    assert.equal(d(all, all0, (s) => s.plans.ahead), 2);
+    assert.equal(d(all, all0, (s) => s.answers.invited), 4);
+    assert.equal(d(all, all0, (s) => s.answers.answered), 3);
+    assert.equal(d(all, all0, (s) => s.answers.yes), 2);
+    assert.equal(d(all, all0, (s) => s.answers.no), 1);
+    // Without the owner: Arne's plan with Tuva only.
+    assert.equal(d(rest, rest0, (s) => s.answers.invited), 1);
+    assert.equal(d(rest, rest0, (s) => s.answers.yes), 1);
+    assert.equal(d(rest, rest0, (s) => s.answers.no), 0);
+    const quiz = (s) => s.kinds.find((k) => k.kind === 'quiz')?.n ?? 0;
+    assert.equal(d(all, all0, quiz), 2);
+    assert.equal(d(rest, rest0, quiz), 1);
+    assert.equal(all.users.total - rest.users.total, 1, 'the owner is one user');
+    // A vote in a plan is stored on the seat, not the account: «Uten meg» must still know whose it is.
+    const poll = (await asU(other, `select create_poll($1) p`, [{ event_id: theirs, question: 'Tema?', options: ['Film', 'Sport'] }]))[0].p;
+    const option = (await q(`select id from poll_options where poll_id = $1 order by seq limit 1`, [typeof poll === 'string' ? poll : poll.id]))[0].id;
+    for (const u of [owner, third]) await q(`insert into poll_votes (poll_id, option_id, member_id) select $1, $2, id from event_members where event_id = $3 and user_id = $4`, [typeof poll === 'string' ? poll : poll.id, option, theirs, u]);
+    assert.equal(d(await stats(), all, (s) => s.used.votes), 2);
+    assert.equal(d(await stats(true), rest, (s) => s.used.votes), 1);
+    // What the owner brings, drives and pays for in Arne's plan is left out too, and so is a claim on them.
+    const [seat, tuva] = [owner, third].map((u) => q(`select id from event_members where event_id = $1 and user_id = $2`, [theirs, u]));
+    const [me, her] = [(await seat)[0].id, (await tuva)[0].id];
+    const b4 = [await stats(), await stats(true)];
+    for (const m of [me, her]) {
+      await q(`insert into event_bring_items (event_id, label, added_by) values ($1, 'Chips', $2)`, [theirs, m]);
+      await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Pizza', 10000)`, [theirs, m]);
+      await q(`insert into event_rides (event_id, driver_id, seats) values ($1, $2, 3)`, [theirs, m]);
+    }
+    const host = (await q(`select id from event_members where event_id = $1 and role = 'organizer'`, [theirs]))[0].id;
+    for (const m of [me, her]) await q(`insert into event_payments (event_id, from_member, to_member, amount_ore) values ($1, $2, $3, 5000)`, [theirs, m, host]);
+    const now2 = [await stats(), await stats(true)];
+    for (const f of [(s) => s.used.bring, (s) => s.used.expenses, (s) => s.used.rides, (s) => s.payments.asked]) assert.deepEqual([d(now2[0], b4[0], f), d(now2[1], b4[1], f)], [2, 1], String(f));
+    // Called off: those who never answered can't any more, so they don't count against it.
+    const off = await make(other, 'Avlyst quiz', [third]);
+    const withOff = await stats();
+    assert.equal(d(withOff, now2[0], (s) => s.answers.invited), 1);
+    await q(`update events set status = 'cancelled' where id = $1`, [off]);
+    assert.equal(d(await stats(), now2[0], (s) => s.answers.invited), 0);
+    assert.equal(d(await stats(), withOff, (s) => s.plans.cancelled), 1);
+    await q(`delete from events where id = $1`, [off]);
+    // The date has passed, whether or not anything has marked it as done; two came.
+    await q(`update events set selected_date = current_date - 3 where id = $1`, [theirs]);
+    assert.equal(d(await stats(), all, (s) => s.plans.done), 1);
+    assert.equal(d(await stats(), all, (s) => s.plans.ahead), -1);
+    assert.ok(all.used.friendships - rest.used.friendships >= 2);
+  });
+
+  await check('twelve weeks with this one last, and every plan of this week in it', async () => {
+    const s = await stats();
+    const [{ w, n }] = await q(`select innsikt.uke(now())::text w, (select count(*)::int from events where innsikt.uke(created_at) = innsikt.uke(now())) n`);
+    assert.equal(s.weeks.length, 12);
+    assert.equal(s.weeks[11].week, w);
+    assert.equal(s.weeks[11].plans, n);
+    for (let i = 1; i < 12; i++) assert.equal((new Date(s.weeks[i].week) - new Date(s.weeks[i - 1].week)) / 86_400_000, 7);
+  });
+
+  await check('the parts add up, and match the tables', async () => {
+    const s = await stats();
+    const [t] = await q(`select (select count(*)::int from profiles) users, (select count(*)::int from events) plans, (select count(*)::int from event_members m join events e on e.id = m.event_id where m.role = 'guest' and e.status <> 'cancelled') invited`);
+    assert.equal(s.users.total, t.users);
+    assert.equal(s.plans.total, t.plans);
+    assert.equal(s.answers.invited, t.invited);
+    assert.equal(s.plans.done + s.plans.ahead + s.plans.polling + s.plans.undated + s.plans.cancelled, s.plans.total);
+    assert.equal(s.kinds.reduce((sum, k) => sum + k.n, 0), s.plans.total);
+    assert.ok(s.users.active7 <= s.users.active30 && s.users.active30 <= s.users.total);
+    assert.ok(s.answers.yes + s.answers.no <= s.answers.answered && s.answers.answered <= s.answers.invited);
+    assert.ok(s.answers.guestsWithAccount <= s.answers.guests);
+    assert.ok(s.payments.paid <= s.payments.asked);
+  });
+
+  await check('numbers only: the only words are kinds, channels and dates', async () => {
+    const words = [];
+    const walk = (v) => (typeof v === 'string' ? words.push(v) : v && typeof v === 'object' ? Object.values(v).forEach(walk) : null);
+    walk(await stats());
+    const kinds = (await q(`select distinct category::text c from events`)).map((r) => r.c);
+    const channels = ['sms', 'messenger', 'whatsapp', 'snapchat', 'instagram', 'email', 'copy', 'more', 'unknown'];
+    assert.deepEqual(words.filter((w) => !kinds.includes(w) && !channels.includes(w) && !/^\d{4}-\d\d-\d\d/.test(w)), []);
+  });
+  await q(`delete from ops_settings where key = 'alert_user'`);
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

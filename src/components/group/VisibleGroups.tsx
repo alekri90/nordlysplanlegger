@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 
 import { GroupBubble } from '@/components/group/GroupBubble';
 import { Button, Icon, Sheet, Text, useToast } from '@/components/ui';
-import { useAskToJoinGroup, useVisibleGroups } from '@/data/hooks';
+import { useAskToJoinGroup, useCanGetPush, useVisibleGroups } from '@/data/hooks';
 import type { VisibleGroup } from '@/data/types';
 import { HAS_MOUSE } from '@/lib/pointer';
 import { gutter, radius, spacing } from '@/theme';
@@ -37,13 +37,15 @@ export function VisibleGroups({ userId, ownerName, title }: { userId: string; ow
 
 function JoinSheet({ group: g, ownerName, onClose }: { group: VisibleGroup | null; ownerName: string; onClose: () => void }) {
   const ask = useAskToJoinGroup();
+  // «Du får beskjed» only when a push reaches me.
+  const answer = useCanGetPush() === true ? 'Du får beskjed når noen i gjengen har svart.' : 'Se her igjen for svaret.';
   const toast = useToast();
 
   const send = async (yes: boolean) => {
     if (!g) return;
     try {
       await ask.mutateAsync({ groupId: g.id, ask: yes });
-      toast(yes ? { message: 'Spurt! Du får beskjed når noen i gjengen har svart.', tone: 'success' } : 'Forespørselen er trukket tilbake');
+      toast(yes ? { message: `Spurt! ${answer}`, tone: 'success' } : 'Forespørselen er trukket tilbake');
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Noe gikk galt', tone: 'error' });
     }
@@ -70,7 +72,7 @@ function JoinSheet({ group: g, ownerName, onClose }: { group: VisibleGroup | nul
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                 <Icon name="check-circle" size={18} color="success" />
                 <Text variant="callout" style={{ flex: 1 }}>
-                  Du har spurt. Du får beskjed når noen i gjengen har svart.
+                  Du har spurt. {answer}
                 </Text>
               </View>
               <Button title="Trekk tilbake" variant="ghost" loading={ask.isPending} onPress={() => send(false)} />

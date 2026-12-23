@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Card, Divider, Icon, ListRow, PressableScale, Text, Toggle } from '@/components/ui';
+import { useCanGetPush } from '@/data/hooks';
 import { formatLong } from '@/lib/dates';
 import { spacing } from '@/theme';
 
@@ -27,6 +28,8 @@ export function InviteTiming({
   roleDefinite: string;
   onChange: (patch: { inviteNow?: boolean; inviteOverrides?: Record<string, boolean> }) => void;
 }) {
+  // «Du får beskjed» only when a push reaches me.
+  const told = useCanGetPush() === true;
   const [perDate, setPerDate] = useState(Object.keys(overrides).length > 0);
   const many = dates.length > 1;
   const on = (d: string) => overrides[d] ?? inviteNow;
@@ -45,7 +48,7 @@ export function InviteTiming({
       <ListRow
         icon="clock"
         title="Inviter deltagere senere"
-        subtitle={`Ingen blir invitert ennå. Hver dato blir et arrangement i kalenderen din når ${roleDefinite} sier ja – da får du beskjed og inviterer.`}
+        subtitle={`Ingen blir invitert ennå. Hver dato blir et arrangement i kalenderen din når ${roleDefinite} sier ja. ${told ? 'Da får du beskjed og kan invitere.' : 'Da kan du invitere.'}`}
         radio
         selected={!inviteNow}
         onPress={() => {

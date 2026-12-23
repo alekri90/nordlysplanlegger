@@ -27,6 +27,7 @@ export function useMemberLink(event: PlannerEvent) {
       const url = inviteUrl(token);
       const message = followUpMessage(event, m, url, eventWhenLong(event)) ?? eventInviteMessage(event, url, firstName(m.person.name));
       const result = await shareTo(how, { url, title: event.title, message });
+      if (result === 'canceled') return false;
       // «Del» on a computer without a share menu copies instead.
       if (result === 'copied' && how === 'more') toast({ message: 'Lenken er kopiert', tone: 'success', icon: 'link' });
       return true;

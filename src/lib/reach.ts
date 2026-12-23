@@ -102,6 +102,15 @@ export function tellThemLine(members: EventMember[], noPush: Set<string>): strin
   return them.length ? `${firstNames(them)} får ikke varsler, så si fra selv.` : null;
 }
 
+/** Locking the date: who hears of it by themselves, and who the organizer has to tell. `what`: «får beskjed med en gang.» */
+export function toldNowLine(members: EventMember[], noPush: Set<string>, what: string): string {
+  if (!members.some((m) => m.role === 'guest')) return '';
+  const tell = tellThemLine(members, noPush);
+  if (!tell) return `Alle ${what}`;
+  const reached = members.filter((m) => m.role === 'guest' && m.status !== 'declined' && !noPush.has(m.id));
+  return reached.length ? `${firstNames(reached)} ${what} ${tell}` : tell;
+}
+
 /** Where the page is open: the app, or a browser on some device. */
 export type Where = 'app' | 'ios-web' | 'android-web' | 'web';
 

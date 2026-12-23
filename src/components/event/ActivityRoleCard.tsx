@@ -71,7 +71,7 @@ export function RoleBadge({ pill, onPress, style }: { pill: RolePill; onPress?: 
 export function ActivityRoleCard({ activity, role, isOrganizer, style }: { activity: string | null | undefined; role: EventActivityRole | null | undefined; isOrganizer: boolean; style?: object }) {
   const type = roleActivity(activity);
   // «Du får beskjed» only when a push reaches them.
-  const told = useCanGetPush(!!type && !!role && !isOrganizer && role.status !== 'confirmed') === true;
+  const told = useCanGetPush(!!type && !!role && (!isOrganizer || !!role.hold) && role.status !== 'confirmed') === true;
   if (!type || !role) return null;
   const label = type.role.label;
   const lower = type.role.lower;
@@ -82,7 +82,7 @@ export function ActivityRoleCard({ activity, role, isOrganizer, style }: { activ
   let title = `Foreløpig – venter på ${type.role.definite}`;
   let body = isOrganizer ? `Deltagerne ser at arrangementet ikke er bekreftet ennå.` : `${label} har ikke bekreftet ennå. ${told ? 'Du får beskjed når det er klart.' : 'Se her igjen for å få vite når det er klart.'}`;
   if (isOrganizer && role.hold) title = `Venter på ${type.role.definite}`;
-  if (isOrganizer && role.hold) body =`Inviter senere: ingen er invitert. Når ${type.role.definite} sier ja, får du beskjed og kan invitere.`;
+  if (isOrganizer && role.hold) body =`Inviter senere: ingen er invitert. Når ${type.role.definite} sier ja, ${told ? 'får du beskjed og ' : ''}kan ${told ? '' : 'du '}invitere.`;
   if (role.mine) {
     return (
       <Card style={[{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }, style]}>

@@ -1,5 +1,4 @@
 import * as Clipboard from 'expo-clipboard';
-import * as Linking from 'expo-linking';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button, Card, Divider, Icon, PressableScale, Text, useToast } from '@/components/ui';
@@ -7,6 +6,7 @@ import { useEventPayments, usePaymentActions } from '@/data/hooks';
 import type { EventPayment, EventPayments, KitRef, PaymentAction } from '@/data/types';
 import { vippsNumber } from '@/lib/cinema';
 import { haptics } from '@/lib/haptics';
+import { openVipps } from '@/lib/openVipps';
 import { breakdownText } from '@/lib/payments';
 import { formatPhone } from '@/lib/phone';
 import { formatKr } from '@/lib/price';
@@ -132,7 +132,6 @@ function MyDebt({ p, run, busy }: { p: EventPayment; run: Run; busy: boolean }) 
     haptics.light();
     toast({ message: `${what} er kopiert`, icon: 'copy' });
   };
-  const openVipps = () => Linking.openURL('vipps://').catch(() => toast({ message: 'Fant ikke Vipps på telefonen. Bruk nummeret over.', tone: 'error' }));
   const detail = breakdownText(p.breakdown, formatKr);
 
   if (p.confirmedAt) {
@@ -166,7 +165,7 @@ function MyDebt({ p, run, busy }: { p: EventPayment; run: Run; busy: boolean }) 
             <CopyRow label={`Vipps til ${p.toName}`} value={formatPhone(p.toPhone)} onCopy={() => copy(vippsNumber(p.toPhone!), 'Nummeret')} />
             <Divider />
             <CopyRow label="Beløp" value={formatKr(p.amountOre)} onCopy={() => copy(String(Math.round(p.amountOre / 100)), 'Beløpet')} />
-            {canOpenVipps ? <VippsButton onPress={openVipps} style={{ marginTop: spacing.xs }} /> : null}
+            {canOpenVipps ? <VippsButton onPress={() => openVipps((message) => toast({ message, icon: 'info' }))} style={{ marginTop: spacing.xs }} /> : null}
           </View>
         ) : (
           <Text variant="footnote" color="textSecondary">

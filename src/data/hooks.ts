@@ -1,5 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
+import { Platform } from 'react-native';
 
 import { useIsSignedIn, useMe } from '@/state/session';
 import { repo } from './index';
@@ -14,7 +15,8 @@ import type { BringItemInput, PartyInput, CategoryId, CinemaAction, PaymentActio
 
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
+    // In a browser there is no push and no pull to refresh: look again when the page comes back in view.
+    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: Platform.OS === 'web' },
   },
 });
 
@@ -31,11 +33,13 @@ export const keys = {
   prefs: ['prefs'] as const,
   eventPeople: (id: string) => ['eventPeople', id] as const,
   canGetPush: ['canGetPush'] as const,
+  appOwner: (userId: string) => ['appOwner', userId] as const,
+  ownerStats: (withoutMe: boolean) => ['ownerStats', withoutMe] as const,
 };
 
-/** Everything that depends on events/groups. Called after any write. */
+/** Everything that depends on events/groups. Called after any write. (Who owns the app doesn't.) */
 function invalidateAll(qc: QueryClient) {
-  return qc.invalidateQueries();
+  return qc.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'appOwner' });
 }
 
 // --- Queries ---------------------------------------------------------------
@@ -305,6 +309,18 @@ export function useAnnounceFreePlaces(eventId: string) {
 export function useCanGetPush(enabled = true) {
   const signedIn = useIsSignedIn();
   return useQuery({ queryKey: keys.canGetPush, queryFn: () => repo.canGetPush(), enabled: enabled && signedIn }).data;
+}
+
+/** Am I the owner of the app? Asked once; false until we know, and when it can't be asked. */
+export function useIsAppOwner() {
+  const signedIn = useIsSignedIn();
+  const me = useMe();
+  return useQuery({ queryKey: keys.appOwner(me?.id ?? ''), queryFn: () => repo.isAppOwner(), enabled: signedIn, staleTime: Infinity, retry: false });
+}
+
+/** The numbers on «Statistikk». Keeps the old ones on screen while the other view is fetched. */
+export function useOwnerStats(withoutMe: boolean, enabled: boolean) {
+  return useQuery({ queryKey: keys.ownerStats(withoutMe), queryFn: () => repo.getOwnerStats(withoutMe), enabled, placeholderData: (previous) => previous });
 }
 
 export function useAddEventMembers(eventId: string) {

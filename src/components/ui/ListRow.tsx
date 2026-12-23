@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Switch as RNSwitch, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Switch as RNSwitch, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { radius, spacing, useColors } from '@/theme';
 import { Icon, type IconName } from './Icon';
@@ -110,6 +110,8 @@ export function Toggle({ value, onValueChange, accessibilityLabel }: { value: bo
       accessibilityLabel={accessibilityLabel}
       trackColor={{ false: colors.borderStrong, true: colors.primary }}
       thumbColor="#FFFFFF"
+      // A browser has its own (green) colour for the knob when it is on.
+      {...(Platform.OS === 'web' ? ({ activeThumbColor: '#FFFFFF' } as object) : null)}
       ios_backgroundColor={colors.borderStrong}
     />
   );

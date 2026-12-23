@@ -11,8 +11,8 @@ import { isPhonePromptSnoozed, PHONE_GATE_NOT_DONE, parseSnoozedAt, phoneSnoozeK
 import { useSession } from '@/state/session';
 import { spacing } from '@/theme';
 
-/** Screens where a sheet on top would be in the way. */
-const QUIET = new Set(['profile-setup', 'signup', 'auth', 'auth-otp', 'auth-password', 'welcome', 'i', 'a', 'r', 'personvern', 'vilkar', 'support', 'barnesikkerhet', 'create']);
+/** Screens where a sheet on top would be in the way (the last two: a request that just went out, with a link to send). */
+const QUIET = new Set(['profile-setup', 'signup', 'auth', 'auth-otp', 'auth-password', 'welcome', 'i', 'a', 'r', 'personvern', 'vilkar', 'support', 'barnesikkerhet', 'create', 'avklaring', 'rolle']);
 
 /**
  * Once signed in (and set up): no mobile number yet → ask for it. It is the Vipps number the
@@ -64,7 +64,7 @@ export function PhonePrompt() {
   };
 
   return (
-    <Sheet visible={open} onClose={later} scroll title="Legg inn mobilnummeret ditt" subtitle="Det er Vipps-nummeret ditt i appen.">
+    <Sheet visible={open} onClose={later} scroll title="Legg inn mobilnummeret ditt" subtitle="Det er nummeret vennene dine Vippser til.">
       <PhoneForm key={`${open}`} onDone={later} onLater={later} />
     </Sheet>
   );
@@ -88,7 +88,7 @@ export function PhoneForm({ onDone, onLater, reason }: { onDone: () => void; onL
         <View style={{ flex: 1 }}>
           <Text variant="callout">Finn meg via nummeret</Text>
           <Text variant="footnote" color="textSecondary">
-            Venner som har nummeret ditt i kontaktene, finner deg i appen.
+            Venner som har nummeret ditt i kontaktene, finner deg lettere.
           </Text>
         </View>
         <Toggle value={discoverable} onValueChange={setDiscoverable} accessibilityLabel="Finn meg via nummeret" />

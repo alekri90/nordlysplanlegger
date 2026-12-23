@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
@@ -14,6 +14,7 @@ import { spacing, useColors } from '@/theme';
 export default function ProfileSetup() {
   const colors = useColors();
   const toast = useToast();
+  const navigation = useNavigation();
   const me = useMe();
   const setProfile = useSession((s) => s.setProfile);
   const update = useUpdateProfile();
@@ -37,7 +38,10 @@ export default function ProfileSetup() {
         onboarded: true,
       });
       setProfile(profile);
-      router.replace('/(tabs)');
+      // Signed in to send a plan: back to it, and it goes out.
+      const planning = navigation.getState()?.routes.some((r) => r.name === 'create');
+      if (planning && router.canGoBack()) router.back();
+      else router.replace('/(tabs)');
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke lagre', tone: 'error' });
     }

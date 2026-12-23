@@ -6,6 +6,7 @@ import { PersonRow } from '@/components/people/PersonRow';
 import { Button, Card, Divider, Header, ListRow, Screen, ScreenScroll, Text, Toggle, useToast } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useBlocked, useMyPhone, useSetMyPhone, useUnblockUser, useUpdateProfile } from '@/data/hooks';
+import { downloadFile } from '@/lib/download';
 import { formatPhone } from '@/lib/phone';
 import type { Discoverability } from '@/data/types';
 import { useMe, useSession } from '@/state/session';
@@ -31,7 +32,8 @@ export default function Privacy() {
   const exportData = async () => {
     try {
       const json = await repo.exportMyData();
-      await Share.share({ message: json, title: 'Mine data fra Samle gjengen' });
+      if (Platform.OS === 'web') downloadFile('mine-data-samle-gjengen.json', 'application/json', json);
+      else await Share.share({ message: json, title: 'Mine data fra Samle gjengen' });
     } catch {
       toast({ message: 'Kunne ikke eksportere akkurat nå', tone: 'error' });
     }

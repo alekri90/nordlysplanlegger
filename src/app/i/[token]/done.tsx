@@ -13,13 +13,21 @@ import { useCanGetPush, useEventKit, useInvite, usePolls } from '@/data/hooks';
 import { kitActivity } from '@/lib/activities';
 import { APP_STORE_URL, PLAY_STORE_URL } from '@/lib/config';
 import { firstName } from '@/lib/eventText';
-import { isIosWeb, openAppStore } from '@/lib/getApp';
+import { isIosWeb, openAppStore, whereAmI } from '@/lib/getApp';
 import { getGuestSecret } from '@/lib/guestIdentity';
 import { useIsSignedIn } from '@/state/session';
 import { spacing, useColors } from '@/theme';
 
-/** What the app gives you, said about this very plan. */
-function benefits(organizer: string): { icon: IconName; text: string }[] {
+/** What the app (or a profile on the website, which can't send notifications) gives you, said about this very plan. */
+function benefits(organizer: string, app: boolean): { icon: IconName; text: string }[] {
+  if (!app) {
+    return [
+      { icon: 'calendar', text: 'Alle planene dine på ett sted, uten å lete etter lenker' },
+      { icon: 'users', text: 'Se hvem som kommer, og skriv til de andre' },
+      { icon: 'user-plus', text: `Du og ${organizer} blir venner, så ${organizer} kan invitere deg direkte` },
+      { icon: 'plus', text: 'Lag en egen plan og inviter gjengen' },
+    ];
+  }
   return [
     { icon: 'bell', text: 'Beskjed når noe endres, og en påminnelse dagen før' },
     { icon: 'users', text: 'Se hvem som kommer, og skriv til de andre' },
@@ -39,6 +47,8 @@ export default function Done() {
   const iosWeb = isIosWeb();
   // On an iPhone the app is the main way on; elsewhere (Android, a computer, already in the app) a profile.
   const appFirst = iosWeb && !!APP_STORE_URL;
+  // An App Store link is no use on an Android phone.
+  const appStore = whereAmI() === 'android-web' ? null : APP_STORE_URL;
   const polls = usePolls({ token });
   // Julaften, nyttårsaften: how many adults and children they bring, asked while they're here.
   const partyKit = !!kitActivity(invite.data?.activity?.activityType)?.kit.party;
@@ -138,7 +148,7 @@ export default function Done() {
                 </Text>
               </View>
               <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
-                {benefits(organizer).map((b) => (
+                {benefits(organizer, !isWeb || appFirst).map((b) => (
                   <View key={b.icon} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                     <Icon name={b.icon} size={16} color="primary" />
                     <Text variant="subhead" color="textSecondary" style={{ flex: 1 }}>
@@ -178,10 +188,10 @@ export default function Done() {
                 Svaret ditt er lagret uansett.
               </Text>
             </Card>
-            {isWeb && !appFirst && (APP_STORE_URL || PLAY_STORE_URL) ? (
+            {isWeb && !appFirst && (appStore || PLAY_STORE_URL) ? (
               <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.lg, marginTop: spacing.lg }}>
-                {APP_STORE_URL ? (
-                  <PressableScale onPress={() => Linking.openURL(APP_STORE_URL!)} accessibilityLabel="Last ned for iPhone" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: spacing.sm }}>
+                {appStore ? (
+                  <PressableScale onPress={() => Linking.openURL(appStore)} accessibilityLabel="Last ned for iPhone" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: spacing.sm }}>
                     <AppleIcon size={14} />
                     <Text variant="footnote" color="textSecondary">
                       App Store

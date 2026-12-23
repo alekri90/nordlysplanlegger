@@ -45,7 +45,7 @@ export function ShareSheet({ visible, onClose, event }: Props) {
 
 export type ShareContent = { url: string; title: string; message: string };
 
-/** Shares through one app, with the right confirmation toast. Returns false if it failed. */
+/** Shares through one app, with the right confirmation toast. Returns false if it failed or was closed. */
 export function useShareTo() {
   const toast = useToast();
   return async (channel: ShareChannel, content: ShareContent) => {
@@ -54,6 +54,7 @@ export function useShareTo() {
         ...content,
         onTextCopied: () => toast({ message: 'Teksten er kopiert – lim den inn i chatten', tone: 'success', icon: 'clipboard' }),
       });
+      if (result === 'canceled') return false;
       if (result === 'copied' && !LINK_ONLY_CHANNELS.includes(channel)) toast({ message: 'Lenken er kopiert', tone: 'success', icon: 'link' });
       // Counted as a number per channel (never who or what): invitations to an event only.
       const token = inviteTokenOf(content.url);

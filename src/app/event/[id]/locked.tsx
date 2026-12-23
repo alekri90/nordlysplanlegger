@@ -7,11 +7,12 @@ import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withDelay, with
 import { ActionButton } from '@/components/event/ActionButton';
 import { SponsoredSlot } from '@/components/sponsored/SponsoredSlot';
 import { BottomBar, Button, Card, Confetti, Header, Icon, PageSkeleton, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
-import { useEvent } from '@/data/hooks';
+import { useEvent, useEventPeopleStatus } from '@/data/hooks';
 import { thumb } from '@/lib/categories';
 import { formatLong, formatTime } from '@/lib/dates';
 import { formatRange } from '@/lib/planning';
 import { addEventToCalendar } from '@/lib/eventActions';
+import { toldNowLine, withoutPush } from '@/lib/reach';
 import { useIsInCalendar } from '@/state/calendarSync';
 import { spacing } from '@/theme';
 
@@ -20,6 +21,7 @@ export default function Locked() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const toast = useToast();
   const event = useEvent(id);
+  const status = useEventPeopleStatus(id, true);
 
   const pop = useSharedValue(0);
   const tilt = useSharedValue(0);
@@ -51,7 +53,7 @@ export default function Locked() {
             Vi har en dato!
           </Text>
           <Text variant="body" color="textSecondary" align="center" style={{ marginTop: spacing.sm }}>
-            Alle som er invitert har fått beskjed.
+            {toldNowLine(e.members, withoutPush(e.members, status.data), 'har fått beskjed.')}
           </Text>
         </Animated.View>
 

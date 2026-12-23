@@ -55,6 +55,21 @@ export function groupInviteMessage(groupName: string, url: string, inviterFirstN
   return `Hei! ${inviterFirstName ? `${inviterFirstName} vil` : 'Vi vil'} invitere deg til ${groupName} 🎉 Bli med her, så planlegger vi neste gang sammen: ${url}`;
 }
 
+/** The system's share menu. A browser reports it as an error when it is closed without choosing; without a menu the text is copied. */
+export async function openShareMenu(content: { message: string; title?: string } | { url: string; message?: string }, copyInstead: string): Promise<'shared' | 'copied' | 'canceled'> {
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !('share' in navigator)) {
+    await Clipboard.setStringAsync(copyInstead);
+    return 'copied';
+  }
+  try {
+    await Share.share(content);
+    return 'shared';
+  } catch (e) {
+    if ((e as { name?: string } | null)?.name === 'AbortError') return 'canceled';
+    throw e;
+  }
+}
+
 async function tryOpen(url: string) {
   try {
     if (Platform.OS !== 'web' && !(await Linking.canOpenURL(url))) return false;
@@ -75,9 +90,9 @@ type ShareInput = {
 
 /**
  * Shares an invitation through a specific app when possible, otherwise the system share sheet.
- * Returns `'copied'` when only the link was copied so the UI can confirm it.
+ * Returns `'copied'` when only the link was copied so the UI can confirm it, `'canceled'` when the menu was closed.
  */
-export async function shareTo(channel: ShareChannel, { url: plainUrl, message: plainMessage, title, onTextCopied }: ShareInput): Promise<'opened' | 'copied' | 'shared'> {
+export async function shareTo(channel: ShareChannel, { url: plainUrl, message: plainMessage, title, onTextCopied }: ShareInput): Promise<'opened' | 'copied' | 'shared' | 'canceled'> {
   // The link carries the channel (?c=whatsapp), so we can see which channels people answer through.
   const url = tagInviteUrl(plainUrl, channel);
   const message = tagInviteMessage(plainMessage, plainUrl, channel);
@@ -105,13 +120,8 @@ export async function shareTo(channel: ShareChannel, { url: plainUrl, message: p
     default:
       break;
   }
-  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !('share' in navigator)) {
-    await Clipboard.setStringAsync(LINK_ONLY_CHANNELS.includes(channel) ? message : url);
-    return 'copied';
-  }
   // Snapchat and Instagram don't take text from other apps on iOS: send the link alone (it shows
   // as a card with picture and title); the text is already on the clipboard.
-  if (Platform.OS === 'ios') await Share.share(LINK_ONLY_CHANNELS.includes(channel) ? { url } : { message, url });
-  else await Share.share({ message, title });
-  return 'shared';
+  const linkOnly = LINK_ONLY_CHANNELS.includes(channel);
+  return openShareMenu(Platform.OS === 'ios' ? (linkOnly ? { url } : { message, url }) : { message, title }, linkOnly ? message : url);
 }

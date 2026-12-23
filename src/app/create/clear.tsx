@@ -10,8 +10,9 @@ import { formatShort } from '@/lib/dates';
 import { firstName, timeHintLabel } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { useCreateDraft } from '@/state/createDraft';
+import { useLeaveCreate } from '@/state/leaveCreate';
 import { forgetSentDraft } from '@/state/savedDraft';
-import { useIsSignedIn } from '@/state/session';
+import { useIsSetUp, useIsSignedIn } from '@/state/session';
 import { spacing } from '@/theme';
 
 /**
@@ -21,7 +22,9 @@ import { spacing } from '@/theme';
 export default function CreateClear() {
   const toast = useToast();
   const draft = useCreateDraft();
+  const leave = useLeaveCreate();
   const signedIn = useIsSignedIn();
+  const setUp = useIsSetUp();
   const friends = useFriends();
   const create = useCreateDateClearance();
   const awaitingAuth = useRef(false);
@@ -33,8 +36,9 @@ export default function CreateClear() {
   const friendList = friends.data ?? [];
   const chosen = friendList.find((f) => f.id === keyUserId) ?? null;
   const name = chosen ? firstName(chosen.name) : keyName.trim() ? firstName(keyName.trim()) : null;
-  const ready = !!chosen || (outside && !!keyName.trim());
   const dates = [...draft.optionDates].sort();
+  // Never a request without a name or days (an emptied flow opened again in a browser).
+  const ready = (!!chosen || (outside && !!keyName.trim())) && !!draft.title.trim() && dates.length > 0;
 
   const send = async () => {
     if (!signedIn) {
@@ -69,21 +73,20 @@ export default function CreateClear() {
       haptics.success();
       forgetSentDraft(draft);
       draft.reset();
-      router.dismissAll();
-      router.push({ pathname: '/avklaring/[id]', params: { id: r.id, fresh: '1' } });
+      void leave({ pathname: '/avklaring/[id]', params: { id: r.id, fresh: '1' } });
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
     }
   };
 
-  // Continue once the organizer has signed in.
+  // Continue once the organizer has signed in, and a new account has chosen its name.
   useEffect(() => {
-    if (signedIn && awaitingAuth.current) {
+    if (setUp && awaitingAuth.current) {
       awaitingAuth.current = false;
       send();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn]);
+  }, [setUp]);
 
   return (
     <Screen>

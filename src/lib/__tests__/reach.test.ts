@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventMember, EventMessage, EventPersonStatus, PlannerEvent } from '../../data/types.ts';
-import { announceState, announceText, announceTo, announceWaitLine, askState, eventAhead, firstNames, followUpMessage, freePlaces, namesLine, tellThemLine, waitlistGate, waitlistGateText, withoutPush } from '../reach.ts';
+import { announceState, announceText, announceTo, announceWaitLine, askState, eventAhead, firstNames, followUpMessage, freePlaces, namesLine, tellThemLine, toldNowLine, waitlistGate, waitlistGateText, withoutPush } from '../reach.ts';
 
 const NOW = new Date('2027-01-06T12:00:00');
 const person = (id: string, name: string, patch: Partial<EventMember> = {}): EventMember => ({
@@ -56,6 +56,14 @@ describe('beside something everyone else is told', () => {
     assert.equal(tellThemLine(event().members, new Set(['nora'])), 'Nora får ikke varsler, så si fra selv.');
     assert.equal(tellThemLine(event().members, new Set(['nora', 'jonas'])), 'Nora og Jonas får ikke varsler, så si fra selv.');
     assert.equal(tellThemLine(event({}, [{ ...nora, status: 'declined' }]).members, new Set(['nora'])), null);
+  });
+
+  it('locking the date: «Alle» only when everyone hears of it', () => {
+    const line = (members: EventMember[], noPush: string[]) => toldNowLine(event({}, members).members, new Set(noPush), 'får beskjed med en gang.');
+    assert.equal(line([markus, nora], []), 'Alle får beskjed med en gang.');
+    assert.equal(line([markus, nora, jonas], ['jonas']), 'Markus og Nora får beskjed med en gang. Jonas får ikke varsler, så si fra selv.');
+    assert.equal(line([nora, jonas], ['nora', 'jonas']), 'Nora og Jonas får ikke varsler, så si fra selv.');
+    assert.equal(line([], []), '');
   });
 });
 

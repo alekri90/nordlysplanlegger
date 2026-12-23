@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { Avatar, Button, Icon, Input, PressableScale, SectionHeader, Text } from '@/components/ui';
 import { useFriends, useRecentPeople, useSearchPeople } from '@/data/hooks';
@@ -119,6 +119,8 @@ export function PeoplePicker({ selectedIds, onToggle, existingIds = [], guestNam
               value={guestDraft}
               onChangeText={setGuestDraft}
               onSubmitEditing={addGuest}
+              // In a browser: on to the next button without «Legg til» must not drop the name.
+              onBlur={Platform.OS === 'web' ? addGuest : undefined}
               returnKeyType="done"
               autoCapitalize="words"
               containerStyle={{ flex: 1 }}

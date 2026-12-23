@@ -418,7 +418,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
       ) : null}
 
       <Sheet visible={nameSheet !== null} onClose={() => setNameSheet(null)} title="Hva heter du?" subtitle="Arrangøren ser navnet ditt, så de vet hvem som kommer. Du trenger ingen konto.">
-        <Input size="lg" autoFocus value={name} onChangeText={setName} placeholder="Fornavn" autoCapitalize="words" maxLength={60} onSubmitEditing={Platform.OS === 'web' ? () => { if (name.trim() && !rsvp.isPending) void sendRsvp(true, name.trim()); } : undefined} />
+        <Input size="lg" autoFocus value={name} onChangeText={setName} placeholder="Fornavn" autoCapitalize="words" maxLength={60} {...(Platform.OS === 'web' ? { enterKeyHint: 'send' as const, onSubmitEditing: () => { if (name.trim() && !rsvp.isPending) void sendRsvp(true, name.trim()); } } : null)} />
         <Button title="Send svar" variant="ink" disabled={!name.trim()} loading={rsvp.isPending} onPress={() => sendRsvp(true, name.trim())} style={{ marginTop: spacing.lg }} />
       </Sheet>
     </View>

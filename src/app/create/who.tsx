@@ -26,8 +26,9 @@ import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { useCreateDraft } from '@/state/createDraft';
+import { useDropSteps, useLeaveCreate } from '@/state/leaveCreate';
 import { forgetSentDraft } from '@/state/savedDraft';
-import { useIsSignedIn, useMe } from '@/state/session';
+import { useIsSetUp, useIsSignedIn, useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
@@ -40,9 +41,12 @@ export default function CreateWho() {
   const toast = useToast();
   const me = useMe();
   const signedIn = useIsSignedIn();
+  const setUp = useIsSetUp();
   // A price paid to me: those who owe need somewhere to Vipps.
   const phone = usePhoneRequired();
   const draft = useCreateDraft();
+  const leave = useLeaveCreate();
+  const dropSteps = useDropSteps();
   const groups = useGroups();
   const suggestion = useInviteSuggestions(draft.category, draft.title);
   const createEvent = useCreateEvent();
@@ -153,8 +157,7 @@ export default function CreateWho() {
       haptics.success();
       forgetSentDraft(draft);
       draft.reset();
-      router.dismissAll();
-      router.push({ pathname: '/rolle/[id]', params: { id: r.requestId, fresh: '1' } });
+      void leave({ pathname: '/rolle/[id]', params: { id: r.requestId, fresh: '1' } });
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
     }
@@ -234,6 +237,7 @@ export default function CreateWho() {
       }
       haptics.success();
       forgetSentDraft(draft);
+      dropSteps();
       router.replace({
         pathname: '/create/sent',
         params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) },
@@ -243,14 +247,15 @@ export default function CreateWho() {
     }
   };
 
-  // Continue automatically once the organizer has signed in.
+  // Continue automatically once the organizer has signed in. A new account first chooses its name
+  // («Velkommen» opens on top of this): the invitation says who it is from.
   useEffect(() => {
-    if (signedIn && awaitingAuth.current) {
+    if (setUp && awaitingAuth.current) {
       awaitingAuth.current = false;
       send();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn]);
+  }, [setUp]);
 
   const count = draft.memberIds.length + draft.guestIds.length + draft.guestNames.length;
   const canSaveGroup = !draft.groupId && draft.memberIds.length + draft.guestNames.length >= 2;
@@ -453,6 +458,7 @@ export default function CreateWho() {
             : draft.clearance ? (count ? `Fortsett · ${count} valgt` : 'Velg senere') : draft.spontaneous ? (count ? `Spør hvem som er gira · ${count}` : 'Lag lenke – hvem er gira?') : count ? `Send invitasjon · ${count + 1} personer` : 'Lag invitasjonslenke'}
           icon={draft.clearance ? 'arrow-right' : 'send'}
           loading={createEvent.isPending || plan.isPending}
+          disabled={!draft.title.trim()}
           onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && priceToOrganizer(draft.price) ? phone.ensure(send, 'send') : send())}
         />
       </BottomBar>

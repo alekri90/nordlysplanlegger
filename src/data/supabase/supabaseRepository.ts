@@ -41,6 +41,7 @@ import type { ActivityDetailsData, BringCategory, EventKit,
   InviteStatus,
   InviteView,
   NotificationPreferences,
+  OwnerStats,
   Person,
   PlannerEvent,
   Profile,
@@ -1868,6 +1869,18 @@ export const supabaseRepository: Repository = {
     const { data, error } = await getSupabase().rpc('can_i_get_push');
     fail(error);
     return data as boolean;
+  },
+
+  async isAppOwner() {
+    const { data, error } = await getSupabase().rpc('is_app_owner');
+    fail(error);
+    return data === true;
+  },
+
+  async getOwnerStats(withoutMe) {
+    const { data, error } = await getSupabase().rpc('owner_stats', { p_without_me: withoutMe });
+    fail(error);
+    return (data as OwnerStats | null) ?? null;
   },
 
   async listSponsored(placement, category) {

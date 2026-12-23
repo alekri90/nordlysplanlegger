@@ -3,6 +3,7 @@ import { router, usePathname, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { defaultCoverFor } from '@/lib/categories';
 import { isFreshStart, resumeStep, SAVED_DRAFT_VERSION, shouldSave, usableSaved, type SavedDraft } from '@/lib/savedDraft';
 import { blankDraft, useCreateDraft, type CreateDraft } from '@/state/createDraft';
 import { useSession } from '@/state/session';
@@ -57,7 +58,20 @@ export async function loadSavedDraft(ownerId: string | null): Promise<SavedDraft
       if ((await AsyncStorage.getItem(KEY)) === text) await AsyncStorage.removeItem(KEY);
     });
   }
+  if (saved && (await photoIsGone(saved.draft.coverImageUrl))) {
+    const { title = '', category, activityType } = saved.draft;
+    return { ...saved, draft: { ...saved.draft, coverImageUrl: defaultCoverFor(title, category ?? 'hangout', activityType), coverTouched: false } };
+  }
   return saved;
+}
+
+/** In a browser your own photo lives only as long as the page: after a reload the address leads nowhere. */
+async function photoIsGone(url: string | undefined) {
+  if (Platform.OS !== 'web' || !url?.startsWith('blob:')) return false;
+  return fetch(url).then(
+    () => false,
+    () => true,
+  );
 }
 
 /** Sent, thrown away or signed out: the copy on the device goes, and a save on its way is stopped. */
@@ -90,6 +104,8 @@ export function useDraftAutosave() {
 
 /**
  * On the web a reload lands on the step the user was on, with an empty plan: put the saved one back.
+ * With nothing to put back (an old address, or a plan that is already sent) the flow starts on step 1:
+ * a later step on its own could send a plan without a name.
  * (In the app a restart starts on the home screen; «Fortsett der du slapp» on step 1 is the way back.)
  */
 export function useWebDraftRestore() {
@@ -98,13 +114,36 @@ export function useWebDraftRestore() {
   const ownerId = useSession((s) => s.profile?.id ?? null);
   const tried = useRef(false);
   useEffect(() => {
-    if (Platform.OS !== 'web' || tried.current || status === 'loading') return;
+    if (Platform.OS !== 'web' || status === 'loading') return;
+    const first = !tried.current;
     tried.current = true;
     if (!resumeStep(pathname) || !isFreshStart(useCreateDraft.getState())) return;
-    loadSavedDraft(ownerId).then((saved) => {
-      if (saved && resumeStep(saved.step) === pathname && isFreshStart(useCreateDraft.getState())) useCreateDraft.getState().restore(saved.draft);
+    let here = true;
+    (first ? loadSavedDraft(ownerId) : Promise.resolve(null)).then((saved) => {
+      if (!isFreshStart(useCreateDraft.getState())) return;
+      if (saved && resumeStep(saved.step) === resumeStep(pathname)) useCreateDraft.getState().restore(saved.draft);
+      else if (here) router.replace('/create');
     });
+    return () => {
+      here = false;
+    };
   }, [pathname, status, ownerId]);
+}
+
+/**
+ * Signed in on a page that was loaded again on the way (nothing lies under it any more). Halfway through
+ * sending a plan: on to the step it was on, with the plan put back. Otherwise home. True when there is a plan to send.
+ */
+export async function goOnPlanning(sending: boolean): Promise<boolean> {
+  const saved = sending ? await loadSavedDraft(useSession.getState().profile?.id ?? null) : null;
+  const step = saved ? resumeStep(saved.step) : null;
+  if (!saved || !step) {
+    router.replace('/(tabs)');
+    return false;
+  }
+  useCreateDraft.getState().restore(saved.draft);
+  router.replace(step as Href);
+  return true;
 }
 
 /** Step 1: offers the plan left halfway, when the user starts a new one from scratch. */
