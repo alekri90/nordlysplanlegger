@@ -305,10 +305,14 @@ export function useAnnounceFreePlaces(eventId: string) {
   });
 }
 
+export function useCanGetPushQuery(enabled = true) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: keys.canGetPush, queryFn: () => repo.canGetPush(), enabled: enabled && signedIn });
+}
+
 /** Can a notification reach me on some phone? Undefined until we know. */
 export function useCanGetPush(enabled = true) {
-  const signedIn = useIsSignedIn();
-  return useQuery({ queryKey: keys.canGetPush, queryFn: () => repo.canGetPush(), enabled: enabled && signedIn }).data;
+  return useCanGetPushQuery(enabled).data;
 }
 
 /** Am I the owner of the app? Asked once; false until we know, and when it can't be asked. */

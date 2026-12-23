@@ -1,9 +1,12 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
 import { Button, Card, Divider, Header, ListRow, Screen, ScreenScroll, Skeleton, Text, Toggle } from '@/components/ui';
-import { useNotificationPreferences, useSetNotificationPreferences } from '@/data/hooks';
+import { useCanGetPushQuery, useNotificationPreferences, useSetNotificationPreferences } from '@/data/hooks';
 import type { NotificationPreferences } from '@/data/types';
+import { APP_STORE_URL } from '@/lib/config';
+import { whereAmI } from '@/lib/getApp';
 import { pushPermissionStatus, registerForPush } from '@/lib/push';
 import { radius, spacing } from '@/theme';
 
@@ -22,19 +25,26 @@ export default function NotificationSettings() {
   const setPrefs = useSetNotificationPreferences();
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('granted');
 
+  // On the website the switches only mean something to someone who also has the app on a phone.
+  const web = Platform.OS === 'web';
+  const push = useCanGetPushQuery(web);
+  const checking = web && push.isLoading;
+
   useEffect(() => {
     pushPermissionStatus().then(setPermission);
   }, []);
+
+  if (web && push.data === false) return <NoPushOnWeb />;
 
   return (
     <Screen>
       <Header title="Varsler" />
       <ScreenScroll>
-        {Platform.OS === 'web' ? (
+        {checking ? null : web ? (
           <Card muted style={{ marginBottom: spacing.lg, gap: spacing.xs }}>
-            <Text variant="callout">Nettsiden kan ikke sende varsler til telefonen.</Text>
+            <Text variant="callout">Valgene gjelder appen på telefonen din.</Text>
             <Text variant="footnote" color="textSecondary">
-              Alt som har skjedd, finner du under Varsler (bjella). Valgene nedenfor gjelder varsler fra appen.
+              Nettsiden sender ikke varsler.
             </Text>
           </Card>
         ) : permission !== 'granted' ? (
@@ -52,7 +62,7 @@ export default function NotificationSettings() {
             />
           </Card>
         ) : null}
-        {prefs.data ? (
+        {prefs.data && !checking ? (
           <Card style={{ paddingVertical: spacing.xs }}>
             {ROWS.map((r, i) => (
               <View key={r.key}>
@@ -78,6 +88,33 @@ export default function NotificationSettings() {
         ) : (
           <Skeleton height={440} rounded={radius.lg} />
         )}
+      </ScreenScroll>
+    </Screen>
+  );
+}
+
+/** Someone who only uses the website: no switches that look turned on, but what to do instead. */
+function NoPushOnWeb() {
+  const where = whereAmI();
+  return (
+    <Screen>
+      <Header title="Varsler" />
+      <ScreenScroll>
+        <Card style={{ gap: spacing.md }}>
+          <Text variant="headline">Du får ikke varsler på nettsiden</Text>
+          <Text variant="body" color="textSecondary">
+            {where === 'android-web'
+              ? 'Varsler kommer med Android-appen, og den er ikke ute ennå. Det hjelper ikke å slå på varsler i telefonen.'
+              : where === 'ios-web'
+                ? 'Med iPhone-appen får du beskjed når noen inviterer deg eller svarer, og en påminnelse dagen før.'
+                : 'Har du iPhone, får du varsler med appen. Android-appen er ikke ute ennå.'}
+          </Text>
+          <Text variant="body" color="textSecondary">
+            Alt som har skjedd, finner du under bjella.
+          </Text>
+          {where === 'ios-web' && APP_STORE_URL ? <Button title="Hent iPhone-appen" variant="ink" onPress={() => Linking.openURL(APP_STORE_URL!).catch(() => {})} /> : null}
+          <Button title="Se hva som har skjedd" icon="bell" variant={where === 'ios-web' ? 'secondary' : 'ink'} onPress={() => router.push('/notifications')} />
+        </Card>
       </ScreenScroll>
     </Screen>
   );

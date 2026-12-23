@@ -379,6 +379,7 @@ function GangList({ groups, loading }: { groups: Group[] | undefined; loading: b
           {shown.map((g) => (
             <View key={g.id}>
               <ListRow
+                titleLines={1}
                 title={g.name}
                 subtitle={[`${g.members.length} medlemmer`, g.nextEvent?.date ? `neste: ${formatShort(g.nextEvent.date).toLowerCase()}` : null].filter(Boolean).join(' · ')}
                 leading={<Image source={{ uri: thumb(g.coverImageUrl, 200) }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceMuted }} contentFit="cover" />}
