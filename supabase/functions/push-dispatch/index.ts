@@ -1,7 +1,8 @@
 // Supabase Edge Function: push-dispatch
 //
 // Triggered by a Database Webhook on INSERT into public.notifications.
-// Looks up the recipient's push tokens and preferences and sends via the Expo Push API.
+// Looks up the recipient's push tokens and preferences and sends via the Expo Push API, or to the browser of someone
+// who doesn't have the app (webpush.ts).
 //
 // Secrets (set with `supabase secrets set`):
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  – provided automatically
@@ -12,6 +13,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { kindOf, mutedBy } from './preferences.ts';
 import { replyWithin, sendWithRetry, type Send } from './retry.ts';
+import { makeKeys, needsBrowser, sendToBrowsers, webMessage, type Keys, type Subscription } from './webpush.ts';
 
 type NotificationRow = {
   id: string;
@@ -24,7 +26,7 @@ type NotificationRow = {
   group_id: string | null;
 };
 
-type WebhookPayload = { type: 'INSERT'; table: string; record: NotificationRow };
+type WebhookPayload = { type: 'INSERT' | 'WEB_PUSH_KEY'; table?: string; record?: NotificationRow };
 
 // Supabase's runtime: lets work go on after the answer has been sent.
 declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
@@ -51,6 +53,8 @@ Deno.serve(async (req) => {
   }
 
   const payload = (await req.json()) as WebhookPayload;
+  // Asked for once, when notifications in the browser are set up: makes the site's key pair if it isn't there.
+  if (payload.type === 'WEB_PUSH_KEY') return new Response((await siteKeys(database())) ? 'ready' : 'failed', { status: 200 });
   const n = payload.record;
   if (payload.table !== 'notifications' || !n?.user_id) {
     return new Response('ignored', { status: 200 });
@@ -64,11 +68,24 @@ Deno.serve(async (req) => {
   return await replyWithin(work, ANSWER_WITHIN_MS, new Response(JSON.stringify({ status: 'continuing' }), { status: 202, headers: { 'content-type': 'application/json' } }));
 });
 
+const database = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+
+/** The pair browsers know us by. Two calls at once make one: the first in stands. */
+async function siteKeys(supabase: ReturnType<typeof createClient>): Promise<Keys | null> {
+  const read = async () => {
+    const { data } = await supabase.from('web_push_keys').select('public_key, private_jwk').maybeSingle();
+    return data ? { publicKey: data.public_key as string, privateJwk: data.private_jwk as JsonWebKey } : null;
+  };
+  const there = await read();
+  if (there) return there;
+  const made = await makeKeys();
+  await supabase.from('web_push_keys').upsert({ only_one: true, public_key: made.publicKey, private_jwk: made.privateJwk }, { onConflict: 'only_one', ignoreDuplicates: true });
+  return read();
+}
+
 /** The person's settings decide, then the push goes out. */
 async function handle(n: NotificationRow): Promise<Response> {
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
-    auth: { persistSession: false },
-  });
+  const supabase = database();
 
   // Cancellations and money are never muted; the rest follows the setting (see preferences.ts).
   const { data: prefs, error: prefsError } = await supabase.from('notification_preferences').select('*').eq('user_id', n.user_id).maybeSingle();
@@ -78,13 +95,44 @@ async function handle(n: NotificationRow): Promise<Response> {
   return deliver(supabase, n);
 }
 
-/** Finds the phones, sends with retries, and marks the notification pushed when Expo took it. */
+/** To the app where there is one, otherwise to the browser, and marks the notification pushed when somebody took it. */
 async function deliver(supabase: ReturnType<typeof createClient>, n: NotificationRow): Promise<Response> {
-  const { data: tokens } = await supabase.from('push_tokens').select('token').eq('user_id', n.user_id);
-  if (!tokens?.length) return new Response('no tokens', { status: 200 });
+  const { data: tokens } = await supabase.from('push_tokens').select('token, last_seen_at').eq('user_id', n.user_id);
+  const app = tokens?.length ? await toApp(supabase, n, tokens.map((t) => t.token as string)) : null;
+  const browser = needsBrowser(app?.accepted ?? 0, tokens ?? []) ? await toBrowser(supabase, n) : null;
+  if (!app && !browser) return new Response('no tokens', { status: 200 });
 
+  // Pushed only when it was taken for at least one phone. A refused push stays unmarked, so the numbers
+  // show what actually went out.
+  if ((app?.accepted ?? 0) + (browser?.accepted ?? 0) > 0) {
+    await supabase.from('notifications').update({ pushed_at: new Date().toISOString() }).eq('id', n.id);
+  }
+  return new Response(JSON.stringify({ ...app, ...(browser && { browsers: browser.sent, browsersAccepted: browser.accepted }) }), { headers: { 'content-type': 'application/json' } });
+}
+
+/** To browsers that said yes on samlegjengen.no. Null: none. */
+async function toBrowser(supabase: ReturnType<typeof createClient>, n: NotificationRow) {
+  const { data } = await supabase.from('web_push_subscriptions').select('endpoint, p256dh, auth').eq('user_id', n.user_id);
+  const subs = (data ?? []) as Subscription[];
+  const keys = subs.length ? await siteKeys(supabase) : null;
+  if (!keys) return null;
+  const result = await sendToBrowsers(
+    subs,
+    webMessage(n),
+    keys,
+    // `manual`: a push service answers itself, it never sends us on to somewhere else.
+    (url, init) => fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(EXPO_ATTEMPT_TIMEOUT_MS) }).then((r) => r.status, () => null),
+    (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  );
+  if (result.gone.length) await supabase.from('web_push_subscriptions').delete().in('endpoint', result.gone);
+  if (result.errors.length) console.error(`push-dispatch ${n.id} (${n.type}): ${result.accepted}/${subs.length} browser(s) accepted; ${result.errors.join(', ')}`);
+  return { sent: subs.length, accepted: result.accepted };
+}
+
+/** To the app through Expo, with retries. */
+async function toApp(supabase: ReturnType<typeof createClient>, n: NotificationRow, tokens: string[]) {
   const spontaneous = (n.data as { spontaneous?: boolean } | null)?.spontaneous === true;
-  const messages = tokens.map(({ token }) => ({
+  const messages = tokens.map((token) => ({
     to: token,
     title: n.title,
     body: n.body ?? undefined,
@@ -127,13 +175,5 @@ async function deliver(supabase: ReturnType<typeof createClient>, n: Notificatio
   if (summary.stale.length) await supabase.from('push_tokens').delete().in('token', summary.stale);
   if (summary.errors.length) console.error(`push-dispatch ${n.id} (${n.type}): ${summary.accepted}/${messages.length} accepted after ${summary.attempts} ${summary.attempts === 1 ? 'try' : 'tries'}; ${summary.errors.join(', ')}`);
 
-  // Pushed only when Expo took it for at least one phone. A refused push stays unmarked, so the numbers
-  // show what actually went out.
-  if (summary.accepted > 0) {
-    await supabase.from('notifications').update({ pushed_at: new Date().toISOString() }).eq('id', n.id);
-  }
-
-  return new Response(JSON.stringify({ sent: messages.length, accepted: summary.accepted, stale: summary.stale.length, attempts: summary.attempts }), {
-    headers: { 'content-type': 'application/json' },
-  });
+  return { sent: messages.length, accepted: summary.accepted, stale: summary.stale.length, attempts: summary.attempts };
 }

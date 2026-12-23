@@ -2,12 +2,14 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
-import { Button, Card, Divider, Header, ListRow, Screen, ScreenScroll, Skeleton, Text, Toggle } from '@/components/ui';
+import { Button, Card, Divider, Header, ListRow, Screen, ScreenScroll, Skeleton, Text, Toggle, useToast } from '@/components/ui';
+import { BLOCKED_HELP } from '@/components/WebPushCard';
 import { useCanGetPushQuery, useNotificationPreferences, useSetNotificationPreferences } from '@/data/hooks';
 import type { NotificationPreferences } from '@/data/types';
 import { APP_STORE_URL } from '@/lib/config';
 import { whereAmI } from '@/lib/getApp';
 import { pushPermissionStatus, registerForPush } from '@/lib/push';
+import { turnOffWebPush, turnOnWebPush, useWebPush } from '@/lib/webPush';
 import { radius, spacing } from '@/theme';
 
 const ROWS: { key: keyof NotificationPreferences; title: string; subtitle: string }[] = [
@@ -23,6 +25,7 @@ const ROWS: { key: keyof NotificationPreferences; title: string; subtitle: strin
 export default function NotificationSettings() {
   const prefs = useNotificationPreferences();
   const setPrefs = useSetNotificationPreferences();
+  const toast = useToast();
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('granted');
 
   // On the website the switches only mean something to someone who also has the app on a phone.
@@ -34,17 +37,33 @@ export default function NotificationSettings() {
     pushPermissionStatus().then(setPermission);
   }, []);
 
-  if (web && push.data === false) return <NoPushOnWeb />;
+  // On Android the browser can show them itself.
+  const { state: browser, busy } = useWebPush();
+  if (web && push.data === false && browser === 'none') return <NoPushOnWeb />;
+
+  const toggleBrowser = async (on: boolean) => {
+    if (busy) return;
+    if (!on) return turnOffWebPush();
+    if (!(await turnOnWebPush())) toast({ message: useWebPush.getState().state === 'blocked' ? BLOCKED_HELP : 'Kunne ikke slå på varsler. Prøv igjen.', tone: 'error' });
+  };
 
   return (
     <Screen>
       <Header title="Varsler" />
       <ScreenScroll>
-        {checking ? null : web ? (
+        {checking ? null : browser !== 'none' ? (
+          <Card style={{ marginBottom: spacing.lg, paddingVertical: spacing.xs }}>
+            <ListRow
+              title="Varsler på denne telefonen"
+              subtitle={browser === 'blocked' ? BLOCKED_HELP : 'De kommer også når du ikke har nettsiden oppe'}
+              trailing={browser === 'blocked' ? undefined : <Toggle value={browser === 'on'} onValueChange={toggleBrowser} accessibilityLabel="Varsler på denne telefonen" />}
+            />
+          </Card>
+        ) : web ? (
           <Card muted style={{ marginBottom: spacing.lg, gap: spacing.xs }}>
             <Text variant="callout">Valgene gjelder appen på telefonen din.</Text>
             <Text variant="footnote" color="textSecondary">
-              Nettsiden sender ikke varsler.
+              Varslene kommer der, ikke på nettsiden.
             </Text>
           </Card>
         ) : permission !== 'granted' ? (
@@ -62,7 +81,7 @@ export default function NotificationSettings() {
             />
           </Card>
         ) : null}
-        {prefs.data && !checking ? (
+        {browser !== 'none' && push.data === false ? null : prefs.data && !checking ? (
           <Card style={{ paddingVertical: spacing.xs }}>
             {ROWS.map((r, i) => (
               <View key={r.key}>
@@ -101,10 +120,10 @@ function NoPushOnWeb() {
       <Header title="Varsler" />
       <ScreenScroll>
         <Card style={{ gap: spacing.md }}>
-          <Text variant="headline">Du får ikke varsler på nettsiden</Text>
+          <Text variant="headline">{where === 'android-web' ? 'Denne nettleseren kan ikke vise varsler' : 'Du får ikke varsler på nettsiden'}</Text>
           <Text variant="body" color="textSecondary">
             {where === 'android-web'
-              ? 'Varsler kommer med Android-appen, og den er ikke ute ennå. Det hjelper ikke å slå på varsler i telefonen.'
+              ? 'Åpne samlegjengen.no i Chrome, så kan du slå på varsler her.'
               : where === 'ios-web'
                 ? 'Med iPhone-appen får du beskjed når noen inviterer deg eller svarer, og en påminnelse dagen før.'
                 : 'Har du iPhone, får du varsler med appen. Android-appen er ikke ute ennå.'}

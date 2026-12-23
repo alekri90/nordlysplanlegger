@@ -4,6 +4,7 @@ import { FlatList, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { NoPushTag } from '@/components/event/NoPushSheet';
+import { WebPushCard } from '@/components/WebPushCard';
 import { Avatar, EmptyState, ErrorState, EventListSkeleton, Header, Icon, PressableScale, Screen, Text, type IconName } from '@/components/ui';
 import { useMarkNotificationsRead, useNotifications } from '@/data/hooks';
 import type { AppNotification } from '@/data/types';
@@ -51,6 +52,7 @@ export default function Notifications() {
           data={notifications.data}
           keyExtractor={(n) => n.id}
           contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: spacing.huge, gap: spacing.xs }}
+          ListHeaderComponent={<WebPushCard title="Få dette på telefonen" body="Slå på varsler, så slipper du å se etter her." style={{ marginBottom: spacing.md }} />}
           ListEmptyComponent={<EmptyState icon="bell" title="Ingen varsler" body="Når noen svarer eller en dato blir låst, ser du det her." />}
           renderItem={({ item, index }) => {
             const unread = !item.readAt;

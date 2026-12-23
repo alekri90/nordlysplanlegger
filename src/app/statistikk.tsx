@@ -200,7 +200,8 @@ function Content({ s, wide, rest }: { s: OwnerStats; wide: boolean; rest: boolea
     <StatCard title="Hvem kan få varsler">
       <Line label="På iPhone" value={num(s.phones.ios)} />
       <Line label="På Android" value={num(s.phones.android)} />
-      <Line label="Ingen telefon med varsler" value={num(s.phones.none)} />
+      <Line label="I nettleseren på Android" value={num(s.browsers)} />
+      <Line label="Ingen telefon med varsler" value={num(Math.max(0, s.phones.none - s.browsers))} />
     </StatCard>
   );
   const channels = (

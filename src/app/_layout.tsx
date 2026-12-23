@@ -22,6 +22,7 @@ import { configMissing } from '@/lib/config';
 import { usePendingGroupJoin } from '@/lib/pendingJoin';
 import { useCalendarSync } from '@/lib/calendarSync';
 import { useNotificationRouting, usePushRegistration } from '@/lib/push';
+import { useWebPushRegistration } from '@/lib/webPush';
 import { useForgetDraftOnSignOut } from '@/state/savedDraft';
 import { useSession, useSessionBootstrap } from '@/state/session';
 import { useAppearance } from '@/state/appearance';
@@ -94,7 +95,9 @@ function AppStack() {
   const segments = useSegments();
   useSessionBootstrap();
   useNotificationRouting();
-  usePushRegistration(useSession((s) => (s.status === 'signedIn' && s.profile?.onboarded ? s.profile.id : null)));
+  const readyId = useSession((s) => (s.status === 'signedIn' && s.profile?.onboarded ? s.profile.id : null));
+  usePushRegistration(readyId);
+  useWebPushRegistration(readyId);
   useCalendarSync(useSession((s) => (s.status === 'signedIn' ? (s.profile?.id ?? null) : null)));
   const widgetUser = useSession((s) => (s.status === 'loading' ? undefined : s.status === 'signedIn' ? (s.profile?.id ?? null) : null));
   useWidgetSync(widgetUser);

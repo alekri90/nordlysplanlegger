@@ -672,6 +672,8 @@ export interface OwnerStats {
   /** The last five weeks. */
   push: { sent: number; muted: number; noPhone: number; failed: number };
   health: { errors7: number; reports: number };
+  /** Gets notifications in the browser on Android, and has no phone with the app. */
+  browsers: number;
   /** How far those who begin on a plan get, the last 30 days. Null when it could not be read. */
   planSteps: { since: string | null; steps: { step: PlanStep; app: number; web: number }[] } | null;
 }

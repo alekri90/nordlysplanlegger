@@ -3017,6 +3017,61 @@ console.log('\nNotification settings by content; cancelling tells the members; t
   });
 }
 
+console.log('\nNotifications in the browser');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const kari = await newUser('nettvarsel-kari@example.com', { display_name: 'Kari Nett', username: 'karinett' });
+  const ola = await newUser('nettvarsel-ola@example.com', { display_name: 'Ola Nett', username: 'olanett' });
+  const K = 'B'.padEnd(87, 'a');
+  const A = 'c'.repeat(22);
+  const url = (x) => `https://fcm.googleapis.com/fcm/send/${x}`;
+  const reg = (u, endpoint, k = K, a = A) => asUser(u, `select register_web_push($1, $2, $3)`, [endpoint, k, a]);
+  const mine = async (u) => (await q(`select endpoint from web_push_subscriptions where user_id = $1 order by endpoint`, [u])).map((r) => r.endpoint.split('/').pop());
+
+  await check('a browser counts as a phone notifications reach, for 60 days, and is taken over by the next to sign in on it', async () => {
+    assert.equal((await asUser(kari, `select can_i_get_push() r`))[0].r, false);
+    await reg(kari, url('en'));
+    assert.equal((await asUser(kari, `select can_i_get_push() r`))[0].r, true);
+    await q(`update web_push_subscriptions set last_seen_at = now() - interval '61 days'`);
+    assert.equal((await asUser(kari, `select can_i_get_push() r`))[0].r, false);
+    await reg(ola, url('en'));
+    assert.deepEqual([await mine(kari), await mine(ola)], [[], ['en']]);
+  });
+
+  await check('only the push services there are, and only keys that look like keys', async () => {
+    for (const bad of ['https://example.com/fcm/send/x', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.example.com/x', 'https://fcm.googleapis.com@example.com/x', 'https://fcm.googleapis.com/', '', null]) {
+      await assert.rejects(reg(kari, bad), /bad_subscription/, String(bad));
+    }
+    await assert.rejects(reg(kari, url('x'), 'kort'), /bad_subscription/);
+    await assert.rejects(reg(kari, url('x'), K, 'kort'), /bad_subscription/);
+    await assert.rejects(asAnon(`select register_web_push($1, $2, $3)`, [url('x'), K, A]), /permission denied/);
+    for (const good of ['https://updates.push.services.mozilla.com/wpush/v2/abc', 'https://wns2-by3p.notify.windows.com/w/?token=abc', 'https://web.push.apple.com/abc']) await reg(kari, good);
+    assert.equal((await mine(kari)).length, 3);
+  });
+
+  await check('at most five, one can be taken out by its owner only, and they go with the account', async () => {
+    for (const x of ['a', 'b', 'c', 'd', 'e', 'f']) { await reg(kari, url(x)); await q(`update web_push_subscriptions set last_seen_at = last_seen_at - interval '1 minute' where user_id = $1`, [kari]); }
+    assert.deepEqual(await mine(kari), ['b', 'c', 'd', 'e', 'f']);
+    await asUser(ola, `select unregister_web_push($1)`, [url('f')]);
+    await asUser(kari, `select unregister_web_push($1)`, [url('b')]);
+    assert.deepEqual(await mine(kari), ['c', 'd', 'e', 'f']);
+    await asUser(kari, `select delete_my_account()`);
+    assert.deepEqual(await mine(kari), []);
+  });
+
+  await check('nobody reads the keys or the addresses; the public key is for those signed in', async () => {
+    assert.equal((await asUser(ola, `select web_push_public_key() k`))[0].k, null);
+    await q(`insert into web_push_keys (public_key, private_jwk) values ('offentlig', '{"d":"hemmelig"}')`);
+    await assert.rejects(q(`insert into web_push_keys (public_key, private_jwk) values ('to', '{}')`), /duplicate key/);
+    assert.equal((await asUser(ola, `select web_push_public_key() k`))[0].k, 'offentlig');
+    await assert.rejects(asAnon(`select web_push_public_key()`), /permission denied/);
+    for (const t of ['web_push_keys', 'web_push_subscriptions']) for (const role of ['anon', 'authenticated']) for (const p of ['select', 'insert', 'update', 'delete']) {
+      assert.equal((await q(`select has_table_privilege($1, $2, $3) s`, [role, `public.${t}`, p]))[0].s, false, `${role} ${p} ${t}`);
+    }
+  });
+}
+
 console.log('\nHow far a plan gets: counted as numbers only');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
@@ -3052,6 +3107,7 @@ console.log('\nHow far a plan gets: counted as numbers only');
     const r = (await asUser(boss, `select owner_stats_more() r`))[0].r.planSteps;
     assert.deepEqual(r.steps.map((s) => s.step), ['what', 'when', 'who', 'sign_in', 'sent']);
     assert.deepEqual(r.steps[0], { step: 'what', app: 1, web: 1 });
+    assert.equal((await asUser(boss, `select owner_stats_more() r`))[0].r.browsers, 1);
     await q(before.length ? `update ops_settings set value = $1 where key = 'alert_user'` : `delete from ops_settings where key = 'alert_user' and value <> $1`, [before[0]?.value ?? '']);
   });
 }

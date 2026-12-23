@@ -7,6 +7,7 @@ import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDel
 import { ShareGrid } from '@/components/event/ShareSheet';
 import { PersonalLinks } from '@/components/event/PersonalLinks';
 import { namesLine } from '@/components/people/SelectedSummary';
+import { WebPushCard } from '@/components/WebPushCard';
 import { BottomBar, Button, Card, Confetti, Icon, Screen, ScreenScroll, Text } from '@/components/ui';
 import type { GuestInvite } from '@/data/types';
 import { useEvent } from '@/data/hooks';
@@ -114,6 +115,8 @@ export default function CreateSent() {
             />
           )}
         </Animated.View>
+
+        <WebPushCard title="Få beskjed når noen svarer" body="Varslene kommer på telefonen, også når du ikke har siden oppe." style={{ marginTop: spacing.xxl }} />
 
         {guests.length && e ? (
           <Animated.View entering={FadeInDown.delay(520).duration(380)} style={{ marginTop: spacing.xxl }}>

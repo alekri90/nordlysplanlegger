@@ -1,3 +1,4 @@
+import type { BrowserAddress } from '@/lib/browserPush';
 import type { InviteChannel } from '@/lib/inviteChannel';
 import type { PlanStep } from '@/lib/planSteps';
 import type { RepeatConfig } from '@/lib/recurrence';
@@ -395,6 +396,10 @@ export interface Repository {
   registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>;
   /** This phone no longer shows notifications (turned off, or signed out). */
   unregisterPushToken(): Promise<void>;
+  /** The site's public key, which the browser needs to say yes to our notifications. Null: not set up. */
+  webPushKey(): Promise<string | null>;
+  registerWebPush(address: BrowserAddress): Promise<void>;
+  unregisterWebPush(endpoint: string): Promise<void>;
   /** Can a notification reach me on some phone? The waiting list is only for those who can be told. */
   canGetPush(): Promise<boolean>;
 
