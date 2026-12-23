@@ -8,7 +8,7 @@ import { today, weekday } from '@/lib/dates';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
 import { suggestDatesForWeekdays, suggestedMonth, type Period } from '@/lib/period';
-import { defaultWeeks, tripYears, type TripKind } from '@/lib/trip';
+import { defaultWeeks, isTrip, tripYears, type TripKind } from '@/lib/trip';
 
 /**
  * The event being created. Lives outside the screens so the user can sign in
@@ -282,6 +282,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       startTime: last.startTime ?? null,
       // Same rhythm as last time: the same weekday over the coming weeks.
       ...(last.selectedDate ? { optionDates: suggestDatesForWeekdays([weekday(last.selectedDate)]) } : {}),
+      ...(isTrip(last) && { activityType: 'trip' as const, trip: blankTrip(), optionDates: [], source: 'new' as const }),
     });
   },
   prefillFromEvent: (event, me) => {
@@ -317,6 +318,8 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       memberIds: event.members.map((m) => m.userId).filter((id): id is string => !!id && id !== me),
       guestIds: event.members.filter((m) => !m.userId).map((m) => m.person.id),
       source: 'new',
+      // A holiday again is planned as one, from the beginning.
+      ...(isTrip(event) && { activityType: 'trip' as const, trip: blankTrip() }),
     });
   },
   startFromIdea: (idea, me) => {

@@ -197,9 +197,9 @@ export default function CreateWho() {
           kind: trip.whatOpen ? null : trip.kind,
           suggestUntil: decided || !trip.suggestDays ? null : suggestDeadline(trip.suggestDays),
           links: trip.whereOpen ? [] : trip.links,
+          guestsCanInvite: draft.guestsCanInvite,
         },
       });
-      if (draft.guestsCanInvite) await repo.updateEvent(result.eventId, { guestsCanInvite: true });
       haptics.success();
       forgetSentDraft(draft);
       dropSteps();

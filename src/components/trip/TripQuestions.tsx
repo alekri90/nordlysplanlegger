@@ -28,7 +28,9 @@ export function TripQuestions({ kitRef, trip, needsName, knownName, onDone, onEx
   const once = useOnce();
   const me = trip.me;
   const steps: Step[] = ['who', ...(trip.whenOpen ? (['when'] as const) : []), ...(trip.whatOpen ? (['what'] as const) : []), ...(trip.whereOpen && trip.phase === 'collect' ? (['ideas'] as const) : [])];
-  const [at, setAt] = useState(0);
+  const [asked, setAt] = useState(0);
+  // There may be fewer questions than when we began: the vote has started in the meantime.
+  const at = Math.min(asked, steps.length - 1);
   const [name, setName] = useState('');
   const [party, setParty] = useState(() => partyOf(trip));
   const [noWeeks, setNoWeeks] = useState<string[]>(me?.noWeeks ?? []);
@@ -39,6 +41,8 @@ export function TripQuestions({ kitRef, trip, needsName, knownName, onDone, onEx
   const [typed, setTyped] = useState('');
   const step = steps[at];
   const last = at === steps.length - 1;
+  // Already in the numbers the others see.
+  const counted = me?.status === 'responded' || me?.status === 'attending';
 
   // Back goes to the question before; from the first one it leaves.
   const back = () => (at ? setAt(at - 1) : onExit());
@@ -92,9 +96,9 @@ export function TripQuestions({ kitRef, trip, needsName, knownName, onDone, onEx
                 <Input size="lg" value={name} onChangeText={setName} placeholder="Hva heter du?" autoCapitalize="words" maxLength={60} textContentType="givenName" autoComplete="given-name" accessibilityLabel="Navnet ditt" />
               ) : null}
               <PartyFields trip={trip} value={party} onChange={setParty} />
-              {trip.count.families > 1 || (trip.count.families === 1 && !me) ? (
+              {trip.count.families && !counted ? (
                 <Text variant="footnote" color="textSecondary">
-                  Så langt: {countLine(trip.count)}
+                  Med fra før: {countLine(trip.count)}
                 </Text>
               ) : null}
             </View>
@@ -129,7 +133,7 @@ export function TripQuestions({ kitRef, trip, needsName, knownName, onDone, onEx
             <PageTitle title="Kom med forslag" subtitle="Et sted eller en idé holder. Har du en lenke, kan du lime den inn." />
             {/* The budget belongs with «what»; when that is decided, it is asked for here. */}
             {!trip.whatOpen ? <Budget value={budget} onChange={setBudget} first /> : null}
-            <Ideas trip={trip} heads={Math.max(1, trip.count.adults + trip.count.children + (me ? 0 : party.adults - party.with.length + party.children))} ideas={ideas} onChange={setIdeas} text={typed} setText={setTyped} />
+            <Ideas trip={trip} heads={Math.max(1, trip.count.adults + trip.count.children + (counted ? 0 : party.adults - party.with.length + party.children))} ideas={ideas} onChange={setIdeas} text={typed} setText={setTyped} />
           </>
         ) : null}
       </ScreenScroll>
@@ -182,7 +186,7 @@ function Budget({ value, onChange, first }: { value: number | null; onChange: (b
       <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs }}>
         <Icon name="lock" size={14} color="textSecondary" />
         <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
-          Ingen ser hva du svarer. Appen sier bare om et forslag passer for alle.
+          Ingen ser hva du svarer. Når dere stemmer, sier appen bare om et forslag er innenfor det alle kan bruke.
         </Text>
       </View>
     </View>

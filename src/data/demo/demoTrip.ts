@@ -53,6 +53,8 @@ export type DemoTrip = {
   voteUntil: string | null;
   bookBy: string | null;
   chosenOption: string | null;
+  /** What everybody could manage per person when the vote started (øre). */
+  budgetOre: number | null;
   options: DemoTripOption[];
   votes: { optionId: string; memberId: string }[];
   answers: Map<string, DemoTripAnswer>;
@@ -166,8 +168,9 @@ export function createDemoTrip(d: DemoTripDeps) {
     const inV = !!me || org;
     const count = countOf(e, t);
     const heads = count.adults + count.children;
-    const limit = limitOf(e, t);
     const votesOn = t.phase !== 'collect';
+    // Worked out once, at the vote, and only for those on the plan: followed live it would give people away.
+    const limit = inV && votesOn ? t.budgetOre : null;
     const answer = (id: string) => t.answers.get(id);
     const nameOf = (id: string) => first(e.members.find((m) => m.id === id)?.person.name ?? '');
     const byOf = (id: string | null) => (id ? nameOf(id) : null);
@@ -353,7 +356,7 @@ export function createDemoTrip(d: DemoTripDeps) {
       const start = setup.startDate;
       const end = setup.endDate;
       if (!setup.whenOpen && (!start || !end || end < start || daysBetween(start, end) > 90)) fail('trip_bad_days');
-      const weeks = [...new Set(setup.weeks)].sort();
+      const weeks = [...new Set(setup.weeks)].filter((w) => w > d.today()).sort();
       if (setup.whenOpen && (weeks.length < 1 || weeks.length > 60 || weeks.some((w) => weekday(w) !== 0))) fail('trip_no_weeks');
       const place = setup.place?.trim().slice(0, 80) || null;
       if (!setup.whereOpen && !place) fail('trip_no_place');
@@ -365,6 +368,7 @@ export function createDemoTrip(d: DemoTripDeps) {
       e.activityType = 'trip';
       e.activityDetails = { splitBy: 'night' };
       e.endDate = decided ? end : null;
+      e.guestsCanInvite = setup.guestsCanInvite;
       if (!setup.whereOpen && place) e.location = { name: place };
 
       const t: DemoTrip = {
@@ -382,6 +386,7 @@ export function createDemoTrip(d: DemoTripDeps) {
         voteUntil: null,
         bookBy: null,
         chosenOption: null,
+        budgetOre: null,
         options: [],
         votes: [],
         answers: new Map(),
@@ -506,6 +511,7 @@ export function createDemoTrip(d: DemoTripDeps) {
         case 'vote': {
           if (t.phase !== 'collect' || !t.whereOpen) fail('trip_wrong_phase');
           if (t.options.length < 2) fail('trip_two_options');
+          t.budgetOre ??= limitOf(e, t);
           t.phase = 'vote';
           t.voteUntil = input.until || plusDays(d.now(), 5);
           tell(e, { type: 'event_updated', kind: 'trip_vote', title: 'Stem på hvor dere skal', body: `${e.title} · velg opptil tre` });
@@ -565,16 +571,23 @@ export function createDemoTrip(d: DemoTripDeps) {
       e.location = { name: place, address: e.location?.name === place ? (e.location.address ?? null) : null };
 
       if (again) {
-        // Those who have said yes stay; their own days start over if they no longer fit.
+        // A yes was to the old days: asked again when none of theirs are left. Otherwise their own days are cut to fit.
+        const moved = start > (was.end ?? '') || end < (was.start ?? '');
         for (const m of e.members) {
           const a = t.answers.get(m.id);
-          if (a && ((a.from != null && a.from < start) || (a.to != null && a.to > end))) {
-            a.from = null;
-            a.to = null;
+          const gone = !!a && ((a.from != null && a.from > end) || (a.to != null && a.to < start));
+          if (m.role === 'guest' && m.status === 'attending' && (moved || gone)) {
+            m.status = 'invited';
+            m.respondedAt = null;
+          }
+          if (a) {
+            const stays = m.status === 'attending';
+            a.from = stays && a.from ? (a.from < start ? start : a.from) : null;
+            a.to = stays && a.to ? (a.to > end ? end : a.to) : null;
           }
         }
         if (was.place !== place || was.start !== start || was.end !== end) {
-          tell(e, { type: 'event_updated', kind: 'trip_changed', title: 'Ferien er endret', body: `${place} · ${daysText(start, end)}` });
+          tell(e, { type: 'event_updated', kind: 'trip_changed', title: 'Ferien er endret', body: `${place} · ${daysText(start, end)}${moved ? ' · er dere fortsatt med?' : ''}` });
         }
         d.refreshGroups();
         return;

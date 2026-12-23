@@ -29,6 +29,7 @@ import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
 import { getGuestName, getGuestSecret } from '@/lib/guestIdentity';
+import { givenName } from '@/lib/names';
 import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
@@ -174,7 +175,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
     // Only «Kommer» needs a name: the organizer has to know who is coming. «Kan ikke» goes without one
     // (the organizer sees «Noen»), and without a number.
     if (attending && !given) {
-      const need = { name: !me && !knownName && !invite.myResponse, phone: await payPhone.check() };
+      const need = { name: !me && !knownName && !givenName(invite.myResponse), phone: await payPhone.check() };
       if (need.name || need.phone) return setAsk(need);
     }
     try {

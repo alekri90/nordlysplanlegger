@@ -67,7 +67,7 @@ function Form({ value, heads, onSave, onRemove, saving }: { value: TripSuggestio
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           <Chip label="Et sted dere deler" selected={way === 'house'} onPress={() => setWay('house')} />
-          <Chip label="Pris per person, alt med" selected={way === 'person'} onPress={() => setWay('person')} />
+          <Chip label="Pris per person, alt inkludert" selected={way === 'person'} onPress={() => setWay('person')} />
         </View>
       </View>
       {way === 'person' ? (

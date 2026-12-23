@@ -3,16 +3,19 @@ import { View } from 'react-native';
 
 import { MonthCalendar, type DayState } from '@/components/calendar/MonthCalendar';
 import { PressableScale, Text } from '@/components/ui';
-import { addMonths, dateRange, formatLong, formatMedium, monthKey, today, weekday, WEEKDAYS_SHORT } from '@/lib/dates';
+import { addDays, addMonths, dateRange, formatLong, formatMedium, monthKey, today, weekday, WEEKDAYS_SHORT } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { nights, nightsText } from '@/lib/trip';
 import { radius, spacing, useColors } from '@/theme';
 
 export type Days = { from: string | null; to: string | null };
 
-/** The first tap is the day out, the next one the day home; a tap before the day out starts again. */
+/** The longest a trip can be, as in the database. */
+const MAX_DAYS = 90;
+
+/** The first tap is the day out, the next one the day home (the same day too); a tap before the day out starts again. */
 function tapped(d: Days, day: string): Days {
-  if (!d.from || d.to || day <= d.from) return { from: day, to: null };
+  if (!d.from || d.to || day < d.from) return { from: day, to: null };
   return { from: d.from, to: day };
 }
 
@@ -34,7 +37,7 @@ export function DaysLine({ from, to }: Days) {
 export function DaysPicker({ from, to, onChange, startMonth }: Days & { onChange: (d: Days) => void; startMonth?: string }) {
   const t = today();
   const [month, setMonth] = useState(from ? monthKey(from) : (startMonth ?? monthKey(t)));
-  const state = (d: string): DayState => (d <= t ? 'disabled' : d === from || d === to ? 'selected' : from && to && d > from && d < to ? 'candidate' : 'idle');
+  const state = (d: string): DayState => (d <= t || (from && !to && d > addDays(from, MAX_DAYS)) ? 'disabled' : d === from || d === to ? 'selected' : from && to && d > from && d < to ? 'candidate' : 'idle');
   return (
     <View style={{ gap: spacing.md }}>
       <MonthCalendar

@@ -10,8 +10,10 @@
 -- Weeks are kept here and not as date options: those are locked by themselves at a deadline and have reminders
 -- about «days you can't».
 --
--- The budget is only for the server. It answers «fits everybody» or not per suggestion, once at least three
--- households have given one, and nobody (not the organizer either) sees who answered what.
+-- The budget is only for the server, and nobody (not the organizer either) sees who answered what. What everybody can
+-- manage is worked out once, when the vote starts and at least three households have given one, and then stands: it says
+-- «within the budget» or not per suggestion, to those on the plan. Followed live it would give people away, when somebody
+-- leaves or joins and the answer turns.
 
 create table public.event_trips (
   event_id uuid primary key references public.events (id) on delete cascade,
@@ -28,6 +30,8 @@ create table public.event_trips (
   suggest_until timestamptz,
   vote_until timestamptz,
   book_by date,
+  -- What everybody could manage per person when the vote started (øre).
+  budget_ore int,
   chosen_option uuid,
   suggest_reminded_at timestamptz,
   suggest_handled_at timestamptz,
@@ -203,7 +207,8 @@ declare
   v_title text;
 begin
   select title into v_title from events where id = p_event_id;
-  update event_trips set phase = 'vote', vote_until = p_until, vote_handled_at = null, suggest_handled_at = coalesce(suggest_handled_at, now())
+  update event_trips set phase = 'vote', vote_until = p_until, vote_handled_at = null, suggest_handled_at = coalesce(suggest_handled_at, now()),
+                         budget_ore = coalesce(budget_ore, trip_budget(p_event_id))
   where event_id = p_event_id;
   perform trip_tell(p_event_id, 'event_updated', 'trip_vote', 'Stem på hvor dere skal', v_title || ' · velg opptil tre', p_actor);
 end $$;
@@ -212,16 +217,23 @@ revoke all on function public.trip_days_text(date, date), public.trip_is_in(text
   public.trip_price(event_trip_options, int), public.trip_budget(uuid), public.trip_url(jsonb), public.trip_add_option(uuid, uuid, jsonb),
   public.trip_tell(uuid, text, text, text, text, uuid), public.trip_start_vote(uuid, timestamptz, uuid) from public, anon, authenticated;
 
--- A holiday never becomes an ordinary date poll («Finn dato» on an older app): the two would go on side by side.
+-- The organizer can write some columns of events directly. A holiday stays one, never becomes an ordinary date poll («Finn
+-- dato» on an older app), and has a date exactly when it is decided.
 create or replace function public.events_trip_status()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_phase text;
 begin
-  if exists (select 1 from event_trips t where t.event_id = new.id) then raise exception 'trip_wrong_phase' using errcode = 'P0001'; end if;
+  select phase into v_phase from event_trips where event_id = new.id;
+  if v_phase is not null and (new.activity_type is distinct from 'trip' or new.status in ('polling', 'date_selected')
+      or (new.status = 'draft' and v_phase = 'decided') or (new.status in ('confirmed', 'completed') and v_phase <> 'decided')) then
+    raise exception 'trip_wrong_phase' using errcode = 'P0001';
+  end if;
   return new;
 end $$;
 revoke all on function public.events_trip_status() from public, anon, authenticated;
-create trigger events_trip_status before update of status on public.events
-  for each row when (new.status in ('polling', 'date_selected') and old.status is distinct from new.status)
+create trigger events_trip_status before update of status, activity_type on public.events
+  for each row when (old.status is distinct from new.status or old.activity_type is distinct from new.activity_type)
   execute function public.events_trip_status();
 
 -- ---------------------------------------------------------------------------
@@ -251,7 +263,7 @@ begin
   select * into v_a from event_trip_answers where member_id = v_me.id;
   v_in := v_me.id is not null or v_org;
   select c.adults + c.children into v_heads from trip_count(v_event) c;
-  v_limit := trip_budget(v_event);
+  v_limit := case when v_in and v_t.phase <> 'collect' then v_t.budget_ore end;
   v_votes := v_t.phase <> 'collect';
 
   return jsonb_build_object(
@@ -531,7 +543,7 @@ begin
 end $$;
 
 -- «Det blir Kreta»: the place and the days are set, and everyone is asked whether they are in. Called again it changes
--- them; those who have said yes stay, and their own days start over if they no longer fit.
+-- them: those who have said yes stay, unless the trip has moved to other days altogether.
 -- p_input: {title, place, option_id, kind, start_date, end_date, book_by}
 create or replace function public.trip_decide(p_event_id uuid, p_input jsonb)
 returns void language plpgsql security definer set search_path = public as $$
@@ -544,6 +556,7 @@ declare
   v_book date := nullif(p_input ->> 'book_by', '')::date;
   v_o event_trip_options;
   v_again boolean;
+  v_moved boolean;
 begin
   if auth.uid() is null or not is_event_organizer(p_event_id) then raise exception 'not_organizer' using errcode = '42501'; end if;
   select * into v_t from event_trips where event_id = p_event_id for update;
@@ -555,6 +568,9 @@ begin
   if v_start < (now() at time zone v_e.timezone)::date and v_start is distinct from v_t.start_date then raise exception 'trip_past' using errcode = '22023'; end if;
   select * into v_o from event_trip_options where id = nullif(p_input ->> 'option_id', '')::uuid and event_id = p_event_id;
   v_again := v_t.phase = 'decided';
+
+  -- Other days altogether, and not only a day more or less.
+  v_moved := v_again and (v_start > v_t.end_date or v_end < v_t.start_date);
 
   update event_trips
   set phase = 'decided', place = v_place, kind = coalesce(nullif(p_input ->> 'kind', ''), kind), start_date = v_start, end_date = v_end,
@@ -570,10 +586,16 @@ begin
   on conflict (event_id) do update set name = excluded.name, address = case when event_locations.name = excluded.name then event_locations.address end;
 
   if v_again then
-    update event_trip_answers a set from_date = null, to_date = null
-    from event_members m where m.id = a.member_id and m.event_id = p_event_id and (a.from_date < v_start or a.to_date > v_end);
+    -- A yes was to the old days: asked again when none of theirs are left. Otherwise their own days are cut to fit.
+    update event_members m set status = 'invited', opened_at = null, responded_at = null
+    where m.event_id = p_event_id and m.role::text = 'guest' and m.status::text = 'attending'
+      and (v_moved or exists (select 1 from event_trip_answers a where a.member_id = m.id and (a.from_date > v_end or a.to_date < v_start)));
+    update event_trip_answers a
+    set from_date = case when m.status::text = 'attending' then greatest(a.from_date, v_start) end,
+        to_date = case when m.status::text = 'attending' then least(a.to_date, v_end) end
+    from event_members m where m.id = a.member_id and m.event_id = p_event_id and (a.from_date is not null or a.to_date is not null);
     if (v_t.place, v_t.start_date, v_t.end_date) is distinct from (v_place, v_start, v_end) then
-      perform trip_tell(p_event_id, 'event_updated', 'trip_changed', 'Ferien er endret', v_place || ' · ' || trip_days_text(v_start, v_end), auth.uid());
+      perform trip_tell(p_event_id, 'event_updated', 'trip_changed', 'Ferien er endret', v_place || ' · ' || trip_days_text(v_start, v_end) || case when v_moved then ' · er dere fortsatt med?' else '' end, auth.uid());
     end if;
     return;
   end if;
@@ -684,7 +706,8 @@ begin
 end $$;
 
 -- A plan and its holiday in one go. payload: as create_event (the date mode is decided here). p_trip:
--- {when_open, where_open, what_open, weeks, start_date, end_date, place, kind, suggest_until, links: [{kind, title, url, note}]}
+-- {when_open, where_open, what_open, weeks, start_date, end_date, place, kind, suggest_until, description,
+-- guests_can_invite, links: [{kind, title, url, note}]}
 create or replace function public.create_trip(payload jsonb, p_trip jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -694,7 +717,8 @@ declare
   v_start date := nullif(p_trip ->> 'start_date', '')::date;
   v_end date := nullif(p_trip ->> 'end_date', '')::date;
   v_place text := nullif(left(btrim(coalesce(p_trip ->> 'place', '')), 80), '');
-  v_weeks date[] := array(select distinct x::date from jsonb_array_elements_text(coalesce(p_trip -> 'weeks', '[]'::jsonb)) x order by 1);
+  -- A plan kept on the phone for some days may hold a week that has begun.
+  v_weeks date[] := array(select distinct x::date from jsonb_array_elements_text(coalesce(p_trip -> 'weeks', '[]'::jsonb)) x where x::date > current_date order by 1);
   v_decided boolean;
   v_out jsonb;
   v_event uuid;
@@ -712,7 +736,9 @@ begin
                                         else jsonb_build_object('date_mode', 'undecided') end);
   v_event := (v_out ->> 'event_id')::uuid;
   -- Shared costs are split by the nights each one is there, until the organizer picks something else.
-  update events set activity_type = 'trip', activity_details = jsonb_build_object('splitBy', 'night'), end_date = case when v_decided then v_end end
+  update events set activity_type = 'trip', activity_details = jsonb_build_object('splitBy', 'night'), end_date = case when v_decided then v_end end,
+                    guests_can_invite = coalesce((p_trip ->> 'guests_can_invite')::boolean, false),
+                    description = nullif(left(btrim(coalesce(p_trip ->> 'description', '')), 2000), '')
   where id = v_event;
   insert into event_trips (event_id, phase, when_open, where_open, what_open, weeks, start_date, end_date, place, kind, suggest_until)
   values (v_event, case when v_decided then 'decided' else 'collect' end, v_when, v_where, v_what,
@@ -749,13 +775,14 @@ declare
 begin
   -- The day before the time for answers and suggestions is out: those who haven't answered.
   for r in
-    select t.*, e.title, e.organizer_id from event_trips t join events e on e.id = t.event_id
+    select t.*, e.title, e.organizer_id, e.timezone from event_trips t join events e on e.id = t.event_id
     where t.phase = 'collect' and e.status <> 'cancelled' and t.suggest_until > p_now and t.suggest_until <= p_now + interval '24 hours'
       and t.suggest_reminded_at is null and extract(hour from p_now at time zone e.timezone) between 9 and 20
   loop
     update event_trips set suggest_reminded_at = p_now where event_id = r.event_id;
     insert into notifications (user_id, type, event_id, title, body, data)
-    select m.user_id, 'reminder_respond', r.event_id, 'Frist i morgen: ' || r.title, 'Bli med på planleggingen, og si når dere kan.',
+    select m.user_id, 'reminder_respond', r.event_id,
+           case when (r.suggest_until at time zone r.timezone)::date = (p_now at time zone r.timezone)::date then 'Frist i dag: ' else 'Frist i morgen: ' end || r.title, 'Bli med på planleggingen, og si når dere kan.',
            jsonb_build_object('kind', 'trip_deadline', 'url', '/event/' || r.event_id)
     from event_members m where m.event_id = r.event_id and m.role::text = 'guest' and m.user_id is not null and m.status::text in ('invited', 'opened');
   end loop;
@@ -853,7 +880,7 @@ begin
   end;
 end $$;
 
--- As in 20261018000001, with one change: a plan over several days is over after its last day, not its first.
+-- As in 20261018000001, with one change: a holiday is over after its last day, not its first.
 create or replace function public.generate_nudges()
 returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -870,7 +897,7 @@ begin
 
   -- Mark past confirmed events as completed.
   update events set status = 'completed', completed_at = now()
-  where status = 'confirmed' and greatest(selected_date, end_date) < (now() at time zone timezone)::date;
+  where status = 'confirmed' and case when activity_type = 'trip' then greatest(selected_date, end_date) else selected_date end < (now() at time zone timezone)::date;
 
   -- "Pokerklubben har ikke møttes på 7 uker" — only for groups that have met before and have nothing planned.
   insert into notifications (user_id, type, group_id, title, body, data)
@@ -878,9 +905,9 @@ begin
          g.name || ' har ikke møttes på ' || ((current_date - last.d) / 7) || ' uker',
          'Skal vi finne neste dato?', jsonb_build_object('url', '/group/' || g.id)
   from groups g
-  join lateral (select max(greatest(e.selected_date, e.end_date)) as d from events e where e.group_id = g.id and e.status in ('confirmed', 'completed')) last on true
+  join lateral (select max(case when e.activity_type = 'trip' then greatest(e.selected_date, e.end_date) else e.selected_date end) as d from events e where e.group_id = g.id and e.status in ('confirmed', 'completed')) last on true
   where g.archived_at is null and last.d is not null and last.d < current_date - 42
-    and not exists (select 1 from events e where e.group_id = g.id and e.status in ('draft', 'polling', 'confirmed') and coalesce(greatest(e.selected_date, e.end_date), current_date) >= current_date)
+    and not exists (select 1 from events e where e.group_id = g.id and e.status in ('draft', 'polling', 'confirmed') and coalesce(case when e.activity_type = 'trip' then greatest(e.selected_date, e.end_date) else e.selected_date end, current_date) >= current_date)
     and not exists (select 1 from notifications x where x.group_id = g.id and x.type = 'group_nudge'
                     and x.created_at > now() - interval '14 days');
 end $$;
@@ -1027,6 +1054,53 @@ begin
       if v_label <> '' then insert into event_bring_items (event_id, label) values (p_event_id, left(v_label, 80)); end if;
     end loop;
   end if;
+end $$;
+
+-- As in 20261005000001, with one step before the duplicate goes: somebody with an account who answered a holiday from
+-- the link without signing in keeps what they answered.
+create or replace function public.merge_guest_into_user(p_guest_id uuid, p_user_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_events int;
+  v_groups int;
+  r record;
+begin
+  update guest_profiles set claimed_by_user_id = p_user_id, claimed_at = now(), secret_hash = null
+  where id = p_guest_id and claimed_by_user_id is null;
+  if not found then return jsonb_build_object('events', 0, 'groups', 0); end if;
+
+  for r in
+    select g.id as guest_seat, u.id as seat from event_members g join event_members u on u.event_id = g.event_id and u.user_id = p_user_id
+    join event_trips t on t.event_id = g.event_id where g.guest_id = p_guest_id
+  loop
+    update event_trip_options set member_id = r.seat where member_id = r.guest_seat;
+    update event_trip_links set member_id = r.seat where member_id = r.guest_seat;
+    if not exists (select 1 from event_trip_votes where member_id = r.seat) then
+      update event_trip_votes set member_id = r.seat where member_id = r.guest_seat;
+    end if;
+    if exists (select 1 from event_trip_answers where member_id = r.guest_seat)
+       and not exists (select 1 from event_trip_answers where member_id = r.seat and answered_at is not null)
+       and exists (select 1 from event_members where id = r.seat and status::text in ('invited', 'opened')) then
+      delete from event_trip_answers where member_id = r.seat;
+      update event_trip_answers set member_id = r.seat where member_id = r.guest_seat;
+      update event_members u set status = g.status, responded_at = g.responded_at, household_id = g.household_id, party_extra_adults = g.party_extra_adults,
+                                 party_children = g.party_children, party_set_at = g.party_set_at
+      from event_members g where g.id = r.guest_seat and u.id = r.seat;
+    end if;
+  end loop;
+
+  -- Where the user already is a member, keep the user's row and drop the guest duplicate.
+  delete from event_members m where m.guest_id = p_guest_id
+    and exists (select 1 from event_members x where x.event_id = m.event_id and x.user_id = p_user_id);
+  update event_members set user_id = p_user_id, guest_id = null where guest_id = p_guest_id;
+  get diagnostics v_events = row_count;
+
+  delete from group_members m where m.guest_id = p_guest_id
+    and exists (select 1 from group_members x where x.group_id = m.group_id and x.user_id = p_user_id);
+  update group_members set user_id = p_user_id, guest_id = null where guest_id = p_guest_id;
+  get diagnostics v_groups = row_count;
+
+  return jsonb_build_object('events', v_events, 'groups', v_groups);
 end $$;
 
 -- As in 20261227000001: with the account go the weeks, wishes and budget given on other people's holidays too.

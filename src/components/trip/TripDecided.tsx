@@ -159,7 +159,7 @@ function WhoWhen({ trip }: { trip: Trip }) {
   const when = (g: TripGoing) => (g.from === start && g.to === end ? 'hele turen' : daysText(g.from, g.to));
   return (
     <Card style={{ gap: spacing.md }}>
-      <CardTitle icon="users" title="Hvem er der når" right={heads ? `${heads} i alt` : null} />
+      <CardTitle icon="users" title="Hvem er der når" right={heads ? `${heads} ${heads === 1 ? 'person' : 'personer'}` : null} />
       {!going.length ? (
         <Text variant="footnote" color="textSecondary">
           Ingen har sagt ja ennå.

@@ -96,7 +96,7 @@ const partyRow = (p: TripParty) => ({ adults: p.adults, children: p.children, wi
 export const setupRow = (t: TripSetup) => ({
   when_open: t.whenOpen, where_open: t.whereOpen, what_open: t.whatOpen,
   weeks: t.weeks, start_date: t.startDate, end_date: t.endDate, place: t.place?.trim() || null, kind: t.kind,
-  suggest_until: t.suggestUntil, links: t.links.map(linkRow),
+  suggest_until: t.suggestUntil, links: t.links.map(linkRow), guests_can_invite: t.guestsCanInvite,
 });
 
 const secretFor = async (ref: { token?: string | null }) => (ref.token ? await getGuestSecret() : null);

@@ -56,7 +56,7 @@ export function TripPlanning({ trip, kitRef, eventId, organizerName, onQuestions
   );
 }
 
-/** Svar · Stemme · Bestille: where the planning is. */
+/** Svar · Stemme · Bestille: where the planning is. Nothing to press, so it looks like a line and not like tabs. */
 function Steps({ trip }: { trip: Trip }) {
   const colors = useColors();
   const steps = [{ id: 'collect', label: 'Svar' }, ...(trip.whereOpen ? [{ id: 'vote', label: 'Stemme' }] : []), { id: 'decided', label: 'Bestille' }];
@@ -64,13 +64,16 @@ function Steps({ trip }: { trip: Trip }) {
   return (
     <View style={{ flexDirection: 'row', gap: spacing.sm }} accessible accessibilityLabel={`Steg ${now + 1} av ${steps.length}: ${steps[now]?.label ?? ''}`}>
       {steps.map((s, i) => {
-        const [bg, fg] = i < now ? [colors.successSoft, colors.success] : i === now ? [colors.primary, colors.textOnPrimary] : [colors.surfaceMuted, colors.textSecondary];
+        const tint = i < now ? colors.success : i === now ? colors.primary : colors.border;
         return (
-          <View key={s.id} style={{ flex: 1, minHeight: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4, backgroundColor: bg }}>
-            {i < now ? <Icon name="check" size={13} tint={fg} /> : null}
-            <Text variant="caption" style={{ color: fg }}>
-              {s.label}
-            </Text>
+          <View key={s.id} style={{ flex: 1, gap: 6 }}>
+            <View style={{ height: 4, borderRadius: 2, backgroundColor: tint }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              {i < now ? <Icon name="check" size={12} color="textSecondary" /> : null}
+              <Text variant="caption" color={i === now ? undefined : 'textSecondary'}>
+                {i + 1}. {s.label}
+              </Text>
+            </View>
           </View>
         );
       })}
@@ -87,7 +90,7 @@ function OptionText({ o }: { o: TripOption }) {
       </Text>
       {o.fits != null ? (
         <View style={{ marginTop: 2 }}>
-          <Tag label={o.fits ? 'Passer budsjettet til alle' : 'Over budsjettet for noen'} tone={o.fits ? 'success' : 'warning'} />
+          <Tag label={o.fits ? 'Innenfor budsjettet' : 'Over budsjettet for noen'} tone={o.fits ? 'success' : 'warning'} />
         </View>
       ) : null}
     </View>

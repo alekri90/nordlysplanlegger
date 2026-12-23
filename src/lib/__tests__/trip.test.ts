@@ -77,7 +77,7 @@ describe('trip: prices', () => {
     assert.equal(line({ ...none, travelOre: 250_000 }), 'Reisen koster ca. 2 500 kr per person');
     assert.equal(line(none), null);
     assert.equal(costLine({ ...none, stayOre: 3_600_000, travelOre: 250_000 }), '36 000 kr for alle · reise ca. 2 500 kr');
-    assert.equal(costLine({ ...none, personOre: 1_150_000 }), '11 500 kr per person, alt med');
+    assert.equal(costLine({ ...none, personOre: 1_150_000 }), '11 500 kr per person, alt inkludert');
     assert.equal(costLine(none), null);
   });
 
@@ -97,6 +97,7 @@ describe('trip: links and texts', () => {
     assert.equal(normalizeUrl('finn.no/reise/1'), 'https://finn.no/reise/1');
     assert.equal(normalizeUrl('bare tull'), null);
     assert.equal(normalizeUrl(''), null);
+    assert.equal(normalizeUrl(`https://a.no/${'x'.repeat(1200)}`), null, 'longer than the database takes');
     assert.equal(normalizeUrl('javascript:alert(1)'), null);
     assert.equal(hostOf('https://www.Airbnb.no/rooms/1'), 'airbnb.no');
   });
@@ -112,7 +113,7 @@ describe('trip: links and texts', () => {
     assert.equal(t('Ferie med gjengen'), null);
     assert.equal(tripInviteTitle('Ferie 2027'), 'Bli med å planlegge ferie i 2027');
     assert.equal(tripInviteTitle('Jentetur til syden'), 'Bli med å planlegge Jentetur til syden');
-    assert.equal(countLine({ families: 4, adults: 7, children: 3 }), '4 familier · 7 voksne · 3 barn');
-    assert.equal(countLine({ families: 1, adults: 1, children: 0 }), '1 familie · 1 voksen');
+    assert.equal(countLine({ families: 4, adults: 7, children: 3 }), '4\u00a0familier · 7\u00a0voksne · 3\u00a0barn');
+    assert.equal(countLine({ families: 1, adults: 1, children: 0 }), '1\u00a0familie · 1\u00a0voksen');
   });
 });

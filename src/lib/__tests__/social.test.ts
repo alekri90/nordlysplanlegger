@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { suggestGroupName } from '../groupName.ts';
-import { shortNames } from '../names.ts';
+import { givenName, shortNames } from '../names.ts';
 import { normalizeUsername, sanitizeUsernameInput, usernameFormatProblem, usernameFromName } from '../username.ts';
 
 describe('usernames', () => {
@@ -65,4 +65,10 @@ describe('shortNames', () => {
     const names = shortNames([{ id: 'a', name: 'Ida Hansen' }, { id: 'a', name: 'Ida Hansen' }]);
     assert.equal(names.get('a'), 'Ida');
   });
+});
+
+test('givenName: a «Kan ikke» without a name is not a name', () => {
+  assert.equal(givenName({ name: 'Noen' }), null);
+  assert.equal(givenName({ name: 'Kari' }), 'Kari');
+  assert.equal(givenName(null), null);
 });

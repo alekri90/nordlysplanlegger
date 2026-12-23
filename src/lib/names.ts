@@ -1,3 +1,8 @@
+/** «Kan ikke» goes without a name, and is kept as «Noen»: the name somebody gave, or null when they never did. */
+export function givenName(answer: { name: string } | null | undefined): string | null {
+  return answer && answer.name !== 'Noen' ? answer.name : null;
+}
+
 /**
  * Short names for lists of people: the first name, plus the first letter of the next name (middle
  * or last name) only when two people in the same list share a first name — "Alexander S." and

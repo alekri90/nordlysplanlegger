@@ -25,7 +25,9 @@ const DEADLINES = [
 export default function CreateTrip() {
   const t = today();
   const draft = useCreateDraft();
-  const trip = draft.trip ?? blankTrip();
+  const saved = draft.trip ?? blankTrip();
+  // A plan kept on the phone for some days may hold weeks that have begun.
+  const trip = { ...saved, weeks: saved.weeks.filter((w) => w > t) };
   const [adding, setAdding] = useState(false);
   const set = (patch: Partial<TripDraft>) => draft.set({ trip: { ...trip, ...patch } });
 

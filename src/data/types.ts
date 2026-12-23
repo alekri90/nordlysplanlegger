@@ -1243,6 +1243,7 @@ export interface TripSetup {
   kind: TripKind | null;
   suggestUntil: string | null;
   links: TripLinkInput[];
+  guestsCanInvite: boolean;
 }
 
 export type TripParty = { adults: number; children: number; with: string[] };

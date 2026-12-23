@@ -798,11 +798,9 @@ export const supabaseRepository: Repository = {
   async createTrip(input, trip) {
     const userId = await requireUserId();
     const cover = isLocalUri(input.coverImageUrl) ? await uploadImage('covers', userId, input.coverImageUrl) : input.coverImageUrl;
-    const { data, error } = await getSupabase().rpc('create_trip', { payload: eventPayload(input, cover), p_trip: setupRow(trip) });
+    const { data, error } = await getSupabase().rpc('create_trip', { payload: eventPayload(input, cover), p_trip: { ...setupRow(trip), description: input.description ?? null } });
     fail(error);
-    const r = data as CreatedRow;
-    if (input.description) await this.updateEvent(r.event_id, { description: input.description });
-    return toCreated(r);
+    return toCreated(data as CreatedRow);
   },
 
   async updateEvent(id, patch) {

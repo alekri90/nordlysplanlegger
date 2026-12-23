@@ -204,7 +204,7 @@ export function priceLine(o: TripCost & { eachOre: number | null; complete: bool
 
 /** How the price was given: «Hus 36 000 kr · reise 2 500 kr». */
 export function costLine(o: TripCost): string | null {
-  if (o.personOre != null) return `${roundKr(o.personOre)} per person, alt med`;
+  if (o.personOre != null) return `${roundKr(o.personOre)} per person, alt inkludert`;
   const parts = [o.stayOre != null ? `${roundKr(o.stayOre)} for alle` : null, o.travelOre != null ? `reise ca. ${roundKr(o.travelOre)}` : null].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
 }
@@ -223,7 +223,8 @@ export function splitPasted(text: string): { url: string | null; words: string }
 /** «airbnb.no/rooms/1» → «https://airbnb.no/rooms/1». Null when it can't be a web address. */
 export function normalizeUrl(text: string): string | null {
   const t = text.trim();
-  if (!t) return null;
+  // As long as the database takes.
+  if (!t || t.length > 990) return null;
   const found = splitPasted(t).url;
   if (found) return found;
   return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(t) ? `https://${t}` : null;
@@ -238,9 +239,10 @@ export function hostOf(url: string): string {
 
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** «4 familier · 7 voksne · 3 barn» */
+/** «4 familier · 7 voksne · 3 barn», never broken between a number and its word. */
 export function countLine(c: { families: number; adults: number; children: number }): string {
-  return [n(c.families, 'familie', 'familier'), n(c.adults, 'voksen', 'voksne'), c.children ? `${c.children} barn` : null].filter(Boolean).join(' · ');
+  const parts = [n(c.families, 'familie', 'familier'), n(c.adults, 'voksen', 'voksne'), c.children ? `${c.children} barn` : null];
+  return parts.filter((p) => p !== null).map((p) => p.replace(' ', '\u00a0')).join(' · ');
 }
 
 /** «2 voksne og 1 barn» */

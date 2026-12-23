@@ -154,7 +154,7 @@ export function seedTrips(): DemoTrip[] {
   const f = (pid: string) => `${FERIE_ID}-m-${pid}`;
   const k = (pid: string) => `${KRETA_ID}-m-${pid}`;
 
-  // Budgets 2, 1, 2, 1: the lowest is 10 000 kr each, and three households have answered, so the budget shows.
+  // Budgets 2, 1, 2, 1: the lowest is 10 000 kr each. Three households have answered, so it counts when they vote.
   const ferie: DemoTrip = {
     eventId: FERIE_ID,
     phase: 'collect',
@@ -170,6 +170,7 @@ export function seedTrips(): DemoTrip[] {
     voteUntil: null,
     bookBy: null,
     chosenOption: null,
+    budgetOre: null,
     options: [
       { id: 'opt-ferie-kreta', title: 'Kreta', url: 'https://www.airbnb.no/rooms/10284467', stayOre: 3_600_000, travelOre: 250_000, personOre: null, seenOn: t, memberId: f(P.jonas.id) },
       { id: 'opt-ferie-lofoten', title: 'Rorbu i Lofoten', url: null, stayOre: 2_400_000, travelOre: 180_000, personOre: null, seenOn: t, memberId: f(P.ida.id) },
@@ -201,6 +202,7 @@ export function seedTrips(): DemoTrip[] {
     voteUntil: null,
     bookBy: addDays(t, 21),
     chosenOption: null,
+    budgetOre: null,
     options: [],
     votes: [],
     answers: new Map<string, DemoTripAnswer>([

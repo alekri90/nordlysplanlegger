@@ -21,6 +21,7 @@ import { usePolls, useSubmitRsvp, useTrip } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { firstName } from '@/lib/eventText';
 import { getGuestName } from '@/lib/guestIdentity';
+import { givenName } from '@/lib/names';
 import { countLine, daysText, kindLabel, tripInviteTitle } from '@/lib/trip';
 import { useMe } from '@/state/session';
 import { gutter, spacing } from '@/theme';
@@ -50,6 +51,7 @@ export function TripInvitation({ invite }: { invite: InviteView }) {
   const host = firstName(invite.organizer.name);
   const isOrganizer = !!me && me.id === invite.organizer.id;
   const status = invite.myResponse?.status;
+  const name = givenName(invite.myResponse) ?? knownName;
   const decided = trip?.phase === 'decided';
   const going = status === 'attending';
   const declined = status === 'declined';
@@ -142,7 +144,7 @@ export function TripInvitation({ invite }: { invite: InviteView }) {
           ) : null}
 
           {/* What has been suggested so far is a reason to join; the rest is for those who are in. */}
-          {!isOrganizer && !asking ? <TripPlan kitRef={kitRef} eventId={e.id} organizerName={host} onQuestions={questions} needsName={!me && !invite.myResponse && !knownName} knownName={me ? null : (invite.myResponse?.name ?? knownName)} closed={closed} /> : null}
+          {!isOrganizer && !asking ? <TripPlan kitRef={kitRef} eventId={e.id} organizerName={host} onQuestions={questions} needsName={!me && !name} knownName={me ? null : name} closed={closed} /> : null}
 
           {!me && planning && !decided ? (
             <Text variant="footnote" align="center" style={{ color: SOFT }}>

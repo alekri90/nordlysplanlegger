@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { TripQuestions } from '@/components/trip/TripQuestions';
-import { EmptyState, Header, PageSkeleton, Screen } from '@/components/ui';
+import { EmptyState, ErrorState, Header, PageSkeleton, Screen } from '@/components/ui';
 import { useTrip } from '@/data/hooks';
 
 /** The questions about a holiday, for someone who is on the plan with an account (the organizer too). */
@@ -13,6 +13,14 @@ export default function AnswerTrip() {
     return (
       <Screen>
         <PageSkeleton />
+      </Screen>
+    );
+  }
+  if (trip.isError && !trip.data) {
+    return (
+      <Screen>
+        <Header onBack={leave} />
+        <ErrorState onRetry={() => trip.refetch()} />
       </Screen>
     );
   }
