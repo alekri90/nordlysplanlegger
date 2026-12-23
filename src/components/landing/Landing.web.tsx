@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Link, router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { Link, router, type Href } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
@@ -10,9 +10,11 @@ import { AppleIcon } from '@/components/brand/BrandIcons';
 import { AvatarStack, Button, Card, Divider, Icon, ListRow, PressableScale, Text, type IconName } from '@/components/ui';
 import { APP_STORE_URL } from '@/lib/config';
 import { formatDayMonth, formatLong, formatShort } from '@/lib/dates';
+import { FRONT } from '@/lib/frontText';
 import { whereAmI } from '@/lib/getApp';
 import { DEMO_HOST, DEMO_TITLE, demoOptions, demoResults } from '@/lib/landingDemo';
 import { featuredCards, type TemptingCard } from '@/lib/tempting';
+import { usePageTitle } from '@/lib/usePageTitle';
 import { useCreateDraft } from '@/state/createDraft';
 import { fonts, gutter, radius, shadows, spacing, typography, useColors } from '@/theme';
 import { heading } from './heading';
@@ -24,6 +26,7 @@ const MAX_WIDTH = 1120;
 /** What a plan holds besides the date. Only what every plan has today. */
 const INSIDE: { icon: IconName; title: string; subtitle: string }[] = [
   { icon: 'users', title: 'Hvem som kommer', subtitle: 'Alle ser hvem som er med, og hvem som ikke har svart' },
+  { icon: 'map', title: 'Ferie', subtitle: 'Finn uke, sted og pris sammen, og se hvem som er der når' },
   { icon: 'message-circle', title: 'Beskjeder', subtitle: '«Vi møtes ved inngangen» – og alle med appen får varsel' },
   { icon: 'bar-chart-2', title: 'Avstemninger', subtitle: 'Taco eller pizza? La gjengen bestemme' },
   { icon: 'calendar', title: 'Kalender', subtitle: 'Legg planen rett i din egen kalender' },
@@ -67,16 +70,7 @@ export function Landing() {
   const pad = medium ? spacing.xxxl : gutter;
   const gap = wide ? 112 : 72;
 
-  // The tab says what this is while the page shows, and just the name again further in.
-  useFocusEffect(
-    useCallback(() => {
-      const before = document.title;
-      document.title = 'Samle gjengen – finn en dag som passer alle';
-      return () => {
-        document.title = before;
-      };
-    }, []),
-  );
+  usePageTitle(FRONT.title);
 
   const options = useMemo(() => demoOptions(), []);
   const [mine, setMine] = useState<ReadonlySet<string>>(new Set());

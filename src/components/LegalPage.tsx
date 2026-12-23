@@ -3,10 +3,12 @@ import { Linking, View } from 'react-native';
 
 import { Header, Screen, ScreenScroll, Text } from '@/components/ui';
 import { LEGAL, type LegalSection } from '@/lib/legal';
+import { usePageTitle } from '@/lib/usePageTitle';
 import { spacing } from '@/theme';
 
 /** Plain, readable legal page. Opened from the app or directly on the web (no history to go back to). */
 export function LegalPage({ title, sections, contactFirst }: { title: string; sections: LegalSection[]; contactFirst?: boolean }) {
+  usePageTitle(`${title} – Samle gjengen`);
   const contact = LEGAL.contactEmail ? (
     <View style={{ gap: spacing.sm }}>
       <Text variant="headline">Kontakt</Text>

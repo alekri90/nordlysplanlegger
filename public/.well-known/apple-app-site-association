@@ -6,6 +6,9 @@
         "components": [
           { "/": "/i/*", "comment": "Invitation links open the app when installed" },
           { "/": "/g/*", "comment": "Group invite links" },
+          { "/": "/r/*", "comment": "Can you be the sauna master" },
+          { "/": "/a/*", "comment": "Which days suit you" },
+          { "/": "/event/*", "comment": "The link in a calendar entry" },
           { "/": "/@*", "comment": "Profile links (samlegjengen.no/@username)" }
         ]
       }
