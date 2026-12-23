@@ -15,13 +15,38 @@ type Props = {
   selected?: boolean;
   tag?: string;
   size?: number;
+  /** The row itself marks the person right now, and `trailing` is the box that shows it. Undefined: it opens something. */
+  marks?: boolean;
+  onLongPress?: () => void;
+  /** Lines the text under the name may take, where the end of it matters. */
+  detailLines?: number;
   /** Show @username before the detail. Off where the detail is what matters (the friends list). */
   showUsername?: boolean;
 };
 
-/** Big avatar, clear name, @username in secondary text. The building block of every people list. */
-export function PersonRow({ person, detail, onPress, trailing, selected, tag, size = 48, showUsername = true }: Props) {
+/** The box that says who is picked, the same in every list of people. */
+export function CheckBox({ checked }: { checked: boolean }) {
   const colors = useColors();
+  return (
+    <View
+      style={{
+        width: 26,
+        height: 26,
+        borderRadius: 8,
+        borderWidth: checked ? 0 : 1.5,
+        borderColor: colors.borderStrong,
+        backgroundColor: checked ? colors.primary : 'transparent',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {checked ? <Icon name="check" size={16} tint="#fff" /> : null}
+    </View>
+  );
+}
+
+/** Big avatar, clear name, @username in secondary text. The building block of every people list. */
+export function PersonRow({ person, detail, onPress, trailing, selected, tag, size = 48, showUsername = true, detailLines = 1, marks, onLongPress }: Props) {
   const selectable = selected !== undefined;
   const sub = [!showUsername ? null : person.username ? `@${person.username}` : person.isGuest ? 'Uten konto ennå' : null, detail].filter(Boolean).join(' · ');
 
@@ -36,7 +61,7 @@ export function PersonRow({ person, detail, onPress, trailing, selected, tag, si
           {tag ? <Tag label={tag} /> : null}
         </View>
         {sub ? (
-          <Text variant="footnote" color="textSecondary" numberOfLines={1}>
+          <Text variant="footnote" color="textSecondary" numberOfLines={detailLines}>
             {sub}
           </Text>
         ) : null}
@@ -51,7 +76,15 @@ export function PersonRow({ person, detail, onPress, trailing, selected, tag, si
   if (onPress && trailing && !selectable) {
     return (
       <View style={style}>
-        <PressableScale onPress={onPress} scaleTo={0.985} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <PressableScale
+          onPress={onPress}
+          onLongPress={onLongPress}
+          scaleTo={0.985}
+          accessibilityRole={marks === undefined ? 'button' : 'checkbox'}
+          accessibilityState={{ checked: marks }}
+          accessibilityLabel={label}
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
+        >
           {identity}
         </PressableScale>
         {trailing}
@@ -63,22 +96,7 @@ export function PersonRow({ person, detail, onPress, trailing, selected, tag, si
     <>
       {identity}
       {trailing}
-      {selectable ? (
-        <View
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 8,
-            borderWidth: selected ? 0 : 1.5,
-            borderColor: colors.borderStrong,
-            backgroundColor: selected ? colors.primary : 'transparent',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {selected ? <Icon name="check" size={16} tint="#fff" /> : null}
-        </View>
-      ) : null}
+      {selectable ? <CheckBox checked={!!selected} /> : null}
     </>
   );
 

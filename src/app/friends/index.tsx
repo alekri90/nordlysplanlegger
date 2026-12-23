@@ -1,20 +1,28 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { SectionList, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { BackHandler, Platform, SectionList, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
-import { PersonRow } from '@/components/people/PersonRow';
-import { ShareProfileSheet } from '@/components/people/ShareProfileSheet';
 import { usePlanWith } from '@/components/people/PersonActions';
-import { Button, Card, EmptyState, EventListSkeleton, Header, Icon, Input, PressableScale, Screen, Text } from '@/components/ui';
+import { CheckBox, PersonRow } from '@/components/people/PersonRow';
+import { namesLine, SelectedSummary } from '@/components/people/SelectedSummary';
+import { ShareProfileSheet } from '@/components/people/ShareProfileSheet';
+import { BottomBar, Button, Card, EmptyState, ErrorState, EventListSkeleton, Header, Icon, Input, ListRow, PressableScale, Screen, Sheet, Text } from '@/components/ui';
 import { useEvents, useFriendRequests, useFriends, useFriendsRealtime } from '@/data/hooks';
-import type { Friend } from '@/data/types';
-import { friendLine, togetherByFriend } from '@/lib/friendPlans';
+import { FRIEND_SORTS, friendLine, friendSections, togetherByFriend } from '@/lib/friendPlans';
+import { useBackCloses } from '@/lib/useBackCloses';
 import { profilePath } from '@/lib/username';
-import { firstName } from '@/lib/eventText';
+import { useFriendSort } from '@/state/friendSort';
 import { useMe } from '@/state/session';
 import { gutter, radius, spacing, useColors } from '@/theme';
 
-/** Your friends. «Planlagt» first (next shared plan), then A–Å. Each row says what you share and has a «Planlegg» button. */
+/** From this many friends there is something to search in and sort. */
+const TOOLS_FROM = 5;
+
+/**
+ * Your friends, A–Å unless another order is chosen. A row opens the profile, and its box marks the friend. With one
+ * marked, «Planlegg med …» stands at the bottom and the whole row marks, so it is quick to take more along.
+ */
 export default function Friends() {
   const colors = useColors();
   const me = useMe();
@@ -23,35 +31,38 @@ export default function Friends() {
   const events = useEvents({ includeHeld: true });
   useFriendsRealtime();
   const planWith = usePlanWith();
+  const { sort, setSort } = useFriendSort();
   const [query, setQuery] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [marked, setMarked] = useState<string[]>([]);
 
-  const friendList = useMemo(() => friends.data ?? [], [friends.data]);
-  const loadedCount = events.data?.length ?? 0;
+  const list = useMemo(() => friends.data ?? [], [friends.data]);
   // What you and each friend share, computed once for everyone on the list.
-  const togetherMap = useMemo(
-    () => togetherByFriend(events.data, me?.id, friendList.map((f) => f.id)),
-    [events.data, me?.id, friendList],
-  );
-
+  const shared = useMemo(() => togetherByFriend(events.data, me?.id, list.map((f) => f.id)), [events.data, me?.id, list]);
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase().replace(/^@/, '');
-    const list = friendList.filter((f) => !q || f.name.toLowerCase().includes(q) || (f.username ?? '').toLowerCase().includes(q));
-    const nextDate = (f: Friend) => togetherMap.get(f.id)?.coming[0]?.selectedDate ?? '9999-12-31';
-    const planned = list
-      .filter((f) => togetherMap.get(f.id)?.coming[0])
-      .sort((a, b) => nextDate(a).localeCompare(nextDate(b)) || a.name.localeCompare(b.name, 'nb'));
-    const plannedIds = new Set(planned.map((f) => f.id));
-    const byLetter = new Map<string, Friend[]>();
-    for (const f of list) {
-      if (plannedIds.has(f.id)) continue;
-      const letter = f.name.charAt(0).toUpperCase();
-      byLetter.set(letter, [...(byLetter.get(letter) ?? []), f]);
-    }
-    const letters = [...byLetter.entries()].sort(([a], [b]) => a.localeCompare(b, 'nb')).map(([title, data]) => ({ title, data }));
-    return planned.length ? [{ title: 'Planlagt', data: planned }, ...letters] : letters;
-  }, [friendList, query, togetherMap]);
+    return friendSections(q ? list.filter((f) => f.name.toLowerCase().includes(q) || (f.username ?? '').toLowerCase().includes(q)) : list, sort, shared);
+  }, [list, query, sort, shared]);
 
+  // Someone who is no longer a friend is no longer marked either.
+  const chosen = marked.filter((id) => list.some((f) => f.id === id));
+  const choosing = chosen.length > 0;
+  const mark = (id: string) => setMarked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  const clear = () => setMarked([]);
+
+  // The phone's back button takes the marks away first.
+  useBackCloses(choosing, clear);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !choosing) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setMarked([]);
+      return true;
+    });
+    return () => sub.remove();
+  }, [choosing]);
+
+  const tools = list.length >= TOOLS_FROM;
   const pending = requests.data?.length ?? 0;
 
   return (
@@ -59,44 +70,79 @@ export default function Friends() {
       <Header title="Venner" />
       <SectionList
         sections={sections}
+        extraData={marked}
         keyExtractor={(p) => p.id}
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: spacing.huge }}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: choosing ? 190 : spacing.huge }}
         ListHeaderComponent={
-          <View style={{ gap: spacing.md, marginBottom: spacing.lg }}>
-            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+          <View style={{ gap: spacing.md, marginBottom: spacing.sm }}>
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <Shortcut icon="user-plus" title="Finn venner" onPress={() => router.push('/friends/find')} />
               <Shortcut icon="inbox" title="Forespørsler" badge={pending} onPress={() => router.push('/friends/requests')} />
             </View>
-            {friendList.length >= 5 || query ? <Input icon="search" placeholder="Søk i vennene dine" value={query} onChangeText={setQuery} clearable /> : null}
+            {tools ? <Input icon="search" placeholder="Søk i vennene dine" value={query} onChangeText={setQuery} clearable /> : null}
+            {list.length ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 }}>
+                <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
+                  Marker for å planlegge
+                </Text>
+                {tools ? (
+                  <PressableScale
+                    onPress={() => setSortOpen(true)}
+                    accessibilityLabel={`Sortering: ${FRIEND_SORTS.find((s) => s.id === sort)!.label}`}
+                    accessibilityHint="Trykk for å endre"
+                    style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
+                  >
+                    <Text variant="footnote">{FRIEND_SORTS.find((s) => s.id === sort)!.label}</Text>
+                    <Icon name="chevron-down" size={16} />
+                  </PressableScale>
+                ) : null}
+              </View>
+            ) : null}
           </View>
         }
-        renderSectionHeader={({ section }) => (
-          <Text variant="overline" color="textTertiary" style={{ marginTop: spacing.md, marginBottom: spacing.xs }}>
-            {section.title}
-          </Text>
-        )}
-        renderItem={({ item }) => (
-          <PersonRow
-            person={item}
-            showUsername={false}
-            detail={friendLine(togetherMap.get(item.id) ?? { coming: [], last: null, count: 0 }, loadedCount)}
-            onPress={item.username ? () => router.push(profilePath(item.username!) as never) : undefined}
-            trailing={
-              <Button
-                title="Planlegg"
-                variant="outline"
-                size="sm"
-                accessibilityLabel={`Planlegg noe med ${firstName(item.name)}`}
-                onPress={() => planWith(item.id)}
-              />
-            }
-          />
-        )}
+        renderSectionHeader={({ section }) =>
+          section.title ? (
+            <Text variant="overline" color="textTertiary" style={{ marginTop: spacing.md, marginBottom: spacing.xs }}>
+              {section.title}
+            </Text>
+          ) : null
+        }
+        renderItem={({ item }) => {
+          const on = chosen.includes(item.id);
+          const open = item.username ? () => router.push(profilePath(item.username!) as never) : () => mark(item.id);
+          return (
+            <PersonRow
+              person={item}
+              showUsername={false}
+              detail={friendLine(shared.get(item.id))}
+              detailLines={2}
+              onPress={choosing ? () => mark(item.id) : open}
+              onLongPress={() => mark(item.id)}
+              marks={choosing ? on : undefined}
+              trailing={
+                <PressableScale
+                  onPress={() => mark(item.id)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`Marker ${item.name}`}
+                  // The row itself does it then: one thing to land on, not two.
+                  aria-hidden={choosing}
+                  tabIndex={choosing ? -1 : 0}
+                  style={{ width: 52, height: 52, marginLeft: -spacing.md, alignItems: 'flex-end', justifyContent: 'center' }}
+                >
+                  <CheckBox checked={on} />
+                </PressableScale>
+              }
+            />
+          );
+        }}
         ListEmptyComponent={
           friends.isLoading ? (
             <EventListSkeleton count={2} />
+          ) : friends.isError ? (
+            <ErrorState onRetry={() => friends.refetch()} />
           ) : query ? (
             <Card muted padded={false}>
               <EmptyState icon="users" title="Ingen treff" />
@@ -113,6 +159,31 @@ export default function Friends() {
         }
         ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: colors.border, marginLeft: 60 }} />}
       />
+
+      {choosing ? (
+        <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(150)} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+          <BottomBar>
+            <SelectedSummary ids={chosen} hint="Ta gjerne med flere" onClear={clear} />
+            <Button title="Planlegg" accessibilityLabel={`Planlegg med ${namesLine(chosen.map((id) => list.find((f) => f.id === id)!.name))}`} onPress={() => planWith(chosen)} />
+          </BottomBar>
+        </Animated.View>
+      ) : null}
+
+      <Sheet visible={sortOpen} onClose={() => setSortOpen(false)} title="Sortering">
+        {FRIEND_SORTS.map((s) => (
+          <ListRow
+            key={s.id}
+            title={s.label}
+            subtitle={s.note}
+            radio
+            selected={s.id === sort}
+            onPress={() => {
+              setSort(s.id);
+              setSortOpen(false);
+            }}
+          />
+        ))}
+      </Sheet>
       <ShareProfileSheet visible={shareOpen} onClose={() => setShareOpen(false)} />
     </Screen>
   );
@@ -124,19 +195,18 @@ function Shortcut({ icon, title, badge, onPress }: { icon: 'user-plus' | 'inbox'
     <PressableScale
       onPress={onPress}
       accessibilityLabel={badge ? `${title}, ${badge} nye` : title}
-      style={{ flex: 1, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: spacing.sm }}
+      style={{ flexGrow: 1, flexBasis: 'auto', minHeight: 48, paddingHorizontal: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}
     >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Icon name={icon} size={20} />
-        {badge ? (
-          <View style={{ minWidth: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
-            <Text variant="caption" style={{ color: colors.textOnPrimary }}>
-              {badge}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-      <Text variant="headline">{title}</Text>
+      {badge ? (
+        <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}>
+          <Text variant="caption" style={{ color: colors.textOnPrimary }}>
+            {badge}
+          </Text>
+        </View>
+      ) : (
+        <Icon name={icon} size={18} />
+      )}
+      <Text variant="callout">{title}</Text>
     </PressableScale>
   );
 }

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
-import { AvatarStack, Text } from '@/components/ui';
+import { AvatarStack, Icon, PressableScale, Text } from '@/components/ui';
 import { useFriends, useGroups, useRecentPeople } from '@/data/hooks';
 import type { Person } from '@/data/types';
 import { firstName } from '@/lib/eventText';
@@ -16,7 +16,7 @@ export function namesLine(names: string[]) {
 }
 
 /** Just above the send button: who you're about to invite, so there's no need for a review step. */
-export function SelectedSummary({ ids, names = [] }: { ids: string[]; names?: string[] }) {
+export function SelectedSummary({ ids, names = [], hint, onClear }: { ids: string[]; names?: string[]; /** After the name, while there is only one. */ hint?: string; /** Adds an ✕ that lets everyone go. */ onClear?: () => void }) {
   const colors = useColors();
   const friends = useFriends();
   const recent = useRecentPeople();
@@ -32,17 +32,22 @@ export function SelectedSummary({ ids, names = [] }: { ids: string[]; names?: st
   if (!count) return null;
   // Someone found by search isn't in the list above: they still count.
   const shown = [...people.map((p) => p.name), ...names];
-  const line = shown.length === count ? namesLine(shown) : `${count} ${count === 1 ? 'person' : 'personer'}`;
+  const who = shown.length === count ? namesLine(shown) : `${count} ${count === 1 ? 'person' : 'personer'}`;
+  const line = hint && count === 1 ? `${who} · ${hint}` : who;
 
   return (
     <View
       style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
-      accessibilityLabel={`Valgt: ${line}`}
     >
       {people.length ? <AvatarStack people={people} size={26} max={5} /> : null}
-      <Text variant="footnote" color="textSecondary" numberOfLines={1} style={{ flex: 1 }}>
+      <Text variant="footnote" color="textSecondary" numberOfLines={1} style={{ flex: 1 }} accessibilityLabel={`Valgt: ${line}`}>
         {line}
       </Text>
+      {onClear ? (
+        <PressableScale onPress={onClear} hitSlop={14} accessibilityLabel="Fjern alle markeringene">
+          <Icon name="x" size={18} color="textSecondary" />
+        </PressableScale>
+      ) : null}
     </View>
   );
 }
