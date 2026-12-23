@@ -11,6 +11,7 @@ import { queryClient, useRemoveEventMember, useSetMemberAnswer, useSetMemberPays
 import type { EventMember, PlannerEvent } from '@/data/types';
 import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
+import { useBackCloses } from '@/lib/useBackCloses';
 import { profilePath } from '@/lib/username';
 import { motion, radius, shadows, spacing, useColors } from '@/theme';
 
@@ -49,6 +50,8 @@ export function MemberMenu({ event: e, member, anchor, isOwner, told, onClose }:
   const [height, setHeight] = useState(0);
   const shown = useSharedValue(0);
   const style = useAnimatedStyle(() => ({ opacity: shown.get(), transform: [{ scale: 0.92 + 0.08 * shown.get() }] }));
+
+  useBackCloses(!!member && !!anchor, onClose);
 
   if (!member || !anchor) return null;
   const m = member;

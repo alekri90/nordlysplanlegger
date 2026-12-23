@@ -6,6 +6,7 @@ import { Confetti, Icon, IconButton, PressableScale, Text } from '@/components/u
 import type { ProgramItem } from '@/data/types';
 import { clockText, leftText, newYearCountdown } from '@/lib/countdown';
 import { haptics } from '@/lib/haptics';
+import { useBackCloses } from '@/lib/useBackCloses';
 import { fonts, radius, spacing, useColors } from '@/theme';
 
 /** A clock that ticks; `every` says how long until the next tick, from the time it is now. */
@@ -106,6 +107,7 @@ export function NewYearCountdown({ date, program }: { date: string | null | unde
 function BigCountdown({ target, onClose }: { target: Target | null; onClose: () => void }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  useBackCloses(!!target, onClose);
   const now = useNow(() => (target ? 250 : 60_000));
   const left = target ? target.at - now.getTime() : 0;
   const done = !!target && left <= 0;

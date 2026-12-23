@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton, Text } from '@/components/ui';
 import { thumb } from '@/lib/categories';
+import { useBackCloses } from '@/lib/useBackCloses';
 import { gutter, spacing } from '@/theme';
 
 /** The photos full screen: swipe between them, close with ✕, share one on. */
@@ -19,6 +20,8 @@ export function PhotoViewer({ photos, index, onClose }: { photos: string[]; inde
     setOpened(index);
     if (index !== null) setAt(index);
   }
+
+  useBackCloses(index !== null, onClose);
 
   // A mouse can't swipe: arrows on the screen and on the keyboard.
   const web = Platform.OS === 'web';

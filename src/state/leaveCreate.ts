@@ -1,0 +1,61 @@
+import { router, useNavigation, type Href } from 'expo-router';
+import { useCallback } from 'react';
+import { Platform } from 'react-native';
+
+type StackState = { index: number; routes: { name: string; params?: object }[] };
+/** The flow's own stack. Asked directly: something else (choosing a name) may lie on top of the flow. */
+type Steps = { getState(): StackState | undefined; popToTop(): void };
+const onLaterStep = (steps: Steps) => (steps.getState()?.index ?? 0) > 0;
+
+/** The browser has gone back (it does so a moment after the router). */
+const wentBack = () =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      window.removeEventListener('popstate', done);
+      // After the router has taken it in.
+      setTimeout(resolve, 30);
+    };
+    const timer = setTimeout(done, 600);
+    window.addEventListener('popstate', done);
+  });
+
+/**
+ * Out of the create flow, on to what was made. In a browser every step is a page in the history: they are
+ * taken out too, so the back button leads to where the plan was started and not into an emptied step.
+ */
+export function useLeaveCreate() {
+  const navigation = useNavigation();
+  return useCallback(
+    async (next: Href) => {
+      if (Platform.OS !== 'web') {
+        router.dismissAll();
+        router.push(next);
+        return;
+      }
+      const root = navigation.getParent();
+      const { index = 0, routes = [] } = (root?.getState() as StackState | undefined) ?? {};
+      const under = routes[index - 1];
+      const steps = navigation as unknown as Steps;
+      if (onLaterStep(steps)) {
+        const back = wentBack();
+        steps.popToTop();
+        await back;
+      }
+      // Started from that very event («Finn dato»): it is already there underneath.
+      if (under?.name === 'event/[id]/index' && next === `/event/${(under.params as { id?: string } | undefined)?.id}`) root?.goBack();
+      // Takes the place of the flow. (Not back and then on: the front page, once signed in, sends you home at once.)
+      else router.replace(next);
+    },
+    [navigation],
+  );
+}
+
+/** Right before «Sendt» takes over from the last step: in a browser the steps before it leave the history. */
+export function useDropSteps() {
+  const navigation = useNavigation();
+  return useCallback(() => {
+    const steps = navigation as unknown as Steps;
+    if (Platform.OS === 'web' && onLaterStep(steps)) steps.popToTop();
+  }, [navigation]);
+}

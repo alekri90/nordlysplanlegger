@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 
@@ -9,6 +9,7 @@ import { UsernameField } from '@/components/people/UsernameField';
 import { Avatar, BottomBar, Button, Card, Confetti, Header, Icon, Input, PressableScale, Screen, ScreenScroll, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useGroups, useInvite, usePublicProfile, useUpdateProfile } from '@/data/hooks';
+import { codeSentTo, forgetCodeSent, rememberCodeSent } from '@/lib/codeSent';
 import { firstName } from '@/lib/eventText';
 import { setPendingClaimToken } from '@/lib/guestIdentity';
 import { usernameFromName } from '@/lib/username';
@@ -36,11 +37,14 @@ export default function SignUp() {
   const [displayName, setDisplayName] = useState(prefillName ?? '');
   const [username, setUsername] = useState(prefillName ? usernameFromName(prefillName) : '');
   const [usernameValid, setUsernameValid] = useState(false);
-  const [email, setEmail] = useState('');
+  // The browser loaded the page again while the code was fetched: still waiting for it.
+  const [waitingFor] = useState(() => codeSentTo('signup'));
+  const [email, setEmail] = useState(waitingFor ?? '');
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState<'form' | 'code' | 'done'>('form');
+  const [step, setStep] = useState<'form' | 'code' | 'done'>(waitingFor ? 'code' : 'form');
+  useEffect(() => forgetCodeSent, []);
   const onValid = useCallback((v: boolean) => setUsernameValid(v), []);
 
   const emailValid = /^\S+@\S+\.\S+$/.test(email.trim());
@@ -55,6 +59,7 @@ export default function SignUp() {
       await repo.signUp({ displayName: displayName.trim(), username: username.trim(), email: email.trim() });
       setCode('');
       setCodeError(null);
+      rememberCodeSent('signup', email.trim());
       setStep('code');
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke opprette profilen', tone: 'error' });
@@ -80,6 +85,7 @@ export default function SignUp() {
       await repo.verifyOtp({ email: email.trim() }, value);
       await repo.claimGuest({ inviteToken: token });
       queryClient.invalidateQueries();
+      forgetCodeSent();
       setStep('done');
     } catch {
       setCodeError('Koden stemmer ikke eller er utløpt. Prøv igjen eller send en ny.');
@@ -92,7 +98,7 @@ export default function SignUp() {
   if (step === 'code') {
     return (
       <Screen>
-        <Header back="back" onBack={() => setStep('form')} />
+        <Header back="back" onBack={() => { forgetCodeSent(); setStep('form'); }} />
         <ScreenScroll>
           <Animated.View entering={FadeIn.duration(220)}>
             <Text variant="title1" accessibilityRole="header">
@@ -258,7 +264,7 @@ function SignedUpView({ token }: { token?: string }) {
                 <View style={{ flex: 1 }}>
                   <Text variant="headline">Du og {firstName(organizer.data.person.name)} er venner</Text>
                   <Text variant="footnote" color="textSecondary">
-                    Neste gang kommer invitasjonen rett i appen.
+                    Neste gang blir du invitert direkte, uten lenke.
                   </Text>
                 </View>
                 <Icon name="check-circle" size={22} color="success" />

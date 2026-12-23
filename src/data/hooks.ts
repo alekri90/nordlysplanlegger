@@ -1,5 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
+import { Platform } from 'react-native';
 
 import { useIsSignedIn, useMe } from '@/state/session';
 import { repo } from './index';
@@ -14,7 +15,8 @@ import type { BringItemInput, PartyInput, CategoryId, CinemaAction, PaymentActio
 
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
+    // In a browser there is no push and no pull to refresh: look again when the page comes back in view.
+    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: Platform.OS === 'web' },
   },
 });
 

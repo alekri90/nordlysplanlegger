@@ -19,6 +19,6 @@ export async function addEventToCalendar(e: CalendarEventSource): Promise<string
     url: e.inviteToken ? inviteUrl(e.inviteToken) : null,
   });
   if (result === 'saved') return 'Lagt i kalenderen';
-  if (result === 'downloaded') return 'Kalenderfilen er lastet ned';
+  if (result === 'downloaded') return 'Lastet ned. Åpne filen, så legges planen i kalenderen.';
   return null;
 }

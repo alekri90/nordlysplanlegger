@@ -3,6 +3,7 @@ import { createEventInCalendarAsync } from 'expo-calendar/legacy';
 import { Platform } from 'react-native';
 
 import { parseISODate } from './dates';
+import { downloadFile } from './download';
 
 export interface CalendarEventInput {
   title: string;
@@ -42,7 +43,7 @@ export async function addToCalendar(e: CalendarEventInput): Promise<'saved' | 'c
   const { start, end, allDay } = toRange(e);
 
   if (Platform.OS === 'web') {
-    downloadIcs(e, start, end, allDay);
+    downloadFile(`${e.title.replace(/[^\p{L}\p{N} ]/gu, '').trim() || 'arrangement'}.ics`, 'text/calendar;charset=utf-8', buildIcs(e, start, end, allDay));
     return 'downloaded';
   }
 
@@ -100,14 +101,4 @@ export function buildIcs(e: CalendarEventInput, start: Date, end: Date, allDay: 
     'END:VCALENDAR',
   ].filter(Boolean);
   return lines.join('\r\n');
-}
-
-function downloadIcs(e: CalendarEventInput, start: Date, end: Date, allDay: boolean) {
-  const blob = new Blob([buildIcs(e, start, end, allDay)], { type: 'text/calendar;charset=utf-8' });
-  const href = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = href;
-  a.download = `${e.title.replace(/[^\p{L}\p{N} ]/gu, '').trim() || 'arrangement'}.ics`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(href), 1000);
 }

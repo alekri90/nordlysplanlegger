@@ -3,6 +3,7 @@ import { Platform, Pressable, TextInput, View, type StyleProp, type TextInputPro
 
 import { fonts, radius, spacing, useTheme } from '@/theme';
 import { Icon, type IconName } from './Icon';
+import { HitArea } from './Pressable';
 import { Text } from './Text';
 
 type Props = TextInputProps & {
@@ -88,6 +89,8 @@ export const Input = forwardRef<TextInput, Props>(function Input(
             hitSlop={12}
             style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}
           >
+            {/* Not into the text: a tap at the end of it places the cursor. */}
+            <HitArea slop={{ top: 12, right: 12, bottom: 12, left: 0 }} />
             <Icon name="x" size={13} tint={colors.surface} />
           </Pressable>
         ) : null}

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler, Platform, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 
 import { ShareGrid } from '@/components/event/ShareSheet';
@@ -16,6 +16,7 @@ import { repeatSummary } from '@/lib/recurrence';
 import { eventInviteMessage, inviteMessage } from '@/lib/share';
 import { eventDateLine, firstName } from '@/lib/eventText';
 import { useCreateDraft } from '@/state/createDraft';
+import { useLeaveCreate } from '@/state/leaveCreate';
 import { motion, radius, spacing, useColors } from '@/theme';
 
 /** Sent! Says who has been told; the link is for whoever is left. */
@@ -26,6 +27,7 @@ export default function CreateSent() {
   const event = useEvent(id);
   const resetDraft = useCreateDraft((s) => s.reset);
   const [linkOpen, setLinkOpen] = useState(false);
+  const leave = useLeaveCreate();
 
   const scale = useSharedValue(0);
   useEffect(() => {
@@ -39,9 +41,8 @@ export default function CreateSent() {
 
   const finish = useCallback(() => {
     resetDraft();
-    router.dismissAll();
-    router.push(`/event/${id}`);
-  }, [resetDraft, id]);
+    void leave(`/event/${id}`);
+  }, [resetDraft, leave, id]);
 
   // The plan is out: empty it now, so going back can neither keep it as a draft nor send it twice.
   useEffect(() => {
@@ -49,7 +50,9 @@ export default function CreateSent() {
   }, [resetDraft]);
 
   // Android's back button does what the swipe can't here: on to the event, not back into the flow.
+  // (In a browser the steps are out of the history already: useDropSteps.)
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       finish();
       return true;

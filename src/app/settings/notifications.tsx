@@ -30,7 +30,14 @@ export default function NotificationSettings() {
     <Screen>
       <Header title="Varsler" />
       <ScreenScroll>
-        {permission !== 'granted' && Platform.OS !== 'web' ? (
+        {Platform.OS === 'web' ? (
+          <Card muted style={{ marginBottom: spacing.lg, gap: spacing.xs }}>
+            <Text variant="callout">Nettsiden kan ikke sende varsler til telefonen.</Text>
+            <Text variant="footnote" color="textSecondary">
+              Alt som har skjedd, finner du under Varsler (bjella). Valgene nedenfor gjelder varsler fra appen.
+            </Text>
+          </Card>
+        ) : permission !== 'granted' ? (
           <Card muted style={{ marginBottom: spacing.lg, gap: spacing.md }}>
             <Text variant="callout">Varsler er slått av for appen.</Text>
             <Button

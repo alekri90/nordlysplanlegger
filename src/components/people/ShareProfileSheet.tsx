@@ -1,9 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
-import { Platform, Share, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
 import { Button, Sheet, Text, useToast } from '@/components/ui';
 import { env } from '@/lib/config';
+import { openShareMenu } from '@/lib/share';
 import { profilePath } from '@/lib/username';
 import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
@@ -19,6 +20,15 @@ export function ShareProfileSheet({ visible, onClose }: { visible: boolean; onCl
   const me = useMe();
   if (!me) return null;
   const url = profileUrl(me.username);
+  const share = async () => {
+    const message = `Legg meg til på Samle gjengen: ${url}`;
+    try {
+      const result = await openShareMenu(Platform.OS === 'ios' ? { url, message } : { message }, url);
+      if (result === 'copied') toast({ message: 'Profillenken er kopiert', tone: 'success', icon: 'link' });
+    } catch {
+      toast({ message: 'Kunne ikke dele akkurat nå', tone: 'error' });
+    }
+  };
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Min profil" subtitle="Venner kan skanne koden eller åpne lenken for å legge deg til.">
@@ -47,7 +57,7 @@ export function ShareProfileSheet({ visible, onClose }: { visible: boolean; onCl
           variant="ink"
           icon="share"
           style={{ flex: 1 }}
-          onPress={() => Share.share(Platform.OS === 'ios' ? { url, message: `Legg meg til på Samle gjengen: ${url}` } : { message: `Legg meg til på Samle gjengen: ${url}` })}
+          onPress={share}
         />
       </View>
     </Sheet>

@@ -35,6 +35,8 @@ export function useSessionBootstrap() {
 
 export const useMe = () => useSession((s) => s.profile);
 export const useIsSignedIn = () => useSession((s) => s.status === 'signedIn');
+/** Signed in, and past «Velkommen» for a new account: the name on the invitation is their own. */
+export const useIsSetUp = () => useSession((s) => s.status === 'signedIn' && !!s.profile?.onboarded);
 /** Premium is prepared but never gates planning features. */
 export const usePlan = () => {
   const tier = useSession((s) => s.profile?.tier ?? 'free');

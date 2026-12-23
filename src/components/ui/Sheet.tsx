@@ -7,6 +7,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HAS_MOUSE } from '@/lib/pointer';
+import { useBackCloses } from '@/lib/useBackCloses';
 import { gutter, motion, radius, spacing, useColors } from '@/theme';
 import { IconButton } from './IconButton';
 import { Text } from './Text';
@@ -52,6 +53,8 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
     closedRef.current?.();
   };
 
+  useBackCloses(visible, onClose);
+
   // Mount immediately when opened; unmount only after the closing animation.
   if (visible && !mounted) setMounted(true);
 
@@ -72,7 +75,8 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
   const gap = spacing.md;
   const panel = useAnimatedStyle(() => {
     if (dialog) return { opacity: progress.value, transform: [{ translateY: (1 - progress.value) * 24 }] };
-    const up = Math.max(0, -keyboard.height.value - bottomInset + gap);
+    // (A browser makes the page itself smaller when the keyboard opens.)
+    const up = Platform.OS === 'web' ? 0 : Math.max(0, -keyboard.height.value - bottomInset + gap);
     return { transform: [{ translateY: (1 - progress.value) * 500 + drag.get() - up }] };
   });
   const pull = Gesture.Pan()

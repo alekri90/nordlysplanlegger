@@ -1,0 +1,44 @@
+import { Platform } from 'react-native';
+
+/**
+ * A sign-in code is on its way by e-mail. Chrome on Android may drop the page while the mail app is open and
+ * load it again afterwards: then we still know which e-mail the code went to. Kept in this tab only, for half
+ * an hour, and gone when the screen is left. The app keeps running in the background and doesn't need it.
+ */
+const KEY = 'auth.codeSent';
+const MINUTES = 30;
+type Screen = 'login' | 'signup';
+
+const store = () => {
+  try {
+    return Platform.OS === 'web' ? window.sessionStorage : null;
+  } catch {
+    // Storage is turned off in the browser.
+    return null;
+  }
+};
+
+export function rememberCodeSent(screen: Screen, email: string) {
+  try {
+    store()?.setItem(KEY, JSON.stringify({ screen, email, at: Date.now() }));
+  } catch {}
+}
+
+export function forgetCodeSent() {
+  try {
+    store()?.removeItem(KEY);
+  } catch {}
+}
+
+// The page was opened somewhere else than on these screens: signing in starts from the beginning.
+if (Platform.OS === 'web' && typeof window !== 'undefined' && !/^\/(auth-otp|signup)\b/.test(window.location?.pathname ?? '')) forgetCodeSent();
+
+/** The e-mail a code was sent to from this screen, just now. */
+export function codeSentTo(screen: Screen): string | null {
+  try {
+    const saved = JSON.parse(store()?.getItem(KEY) ?? 'null') as { screen: Screen; email: string; at: number } | null;
+    return saved?.screen === screen && typeof saved.email === 'string' && Date.now() - saved.at < MINUTES * 60_000 ? saved.email : null;
+  } catch {
+    return null;
+  }
+}

@@ -19,7 +19,7 @@ import { haptics } from '@/lib/haptics';
 import { repeatSummary } from '@/lib/recurrence';
 import { shortNames } from '@/lib/names';
 import { deadlineFor, deadlineText, formatDeadline, optionLabel } from '@/lib/planning';
-import { tellThemLine, withoutPush } from '@/lib/reach';
+import { tellThemLine, toldNowLine, withoutPush } from '@/lib/reach';
 import { hasResponded, rankDateOptions, responseProgress } from '@/lib/ranking';
 import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
@@ -379,7 +379,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
 
       {people.element}
 
-      <Sheet visible={confirmOpen} onClose={() => setConfirmOpen(false)} title={selected ? `Lås ${optionLabel({ ...selected.option, startTime: null }).replace(/^./, (c) => c.toLowerCase())}?` : ''} subtitle={[`Alle ${progress.invited} får beskjed med en gang.`, tellThem].filter(Boolean).join(' ')} scroll>
+      <Sheet visible={confirmOpen} onClose={() => setConfirmOpen(false)} title={selected ? `Lås ${optionLabel({ ...selected.option, startTime: null }).replace(/^./, (c) => c.toLowerCase())}?` : ''} subtitle={toldNowLine(event.members, noPush, 'får beskjed med en gang.') || undefined} scroll>
         {pending.length ? (
           <Card muted style={{ marginBottom: spacing.lg, gap: spacing.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>

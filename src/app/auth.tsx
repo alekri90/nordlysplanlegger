@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -56,7 +56,7 @@ export default function Auth() {
                 Nesten klart!
               </Text>
               <Text variant="body" style={{ color: 'rgba(255,255,255,0.8)', marginTop: spacing.sm }}>
-                Logg inn med e-post så vi kan si fra når gjengen svarer. Gjestene trenger ingen konto.
+                {Platform.OS === 'web' ? 'Logg inn med e-post, så finner du igjen planen og ser hvem som svarer.' : 'Logg inn med e-post så vi kan si fra når gjengen svarer.'} Gjestene trenger ingen konto.
               </Text>
             </>
           ) : (
@@ -69,11 +69,11 @@ export default function Auth() {
             variant="light"
             title="Fortsett med e-post"
             icon="mail"
-            onPress={() => router.push('/auth-otp')}
+            onPress={() => router.push(sending ? '/auth-otp?reason=send' : '/auth-otp')}
             accessibilityHint="Vi sender deg en kode – ingen passord å huske"
           />
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.xl, paddingVertical: spacing.sm }}>
-            <PressableScale onPress={() => router.push('/auth-password')} hitSlop={8} accessibilityLabel="Logg inn med passord">
+            <PressableScale onPress={() => router.push(sending ? '/auth-password?reason=send' : '/auth-password')} hitSlop={8} accessibilityLabel="Logg inn med passord">
               <Text variant="callout" style={{ color: '#fff', textDecorationLine: 'underline' }}>
                 Logg inn med passord
               </Text>

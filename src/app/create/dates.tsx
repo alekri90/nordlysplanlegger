@@ -23,6 +23,7 @@ import { deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { applyQuickPick, periodDates, periodMonths, QUICK_PICKS, suggestedMonth, type Period, type QuickPick } from '@/lib/period';
 import { HAS_MOUSE } from '@/lib/pointer';
 import { useCreateDraft } from '@/state/createDraft';
+import { useLeaveCreate } from '@/state/leaveCreate';
 import { gutter, spacing } from '@/theme';
 
 const WEEKDAY_PLURALS = ['Mandager', 'Tirsdager', 'Onsdager', 'Torsdager', 'Fredager', 'Lørdager', 'Søndager'];
@@ -34,6 +35,7 @@ const WEEKDAY_PLURALS = ['Mandager', 'Tirsdager', 'Onsdager', 'Torsdager', 'Fred
 export default function CreateDates() {
   const toast = useToast();
   const draft = useCreateDraft();
+  const leave = useLeaveCreate();
   const type = roleActivity(draft.activityType);
   const kit = kitActivity(draft.activityType);
   const startPoll = useStartPoll(draft.existingEventId ?? '');
@@ -108,8 +110,7 @@ export default function CreateDates() {
           },
         });
         haptics.success();
-        router.dismissAll();
-        router.push(`/event/${draft.existingEventId}`);
+        void leave(`/event/${draft.existingEventId}`);
         toast({ message: 'Gjengen kan nå svare', tone: 'success' });
       } catch {
         toast({ message: 'Noe gikk galt. Prøv igjen.', tone: 'error' });

@@ -8,7 +8,7 @@ import { confirmDestructive } from '@/components/people/PersonSheet';
 import { PersonRow } from '@/components/people/PersonRow';
 import { BottomBar, Button, Card, Divider, EmptyState, Header, Icon, Input, ListRow, PageSkeleton, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Sheet, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { repo } from '@/data';
-import { queryClient, useAddRoleCandidates, useAssignRole, useCancelRoleRequest, useEvents, useFriends, useRoleRequest, useSetActivityTheme } from '@/data/hooks';
+import { queryClient, useAddRoleCandidates, useAssignRole, useCancelRoleRequest, useCanGetPush, useEvents, useFriends, useRoleRequest, useSetActivityTheme } from '@/data/hooks';
 import type { ColorTokens } from '@/theme/tokens';
 import type { PlannerEvent, RoleCandidate, RoleDateStatus, RoleRequest, RoleRequestDate } from '@/data/types';
 import { roleActivity } from '@/lib/activities';
@@ -59,6 +59,7 @@ function Overview({ r, fresh }: { r: RoleRequest; fresh: boolean }) {
   const events = useEvents({ includeHeld: true });
   const assign = useAssignRole();
   const cancel = useCancelRoleRequest();
+  const told = useCanGetPush() === true;
   const type = roleActivity(r.activityType);
   const roleLabel = type?.role.label ?? r.roleLabel;
   const [open, setOpen] = useState<RoleRequestDate | null>(null);
@@ -130,7 +131,7 @@ function Overview({ r, fresh }: { r: RoleRequest; fresh: boolean }) {
           <Card muted style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg }}>
             <Icon name="clock" size={20} color="textSecondary" />
             <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
-              Inviter senere: ingen deltagere er invitert. Hver dato blir et arrangement i kalenderen din når {type?.role.definite ?? r.roleLabel} sier ja – da får du beskjed og kan invitere.
+              Inviter senere: ingen deltagere er invitert. Hver dato blir et arrangement i kalenderen din når {type?.role.definite ?? r.roleLabel} sier ja. {told ? 'Da får du beskjed og kan invitere.' : 'Da kan du invitere. Se her igjen for svaret.'}
             </Text>
           </Card>
         ) : null}
