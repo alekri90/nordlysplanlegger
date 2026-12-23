@@ -6,6 +6,8 @@ export const NO_NETWORK = 'Får ikke kontakt. Sjekk nettet og prøv igjen.';
  * «Load failed» (Safari), «NetworkError …» (Firefox), a time-out, or a server that answers with a web page or an error of its own.
  */
 export function isNetworkMessage(message: string): boolean {
+  // The database gave up on one question: it did answer.
+  if (/canceling statement/i.test(message)) return false;
   return /network|failed to fetch|load failed|fetch failed|timed? ?out|timeout|aborted|connection (was )?(lost|closed|reset)|service unavailable|bad gateway|gateway time|internet|offline/i.test(message) || /^\s*</.test(message) || /^(HTTP 5\d\d|\{\})/.test(message);
 }
 

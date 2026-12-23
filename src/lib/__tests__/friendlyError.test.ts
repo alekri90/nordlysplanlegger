@@ -23,7 +23,7 @@ describe('database errors in Norwegian', () => {
     assert.equal(friendlyError('For security purposes, you can only request this after 52 seconds.'), 'Vent 52 sekunder før du ber om en ny kode');
     assert.equal(friendlyError('email rate limit exceeded'), 'Det er sendt mange koder nå. Prøv igjen om litt.');
     assert.equal(friendlyError('Token has expired or is invalid'), 'Koden stemmer ikke eller er utløpt. Prøv igjen, eller få en ny.');
-    for (const m of ['some_new_code', 'locked', 'duplicate key value violates unique constraint "x"', 'permission denied for table x', 'Cannot coerce the result to a single JSON object', 'JWT expired', 'Database error saving new user']) {
+    for (const m of ['some_new_code', 'locked', 'duplicate key value violates unique constraint "x"', 'permission denied for table x', 'Cannot coerce the result to a single JSON object', 'JWT expired', 'Database error saving new user', 'canceling statement due to statement timeout']) {
       assert.equal(friendlyError(m), 'Noe gikk galt. Prøv igjen.', m);
     }
   });

@@ -33,6 +33,13 @@ Play Console → appen → **Vekst → Butikkoppføring → Hovedoppføring**. S
 > • Se svarene komme inn live, med den beste datoen øverst
 > • Lås datoen, og alle får beskjed og kan legge den rett i kalenderen
 >
+> MER ENN EN DATO
+> • Ferie sammen: hvilke uker som passer, forslag med pris, og avstemning om hvor dere skal. Bli med hele turen eller noen dager
+> • Vet dere ikke hva dere vil? La gjengen foreslå og stemme mens dere finner dagen
+> • Oppdag: ideer til noe nytt å gjøre sammen
+> • Hvem tar med hva, hvem kjører, og hva folk ikke tåler
+> • Utlegg og pris: appen regner ut hvem som skylder hvem, og dere gjør opp med Vipps
+>
 > IDEER SOM PASSER
 > • Forslag etter hva gjengen pleier å gjøre og hva som passer i tiden – julebord, skitur, båttur
 > • Velg blant ferdige bilder til hvert arrangement, eller bruk dine egne
@@ -93,14 +100,20 @@ Svar **Nei** på deling av fysisk posisjon og kjøp i appen. Resultatet blir van
 | Personlig info → Navn | Ja | Påkrevd | Appfunksjonalitet, Kontoadministrasjon |
 | Personlig info → E-postadresse | Ja | Påkrevd | Kontoadministrasjon |
 | Personlig info → Bruker-ID-er | Ja | Påkrevd | Appfunksjonalitet, Kontoadministrasjon |
+| Personlig info → **Telefonnummer** (Vipps-nummeret) | Ja | Valgfritt | Appfunksjonalitet |
+| Helse og trening → **Helseinfo** (allergier, når arrangøren spør om mat) | Ja | Valgfritt | Appfunksjonalitet |
+| Økonomisk info → **Annen økonomisk info** (pris, utlegg, hvem som skylder hvem) | Ja | Valgfritt | Appfunksjonalitet |
+| Kontakter → **Kontakter** (vennelisten i appen, og numrene fra telefonen når man søker etter venner) | Ja | Valgfritt | Appfunksjonalitet |
 | Bilder og videoer → Bilder | Ja | Valgfritt | Appfunksjonalitet |
 | Meldinger → Andre meldinger i appen (beskjeder fra arrangøren) | Ja | Valgfritt | Appfunksjonalitet |
 | Appaktivitet → Annet brukergenerert innhold (arrangementer, svar, gjenger, rapporter) | Ja | Påkrevd | Appfunksjonalitet |
 | Enhets-ID eller andre ID-er (push-nøkkel) | Ja | Valgfritt | Appfunksjonalitet |
 
-Ikke samlet inn: posisjon, kontakter, økonomi, helse, SMS/e-post, nettleserhistorikk, filer, kalender («Legg i kalender» skriver bare til telefonens kalender), appytelse/diagnostikk.
+Gått gjennom mot databasen 23. desember 2026. **Telefonnummer**, **helseinfo**, **annen økonomisk info** og **kontakter** er nye siden forrige utfylling.
 
-For hver datatype: **Samlet inn** ja, **Delt** nei, **Behandles midlertidig** nei.
+Ikke samlet inn: posisjon, betalingsinformasjon (betalingen skjer i Vipps), SMS/e-post, nettleserhistorikk, filer, kalender (den leses og skrives bare på telefonen), appytelse/diagnostikk. Tellingen av hvor langt folk kommer når de lager en plan, er anonym, og skal ikke føres opp.
+
+For hver datatype: **Samlet inn** ja, **Delt** nei, **Behandles midlertidig** nei. (Numrene fra telefonens kontakter glemmes med en gang, men vennelisten lagres, så «Kontakter» får samme svar som de andre.)
 
 ## Versjon 1.5.5 (desember 2026)
 

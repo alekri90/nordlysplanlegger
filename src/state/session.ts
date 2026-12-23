@@ -26,6 +26,9 @@ export const useSession = create<SessionState>((set) => ({
   setProfile: (profile) => {
     changes += 1;
     keepLastProfile(profile);
+    // The next one on this phone never sees what this one had loaded.
+    const before = useSession.getState().profile?.id;
+    if (before && before !== profile?.id) queryClient.clear();
     set({ profile, status: profile ? 'signedIn' : 'signedOut', unreachable: false });
   },
 }));
@@ -53,6 +56,7 @@ async function goOnWithout(final: boolean) {
 
 const PATIENCE = 2500;
 const AGAIN = 6000;
+const AGAIN_AT_MOST = 60_000;
 
 /** What is on screen and couldn't be loaded for want of a network. */
 const failed = () => queryClient.getQueryCache().findAll({ type: 'active', predicate: (q) => q.state.status === 'error' && isNoNetwork(q.state.error) });
@@ -70,16 +74,26 @@ export function useSessionBootstrap() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const slow = setTimeout(() => void goOnWithout(false), PATIENCE);
-    // The phone doesn't tell us when the network is back, so we ask now and then while something is missing.
+    let pause = AGAIN;
+    // The phone doesn't tell us when the network is back, so we ask now and then while something is missing: more and more
+    // seldom, and never while the app is away.
     const missing = () => useSession.getState().unreachable || failed().length > 0;
     const plan = () => {
-      if (!timer && missing()) timer = setTimeout(again, AGAIN);
+      if (timer || AppState.currentState === 'background') return;
+      if (missing()) timer = setTimeout(again, pause);
+      else pause = AGAIN;
     };
     const again = async () => {
       timer = null;
+      pause = Math.min(AGAIN_AT_MOST, pause * 1.5);
       if (AppState.currentState !== 'background') await tryAgain();
       plan();
     };
+    const back = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      pause = AGAIN;
+      plan();
+    });
     askWhoItIs().then(async (ok) => {
       clearTimeout(slow);
       if (!ok) await goOnWithout(true);
@@ -90,6 +104,7 @@ export function useSessionBootstrap() {
     return () => {
       clearTimeout(slow);
       if (timer) clearTimeout(timer);
+      back.remove();
       unsubscribe();
       unwatch();
     };

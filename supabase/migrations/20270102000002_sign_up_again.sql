@@ -68,9 +68,9 @@ declare
   v_wanted text := normalize_username(v_typed);
   v_username text;
 begin
-  -- Held by a try that never got further: it gets another one.
+  -- Held by a try that never got further: it gets another one, and is asked to choose («Velkommen») if it is used after all.
   if v_wanted <> '' and username_problem(v_wanted) is null then
-    update profiles set username = generate_username('venn') where id = username_waiting(v_wanted, v_name);
+    update profiles set username = generate_username('venn'), onboarded_at = null where id = username_waiting(v_wanted, v_name);
   end if;
   if v_wanted <> '' and username_problem(v_wanted) is null and not username_taken(v_wanted) then
     v_username := v_typed;  -- keep their casing for display; uniqueness uses the normalized column
@@ -93,11 +93,12 @@ begin
 end $$;
 
 -- An address nobody confirmed within a week is forgotten, with the empty account that was made for it. Never one that has
--- been signed in to, or that is on a plan.
+-- been signed in to, that is on a plan, or that somebody made by hand (then no code was sent).
 create or replace function public.forget_unconfirmed(p_now timestamptz default now())
 returns void language sql security definer set search_path = public as $$
   delete from auth.users u
   where u.email_confirmed_at is null and u.last_sign_in_at is null and u.created_at < p_now - interval '7 days'
+    and u.confirmation_sent_at < p_now - interval '7 days' and u.invited_at is null
     and not exists (select 1 from event_members m where m.user_id = u.id)
     and not exists (select 1 from events e where e.organizer_id = u.id);
 $$;

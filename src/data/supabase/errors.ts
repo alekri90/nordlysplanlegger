@@ -32,7 +32,7 @@ for (const what of ['not_found', 'member_not_found', 'option_not_found', 'poll_n
 
 /** Something only we understand: a code we have no words for, or English from the database. */
 const technical = (m: string) =>
-  /^[a-z0-9]+(_[a-z0-9]+)*$/.test(m) || /violates|constraint|permission denied|syntax error|does not exist|invalid input|null value|could not find|schema cache|\bJ(SON|WT)\b|coerce|database error|unexpected/i.test(m);
+  /^[a-z0-9]+(_[a-z0-9]+)*$/.test(m) || /violates|constraint|permission denied|syntax error|does not exist|invalid input|null value|could not find|schema cache|\bJ(SON|WT)\b|coerce|database error|unexpected|canceling statement/i.test(m);
 
 export function friendlyError(message: string) {
   if (message in CODES) return CODES[message];

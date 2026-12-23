@@ -13,7 +13,7 @@ import { queryClient, useGroups, useInvite, usePublicProfile, useUpdateProfile }
 import { codeSentTo, forgetCodeSent, rememberCodeSent } from '@/lib/codeSent';
 import { firstName } from '@/lib/eventText';
 import { setPendingClaimToken } from '@/lib/guestIdentity';
-import { usernameFromName } from '@/lib/username';
+import { normalizeUsername, usernameFromName } from '@/lib/username';
 import { isNoNetwork, NO_NETWORK } from '@/lib/network';
 import { onEnter } from '@/lib/onEnter';
 import { useMe, useSession } from '@/state/session';
@@ -101,7 +101,9 @@ export default function SignUp() {
     await repo.claimGuest({ inviteToken: token }).catch(() => {});
     const me = await repo.getMe().catch(() => null);
     if (me && made?.email === email.trim().toLowerCase()) {
-      if (me.name !== made.name) setKnown(true);
+      // Somebody else's username can't be chosen, so with the one from the form it is the account the form made.
+      const fromForm = normalizeUsername(me.username) === normalizeUsername(made.username);
+      if (!fromForm) setKnown(me.onboarded);
       else if (displayName.trim() !== made.name || username.trim() !== made.username) {
         await repo.updateProfile({ name: displayName.trim(), username: username.trim() }).then(setProfile, () => {});
       }

@@ -4,6 +4,7 @@
 -- «Jeg er med» in an app that didn't know the questions, and those who haven't voted.
 
 -- Who the plan is waiting for (guests only, never those who said no):
+-- (Nor those on the waiting list: they can't answer for the holiday.)
 --   a holiday being planned    haven't been through the questions
 --   its vote                   haven't voted, and nobody they travel with has
 --   anything else              haven't answered the invitation
@@ -11,7 +12,7 @@ create or replace function public.event_waiting(p_event_id uuid)
 returns setof uuid language sql stable security definer set search_path = public as $$
   select m.id
   from event_members m left join event_trips t on t.event_id = m.event_id
-  where m.event_id = p_event_id and m.role::text = 'guest' and m.status::text <> 'declined'
+  where m.event_id = p_event_id and m.role::text = 'guest' and m.status::text not in ('declined', 'waitlisted')
     and case coalesce(t.phase, '')
           when 'collect' then not exists (select 1 from event_trip_answers a where a.member_id = m.id and a.answered_at is not null)
           when 'vote' then not exists (
@@ -56,7 +57,7 @@ begin
     from event_members m
     where m.id = any (v_wait) and m.user_id is not null
       and not exists (select 1 from notifications x where x.user_id = m.user_id and x.event_id = p_event_id
-                      and x.data ->> 'kind' = 'manual_reminder' and x.created_at > now() - interval '12 hours')
+                      and x.data ->> 'kind' in ('manual_reminder', 'trip_deadline') and x.created_at > now() - interval '12 hours')
     returning user_id
   )
   select coalesce(array_agg(user_id), '{}') into v_sent from sent;

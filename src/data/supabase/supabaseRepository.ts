@@ -693,13 +693,16 @@ export const supabaseRepository: Repository = {
           return;
         }
         if (event === 'SIGNED_IN') await claimGuestHistory();
-        for (let left = 3; left; left--) {
+        for (let wait = 2000; wait < 60_000; wait *= 1.7) {
           try {
-            return cb(await loadProfile(session.user.id, session.user.email));
+            const profile = await loadProfile(session.user.id, session.user.email);
+            // Signed out, or in as somebody else, while we waited: that is newer.
+            if (wait > 2000 && (await getSupabase().auth.getSession()).data.session?.user.id !== session.user.id) return;
+            return cb(profile);
           } catch {
-            // No answer: whoever was signed in still is. A new sign-in is worth a few tries.
+            // No answer: whoever was signed in still is. A new sign-in is worth some tries, or they would be left outside.
             if (event !== 'SIGNED_IN') return;
-            await new Promise((resolve) => setTimeout(resolve, 2000));
+            await new Promise((resolve) => setTimeout(resolve, wait));
           }
         }
       }, 0);

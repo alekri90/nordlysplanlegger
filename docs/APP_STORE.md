@@ -39,6 +39,13 @@ App Store Connect → appen → **App Store** → versjon 1.0.
 > • Se svarene komme inn live, med den beste datoen øverst
 > • Lås datoen, og alle får beskjed og kan legge den rett i kalenderen
 >
+> MER ENN EN DATO
+> • Ferie sammen: hvilke uker som passer, forslag med pris, og avstemning om hvor dere skal. Bli med hele turen eller noen dager
+> • Vet dere ikke hva dere vil? La gjengen foreslå og stemme mens dere finner dagen
+> • Oppdag: ideer til noe nytt å gjøre sammen
+> • Hvem tar med hva, hvem kjører, og hva folk ikke tåler
+> • Utlegg og pris: appen regner ut hvem som skylder hvem, og dere gjør opp med Vipps
+>
 > LAGET FOR GJENGEN
 > • Lagre faste gjenger, så inviterer du alle med ett trykk
 > • Inviter nye inn i gjengen med en lenke
@@ -76,18 +83,27 @@ Aldersgrensen er **13+** overalt: vilkårene, personvernerklæringen, pålogging
 
 ## 4. Personvern i App Store («App Privacy»)
 
-Sporing: **Nei**. Data som samles inn, alle *knyttet til brukeren*, *ikke brukt til sporing*, formål *Appfunksjonalitet*:
+Gått gjennom mot databasen 23. desember 2026. Endret siden forrige innsending: **telefonnummer**, **kontakter**, **helse**, **annen økonomisk informasjon** og **produktinteraksjon** er nye.
 
-| Datatype | Hva |
-|---|---|
-| Kontaktinfo → E-postadresse | innlogging |
-| Kontaktinfo → Navn | visningsnavn |
-| Brukerinnhold → Bilder | profil-, forside- og arrangementsbilder |
-| Brukerinnhold → Annet brukerinnhold | arrangementer, svar, gjenger, rapporter |
-| Identifikatorer → Bruker-ID | profil-ID |
-| Identifikatorer → Enhets-ID | push-nøkkel |
+Trykk **Rediger** ved «Datatyper», kryss av for alt i tabellen, og svar slik på hver:
 
-Ikke samlet inn: plassering, kontakter, helse, økonomi, nettleserhistorikk, søkehistorikk, diagnostikk.
+| Datatype | Hva det er hos oss | Formål | Knyttet til brukeren? | Sporing? |
+|---|---|---|---|---|
+| Kontaktinfo → Navn | visningsnavn, også navnet en gjest skriver | Appfunksjonalitet | Ja | Nei |
+| Kontaktinfo → E-postadresse | innlogging | Appfunksjonalitet | Ja | Nei |
+| Kontaktinfo → **Telefonnummer** | Vipps-nummeret, frivillig | Appfunksjonalitet | Ja | Nei |
+| Helse og trening → **Helse** | allergier, når arrangøren spør om mat. Bare arrangøren ser dem | Appfunksjonalitet | Ja | Nei |
+| Økonomisk informasjon → **Annen økonomisk informasjon** | pris, utlegg og hvem som skylder hvem | Appfunksjonalitet | Ja | Nei |
+| Kontakter → **Kontakter** | vennelisten i appen (Apple regner den som kontakter) | Appfunksjonalitet | Ja | Nei |
+| Brukerinnhold → Bilder eller videoer | profil-, forside- og arrangementsbilder | Appfunksjonalitet | Ja | Nei |
+| Brukerinnhold → Annet brukerinnhold | arrangementer, svar, beskjeder, avstemninger, ferier, gjenger, rapporter | Appfunksjonalitet | Ja | Nei |
+| Identifikatorer → Bruker-ID | profil-ID og brukernavn | Appfunksjonalitet | Ja | Nei |
+| Identifikatorer → Enhets-ID | push-nøkkelen | Appfunksjonalitet | Ja | Nei |
+| Bruksdata → **Produktinteraksjon** | anonym telling per dag: hvor langt folk kommer når de lager en plan, og hvilke kanaler invitasjoner deles i | Analyse | **Nei** | Nei |
+
+Ikke samlet inn: plassering (steder skrives inn for hånd), betalingsinformasjon (betalingen skjer i Vipps), kjøpshistorikk, nettleser- og søkehistorikk, diagnostikk.
+
+Telefonens egen kontaktliste lagres ikke: numrene sjekkes mot profilene når brukeren trykker «Finn venner fra kontaktene», og glemmes. Allergier står for seg fordi Apple vil ha det slik når appen spør om akkurat det.
 
 ## 5. Testbruker for Apple
 
@@ -128,6 +144,8 @@ Lim inn i App Store Connect → versjon 1.5.5. Bruk siste bygg (34 eller nyere).
 > - Ny profil og venneside. Marker vennene du vil finne på noe med, og planlegg med alle på én gang.
 > - Utlegg på ferie deles per natt, også i andre valutaer.
 > - Ledige plasser? Si fra til dem som kommer, eller be en av dem invitere flere.
+> - Vet dere ikke hva dere skal gjøre? La gjengen foreslå og stemme mens dere finner en dag.
+> - Appen åpner som vanlig også uten nett, og sier fra når noe ikke gikk.
 > - Arrangøren ser hvem som ikke får varsler, og kan dele lenken med dem på nytt.
 > - Gjester svarer på invitasjonen rett i nettleseren. Henter de appen fra invitasjonen, kan de lime den inn når appen åpnes første gang.
 > - Velg selv hva du vil få varsel om, i innstillingene.

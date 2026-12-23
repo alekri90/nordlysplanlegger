@@ -18,7 +18,8 @@ grant usage on schema public, extensions to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}',
-  email_confirmed_at timestamptz default now(), last_sign_in_at timestamptz, created_at timestamptz default now());
+  email_confirmed_at timestamptz default now(), last_sign_in_at timestamptz, created_at timestamptz default now(),
+  confirmation_sent_at timestamptz, invited_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
 create table storage.buckets (id text primary key, name text, public boolean);
@@ -5467,6 +5468,10 @@ console.log('\nLimits on links and lookups, and what clients can call');
     const [o] = await opts(ev);
     await vote(U.nora, ev, [o.id]);
     assert.deepEqual(await waiting(), [await id(U.emma), ida].sort(), 'the one Nora travels with needn\'t vote as well');
+    await q(`insert into push_tokens (user_id, token, platform) values ($1::uuid, 'ExponentPushToken[ventelista]', 'ios') on conflict do nothing`, [U.emma]);
+    await q(`update event_members set status = 'waitlisted' where id = $1`, [await id(U.emma)]);
+    assert.deepEqual(await waiting(), [ida], 'somebody on the waiting list can\'t vote');
+    await q(`update event_members set status = 'responded' where id = $1`, [await id(U.emma)]);
     await later();
     x = await remind();
     assert.equal(x.sent, 1);
@@ -5479,6 +5484,9 @@ console.log('\nLimits on links and lookups, and what clients can call');
     await runAt('2027-03-11T13:00:00+01:00');
     const n = await trips(ev, 'trip_deadline');
     assert.deepEqual(n.map((y) => [y.uid, y.title, y.body]), [[U.emma, 'Stem senest i morgen: Minne på', 'Velg opptil tre steder du har lyst på.']]);
+    await q(`delete from notifications where event_id = $1 and data ->> 'kind' = 'manual_reminder'`, [ev]);
+    x = await remind();
+    assert.deepEqual([x.sent, x.recent], [0, [await id(U.emma)]], 'the app has just reminded her');
     await move(U.kari, ev, 'deadlines', { vote_until: '2027-03-14T20:00:00+01:00' });
     await runAt('2027-03-14T10:00:00+01:00');
     assert.deepEqual((await trips(ev, 'trip_deadline')).map((y) => y.title).sort(), ['Siste dag å stemme: Minne på', 'Stem senest i morgen: Minne på'].sort());
@@ -5487,7 +5495,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
     await join(U.emma, ev, { going: 'all' });
     await join(U.nora, ev, { going: 'no' });
     assert.deepEqual(await waiting(), [await id(U.jonas), ida].sort());
-    await later();
+    await q(`delete from notifications where event_id = $1 and data ->> 'kind' in ('manual_reminder', 'trip_deadline')`, [ev]);
     await remind();
     assert.equal((await last(U.jonas)).body, 'Minne på – er dere med?');
     await assert.rejects(asU(U.kari, `select event_waiting($1)`, [ev]), /permission denied/);
@@ -5813,7 +5821,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
 // ---------- signing up again after a mistyped address ----------
 {
   const tryIt = async (email, name, username, ago = '0 minutes') =>
-    (await q(`insert into auth.users (email, raw_user_meta_data, email_confirmed_at, created_at) values ($1, $2, null, now() - $3::interval) returning id`, [email, { display_name: name, username }, ago]))[0].id;
+    (await q(`insert into auth.users (email, raw_user_meta_data, email_confirmed_at, created_at, confirmation_sent_at) values ($1, $2, null, now() - $3::interval, now() - $3::interval) returning id`, [email, { display_name: name, username }, ago]))[0].id;
   const nameOf = async (id) => (await q(`select username u, onboarded_at is not null done from profiles where id = $1`, [id]))[0];
   const free = async (username, name) => {
     await as(null);
@@ -5829,6 +5837,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
     const right = await tryIt('tuva@gmail.test', 'Tuva Berg', 'tuvaberg');
     assert.deepEqual(await nameOf(right), { u: 'tuvaberg', done: true });
     assert.notEqual((await nameOf(wrong)).u, 'tuvaberg');
+    assert.equal((await nameOf(wrong)).done, false, 'asked to choose one, if that address is used after all');
 
     const old = await tryIt('a@x.test', 'Ada Lund', 'adalund', '61 minutes');
     assert.equal(await free('adalund', 'Noen Andre'), true, 'the code no longer works');
@@ -5858,14 +5867,16 @@ console.log('\nLimits on links and lookups, and what clients can call');
       fresh: await tryIt('fresh@x.test', 'Fia Nes', 'fianesx', '6 days'),
       signedIn: await tryIt('in@x.test', 'Ine Nes', 'inenesx', '8 days'),
       planned: await tryIt('plan@x.test', 'Pia Nes', 'pianesx', '8 days'),
+      byHand: await tryIt('hand@x.test', 'Mia Nes', 'mianesx', '8 days'),
     };
+    await q(`update auth.users set confirmation_sent_at = null where id = $1`, [ids.byHand]);
     await q(`update auth.users set last_sign_in_at = now() - interval '8 days' where id = $1`, [ids.signedIn]);
     const ev = (await q(`select id from events limit 1`))[0].id;
     await q(`insert into event_members (event_id, user_id, display_name) values ($1, $2, 'Pia')`, [ev, ids.planned]);
     const before = (await q(`select count(*)::int n from auth.users`))[0].n;
     await q(`select send_event_reminders_with_series(now())`);
     const left = (await q(`select id from auth.users where id = any ($1::uuid[])`, [Object.values(ids)])).map((r) => r.id).sort();
-    assert.deepEqual(left, [ids.fresh, ids.signedIn, ids.planned].sort());
+    assert.deepEqual(left, [ids.fresh, ids.signedIn, ids.planned, ids.byHand].sort());
     assert.equal((await q(`select count(*)::int n from profiles where id = $1`, [ids.gone]))[0].n, 0);
     assert.ok(before - (await q(`select count(*)::int n from auth.users`))[0].n <= 2, 'only tries that never got further');
     assert.equal((await q(`select count(*)::int n from cron_errors where step = 'forget_unconfirmed'`))[0].n, 0);

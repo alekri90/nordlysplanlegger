@@ -6,9 +6,9 @@ import { env } from '@/lib/config';
 
 let client: SupabaseClient | null = null;
 
-/** A dead connection says nothing for minutes. Pictures get longer: they may be large, and the network slow. */
+/** A dead connection says nothing for minutes. Pictures get much longer: they may be large, and the network slow. */
 const PATIENCE = 25_000;
-const PATIENCE_FILES = 120_000;
+const PATIENCE_FILES = 5 * 60_000;
 
 const fetchWithin: typeof fetch = (input, init) => {
   if (init?.signal) return fetch(input, init);

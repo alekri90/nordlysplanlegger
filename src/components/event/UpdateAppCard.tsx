@@ -14,7 +14,7 @@ export function UpdateAppCard({ style }: { style?: StyleProp<ViewStyle> }) {
     setBusy(true);
     const ok = await updateApp();
     setBusy(false);
-    if (!ok) toast('Oppdater appen i Google Play, og åpne planen igjen');
+    if (!ok) toast(`Oppdater appen i ${Platform.OS === 'ios' ? 'App Store' : 'Google Play'}, og åpne planen igjen`);
   };
   return (
     <Card style={[{ gap: spacing.md }, style]}>
