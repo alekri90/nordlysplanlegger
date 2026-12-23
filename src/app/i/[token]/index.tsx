@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,9 +19,10 @@ import { useWaitlistGate } from '@/components/event/useWaitlistGate';
 import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { PaymentCard } from '@/components/payments/PaymentCard';
+import { AnswerSheet, PayPhoneCard, usePayPhoneNeed } from '@/components/payments/PayPhone';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { PollCard } from '@/components/poll/PollCard';
-import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, Input, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
+import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
@@ -33,6 +34,7 @@ import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
 import { ONE_ADULT, ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { deadlineText, formatRange } from '@/lib/planning';
+import { useOnce } from '@/lib/useOnce';
 import { useMe } from '@/state/session';
 import { gutter, spacing, useColors } from '@/theme';
 
@@ -81,9 +83,11 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const kitData = useEventKit({ token: kitActivity(invite.activity?.activityType) ? invite.token : null });
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [whoOpen, setWhoOpen] = useState(false);
-  const [nameSheet, setNameSheet] = useState<null | boolean>(null);
-  const [name, setName] = useState('');
+  // What «Kommer» still needs: a name, and a number when someone lays out the money and the app can't tell them.
+  const [ask, setAsk] = useState<null | { name: boolean; phone: boolean }>(null);
   const [knownName, setKnownName] = useState<string | null>(null);
+  const payPhone = usePayPhoneNeed({ token: invite.token }, { guest: me ? null : (invite.myResponse?.name ?? knownName) });
+  const once = useOnce();
   // Kino: a yes goes through the binding sheet; after the booking the answer is locked.
   const cinema = !!kitActivity(invite.activity?.activityType)?.kit.cinema;
   const cinemaQ = useCinema({ token: invite.token }, cinema);
@@ -161,18 +165,24 @@ function InvitationView({ invite }: { invite: InviteView }) {
     confirmDecline(firstName(invite.organizer.name), !!me, () => void sendRsvp(false));
   };
 
-  const sendRsvp = async (attending: boolean, guestName?: string) => {
+  const sendRsvp = (attending: boolean, given?: { name?: string; phone?: string }) => once(() => answer(attending, given));
+
+  const answer = async (attending: boolean, given?: { name?: string; phone?: string }) => {
     // Only «Kommer» needs a name: the organizer has to know who is coming. «Kan ikke» goes without one
-    // (the organizer sees «Noen»).
-    if (attending && !me && !guestName && !knownName && !invite.myResponse) {
-      setNameSheet(true);
-      return;
+    // (the organizer sees «Noen»), and without a number.
+    if (attending && !given) {
+      const need = { name: !me && !knownName && !invite.myResponse, phone: await payPhone.check() };
+      if (need.name || need.phone) return setAsk(need);
     }
     try {
-      await rsvp.mutateAsync({ attending, name: guestName ?? knownName ?? undefined });
+      await rsvp.mutateAsync({ attending, name: given?.name ?? knownName ?? undefined });
+      // After the answer: from here there is a seat to keep it on. If it fails we stay here, where the page asks again.
+      let kept = true;
+      if (given?.phone) kept = await payPhone.save(given.phone, given.name ?? invite.myResponse?.name ?? knownName).then(() => true, () => false);
       // The box was ticked in the sheet: store that with the ticket type (the member exists from here).
       if (cinema && attending) await cinemaActions.ticket.mutateAsync({ action: 'accept', counts: ticketCounts.current });
-      setNameSheet(null);
+      setAsk(null);
+      if (!kept) return toast({ message: 'Svaret er sendt, men nummeret ble ikke lagret. Legg det inn her.', tone: 'error' });
       router.push({ pathname: '/i/[token]/done', params: { token: invite.token, attending: attending ? '1' : '0' } });
     } catch (err) {
       toast({ message: err instanceof Error ? err.message : 'Noe gikk galt', tone: 'error' });
@@ -313,7 +323,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
                       style={{ flex: 1 }}
                       onPress={sayYes}
                       disabled={ticketsBooked}
-                      loading={rsvp.isPending}
+                      loading={rsvp.isPending || payPhone.checking}
                     />
                   </View>
                 )}
@@ -329,7 +339,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
                 </Text>
                 <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                   <Button title="Ikke denne gangen" variant="secondary" style={{ flex: 1 }} onPress={declineRsvp} disabled={rsvp.isPending} />
-                  <Button title="Jeg er med" icon="check" style={{ flex: 1 }} onPress={sayYes} loading={rsvp.isPending} />
+                  <Button title="Jeg er med" icon="check" style={{ flex: 1 }} onPress={sayYes} loading={rsvp.isPending || payPhone.checking} />
                 </View>
               </>
             )}
@@ -359,6 +369,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
               ))}
             </View>
           ) : null}
+          {!isOrganizer && member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} style={{ marginTop: spacing.lg }} /> : null}
           {!isOrganizer && member && isDated && !cinema ? <PaymentCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
           {!isOrganizer && member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split')) ? <ExpenseCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
           {/* Someone who got a link from a friend: what this is, in one line. */}
@@ -417,10 +428,14 @@ function InvitationView({ invite }: { invite: InviteView }) {
         />
       ) : null}
 
-      <Sheet visible={nameSheet !== null} onClose={() => setNameSheet(null)} title="Hva heter du?" subtitle="Arrangøren ser navnet ditt, så de vet hvem som kommer. Du trenger ingen konto.">
-        <Input size="lg" autoFocus value={name} onChangeText={setName} placeholder="Fornavn" autoCapitalize="words" maxLength={60} {...(Platform.OS === 'web' ? { enterKeyHint: 'send' as const, onSubmitEditing: () => { if (name.trim() && !rsvp.isPending) void sendRsvp(true, name.trim()); } } : null)} />
-        <Button title="Send svar" variant="ink" disabled={!name.trim()} loading={rsvp.isPending} onPress={() => sendRsvp(true, name.trim())} style={{ marginTop: spacing.lg }} />
-      </Sheet>
+      <AnswerSheet
+        ask={ask}
+        payee={firstName(invite.organizer.name)}
+        suggestion={payPhone.suggestion}
+        loading={rsvp.isPending || cinemaActions.ticket.isPending}
+        onClose={() => setAsk(null)}
+        onSend={(given) => void sendRsvp(true, given)}
+      />
     </View>
   );
 }

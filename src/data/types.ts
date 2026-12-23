@@ -1078,7 +1078,23 @@ export interface EventPayments {
   myPhone: string | null;
   payments: EventPayment[];
   /** What «Krev inn» would ask now: the organizer side only. */
-  plan: { from: string; fromName: string; to: string; toName: string; amountOre: number }[] | null;
+  plan: PlannedDebt[] | null;
+}
+
+export type PlannedDebt = { from: string; fromName: string; to: string; toName: string; amountOre: number };
+
+/** The number for asking someone the app can't tell for the money. Given for one plan, seen only by whoever is owed. */
+export interface PayPhone {
+  /** I should leave mine before I say yes (or now, when I already owe somebody). */
+  needed: boolean;
+  /** How the number I gave ends. The whole of it is not sent back through a link. */
+  givenEnd: string | null;
+  /** My profile's number, to fill in. */
+  profilePhone: string | null;
+  /** I am the organizer: the only one who gets numbers. */
+  getsNumbers: boolean;
+  /** Those who owe me: whether the app tells them, and (for the organizer) the number of those it doesn't. */
+  contacts: { memberId: string; told: boolean; phone: string | null }[];
 }
 
 export type PaymentAction =

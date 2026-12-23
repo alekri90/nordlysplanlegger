@@ -187,7 +187,7 @@ export function usePayPhoneRequired(kitRef: KitRef) {
       <View style={{ gap: spacing.lg }}>
         <Input label="Mobilnummer" value={text} onChangeText={setText} placeholder="F.eks. 912 34 567" keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" accessibilityLabel="Mobilnummer" />
         <Text variant="footnote" color="textSecondary">
-          Bare de som skylder deg penger for dette arrangementet, ser det.
+          Bare de du gjør opp med på dette arrangementet, ser det.
         </Text>
         <Button
           title="Lagre"

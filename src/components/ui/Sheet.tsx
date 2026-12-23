@@ -54,12 +54,18 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
   };
 
   useBackCloses(visible, onClose);
+  // The second tap of a double tap on whatever opened the sheet lands behind it: not a wish to close it.
+  const openedAt = useRef(0);
+  const closeFromBehind = () => {
+    if (Date.now() - openedAt.current > 350) onClose();
+  };
 
   // Mount immediately when opened; unmount only after the closing animation.
   if (visible && !mounted) setMounted(true);
 
   useEffect(() => {
     if (visible) {
+      openedAt.current = Date.now();
       drag.set(0);
       progress.value = withSpring(1, motion.springSoft);
     } else if (mounted) {
@@ -97,7 +103,7 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
             // Only for the mouse: the keyboard has Esc, and starts on ✕ instead of on something unseen.
             <View style={StyleSheet.absoluteFill} aria-hidden {...({ onClick: onClose } as object)} />
           ) : (
-            <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Lukk" />
+            <Pressable style={StyleSheet.absoluteFill} onPress={closeFromBehind} accessibilityRole="button" accessibilityLabel="Lukk" />
           )}
         </Animated.View>
         <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, dialog ? { alignItems: 'center', justifyContent: 'center' } : null]}>

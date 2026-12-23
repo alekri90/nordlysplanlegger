@@ -916,6 +916,11 @@ export function useEventPayments(ref: KitRef, enabled = true) {
   return useQuery({ queryKey: ['payments', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getEventPayments(ref), enabled: enabled && !!(ref.eventId || ref.token) });
 }
 
+/** Must I leave a number on this plan, and the numbers of those who owe me and hear nothing from the app. */
+export function usePayPhone(ref: KitRef, enabled = true) {
+  return useQuery({ queryKey: ['payments', 'phone', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getPayPhone(ref), enabled: enabled && !!(ref.eventId || ref.token), retry: false });
+}
+
 export function usePaymentActions(ref: KitRef) {
   const qc = useQueryClient();
   const done = () => Promise.all([qc.invalidateQueries({ queryKey: ['payments'] }), qc.invalidateQueries({ queryKey: ['expenses'] })]);

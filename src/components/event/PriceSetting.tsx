@@ -113,6 +113,11 @@ export function PriceSetting({
               emit({ paidTo: 'organizer' });
             }}
           />
+          {to === 'organizer' ? (
+            <Text variant="footnote" color="textSecondary" style={{ paddingHorizontal: spacing.lg }}>
+              De som ikke får varsler fra appen, legger inn mobilnummeret når de svarer. Da kan du be dem om pengene i Vipps.
+            </Text>
+          ) : null}
           <ListRow
             title="Betales på stedet"
             subtitle="Hver betaler selv, f.eks. i resepsjonen"

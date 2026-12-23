@@ -1,9 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
+import { useState } from 'react';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button, Card, Divider, Icon, PressableScale, Text, useToast } from '@/components/ui';
-import { useEventPayments, usePaymentActions } from '@/data/hooks';
-import type { EventPayment, EventPayments, KitRef, PaymentAction } from '@/data/types';
+import { useEventPayments, usePaymentActions, usePayPhone } from '@/data/hooks';
+import type { EventPayment, EventPayments, KitRef, PaymentAction, PayPhone } from '@/data/types';
+import { collectedLine, notToldLine, toAsk } from '@/lib/askForMoney';
 import { vippsNumber } from '@/lib/cinema';
 import { haptics } from '@/lib/haptics';
 import { openVipps } from '@/lib/openVipps';
@@ -12,6 +14,8 @@ import { formatPhone } from '@/lib/phone';
 import { formatKr } from '@/lib/price';
 import { radius, spacing, useColors } from '@/theme';
 
+import { AskForMoneySheet, type Debtor } from './AskForMoney';
+import { CopyRow } from './CopyRow';
 import { usePayPhoneRequired } from './PhonePrompt';
 import { VippsButton } from './VippsButton';
 
@@ -30,6 +34,10 @@ export function PaymentCard({ kitRef, eventId, style }: { kitRef: KitRef; eventI
   const { act, collect } = usePaymentActions(kitRef);
   const phone = usePayPhoneRequired(kitRef);
   const data = q.data;
+  // Those who owe me and hear nothing from the app: I ask them myself.
+  const reach = usePayPhone(kitRef, !!eventId && !!data?.me).data;
+  const contacts = reach?.contacts ?? [];
+  const [asking, setAsking] = useState<Debtor | null>(null);
   if (!data || (!data.me && !data.organizer)) return null;
 
   const mine = data.payments.filter((p) => p.from === data.me);
@@ -38,6 +46,9 @@ export function PaymentCard({ kitRef, eventId, style }: { kitRef: KitRef; eventI
   const plan = data.plan ?? [];
   const canCollect = data.organizer && !!eventId && (!data.collectedAt ? plan.length > 0 : data.stale);
   if (!mine.length && !toMe.length && !others.length && !canCollect) return null;
+
+  const missed = toAsk(plan, contacts, data.me);
+  const notTold = data.collectedAt ? null : notToldLine(missed);
 
   const run: Run = async (input, done) => {
     try {
@@ -55,7 +66,9 @@ export function PaymentCard({ kitRef, eventId, style }: { kitRef: KitRef; eventI
       try {
         const n = await collect.mutateAsync(eventId!);
         haptics.success();
-        toast({ message: n ? `${n === 1 ? 'Én har' : `${n} har`} fått beskjed` : 'Ingen skylder noe', tone: 'success', icon: 'check' });
+        // How many heard of it, only when we know it for all of them.
+        const sure = !!reach && plan.every((p) => p.to === data.me);
+        toast({ message: collectedLine(n, missed, sure), tone: 'success', icon: 'check' });
       } catch (e) {
         toast({ message: e instanceof Error ? e.message : 'Noe gikk galt. Prøv igjen.', tone: 'error' });
       }
@@ -84,13 +97,13 @@ export function PaymentCard({ kitRef, eventId, style }: { kitRef: KitRef; eventI
         <MyDebt key={p.id} p={p} run={run} busy={act.isPending} />
       ))}
 
-      {toMe.length ? <Owed title={mine.length ? 'Skylder deg' : null} rows={toMe} data={data} run={run} busy={act.isPending} /> : null}
+      {toMe.length ? <Owed title={mine.length ? 'Skylder deg' : null} rows={toMe} data={data} run={run} busy={act.isPending} contacts={contacts} numbers={!!reach?.getsNumbers} onAsk={setAsking} /> : null}
       {others.length ? <Owed title="De andre" rows={others} data={data} run={run} busy={act.isPending} /> : null}
 
       {data.organizer && !data.collectedAt && plan.length ? (
         <View style={{ gap: spacing.xs }}>
           <Text variant="footnote" color="textSecondary">
-            Når du krever inn, får disse beskjed:
+            Dette kreves inn:
           </Text>
           {plan.map((p) => (
             <View key={`${p.from}-${p.to}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -101,6 +114,11 @@ export function PaymentCard({ kitRef, eventId, style }: { kitRef: KitRef; eventI
               <Text variant="callout">{formatKr(p.amountOre)}</Text>
             </View>
           ))}
+          {notTold ? (
+            <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.xs }}>
+              {notTold}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -114,12 +132,13 @@ export function PaymentCard({ kitRef, eventId, style }: { kitRef: KitRef; eventI
           <Button title={data.collectedAt ? 'Krev inn på nytt' : 'Krev inn'} icon="send" variant={data.collectedAt ? 'secondary' : 'primary'} loading={collect.isPending} onPress={doCollect} />
           {!data.collectedAt ? (
             <Text variant="caption" color="textSecondary" align="center">
-              Ellers gjør appen det dagen etter. De som ikke har betalt, blir minnet på etter 2 og 5 dager, så hver uke.
+              Ellers gjør appen det dagen etter. De som får varsler og ikke har betalt, blir minnet på etter 2 og 5 dager, så hver uke.
             </Text>
           ) : null}
         </View>
       ) : null}
       {phone.element}
+      {eventId ? <AskForMoneySheet eventId={eventId} debtor={asking} payTo={data.myPhone} onClose={() => setAsking(null)} /> : null}
     </Card>
   );
 }
@@ -189,7 +208,7 @@ function MyDebt({ p, run, busy }: { p: EventPayment; run: Run; busy: boolean }) 
 }
 
 /** Payments to me (or, for the organizer, between the others): who has paid, and «Bekreft». */
-function Owed({ title, rows, data, run, busy }: { title: string | null; rows: EventPayment[]; data: EventPayments; run: Run; busy: boolean }) {
+function Owed({ title, rows, data, run, busy, contacts = [], numbers = false, onAsk }: { title: string | null; rows: EventPayment[]; data: EventPayments; run: Run; busy: boolean; contacts?: PayPhone['contacts']; /** I am the one who gets numbers. */ numbers?: boolean; onAsk?: (d: Debtor) => void }) {
   return (
     <View>
       {title ? (
@@ -200,6 +219,7 @@ function Owed({ title, rows, data, run, busy }: { title: string | null; rows: Ev
       {rows.map((p, i) => {
         const toMe = p.to === data.me;
         const state = p.confirmedAt ? 'Bekreftet' : p.paidAt ? 'Sier betalt' : 'Ikke betalt';
+        const contact = toMe && !p.paidAt && !p.confirmedAt ? contacts.find((c) => c.memberId === p.from && !c.told) : undefined;
         return (
           <View key={p.id}>
             {i ? <Divider /> : null}
@@ -228,23 +248,24 @@ function Owed({ title, rows, data, run, busy }: { title: string | null; rows: Ev
                 />
               )}
             </View>
+            {contact && onAsk ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: 26, paddingBottom: spacing.md }}>
+                <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
+                  {contact.phone || !numbers ? 'Får ikke varsler' : 'Får ikke varsler, og nummeret mangler'}
+                </Text>
+                <Button
+                  title="Be om penger"
+                  size="sm"
+                  variant="ink"
+                  fullWidth={false}
+                  onPress={() => onAsk({ memberId: p.from, name: p.fromName, phone: contact.phone, amountOre: p.amountOre, canGive: numbers })}
+                  accessibilityLabel={`Be ${p.fromName} om ${formatKr(p.amountOre)}`}
+                />
+              </View>
+            ) : null}
           </View>
         );
       })}
     </View>
-  );
-}
-
-function CopyRow({ label, value, onCopy }: { label: string; value: string; onCopy: () => void }) {
-  return (
-    <PressableScale onPress={onCopy} scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${label}: ${value}. Kopier`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 40 }}>
-      <View style={{ flex: 1 }}>
-        <Text variant="footnote" color="textSecondary">
-          {label}
-        </Text>
-        <Text variant="headline">{value}</Text>
-      </View>
-      <Icon name="copy" size={18} color="primary" />
-    </PressableScale>
   );
 }
