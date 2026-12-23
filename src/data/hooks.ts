@@ -885,14 +885,14 @@ export function usePollActions(ref: PollRef) {
   const qc = useQueryClient();
   const done = () => {
     qc.invalidateQueries({ queryKey: ['polls'] });
-    // A place question sets the place, so the event changes too.
+    // A place question sets the place, and «Hva skal vi gjøre?» the name, so the event changes too.
     if (ref.eventId) qc.invalidateQueries({ queryKey: keys.event(ref.eventId) });
     if (ref.token) qc.invalidateQueries({ queryKey: keys.invite(ref.token) });
   };
   return {
     create: useMutation({ mutationFn: (input: CreatePollInput) => repo.createPoll(input), onSuccess: done }),
     vote: useMutation({ mutationFn: ({ pollId, optionIds }: { pollId: string; optionIds: string[] }) => repo.votePoll(pollId, optionIds, ref), onSuccess: done }),
-    add: useMutation({ mutationFn: ({ pollId, label }: { pollId: string; label: string }) => repo.addPollOption(pollId, label, ref), onSuccess: done }),
+    add: useMutation({ mutationFn: ({ pollId, label, url }: { pollId: string; label: string; url?: string | null }) => repo.addPollOption(pollId, label, ref, url), onSuccess: done }),
     close: useMutation({ mutationFn: ({ pollId, winnerOptionId }: { pollId: string; winnerOptionId: string | null }) => repo.closePoll(pollId, winnerOptionId), onSuccess: done }),
     reopen: useMutation({ mutationFn: (pollId: string) => repo.reopenPoll(pollId), onSuccess: done }),
     remove: useMutation({ mutationFn: (pollId: string) => repo.deletePoll(pollId), onSuccess: done }),

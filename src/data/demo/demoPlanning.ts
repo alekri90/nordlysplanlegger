@@ -1,3 +1,4 @@
+import { OPEN_TITLE } from '@/lib/planning';
 import type { Repository } from '../repository';
 import type { AppNotification, EventExpenses, EventMember, Group, KitRef, MessageReaction, PlannerEvent, Poll, PollKind, PollRef, ReactionEmoji } from '../types';
 
@@ -32,7 +33,7 @@ type DemoPoll = {
   closedAt: string | null;
   winnerOptionId: string | null;
   createdAt: string;
-  options: { id: string; label: string; addedByName: string | null }[];
+  options: { id: string; label: string; url?: string | null; addedByName: string | null }[];
   votes: { optionId: string; voter: string; name: string; at: number }[];
 };
 
@@ -94,7 +95,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       voters: new Set(p.votes.map((v) => v.voter)).size,
       options: p.options.map((o) => {
         const votes = p.votes.filter((v) => v.optionId === o.id).sort((a, b) => a.at - b.at);
-        return { id: o.id, label: o.label, addedByName: o.addedByName, votes: votes.length, mine: !!voter && votes.some((v) => v.voter === voter.key), voters: votes.map((v) => v.name) };
+        return { id: o.id, label: o.label, url: o.url ?? null, addedByName: o.addedByName, votes: votes.length, mine: !!voter && votes.some((v) => v.voter === voter.key), voters: votes.map((v) => v.name) };
       }),
     };
   }
@@ -229,7 +230,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       if (!d.signedIn()) throw new Error('Du må logge inn først');
       const question = input.question.trim();
       if (!question) throw new Error('Skriv et spørsmål først');
-      const labels = [...new Map(input.options.map((o) => o.trim()).filter(Boolean).map((o) => [o.toLowerCase(), o])).values()];
+      const labels = [...new Map(input.options.map((o) => (typeof o === 'string' ? { label: o.trim(), url: null } : { label: o.label.trim(), url: o.url })).filter((o) => o.label).map((o) => [o.label.toLowerCase(), o])).values()];
       if (labels.length < 2 && !input.guestsCanAdd) throw new Error('Legg til minst to alternativer');
       let myName = 'Du';
       if (input.eventId) {
@@ -261,7 +262,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
         closedAt: null,
         winnerOptionId: null,
         createdAt: d.now(),
-        options: labels.map((label) => ({ id: d.uid('po'), label: label.slice(0, 80), addedByName: null })),
+        options: labels.map((o) => ({ id: d.uid('po'), label: o.label.slice(0, 80), url: o.url, addedByName: null })),
         votes: [],
       });
       return id;
@@ -278,7 +279,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       for (const id of optionIds) if (p.options.some((o) => o.id === id)) p.votes.push({ optionId: id, voter: voter.key, name: voter.name, at: Date.now() });
     },
 
-    async addPollOption(pollId, label, ref) {
+    async addPollOption(pollId, label, ref, url) {
       await d.wait(200);
       const p = findPoll(pollId);
       if (isClosed(p)) throw new Error('Avstemningen er avsluttet');
@@ -288,7 +289,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       if (!text) throw new Error('Skriv et alternativ først');
       let option = p.options.find((o) => o.label.toLowerCase() === text.toLowerCase());
       if (!option) {
-        option = { id: d.uid('po'), label: text.slice(0, 80), addedByName: voter?.name ?? null };
+        option = { id: d.uid('po'), label: text.slice(0, 80), url: url ?? null, addedByName: voter?.name ?? null };
         p.options.push(option);
       }
       if (voter) {
@@ -305,6 +306,11 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       p.winnerOptionId = winnerOptionId;
       const winner = p.options.find((o) => o.id === winnerOptionId);
       if (winner && p.kind === 'place' && p.eventId) d.findEvent(p.eventId).location = { name: winner.label, address: null, detailsPending: false };
+      // As poll_names_plan: only a plan without a name of its own.
+      if (winner && p.kind === 'idea' && p.eventId) {
+        const e = d.findEvent(p.eventId);
+        if (e.title === OPEN_TITLE || p.options.some((o) => o.label === e.title)) e.title = winner.label;
+      }
     },
 
     async reopenPoll(pollId) {

@@ -78,7 +78,8 @@ export default function Done() {
   // No date yet: «Jeg er med» / «Ikke denne gangen».
   const undecided = invite.data?.event.status === 'draft';
   // Said yes: what's still open to vote on (middag, aktiviteter) comes right here, while they're at it.
-  const openPolls = attending === '1' && !waitlisted ? (polls.data ?? []).filter((p) => !p.closed && p.options.length) : [];
+  // What to do is asked everyone who hasn't said no, also those who have only marked days.
+  const openPolls = waitlisted ? [] : (polls.data ?? []).filter((p) => !p.closed && (p.kind === 'idea' ? attending !== '0' : attending === '1' && p.options.length > 0));
   const body = waitlisted
     ? told
       ? 'Du står på venteliste. Du får beskjed hvis det blir ledig plass.'

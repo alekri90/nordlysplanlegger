@@ -943,7 +943,7 @@ export interface SponsoredSuggestion {
 // Avstemning: in an event («Hvor skal vi spise?») or a group («Hva gjør vi neste gang?»)
 // ---------------------------------------------------------------------------
 
-/** general · place: the winner becomes the event's place · idea: the winner can become an event. */
+/** general · place: the winner becomes the event's place · idea: the winner can become an event, or on an event its name. */
 export type PollKind = 'general' | 'place' | 'idea';
 
 /** Which polls: an event by id (signed in) or invitation link (guests), or a group. */
@@ -952,6 +952,8 @@ export type PollRef = { eventId?: string | null; token?: string | null; groupId?
 export interface PollOption {
   id: string;
   label: string;
+  /** Where to read about it. */
+  url: string | null;
   /** First name of the guest who added it. */
   addedByName: string | null;
   votes: number;
@@ -990,7 +992,7 @@ export interface CreatePollInput {
   multiple?: boolean;
   guestsCanAdd?: boolean;
   closesAt?: string | null;
-  options: string[];
+  options: (string | { label: string; url: string | null })[];
   /** Sent together with the invitation: no notification of its own. */
   quiet?: boolean;
 }

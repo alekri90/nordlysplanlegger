@@ -34,10 +34,11 @@ export default function CreateWhen() {
   const colors = useColors();
   const set = useCreateDraft((s) => s.set);
   const chosen = useCreateDraft((s) => s.activityType);
+  const choosing = useCreateDraft((s) => !!s.choose);
   const type = roleActivity(chosen);
   const kit = kitActivity(chosen);
   // A building-block type needs a date to put its details on: find one, or set it.
-  const options = type ? activityOptions(type.role.label) : kit ? OPTIONS.filter((o) => o.id === 'poll' || o.id === 'fixed') : OPTIONS;
+  const options = type ? activityOptions(type.role.label) : kit ? OPTIONS.filter((o) => o.id === 'poll' || o.id === 'fixed') : choosing ? OPTIONS.filter((o) => o.id !== 'clearance') : OPTIONS;
 
   return (
     <Screen>

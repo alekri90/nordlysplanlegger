@@ -98,7 +98,11 @@ export type CreateDraft = {
   placeOptions: string[] | null;
   /** «Ferie»: what is decided and what the group chooses. Null for everything else. */
   trip: TripDraft | null;
+  /** «La gjengen velge» what to do: the ideas to begin with. Null when the organizer knows. */
+  choose: ChooseIdea[] | null;
 };
+
+export type ChooseIdea = { label: string; url: string | null };
 
 /** The holiday's setup page (create/trip.tsx). The place is `placeName` above. */
 export type TripDraft = {
@@ -190,6 +194,7 @@ const initial = (): CreateDraft => ({
   minParticipants: null,
   placeOptions: null,
   trip: null,
+  choose: null,
 });
 
 /** An empty plan: what «Planlegg noe» starts from. */
@@ -229,6 +234,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       spontaneous: false,
       repeat: { ...get().repeat, enabled: false },
       trip: type?.kind === 'kit' && type.kit.trip ? (get().trip ?? blankTrip()) : null,
+      choose: null,
     });
     // A holiday has its day: only the time is left to choose («Når på dagen?»).
     const holiday = type?.kind === 'kit' ? type.kit.holiday : undefined;

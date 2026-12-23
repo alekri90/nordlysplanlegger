@@ -278,7 +278,7 @@ export interface Repository {
   /** All my votes at once; an empty list takes them back. */
   votePoll(pollId: string, optionIds: string[], ref: PollRef): Promise<void>;
   /** Also votes for it. */
-  addPollOption(pollId: string, label: string, ref: PollRef): Promise<void>;
+  addPollOption(pollId: string, label: string, ref: PollRef, url?: string | null): Promise<void>;
   /** Closes it; with a winner a place question sets the event's place. */
   closePoll(pollId: string, winnerOptionId: string | null): Promise<void>;
   reopenPoll(pollId: string): Promise<void>;

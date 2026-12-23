@@ -3017,6 +3017,62 @@ console.log('\nNotification settings by content; cancelling tells the members; t
   });
 }
 
+console.log('\nThe gang chooses what to do');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('velg-vert@example.com', { display_name: 'Kari Velger', username: 'karivelger' });
+  const plan = async (title = 'Noe gøy sammen') => (await asUser(host, `select create_event($1) r`, [{ title, category: 'hangout', date_mode: 'poll', option_dates: ['2099-02-10', '2099-02-11'], time_hint: 'any' }]))[0].r;
+  const ask = async (ev, over = {}) => (await asUser(host, `select create_poll($1) p`, [{ event_id: ev, question: 'Hva skal vi gjøre?', kind: 'idea', multiple: true, guests_can_add: true, quiet: true, options: [{ label: 'Bowling', url: 'https://bowling.example/oslo' }, 'Quiz', { label: 'bowling' }], ...over }]))[0].p;
+  const title = async (ev) => (await q(`select title from events where id = $1`, [ev]))[0].title;
+  const options = async (p) => q(`select id, label, url from poll_options where poll_id = $1 order by seq`, [p]);
+  const close = (p, o) => asUser(host, `select close_poll($1, $2)`, [p, o]);
+
+  await check('options with and without a link; a guest adds one with a link, and an older app without', async () => {
+    const e = await plan();
+    const p = await ask(e.event_id);
+    assert.deepEqual((await options(p)).map((o) => [o.label, o.url]), [['Bowling', 'https://bowling.example/oslo'], ['Quiz', null]]);
+    const days = await q(`select id from event_date_options where event_id = $1`, [e.event_id]);
+    const g = (await asAnon(`select submit_guest_response($1, 'Ida', $2::uuid[]) r`, [e.invite_token, [days[0].id]]))[0].r;
+    await asAnon(`select add_poll_option(p_poll_id => $1, p_label => 'Klatring', p_token => $2, p_guest_secret => $3, p_url => 'https://klatring.example')`, [p, e.invite_token, g.guest_secret]);
+    await asAnon(`select add_poll_option(p_poll_id => $1, p_label => 'Kino', p_token => $2, p_guest_secret => $3)`, [p, e.invite_token, g.guest_secret]);
+    await assert.rejects(asAnon(`select add_poll_option(p_poll_id => $1, p_label => 'Rart', p_token => $2, p_guest_secret => $3, p_url => 'javascript:alert(1)')`, [p, e.invite_token, g.guest_secret]), /trip_bad_link/);
+    const seen = (await asAnon(`select list_polls(p_token => $1, p_guest_secret => $2) r`, [e.invite_token, g.guest_secret]))[0].r[0];
+    assert.deepEqual(seen.options.map((o) => [o.label, o.url, o.mine]), [['Bowling', 'https://bowling.example/oslo', false], ['Quiz', null, false], ['Klatring', 'https://klatring.example', true], ['Kino', null, true]]);
+    assert.equal((await q(`select count(*)::int n from pg_proc where proname = 'add_poll_option'`))[0].n, 1, 'one to call');
+  });
+
+  await check('the winner names the plan, also after a change of mind, and by itself at the deadline', async () => {
+    const e = await plan();
+    const p = await ask(e.event_id);
+    const [bowling, quiz] = await options(p);
+    await close(p, null);
+    assert.equal(await title(e.event_id), 'Noe gøy sammen', 'no winner');
+    await close(p, bowling.id);
+    assert.equal(await title(e.event_id), 'Bowling');
+    await asUser(host, `select reopen_poll($1, null)`, [p]);
+    await close(p, quiz.id);
+    assert.equal(await title(e.event_id), 'Quiz');
+    const f = await plan();
+    const due = await ask(f.event_id, { closes_at: '2098-01-01T10:00:00Z' });
+    const [first] = await options(due);
+    await asUser(host, `select vote_poll($1, $2::uuid[])`, [due, [first.id]]);
+    await q(`select close_due_polls('2098-01-01 11:00+00')`);
+    assert.equal(await title(f.event_id), 'Bowling');
+  });
+
+  await check('a name the organizer wrote stays, and so does one in any other poll', async () => {
+    const named = await plan('Jentekveld');
+    const p = await ask(named.event_id);
+    await close(p, (await options(p))[0].id);
+    assert.equal(await title(named.event_id), 'Jentekveld');
+    const other = await plan();
+    const general = await ask(other.event_id, { kind: 'general', question: 'Hvem kjører?' });
+    await close(general, (await options(general))[0].id);
+    assert.equal(await title(other.event_id), 'Noe gøy sammen');
+  });
+}
+
 console.log('\nNotifications in the browser');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };

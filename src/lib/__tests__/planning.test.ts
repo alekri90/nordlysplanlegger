@@ -1,9 +1,11 @@
 // Run with `npm test` (Node's built-in runner, TypeScript via type stripping).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { eventDays, deadlineChoices, deadlineFor, deadlineText, formatRange, minimumNote, optionDetailsFor, optionLabel, parseTime, pollLeaders, pollSummary, settleExpenses } from '../planning.ts';
+import { eventDays, deadlineChoices, deadlineFor, deadlineText, formatRange, minimumNote, OPEN_TITLE, optionDetailsFor, optionLabel, parseTime, pollLeaders, pollSummary, settleExpenses } from '../planning.ts';
 import { rankDateOptions } from '../ranking.ts';
+import { quickIdeas } from '../tempting.ts';
 
 describe('date options', () => {
   it('a weekend and a time read naturally', () => {
@@ -114,5 +116,18 @@ describe('days of an event', () => {
     assert.deepEqual(eventDays({ selectedDate: '2027-01-15' }), ['2027-01-15']);
     assert.deepEqual(eventDays({ selectedDate: '2027-01-15', endDate: '2027-01-17' }), ['2027-01-15', '2027-01-16', '2027-01-17']);
     assert.deepEqual(eventDays({ selectedDate: null }), []);
+  });
+});
+
+describe('«La gjengen velge»', () => {
+  it('the name of an open plan is the same in the app and in the database', () => {
+    const sql = readFileSync(new URL('../../../supabase/migrations/20270101000003_choose_together.sql', import.meta.url), 'utf8');
+    assert.ok(sql.includes(`e.title = '${OPEN_TITLE}'`));
+  });
+  it('ideas for someone without one, and never the same twice', () => {
+    const first = quickIdeas([]);
+    assert.equal(first.length, 5);
+    assert.ok(!quickIdeas([first[0].toUpperCase()]).includes(first[0]));
+    assert.ok(!quickIdeas([], 50).includes('Ferie'));
   });
 });
