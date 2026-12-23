@@ -53,7 +53,7 @@ type ExpensesRow = {
   organizer: boolean;
   split_by: SplitBy | null;
   members: { id: string; name: string; shares: boolean; weight: number | string | null }[];
-  expenses: { id: string; paid_by: string; label: string; amount_ore: number; mine: boolean }[];
+  expenses: { id: string; paid_by: string; label: string; amount_ore: number; currency: string | null; currency_amount: number | string | null; mine: boolean }[];
   settled: { from: string; to: string; amount_ore: number }[];
 };
 
@@ -143,7 +143,15 @@ export const planningMethods: Pick<
       organizer: x.organizer,
       splitBy: x.split_by ?? 'person',
       members: (x.members ?? []).map((m) => ({ id: m.id, name: m.name, shares: m.shares, weight: Number(m.weight ?? (m.shares ? 1 : 0)) })),
-      expenses: (x.expenses ?? []).map((e) => ({ id: e.id, paidBy: e.paid_by, label: e.label, amountOre: e.amount_ore, mine: e.mine })),
+      // numeric comes back as a string from some clients: the amount is read as a number either way.
+      expenses: (x.expenses ?? []).map((e) => ({
+        id: e.id,
+        paidBy: e.paid_by,
+        label: e.label,
+        amountOre: e.amount_ore,
+        currency: e.currency && e.currency_amount != null ? { code: e.currency, amount: Number(e.currency_amount) } : null,
+        mine: e.mine,
+      })),
       settled: (x.settled ?? []).map((s) => ({ from: s.from, to: s.to, amountOre: s.amount_ore })),
     };
     return out;
@@ -152,7 +160,7 @@ export const planningMethods: Pick<
   async expenseAction(ref, input) {
     const payload =
       input.action === 'add'
-        ? { label: input.label.trim(), amount_ore: input.amountOre }
+        ? { label: input.label.trim(), amount_ore: input.amountOre, currency: input.currency?.code ?? null, currency_amount: input.currency?.amount ?? null }
         : input.action === 'remove'
           ? { expense_id: input.expenseId }
           : { from: input.from, to: input.to, amount_ore: input.amountOre };

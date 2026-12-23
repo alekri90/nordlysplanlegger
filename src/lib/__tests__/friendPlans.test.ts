@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { PlannerEvent } from '../../data/types';
-import { EVENTS_LOAD_LIMIT, friendLine, together, togetherByFriend } from '../friendPlans.ts';
+import { friendLine, friendSections, together, togetherByFriend } from '../friendPlans.ts';
 
 const NOW = '2026-12-21';
 const ME = 'u-me';
@@ -93,14 +93,39 @@ describe('what you and a friend share', () => {
 
 describe('the line under a friend', () => {
   it('says what is next, then what was last', () => {
-    assert.equal(friendLine(together([both({ title: 'Padel', selectedDate: '2027-01-09' })], ME, SIV, NOW), 1), 'Neste: Padel, lør 9. jan');
-    assert.equal(friendLine(together([both({ title: 'Padel', status: 'polling', selectedDate: null })], ME, SIV, NOW), 1), 'Neste: Padel, finner dato');
-    assert.equal(friendLine(together([both({ title: 'Quiz', status: 'completed', selectedDate: '2026-12-12' })], ME, SIV, NOW), 1), 'Sist: Quiz, 12. desember');
+    assert.equal(friendLine(together([both({ title: 'Padel', selectedDate: '2027-01-09' })], ME, SIV, NOW)), 'Neste: Padel, lør 9. jan');
+    assert.equal(friendLine(together([both({ title: 'Padel', status: 'polling', selectedDate: null })], ME, SIV, NOW)), 'Neste: Padel, finner dato');
+    assert.equal(friendLine(together([both({ title: 'Quiz', status: 'completed', selectedDate: '2026-12-12' })], ME, SIV, NOW)), 'Sist: Quiz, 12. desember');
   });
 
-  it('says «ingen» only when the app has all your plans', () => {
-    const none = together([], ME, SIV, NOW);
-    assert.equal(friendLine(none, 3), 'Ingen felles planer ennå');
-    assert.equal(friendLine(none, EVENTS_LOAD_LIMIT), null);
+  it('says nothing when there is nothing to say', () => {
+    assert.equal(friendLine(together([], ME, SIV, NOW)), null);
+    assert.equal(friendLine(undefined), null);
+  });
+});
+
+describe('the order of the friends list', () => {
+  const f = (name: string) => ({ id: name, name });
+  const plan = (day: string | null) => ({ selectedDate: day }) as unknown as ReturnType<typeof together>['last'];
+  const shared = new Map<string, ReturnType<typeof together>>([
+    ['Åse', { coming: [plan('2027-01-02')!], last: null, count: 0 }],
+    ['Berit', { coming: [plan(null)!], last: plan('2026-01-01'), count: 1 }],
+    ['Ola', { coming: [], last: plan('2026-11-01'), count: 1 }],
+    ['Dina', { coming: [], last: plan('2026-05-01'), count: 1 }],
+    ['Carl', { coming: [], last: null, count: 0 }],
+  ]);
+  const few = ['Åse', 'Ola', 'Dina', 'Carl', 'Berit'].map(f);
+  const names = (sort: Parameters<typeof friendSections>[1]) => friendSections(few, sort, shared).flatMap((s) => s.data.map((x) => x.name));
+
+  it('by name, Å last', () => assert.deepEqual(names('name'), ['Berit', 'Carl', 'Dina', 'Ola', 'Åse']));
+  it('next plan first, those still finding a date after the dated, then the others by name', () => assert.deepEqual(names('next'), ['Åse', 'Berit', 'Carl', 'Dina', 'Ola']));
+  it('longest since last first; never planned with after them, and those you have a plan with last', () => assert.deepEqual(names('longest'), ['Dina', 'Ola', 'Carl', 'Berit', 'Åse']));
+  it('letters only in a long list by name', () => {
+    const many = [...few, ...Array.from({ length: 45 }, (_, i) => f(`Dag ${i}`))];
+    assert.deepEqual(friendSections(few, 'name', shared).map((s) => s.title), ['']);
+    assert.deepEqual(friendSections(many, 'name', shared).map((s) => s.title), ['B', 'C', 'D', 'O', 'Å']);
+    assert.deepEqual(friendSections([...many, f('😀 Kari'), f('4H'), f('øyvind')], 'name', shared).map((s) => s.title), ['B', 'C', 'D', 'O', 'Ø', 'Å', '#']);
+    assert.deepEqual(friendSections(many, 'next', shared).length, 1);
+    assert.deepEqual(friendSections([], 'name', shared), []);
   });
 });

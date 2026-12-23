@@ -7,8 +7,8 @@
 
 export type PricePaidTo = 'organizer' | 'venue';
 
-/** How «Utlegg» is shared: the same for everyone, per adult or per family (children free). */
-export type SplitBy = 'person' | 'adult' | 'family';
+/** How «Utlegg» is shared: the same for everyone, per adult or per family (children free), or per head and night (children too). */
+export type SplitBy = 'person' | 'adult' | 'family' | 'night';
 
 export interface WeightMember {
   id: string;
@@ -18,12 +18,17 @@ export interface WeightMember {
   household?: string | null;
   /** Adults in the household without their own invitation. */
   extraAdults?: number;
+  /** Children in the household: they count only per night. */
+  children?: number;
+  /** How many nights this one is there (at least one). */
+  nights?: number;
 }
 
 /**
  * How many shares of the expenses each one carries – the same as expense_weight() on the server.
  * person: 1 each. adult: 1 each, and the first in a household also carries the adults without an
- * invitation. family: 1 per household, carried by the first in it. Members in the order they joined.
+ * invitation. family: 1 per household, carried by the first in it. night: a share for every head and night; the first in
+ * the household also carries the adults and children without an invitation. Members in the order they joined.
  */
 export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null | undefined): Map<string, number> {
   const out = new Map<string, number>();
@@ -38,6 +43,7 @@ export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null 
     if (m.sharing) {
       if (splitBy === 'family') w = first ? 1 : 0;
       else if (splitBy === 'adult') w = 1 + (first ? (m.extraAdults ?? 0) : 0);
+      else if (splitBy === 'night') w = Math.max(1, m.nights ?? 1) * (1 + (first ? (m.extraAdults ?? 0) + (m.children ?? 0) : 0));
       else w = 1;
     }
     out.set(m.id, w);

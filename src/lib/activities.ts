@@ -8,8 +8,9 @@
  */
 import type { BringCategory, CategoryId, ProgramItem } from '../data/types';
 import { dishItems, isFoodQuestion } from './dishes.ts';
+import { tripTitle } from './trip.ts';
 
-export type ActivityTypeId = 'sauna' | 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year';
+export type ActivityTypeId = 'sauna' | 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year' | 'trip';
 
 export interface ActivityRoleSpec {
   key: string;
@@ -138,6 +139,11 @@ export interface KitSpec {
   items?: BringSuggestion[];
   /** «Hvem kommer?»: adults and children per household, couples counted together. */
   party?: boolean;
+  /**
+   * A holiday planned together (src/lib/trip.ts): its own setup page, questions, vote and trip page instead of a date,
+   * an answer and the parts above. (`holiday` above is something else: a fixed day, like julaften.)
+   */
+  trip?: boolean;
 }
 
 interface BaseActivityType {
@@ -621,6 +627,18 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       ],
     },
   },
+  // Last: «ferie» also fits what others are called.
+  trip: {
+    kind: 'kit',
+    id: 'trip',
+    name: 'Ferie',
+    description: 'Finn sted, uke og pris sammen, eller si hvor du skal så andre kan bli med hele turen eller noen dager.',
+    keywords: ['ferie', 'sommerferie', 'vinterferie', 'høstferie', 'påskeferie', 'ferietur', 'charter', 'chartertur', 'syden', 'sydentur', 'utenlandstur', 'utlandet'],
+    category: 'travel',
+    requiresPlaces: false,
+    defaultPlaces: 8,
+    kit: { placeLabel: 'Hvor', placePlaceholder: 'F.eks. Kreta', detailsTitle: 'Ferien', detailsSubtitle: '', fields: [], free: true, trip: true },
+  },
 };
 
 /** Any activity type. */
@@ -641,10 +659,10 @@ export const kitActivity = (id: string | null | undefined): KitActivityType | nu
 
 /**
  * «Endre aktivitet»: the types an existing event can be turned into, and from. Not those with a key
- * person (Aufguss), binding tickets (Kino) or a day of their own (julaften): the same list as
+ * person (Aufguss), binding tickets (Kino), a day of their own (julaften) or a holiday: the same list as
  * change_activity() in the database.
  */
-const isChangeable = (t: ActivityType): t is KitActivityType => t.kind === 'kit' && !t.kit.cinema && !t.kit.holiday;
+const isChangeable = (t: ActivityType): t is KitActivityType => t.kind === 'kit' && !t.kit.cinema && !t.kit.holiday && !t.kit.trip;
 export const CHANGEABLE_TYPES: KitActivityType[] = Object.values(ACTIVITY_TYPES).filter(isChangeable);
 
 /** Can an event of this type (null: none) be turned into something else? */
@@ -672,7 +690,7 @@ export interface ActivityDetails {
   blocks?: string[];
   program?: ProgramItem[];
   menuDone?: string[];
-  splitBy?: 'person' | 'adult' | 'family';
+  splitBy?: 'person' | 'adult' | 'family' | 'night';
   teams?: { name: string; people: { id?: string; name: string }[] }[];
   kidsOffered?: boolean;
 }
@@ -814,6 +832,7 @@ export function matchActivities(text: string): ActivityType[] {
  * («bad», «Sauna», «badstu og kaldkulp»). `title` is null when the user wrote a name of their own.
  */
 export function startFromText(type: ActivityType, text: string): { title: string | null; fields: Record<string, string> } {
+  if (type.kind === 'kit' && type.kit.trip) return { title: tripTitle(text, type.keywords), fields: {} };
   if (type.kind !== 'kit' || !type.kit.titleFor) return { title: null, fields: {} };
   const typed = words(text);
   const fields: Record<string, string> = {};

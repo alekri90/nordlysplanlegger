@@ -28,7 +28,7 @@ describe('activity types', () => {
   it('«Endre aktivitet»: only the simple types, and a poll winner that points to one', () => {
     const ids = CHANGEABLE_TYPES.map((t) => t.id);
     assert.ok(ids.includes('sauna') && ids.includes('dinner') && ids.includes('poker'));
-    for (const no of ['aufguss', 'cinema', 'christmas_eve', 'new_year']) {
+    for (const no of ['aufguss', 'cinema', 'christmas_eve', 'new_year', 'trip']) {
       assert.ok(!ids.includes(no as never), no);
       assert.equal(canChangeActivity(no), false, no);
     }

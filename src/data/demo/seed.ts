@@ -1,6 +1,8 @@
 import { defaultCoverFor, unsplash } from '@/lib/categories';
 import { addDays, monthKey, monthName, today, weekday } from '@/lib/dates';
+import { defaultWeeks, likelyDays, mondayOfWeek, suggestDeadline, tripYears } from '@/lib/trip';
 import type { AppNotification, Discoverability, EventMember, Group, GroupMember, Person, PlannerEvent, Profile, RoleRequest } from '../types';
+import type { DemoParty, DemoTrip, DemoTripAnswer } from './demoTrip';
 
 /**
  * Realistic demo data, generated relative to today so the app always looks alive.
@@ -94,6 +96,129 @@ const iso = (offsetMinutes: number) => new Date(Date.now() - offsetMinutes * 60_
 const AUFGUSS_ID = 'ev-aufguss';
 /** The demo nyttårsaften (its bring list and households live with the kit, its polls with the planning). */
 export const NEW_YEAR_ID = 'ev-nyttar';
+/** «Ferie 2027»: collecting answers and suggestions. Its questions and suggestions live with the trip. */
+export const FERIE_ID = 'ev-ferie';
+/** «Kreta»: decided, the organizer's own. */
+export const KRETA_ID = 'ev-kreta';
+
+/** The holiday year worth planning for, the weeks to choose between, and a Saturday-to-Saturday week 28 next summer. */
+function ferieDates(t: string) {
+  const year = tripYears(t)[0];
+  const weeks = defaultWeeks(year, t);
+  let kreta = likelyDays(mondayOfWeek(year, 28), 'week');
+  if (kreta.start <= t) kreta = likelyDays(mondayOfWeek(year + 1, 28), 'week');
+  return { year, weeks, kreta };
+}
+
+/** Households of the two holidays, in the activity kit's party store (who comes with whom, extra adults and children). */
+export function tripPartySeeds(eventId: string): [string, DemoParty][] {
+  const m = (pid: string) => `${eventId}-m-${pid}`;
+  const party = (household: string | null, extraAdults: number, children: number): DemoParty => ({ household, extraAdults, children, set: true });
+  if (eventId === FERIE_ID) {
+    return [
+      // The organizer with a partner and a child who has no invitation of their own.
+      [m(P.maja.id), party(null, 1, 1)],
+      [m(P.jonas.id), party('h-ferie-jt', 0, 1)],
+      [m(P.thea.id), party('h-ferie-jt', 0, 1)],
+      [m(P.ida.id), party(null, 0, 0)],
+    ];
+  }
+  if (eventId === KRETA_ID) {
+    return [
+      [m(ME.id), party(null, 0, 0)],
+      [m(P.maja.id), party(null, 1, 1)],
+      [m(P.jonas.id), party('h-kreta-jt', 0, 1)],
+      [m(P.thea.id), party('h-kreta-jt', 0, 1)],
+      [m(P.ida.id), party(null, 0, 0)],
+    ];
+  }
+  return [];
+}
+
+/** The two holidays' questions, answers, suggestions and links (the trip itself: its rows, answers and bookings). */
+export function seedTrips(): DemoTrip[] {
+  const t = today();
+  const { weeks, kreta } = ferieDates(t);
+  const answer = (o: Partial<DemoTripAnswer>): DemoTripAnswer => ({
+    noWeeks: [],
+    length: null,
+    kinds: [],
+    budget: null,
+    from: null,
+    to: null,
+    travelBooked: false,
+    stayBooked: false,
+    answeredAt: null,
+    ...o,
+  });
+  const f = (pid: string) => `${FERIE_ID}-m-${pid}`;
+  const k = (pid: string) => `${KRETA_ID}-m-${pid}`;
+
+  // Budgets 2, 1, 2, 1: the lowest is 10 000 kr each. Three households have answered, so it counts when they vote.
+  const ferie: DemoTrip = {
+    eventId: FERIE_ID,
+    phase: 'collect',
+    whenOpen: true,
+    whereOpen: true,
+    whatOpen: true,
+    weeks,
+    startDate: null,
+    endDate: null,
+    place: null,
+    kind: null,
+    suggestUntil: suggestDeadline(10),
+    voteUntil: null,
+    bookBy: null,
+    chosenOption: null,
+    budgetOre: null,
+    options: [
+      { id: 'opt-ferie-kreta', title: 'Kreta', url: 'https://www.airbnb.no/rooms/10284467', stayOre: 3_600_000, travelOre: 250_000, personOre: null, seenOn: t, memberId: f(P.jonas.id) },
+      { id: 'opt-ferie-lofoten', title: 'Rorbu i Lofoten', url: null, stayOre: 2_400_000, travelOre: 180_000, personOre: null, seenOn: t, memberId: f(P.ida.id) },
+      { id: 'opt-ferie-rhodos', title: 'Charter til Rhodos', url: null, stayOre: null, travelOre: null, personOre: 1_150_000, seenOn: t, memberId: f(P.maja.id) },
+    ],
+    votes: [],
+    answers: new Map<string, DemoTripAnswer>([
+      [f(P.maja.id), answer({ noWeeks: [weeks[1]], length: 'week', kinds: ['house', 'cabin'], budget: 2, answeredAt: iso(60 * 24 * 3) })],
+      [f(P.jonas.id), answer({ noWeeks: [weeks[0], weeks[1]], length: 'week', kinds: ['house'], budget: 1, answeredAt: iso(60 * 24 * 2) })],
+      [f(P.thea.id), answer({ noWeeks: [weeks[0]], length: 'two_weeks', kinds: ['house', 'city'], budget: 2, answeredAt: iso(60 * 24 * 2) })],
+      [f(P.ida.id), answer({ noWeeks: [weeks[5]], length: 'week', kinds: ['charter', 'city'], budget: 1, answeredAt: iso(60 * 24) })],
+    ]),
+    links: [],
+  };
+
+  // Five going: Ida the first four nights, Thea the last three. Some have booked.
+  const kretaTrip: DemoTrip = {
+    eventId: KRETA_ID,
+    phase: 'decided',
+    whenOpen: false,
+    whereOpen: false,
+    whatOpen: false,
+    weeks: [],
+    startDate: kreta.start,
+    endDate: kreta.end,
+    place: 'Kreta',
+    kind: 'house',
+    suggestUntil: null,
+    voteUntil: null,
+    bookBy: addDays(t, 21),
+    chosenOption: null,
+    budgetOre: null,
+    options: [],
+    votes: [],
+    answers: new Map<string, DemoTripAnswer>([
+      [k(ME.id), answer({ travelBooked: true, stayBooked: true, answeredAt: iso(60 * 24 * 10) })],
+      [k(P.maja.id), answer({ travelBooked: true, answeredAt: iso(60 * 24 * 9) })],
+      [k(P.jonas.id), answer({ stayBooked: true, answeredAt: iso(60 * 24 * 9) })],
+      [k(P.thea.id), answer({ from: addDays(kreta.end, -3), to: kreta.end, answeredAt: iso(60 * 24 * 8) })],
+      [k(P.ida.id), answer({ from: kreta.start, to: addDays(kreta.start, 4), answeredAt: iso(60 * 24 * 8) })],
+    ]),
+    links: [
+      { id: 'link-kreta-fly', kind: 'travel', title: 'Flyene til Chania', url: 'https://www.skyscanner.no/', note: 'Tur–retur fra Oslo', memberId: k(ME.id) },
+      { id: 'link-kreta-hus', kind: 'stay', title: 'Huset ved havet', url: 'https://www.airbnb.no/rooms/10284467', note: null, memberId: k(P.maja.id) },
+    ],
+  };
+  return [ferie, kretaTrip];
+}
 /** The coming Tuesday (at least two days away). */
 const aufgussDay = (t: string) => nextWeekday(t, 1, 2);
 
@@ -435,6 +560,65 @@ export function createSeed(): DemoState {
     createdAt: iso(60 * 24 * 60),
   };
 
+  // --- Ferie 2027: Maja is planning, the answers are in, the place is still open -------------
+  const { year: ferieYear, kreta: kretaDays } = ferieDates(t);
+  const ferie: PlannerEvent = {
+    id: FERIE_ID,
+    title: `Ferie ${ferieYear}`,
+    category: 'travel',
+    coverImageUrl: defaultCoverFor('Ferie', 'travel', 'trip'),
+    status: 'draft',
+    dateMode: 'undecided',
+    organizer: P.maja,
+    groupId: null,
+    periodLabel: String(ferieYear),
+    timeHint: 'evening',
+    options: [],
+    members: [
+      member(FERIE_ID, P.maja, 'responded', { organizer: true }),
+      member(FERIE_ID, ME, 'invited', { by: P.maja }),
+      member(FERIE_ID, P.jonas, 'responded', { by: P.maja }),
+      member(FERIE_ID, P.thea, 'responded', { by: P.maja }),
+      member(FERIE_ID, P.ida, 'responded', { by: P.maja }),
+    ],
+    inviteToken: 'ferie-demo',
+    photos: [],
+    createdAt: iso(60 * 24 * 2),
+    activityType: 'trip',
+    activityDetails: { splitBy: 'night' },
+  };
+
+  // --- Kreta: decided, the organizer's own; five are going ---------------------------------
+  const kreta: PlannerEvent = {
+    id: KRETA_ID,
+    title: 'Kreta',
+    category: 'travel',
+    coverImageUrl: defaultCoverFor('Kreta', 'travel', 'trip'),
+    status: 'confirmed',
+    dateMode: 'fixed',
+    organizer: ME,
+    groupId: null,
+    periodLabel: monthName(monthKey(kretaDays.start)),
+    timeHint: 'evening',
+    selectedDate: kretaDays.start,
+    endDate: kretaDays.end,
+    location: { name: 'Kreta' },
+    options: [],
+    members: [
+      member(KRETA_ID, ME, 'attending', { organizer: true }),
+      member(KRETA_ID, P.maja, 'attending', { by: ME }),
+      member(KRETA_ID, P.jonas, 'attending', { by: ME }),
+      member(KRETA_ID, P.thea, 'attending', { by: ME }),
+      member(KRETA_ID, P.ida, 'attending', { by: ME }),
+    ],
+    inviteToken: 'kreta-demo',
+    photos: [],
+    createdAt: iso(60 * 24 * 20),
+    lockedAt: iso(60 * 24 * 20),
+    activityType: 'trip',
+    activityDetails: { splitBy: 'night' },
+  };
+
   const ref = (e: PlannerEvent) => ({ id: e.id, title: e.title, date: e.selectedDate ?? null, status: e.status });
 
   const groups: Group[] = [
@@ -578,13 +762,22 @@ export function createSeed(): DemoState {
       createdAt: iso(60 * 24 * 3),
       readAt: iso(60 * 24 * 3),
     },
+    {
+      id: 'n6',
+      type: 'invited',
+      title: `Maja inviterte deg til Ferie ${ferieYear}`,
+      body: 'Hvilke uker kan du ikke?',
+      url: '/i/ferie-demo',
+      actor: P.maja,
+      createdAt: iso(60 * 2),
+    },
   ];
 
   return {
     signedIn: false,
     me: { ...ME },
     friendships: seedFriendships(),
-    events: [padel, aufguss, nyttar, badstu, poker, middag, pokerPast, familyPast],
+    events: [padel, aufguss, nyttar, badstu, poker, middag, pokerPast, familyPast, ferie, kreta],
     groups,
     notifications,
     guestName: null,

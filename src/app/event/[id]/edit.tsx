@@ -113,6 +113,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   };
 
   const free = kit?.kit.free && !e.price;
+  const trip = !!kit?.kit.trip;
   const limit = placesLimit({ ...e, venueCapacity });
   const showMinimum = e.status !== 'completed' && e.status !== 'cancelled' && !e.minReached;
 
@@ -151,7 +152,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
             />
           </Section>
 
-          <Section title={e.selectedDate ? 'Tid og sted' : 'Sted'}>
+          {trip ? null : <Section title={e.selectedDate ? 'Tid og sted' : 'Sted'}>
             {e.selectedDate ? <TimePicker hint={time.hint} time={time.time} allowHints={false} onChange={(hint, t) => setTime({ hint, time: t })} /> : null}
             <Input label="Hvor?" icon="map-pin" placeholder="F.eks. Sørenga sjøbad" value={place} onChangeText={setPlace} />
             {place ? <Input label="Adresse" placeholder="Valgfritt" value={address} onChangeText={setAddress} /> : null}
@@ -160,9 +161,19 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
                 <ListRow title="Detaljer om stedet kommer" subtitle="Vis at stedet ikke er helt bestemt" trailing={<Toggle value={pending} onValueChange={setPending} accessibilityLabel="Detaljer om stedet kommer" />} />
               </Card>
             ) : null}
-          </Section>
+          </Section>}
 
-          <Section title="Folk og plasser">
+          {/* A holiday's place and days are decided on its own page, and there are no places to run out of. */}
+          {trip ? (
+            <Section title="Folk">
+              <Card style={{ paddingVertical: spacing.xs }}>
+                <GuestsCanInviteSetting value={guestsCanInvite} onChange={setGuestsCanInvite} />
+              </Card>
+              <Text variant="footnote" color="textSecondary" style={{ marginLeft: spacing.xs }}>
+                Sted, dager og frist endrer du på selve ferien.
+              </Text>
+            </Section>
+          ) : <Section title="Folk og plasser">
             <Card style={{ paddingVertical: spacing.xs }}>
               {venueType && venueCapacity != null ? (
                 <>
@@ -186,7 +197,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
                 </>
               ) : null}
             </Card>
-          </Section>
+          </Section>}
 
           {free ? null : (
             <Section title="Pris">

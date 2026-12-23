@@ -10,6 +10,7 @@ import type { PlannerEvent } from '@/data/types';
 import { thumb } from '@/lib/categories';
 import { today } from '@/lib/dates';
 import { eventDateLine } from '@/lib/eventText';
+import { lastDay } from '@/lib/trip';
 import { useCreateDraft } from '@/state/createDraft';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -31,7 +32,7 @@ export function splitEvents(events: PlannerEvent[], meId?: string) {
     if (e.status === 'cancelled') continue;
     const mine = e.members.find((m) => m.userId === meId);
     if (mine?.role === 'guest' && mine.status === 'declined') continue;
-    if (e.status === 'completed' || (e.selectedDate && e.selectedDate < t)) {
+    if (e.status === 'completed' || (e.selectedDate && lastDay(e)! < t)) {
       past.push(e);
       continue;
     }

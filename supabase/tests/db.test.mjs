@@ -4610,5 +4610,985 @@ console.log('\nLimits on links and lookups, and what clients can call');
   await q(`delete from ops_settings where key = 'alert_user'`);
 }
 
+// ---------- Ferie: a holiday planned together (20261231000001) ----------
+{
+  console.log('\nFerie');
+  const asU = async (u, sql, args) => { await as(u); await db.exec(`set role ${u ? 'authenticated' : 'anon'}`); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  // Mondays from 7 June 2027, computed here so that the test does not hardcode a weekday.
+  const mon = (n) => { const d = new Date(Date.UTC(2027, 5, 7)); d.setUTCDate(d.getUTCDate() + 7 * n); return d.toISOString().slice(0, 10); };
+  const W = [0, 1, 2, 3, 4].map(mon);
+  const U = {};
+  for (const [k, name] of [['kari', 'Kari Nordmann'], ['emma', 'Emma Berg'], ['nora', 'Nora Strand'], ['jonas', 'Jonas Vik'], ['maja', 'Maja Holm'], ['thea', 'Thea Dahl'], ['sofie', 'Sofie Lund'], ['ola', 'Ola Ruud']]) {
+    U[k] = await newUser(`ferie-${k}@example.com`, { display_name: name, username: `ferie${k}` });
+  }
+  for (const k of ['emma', 'nora', 'jonas', 'maja', 'thea', 'sofie']) {
+    await as(U.kari); await q(`select send_friend_request($1)`, [U[k]]);
+    await as(U[k]); await q(`select send_friend_request($1)`, [U.kari]);
+  }
+
+  const tr = async (ev) => (await q(`select phase, when_open, where_open, what_open, weeks::text[] weeks, start_date::text start_date, end_date::text end_date,
+      place, kind, chosen_option, book_by::text book_by, vote_until::text vote_until, suggest_until::text suggest_until,
+      suggest_handled_at, vote_handled_at, suggest_reminded_at, book_reminded_at from event_trips where event_id = $1`, [ev]))[0];
+  const evt = async (ev) => (await q(`select title, status::text status, selected_date::text selected_date, end_date::text end_date, date_mode::text date_mode,
+      activity_type, activity_details, payments_stale, payments_collected_at, organizer_id from events where id = $1`, [ev]))[0];
+  const seat = async (ev, uid) => (await q(`select id, status::text status, responded_at, opened_at, household_id, display_name from event_members where event_id = $1 and user_id = $2`, [ev, uid]))[0];
+  const guestSeat = async (ev, name) => (await q(`select id, status::text status, responded_at, opened_at, display_name from event_members where event_id = $1 and display_name = $2 and user_id is null`, [ev, name]))[0];
+  const opts = (ev) => q(`select id, title, url, member_id from event_trip_options where event_id = $1 order by seq`, [ev]);
+  const makeTrip = async (over = {}, trip = {}) => (await asU(U.kari, `select create_trip($1, $2) r`, [
+    { title: 'Kreta', category: 'hangout', member_user_ids: [U.emma, U.nora, U.jonas], ...over },
+    { when_open: true, where_open: true, what_open: true, weeks: W.slice(0, 3), ...trip }]))[0].r;
+  const answer = async (who, ev, input, token = null, name = null, secret = null) =>
+    (await asU(who, `select trip_answer($1, $2, $3, $4, $5::jsonb) r`, [ev, token, name, secret, input]))[0].r;
+  const suggest = (who, ev, action, input, token = null, secret = null) =>
+    asU(who, `select trip_suggest($1, $2, $3::jsonb, $4, $5)`, [ev, action, input, token, secret]);
+  const view = async (who, ev, token = null, secret = null) => (await asU(who, `select get_trip($1, $2, $3) v`, [ev, token, secret]))[0].v;
+  const vote = (who, ev, ids) => asU(who, `select trip_vote($1, $2::uuid[])`, [ev, ids]);
+  const move = (who, ev, action, input = {}) => asU(who, `select trip_move($1, $2, $3::jsonb)`, [ev, action, input]);
+  const decide = (ev, input) => asU(U.kari, `select trip_decide($1, $2::jsonb)`, [ev, input]);
+  const join = async (who, ev, input, token = null, name = null, secret = null) =>
+    (await asU(who, `select trip_join($1, $2, $3, $4, $5::jsonb) r`, [ev, token, name, secret, input]))[0].r;
+  const booked = (who, ev, travel, stay) => asU(who, `select trip_booked($1, $2, $3)`, [ev, travel, stay]);
+  const tlink = (who, ev, action, input, token = null, secret = null) => asU(who, `select trip_link($1, $2, $3::jsonb, $4, $5)`, [ev, action, input, token, secret]);
+  const runAt = (t) => q(`select run_trips($1::timestamptz)`, [t]);
+  const trips = (ev, kind) => q(`select user_id::text uid, title, body, type::text type from notifications where event_id = $1 and data->>'kind' = $2`, [ev, kind]);
+  const spent = async (ev, n) => (await q(`select count(*)::int n from event_trip_options where event_id = $1`, [ev]))[0].n;
+
+  await check('the weeks used are Mondays, and the Monday helper is right', async () => {
+    const r = await q(`select extract(isodow from d)::int n from unnest($1::date[]) d`, [W]);
+    assert.ok(r.every((x) => x.n === 1), JSON.stringify(r));
+  });
+
+  // ---- create_trip ----
+  await check('create_trip, all open: a draft in collect with the weeks, shared by night, the organizer on it', async () => {
+    const r = await makeTrip({ title: 'Alle åpne' });
+    const e = await evt(r.event_id);
+    assert.deepEqual([e.status, e.date_mode, e.activity_type], ['draft', 'undecided', 'trip']);
+    assert.deepEqual(e.activity_details, { splitBy: 'night' });
+    const t = await tr(r.event_id);
+    assert.deepEqual([t.phase, t.when_open, t.where_open, t.what_open, t.weeks], ['collect', true, true, true, W.slice(0, 3)]);
+    assert.equal(t.start_date, null);
+    assert.equal((await seat(r.event_id, U.kari)).status, 'responded', 'the organizer is on the plan from the start');
+    assert.equal((await q(`select count(*)::int n from event_members where event_id = $1 and status = 'invited'`, [r.event_id]))[0].n, 3);
+    assert.match(r.invite_token, /^[0-9a-f]{32}$/);
+  });
+
+  await check('create_trip, only the days decided: still a draft, the days kept on the trip', async () => {
+    const r = await makeTrip({ title: 'Dagene fast' }, { when_open: false, weeks: [], start_date: '2027-07-12', end_date: '2027-07-19' });
+    const e = await evt(r.event_id);
+    assert.equal(e.status, 'draft');
+    assert.equal(e.selected_date, null);
+    const t = await tr(r.event_id);
+    assert.deepEqual([t.phase, t.start_date, t.end_date, t.when_open, t.weeks], ['collect', '2027-07-12', '2027-07-19', false, []]);
+  });
+
+  await check('create_trip, only the place decided: the place is on the plan and as the location, weeks de-duplicated', async () => {
+    const r = await makeTrip({ title: 'Stedet fast' }, { where_open: false, place: '  Hovden  ', weeks: [W[0], W[0], W[1]] });
+    const t = await tr(r.event_id);
+    assert.deepEqual([t.phase, t.place, t.where_open, t.weeks], ['collect', 'Hovden', false, [W[0], W[1]]]);
+    assert.equal((await q(`select name from event_locations where event_id = $1`, [r.event_id]))[0].name, 'Hovden');
+  });
+
+  await check('create_trip, all decided: confirmed with the days, the organizer going, the others not yet asked', async () => {
+    const r = await makeTrip({ title: 'Alt bestemt' }, { when_open: false, where_open: false, what_open: false, place: 'Hovden', kind: 'cabin', start_date: '2027-07-12', end_date: '2027-07-19' });
+    const e = await evt(r.event_id);
+    assert.deepEqual([e.status, e.selected_date, e.end_date, e.date_mode], ['confirmed', '2027-07-12', '2027-07-19', 'fixed']);
+    const t = await tr(r.event_id);
+    assert.deepEqual([t.phase, t.kind, t.place], ['decided', 'cabin', 'Hovden']);
+    assert.equal((await seat(r.event_id, U.kari)).status, 'attending');
+    assert.equal((await seat(r.event_id, U.emma)).status, 'invited');
+  });
+
+  await check('create_trip: ninety nights is allowed, ninety-one is not', async () => {
+    const d = { when_open: false, start_date: '2027-07-12' };
+    await makeTrip({ title: 'Lang' }, { ...d, end_date: '2027-10-10' });
+    await assert.rejects(makeTrip({ title: 'For lang' }, { ...d, end_date: '2027-10-11' }), /trip_bad_days/);
+  });
+
+  await check('create_trip refuses bad days, weeks and place, and leaves nothing behind', async () => {
+    const before = (await q(`select count(*)::int n from events where organizer_id = $1`, [U.kari]))[0].n;
+    const d = { when_open: false };
+    await assert.rejects(makeTrip({}, { ...d, start_date: '2027-07-19', end_date: '2027-07-12' }), /trip_bad_days/, 'end before start');
+    await assert.rejects(makeTrip({}, { ...d, start_date: '2027-07-12' }), /trip_bad_days/, 'no end');
+    await assert.rejects(makeTrip({}, { weeks: [] }), /trip_no_weeks/, 'no weeks');
+    await assert.rejects(makeTrip({}, { weeks: Array.from({ length: 61 }, (_, i) => mon(i)) }), /trip_no_weeks/, '61 weeks');
+    await assert.rejects(makeTrip({}, { weeks: ['2027-06-08'] }), /trip_no_weeks/, 'a Tuesday');
+    await assert.rejects(makeTrip({}, { where_open: false, place: '   ' }), /trip_no_place/, 'no place');
+    await assert.rejects(asU(null, `select create_trip($1, $2)`, [{ title: 'x' }, { weeks: W.slice(0, 1) }]), /permission denied|not_authenticated/);
+    assert.equal((await q(`select count(*)::int n from events where organizer_id = $1`, [U.kari]))[0].n, before);
+  });
+
+  await check('create_trip keeps create_event: personal links for guests, a group saved, ten links at most', async () => {
+    const r = await makeTrip({ title: 'Med gjester', guest_names: ['Ida', 'Tove'], save_as_group_name: 'Kretavennene' }, {
+      weeks: W.slice(0, 2),
+      links: Array.from({ length: 12 }, (_, i) => ({ kind: 'travel', title: `Lenke ${i}`, url: `https://example.no/${i}` })),
+    });
+    assert.equal(r.guests.length, 2);
+    assert.ok(r.guests.every((g) => /^[0-9a-f]{32}$/.test(g.token)), 'every guest has a personal link');
+    assert.ok(r.group_id, 'the group is saved');
+    assert.equal((await q(`select count(*)::int n from event_trip_links where event_id = $1`, [r.event_id]))[0].n, 10);
+  });
+
+  // ---- what each one may see: get_trip ----
+  const V = await makeTrip({ title: 'Synlig', guest_names: ['Ida'] }, { weeks: W.slice(0, 3) });
+  const vEv = V.event_id;
+  const idaTok = V.guests[0].token;
+  const other = await makeTrip({ title: 'Annen plan' }, { weeks: W.slice(0, 2) });
+  await answer(U.emma, other.event_id, { adults: 1 });
+  await answer(U.emma, vEv, { adults: 2, children: 1, no_weeks: [W[0], '2027-01-04'], length: 'week', kinds: ['cabin', 'nope'], budget: 1 });
+  await answer(U.nora, vEv, { adults: 1, budget: 2, no_weeks: [W[1]] });
+  await answer(U.jonas, vEv, { adults: 1, budget: 3 });
+  const idaSecret = (await answer(null, null, { adults: 1, budget: 0 }, idaTok, 'Ida')).guest_secret;
+
+  await check('get_trip: a link holder without a seat sees the questions and the counts, no households, no budgets, no week names', async () => {
+    const v = await view(null, null, V.invite_token);
+    assert.ok(v && v.phase === 'collect');
+    assert.equal(v.me, null);
+    assert.equal(v.organizer, false);
+    assert.equal(v.households, null, 'the households are for those on the plan');
+    assert.equal(v.going, null, 'who is going when is for those on the plan');
+    assert.equal(v.untold, null);
+    assert.equal(JSON.stringify(v).split('"budget"').length - 1, 0, 'no budget key anywhere');
+    assert.equal(v.week_answers, null, 'who can not which week is for those on the plan');
+    assert.ok(v.people.every((p) => !p.name.includes(' ')), 'names as on the invitation: first names only');
+  });
+
+  await check('get_trip: a personal link is the credential for «me»; on an open link a guest needs their own secret', async () => {
+    const right = await view(null, null, idaTok, idaSecret);
+    assert.ok(right.me && right.me.member_id, 'me');
+    const op = await answer(null, null, { adults: 1 }, V.invite_token, 'Per');
+    assert.ok(op.guest_secret, 'Per has a device secret');
+    assert.ok((await view(null, null, V.invite_token, op.guest_secret)).me, 'Per\'s own secret: me');
+    const wrong = await view(null, null, V.invite_token, 'feil');
+    assert.equal(wrong.me, null, 'a wrong secret: the link view only');
+    assert.equal(wrong.phase, 'collect');
+  });
+
+  await check('get_trip: a member sees their own budget and households; nobody else\'s budget appears', async () => {
+    const v = await view(U.emma, vEv);
+    assert.equal(v.me.budget, 1);
+    assert.equal(JSON.stringify(v).split('"budget"').length - 1, 1, 'only in me');
+    assert.equal(v.me.no_weeks.length, 1, 'the week that is not in the trip was dropped');
+    assert.equal(v.households.length, v.count.families, 'the list and the count agree');
+    assert.equal(v.households.length, 6, 'Kari (responded), Emma, Nora, Jonas, Ida and Per (the open link above), one household each');
+    assert.ok(v.households.every((h) => !('budget' in h)));
+  });
+
+  await check('get_trip: the organizer sees who can not which week; members see the count only', async () => {
+    const org = await view(U.kari, vEv);
+    assert.equal(org.organizer, true);
+    assert.equal(org.me.budget, null, 'the organizer has not answered');
+    assert.equal(JSON.stringify(org).split('"budget"').length - 1, 1, 'still only in me');
+    assert.ok(org.week_answers.find((w) => w.week === W[0]).names.includes('Emma'));
+    const mem = await view(U.emma, vEv);
+    assert.ok(mem.week_answers.every((w) => w.names === null));
+  });
+
+  await check('get_trip: an outsider by event id sees nothing, and another plan\'s link opens nothing here', async () => {
+    assert.equal((await asU(U.ola, `select get_trip($1) v`, [vEv]))[0].v, null);
+    assert.equal((await asU(null, `select get_trip($1, $2) v`, [other.event_id, V.invite_token]))[0].v, null);
+    assert.equal((await asU(U.ola, `select get_trip($1) v`, [other.event_id]))[0].v, null);
+  });
+
+  // ---- trip_answer ----
+  const A = await makeTrip({ title: 'Svar', guest_names: ['Ida'] }, { weeks: W.slice(0, 3) });
+  const aEv = A.event_id;
+  const aIda = A.guests[0].token;
+  await check('trip_answer through an open link: a seat, the answer, suggestions, and the organizer told once', async () => {
+    const r = await asU(null, `select trip_answer(null, $1, $2, null, $3::jsonb) r`, [A.invite_token, 'Sofie', {
+      adults: 2, children: 1, no_weeks: [W[0]], length: 'week', kinds: ['cabin'], budget: 1,
+      suggestions: [{ title: 'Hytta på Hovden', url: 'https://example.no/hovden', stay_ore: 6000000, travel_ore: 300000 }],
+    }]);
+    assert.ok(r[0].r.member_id);
+    const [m] = await q(`select status::text s from event_members where id = $1`, [r[0].r.member_id]);
+    assert.equal(m.s, 'responded');
+    const n = await q(`select title from notifications where user_id = $1 and event_id = $2 and data->>'kind' = 'trip_joined'`, [U.kari, aEv]);
+    assert.deepEqual(n.map((x) => x.title), ['Sofie er med på planleggingen']);
+    assert.deepEqual((await opts(aEv)).map((o) => o.title), ['Hytta på Hovden']);
+  });
+
+  await check('trip_answer through a personal link (a guest): gives a device secret, and the answer', async () => {
+    const r = await answer(null, null, { adults: 1, budget: 2 }, aIda, 'Ida');
+    assert.ok(r.guest_secret, 'secret for the device');
+    assert.equal((await guestSeat(aEv, 'Ida')).status, 'responded');
+  });
+
+  await check('trip_answer through an account, and by event id: the seat is the account\'s', async () => {
+    await answer(U.emma, aEv, { adults: 2, budget: 1, no_weeks: [W[0]] });
+    await answer(U.nora, aEv, { adults: 1, budget: 2, no_weeks: [W[0], '2027-01-04'] });
+    assert.equal((await seat(aEv, U.emma)).status, 'responded');
+    const nv = await view(U.nora, aEv);
+    assert.deepEqual(nv.me.no_weeks, [W[0]], 'unknown weeks dropped');
+  });
+
+  await check('answering twice: the same seat, the time of the first answer kept, the organizer hears once', async () => {
+    const before = (await q(`select answered_at::text t from event_trip_answers a join event_members m on m.id = a.member_id where m.event_id = $1 and m.user_id = $2`, [aEv, U.emma]))[0].t;
+    await answer(U.emma, aEv, { adults: 3, budget: 2, kinds: ['city'] });
+    const after = (await q(`select answered_at::text t, budget from event_trip_answers a join event_members m on m.id = a.member_id where m.event_id = $1 and m.user_id = $2`, [aEv, U.emma]))[0];
+    assert.equal(after.t, before);
+    assert.equal(after.budget, 2);
+    assert.equal((await q(`select count(*)::int n from notifications where user_id = $1 and event_id = $2 and data->>'kind' = 'trip_joined' and actor_id = $3`, [U.kari, aEv, U.emma]))[0].n, 1);
+  });
+
+  await check('trip_answer: outsiders by event id, anonymous without a link, and another plan\'s link are refused', async () => {
+    await assert.rejects(answer(U.ola, aEv, { adults: 1 }), /not_member/);
+    await assert.rejects(answer(null, aEv, { adults: 1 }), /not_member|permission denied/);
+    await assert.rejects(answer(null, aEv, { adults: 1 }, other.invite_token, 'X'), /invite_not_found/, 'a link of another plan, with this plan\'s id');
+    await assert.rejects(answer(null, other.event_id, { adults: 1 }, A.invite_token, 'X'), /invite_not_found/, 'this plan\'s link, with another plan\'s id');
+  });
+
+  await check('suggestions: ten a person at most, duplicates counted once, a rejected link rolls the whole answer back', async () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => ({ title: `Forslag ${i}` }));
+    eleven.unshift({ title: 'hytta PÅ hovden' });
+    const r = await asU(null, `select trip_answer(null, $1, $2, null, $3::jsonb) r`, [A.invite_token, 'Thea', { adults: 1, suggestions: eleven }]);
+    assert.ok(r[0].r.member_id);
+    const theaOpts = (await opts(aEv)).filter((o) => o.title.startsWith('Forslag')).length;
+    assert.equal(theaOpts, 9, 'the duplicate took one of the ten; the eleventh is dropped');
+    assert.equal((await opts(aEv)).filter((o) => /hovden/i.test(o.title)).length, 1, 'no second Hovden');
+    await assert.rejects(asU(null, `select trip_answer(null, $1, $2, null, $3::jsonb)`, [A.invite_token, 'Bad', { adults: 1, suggestions: [{ title: 'Dårlig', url: 'javascript:alert(1)' }] }]), /trip_bad_link/);
+    assert.equal((await q(`select count(*)::int n from event_members where event_id = $1 and display_name = 'Bad'`, [aEv]))[0].n, 0, 'nothing of the failed answer is kept');
+  });
+
+  await check('bad links on a suggestion: javascript:, a space, too long: refused, nothing saved', async () => {
+    const before = await spent(aEv);
+    for (const url of ['javascript:alert(1)', 'https://a b.no', 'https://example.no/' + 'x'.repeat(1000), 'ftp://example.no']) {
+      await assert.rejects(suggest(U.emma, aEv, 'add', { title: 'Dårlig lenke', url }), /trip_bad_link/, url);
+    }
+    assert.equal(await spent(aEv), before);
+    await suggest(U.emma, aEv, 'add', { title: 'Med lenke', url: 'http://example.no/a?b=c' });
+    assert.equal(await spent(aEv), before + 1, 'http with a query is fine');
+  });
+
+  await check('after the answer the votes and suggestions of others still stand: the list is not wiped by a new answer', async () => {
+    const before = await spent(aEv);
+    await answer(U.jonas, aEv, { adults: 1 });
+    assert.equal(await spent(aEv), before);
+  });
+
+  // ---- the limits: ten each, forty in all ----
+  await check('suggestions: ten a person, forty in all, the forty-first is refused; a repeat answer at the limit is not refused', async () => {
+    const L = await makeTrip({ title: 'Grenser', member_user_ids: [U.emma, U.nora, U.jonas, U.maja], guest_names: ['Ida'] }, { weeks: W.slice(0, 2) });
+    for (const k of ['emma', 'nora', 'jonas', 'maja']) await answer(U[k], L.event_id, { adults: 1 });
+    const ida = await answer(null, null, { adults: 1 }, L.guests[0].token, 'Ida');
+    for (const [who, label] of [[U.emma, 'e'], [U.nora, 'n'], [U.jonas, 'j']]) {
+      for (let i = 0; i < 10; i++) await suggest(who, L.event_id, 'add', { title: `Sted ${label}${i}` });
+    }
+    for (let i = 0; i < 10; i++) await suggest(null, L.event_id, 'add', { title: `Sted i${i}` }, L.guests[0].token, ida.guest_secret);
+    assert.equal(await spent(L.event_id), 40);
+    await assert.rejects(suggest(U.maja, L.event_id, 'add', { title: 'Sted m' }), /trip_too_many/, 'forty in all');
+    await assert.rejects(suggest(U.emma, L.event_id, 'add', { title: 'Sted e10' }), /trip_too_many/);
+    // A repeat answer when at the limit: the person's own suggestions are sent again, the answer must still go through.
+    await answer(U.emma, L.event_id, { adults: 2, budget: 1, suggestions: [{ title: 'Sted e0' }] }).catch((e) => { throw new Error(`repeat answer at the limit refused: ${e.message}`); });
+    assert.equal(await spent(L.event_id), 40);
+  });
+
+  // ---- prices and fits ----
+  const P = await makeTrip({ title: 'Priser' }, { weeks: W.slice(0, 2) });
+  const pEv = P.event_id;
+  await answer(U.emma, pEv, { adults: 2, children: 1, budget: 1 });
+  await answer(U.nora, pEv, { adults: 1, budget: 2 });
+  await answer(U.jonas, pEv, { adults: 1, budget: 2 });
+  await suggest(U.emma, pEv, 'add', { title: 'Hus', stay_ore: 12000000 });
+  await suggest(U.emma, pEv, 'add', { title: 'Reise og hus', stay_ore: 4000000, travel_ore: 500000 });
+  await suggest(U.emma, pEv, 'add', { title: 'Pakke', person_ore: 2000000 });
+  await suggest(U.emma, pEv, 'add', { title: 'Grense', person_ore: 1000000 });
+  await suggest(U.emma, pEv, 'add', { title: 'Over', person_ore: 1000001 });
+  await suggest(U.emma, pEv, 'add', { title: 'Bare reise', travel_ore: 500000 });
+
+  await check('prices: the house shared by heads, the journey each, a person price; the budget says nothing before the vote', async () => {
+    assert.ok((await view(U.emma, pEv)).options.every((o) => o.fits === null));
+    await move(U.kari, pEv, 'vote');
+    const v = await view(U.emma, pEv);
+    const heads = v.count.adults + v.count.children;
+    const byT = Object.fromEntries(v.options.map((o) => [o.title, o]));
+    assert.equal(byT['Hus'].each_ore, Math.round(12000000 / heads));
+    assert.equal(byT['Hus'].complete, false);
+    assert.equal(byT['Hus'].fits, null);
+    assert.equal(byT['Reise og hus'].each_ore, Math.round(4000000 / heads) + 500000);
+    assert.equal(byT['Reise og hus'].complete, true);
+    assert.equal(byT['Bare reise'].each_ore, null);
+    assert.equal(byT['Bare reise'].fits, null);
+    assert.equal(byT['Pakke'].each_ore, 2000000);
+    assert.equal(byT['Grense'].fits, true, 'exactly at the limit fits');
+    assert.equal(byT['Over'].fits, false, 'one øre over does not');
+    assert.equal(byT['Pakke'].fits, false);
+  });
+
+  await check('the budget: nothing with two households, worked out once at the vote, and nobody can be read out of it', async () => {
+    const F = await makeTrip({ title: 'To og tre', member_user_ids: [U.emma, U.nora, U.jonas, U.thea] }, { weeks: W.slice(0, 2) });
+    const ev = F.event_id;
+    const fits = async (who = U.emma, token = null) => (await view(who, token ? null : ev, token)).options.map((o) => o.fits);
+    await answer(U.emma, ev, { adults: 1, budget: 0 });
+    await answer(U.nora, ev, { adults: 1, budget: 2 });
+    await suggest(U.emma, ev, 'add', { title: 'Billig', person_ore: 400000 });
+    await suggest(U.emma, ev, 'add', { title: 'Middels', person_ore: 900000 });
+    await move(U.kari, ev, 'vote');
+    assert.deepEqual(await fits(), [null, null], 'two households');
+    await move(U.kari, ev, 'collect');
+    await answer(U.jonas, ev, { adults: 1, budget: 2 });
+    assert.deepEqual(await fits(), [null, null], 'not while they are still answering');
+    await move(U.kari, ev, 'vote');
+    assert.deepEqual(await fits(), [true, false]);
+    assert.deepEqual(await fits(U.kari), [true, false], 'the organizer sees the same');
+    assert.deepEqual(await fits(null, F.invite_token), [null, null], 'not for someone who only has the link');
+    assert.deepEqual(await fits(U.thea), [null, null], 'nor for someone invited who has not answered');
+    // The one with the least leaves: the answer must not turn, or everybody would know whose it was.
+    await asU(U.emma, `select respond_rsvp($1, false)`, [F.invite_token]);
+    assert.deepEqual(await fits(U.nora), [true, false]);
+    const gone = await view(U.emma, ev);
+    assert.deepEqual([gone.options.map((o) => o.fits), gone.households, gone.week_answers], [[null, null], null, null], 'who said no is no longer on the inside');
+    // Nor when the organizer goes back and starts the vote again to look.
+    await move(U.kari, ev, 'collect');
+    await move(U.kari, ev, 'vote');
+    assert.deepEqual(await fits(U.nora), [true, false]);
+  });
+
+  await check('households: two members of one household count as one family, children once', async () => {
+    const H = await makeTrip({ title: 'Familie', member_user_ids: [U.jonas, U.thea, U.emma] }, { weeks: W.slice(0, 2) });
+    await answer(U.jonas, H.event_id, { adults: 1, children: 0 });
+    const before = (await view(U.emma, H.event_id)).count;
+    const jonasId = (await seat(H.event_id, U.jonas)).id;
+    await answer(U.thea, H.event_id, { adults: 2, children: 2, with: [jonasId] });
+    const after = (await view(U.emma, H.event_id)).count;
+    assert.equal(after.families, before.families, 'the same household: no new family');
+    assert.equal(after.adults - before.adults, 1, 'Thea is the second adult');
+    assert.equal(after.children - before.children, 2, 'two children, once');
+  });
+
+  // ---- voting ----
+  const X = await makeTrip({ title: 'Stemme', member_user_ids: [U.emma, U.nora, U.jonas, U.sofie] }, { weeks: W.slice(0, 2) });
+  const xEv = X.event_id;
+  for (const k of ['emma', 'nora', 'jonas']) await answer(U[k], xEv, { adults: 1 });
+  await suggest(U.emma, xEv, 'add', { title: 'Hovden' });
+  await suggest(U.emma, xEv, 'add', { title: 'Lofoten' });
+  await suggest(U.nora, xEv, 'add', { title: 'Sørlandet' });
+  await suggest(U.nora, xEv, 'add', { title: 'Hardanger' });
+  const otherOpt = (await (async () => { await suggest(U.emma, other.event_id, 'add', { title: 'Fremmed' }); return opts(other.event_id); })())[0].id;
+
+  await check('voting: only in the vote, three at most, only this plan\'s options, outsiders and the invited refused', async () => {
+    const o = await opts(xEv);
+    await assert.rejects(vote(U.emma, xEv, [o[0].id]), /trip_vote_closed/, 'not yet in the vote');
+    await assert.rejects(move(U.emma, xEv, 'vote'), /not_organizer/);
+    await move(U.kari, xEv, 'vote');
+    assert.equal((await tr(xEv)).phase, 'vote');
+    await assert.rejects(vote(U.emma, xEv, o.map((x) => x.id)), /trip_three_votes/);
+    await assert.rejects(vote(U.emma, xEv, [otherOpt]), /not_found/);
+    await assert.rejects(vote(U.ola, xEv, [o[0].id]), /not_member/);
+    await assert.rejects(vote(U.sofie, xEv, [o[0].id]), /not_member/, 'invited but not answered');
+  });
+
+  await check('voting: the last choice replaces the earlier one; votes and voters as the link holder sees them', async () => {
+    const o = await opts(xEv);
+    await vote(U.emma, xEv, [o[0].id, o[1].id, o[2].id]);
+    await vote(U.emma, xEv, [o[0].id]);
+    await vote(U.nora, xEv, [o[1].id]);
+    const v = await view(U.emma, xEv);
+    assert.deepEqual(Object.fromEntries(v.options.map((x) => [x.title, x.votes])), { Hovden: 1, Lofoten: 1, 'Sørlandet': 0, Hardanger: 0 });
+    assert.deepEqual(v.options.find((x) => x.title === 'Hovden').voters, ['Emma']);
+    const link = await view(null, null, X.invite_token);
+    assert.equal(link.options.find((x) => x.title === 'Hovden').votes, 1);
+    assert.deepEqual(link.options.find((x) => x.title === 'Hovden').voters, [], 'names hidden from a link holder without a seat');
+  });
+
+  await check('voting: before the vote nothing is counted; back to collect the votes are kept and come back with the next vote', async () => {
+    await move(U.kari, xEv, 'collect', {});
+    const hidden = await view(U.kari, xEv);
+    assert.ok(hidden.options.every((x) => x.votes === 0 && x.voters.length === 0), 'hidden while collecting');
+    await move(U.kari, xEv, 'vote');
+    const back = await view(U.emma, xEv);
+    assert.equal(back.options.find((x) => x.title === 'Hovden').votes, 1, 'kept');
+    assert.equal(back.me.votes.length, 1, 'Emma\'s own vote is still there');
+  });
+
+  // ---- trip_move ----
+  const S = await makeTrip({ title: 'Flytting' }, { weeks: W.slice(0, 2) });
+  const sEv = S.event_id;
+  await answer(U.emma, sEv, { adults: 1 });
+  await suggest(U.emma, sEv, 'add', { title: 'Ett' });
+
+  await check('trip_move: the vote needs two suggestions, and is the organizer side\'s, once', async () => {
+    await assert.rejects(move(U.kari, sEv, 'vote'), /trip_two_options/);
+    await assert.rejects(move(U.emma, sEv, 'deadlines', { suggest_until: '2027-03-01T10:00:00+01:00' }), /not_organizer/);
+    await assert.rejects(move(U.kari, sEv, 'nope'), /unknown_action/);
+    await assert.rejects(move(U.kari, sEv, 'collect'), /trip_wrong_phase/);
+    await suggest(U.emma, sEv, 'add', { title: 'To' });
+    // Only the organizer makes a co-host (a trigger checks it), so the change is made as the organizer.
+    await as(U.kari);
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [sEv, U.emma]);
+    await move(U.emma, sEv, 'vote', { until: '2027-03-12T10:00:00+01:00' });
+    await as(U.kari);
+    await q(`update event_members set is_cohost = false where event_id = $1 and user_id = $2`, [sEv, U.emma]);
+    const t = await tr(sEv);
+    assert.equal(t.phase, 'vote');
+    assert.equal((await q(`select vote_until = '2027-03-12T10:00:00+01:00'::timestamptz ok from event_trips where event_id = $1`, [sEv]))[0].ok, true);
+    await assert.rejects(move(U.kari, sEv, 'vote'), /trip_wrong_phase/);
+  });
+
+  await check('trip_move: back to collect takes a new deadline; deadlines reset only the flags they change', async () => {
+    await move(U.kari, sEv, 'collect', { until: '2027-03-05T10:00:00+01:00' });
+    const t = await tr(sEv);
+    assert.equal(t.phase, 'collect');
+    assert.equal((await q(`select suggest_until = '2027-03-05T10:00:00+01:00'::timestamptz ok from event_trips where event_id = $1`, [sEv]))[0].ok, true);
+    assert.equal(t.vote_until, null);
+    await q(`update event_trips set suggest_handled_at = now(), suggest_reminded_at = now(), vote_handled_at = now(), book_reminded_at = now() where event_id = $1`, [sEv]);
+    await move(U.kari, sEv, 'deadlines', { suggest_until: '2027-03-06T10:00:00+01:00' });
+    const a = await tr(sEv);
+    assert.equal(a.suggest_handled_at, null, 'suggestion flag reset');
+    assert.equal(a.suggest_reminded_at, null, 'reminder reset');
+    assert.ok(a.vote_handled_at, 'vote flag kept');
+    assert.ok(a.book_reminded_at, 'booking flag kept');
+    await move(U.kari, sEv, 'deadlines', { vote_until: '2027-03-20T10:00:00+01:00', book_by: '2027-06-01' });
+    const b = await tr(sEv);
+    assert.equal(b.vote_handled_at, null);
+    assert.equal(b.book_by, '2027-06-01');
+    assert.equal(b.book_reminded_at, null);
+  });
+
+  // ---- trip_decide ----
+  const D = await makeTrip({ title: 'Kreta', guest_names: ['Ida'], member_user_ids: [U.emma, U.nora, U.jonas, U.maja] }, { weeks: W.slice(0, 3) });
+  const dEv = D.event_id;
+  const idaD = D.guests[0].token;
+  await answer(U.emma, dEv, { adults: 1, budget: 1 });
+  await answer(U.nora, dEv, { adults: 1 });
+  await suggest(U.emma, dEv, 'add', { title: 'Hovden hytter', url: 'https://example.no/hovden', stay_ore: 6000000 });
+  await suggest(U.nora, dEv, 'add', { title: 'Lofoten' });
+  await q(`update event_members set status = 'declined' where event_id = $1 and user_id = $2`, [dEv, U.jonas]);
+  const hovdenId = (await opts(dEv)).find((o) => o.title === 'Hovden hytter').id;
+
+  await check('trip_decide: only the organizer; place, days and past days checked; the days can be ninety at most', async () => {
+    const base = { title: 'Kreta', place: 'Hovden', option_id: hovdenId, start_date: '2027-07-12', end_date: '2027-07-19' };
+    await assert.rejects(asU(U.emma, `select trip_decide($1, $2::jsonb)`, [dEv, base]), /not_organizer/);
+    await assert.rejects(decide(dEv, { ...base, place: ' ' }), /trip_no_place/);
+    await assert.rejects(decide(dEv, { ...base, end_date: '2027-07-01' }), /trip_bad_days/);
+    await assert.rejects(decide(dEv, { ...base, end_date: '2027-10-20' }), /trip_bad_days/);
+    await assert.rejects(decide(dEv, { ...base, start_date: null }), /trip_bad_days/);
+    await assert.rejects(decide(dEv, { ...base, start_date: '2020-01-05', end_date: '2020-01-09' }), /trip_past/);
+    assert.equal((await tr(dEv)).phase, 'collect', 'nothing changed by the refused attempts');
+  });
+
+  await check('trip_decide: the plan is confirmed with the place, days and first link; statuses as they should be', async () => {
+    await decide(dEv, { title: 'Kreta med Emma', place: 'Hovden', option_id: hovdenId, kind: 'cabin', start_date: '2027-07-12', end_date: '2027-07-19', book_by: '2027-06-01' });
+    const e = await evt(dEv);
+    assert.deepEqual([e.title, e.status, e.selected_date, e.end_date], ['Kreta med Emma', 'confirmed', '2027-07-12', '2027-07-19']);
+    const t = await tr(dEv);
+    assert.deepEqual([t.phase, t.kind, t.chosen_option, t.book_by], ['decided', 'cabin', hovdenId, '2027-06-01']);
+    assert.equal((await q(`select name from event_locations where event_id = $1`, [dEv]))[0].name, 'Hovden');
+    const links = await q(`select title, url, kind, member_id from event_trip_links where event_id = $1`, [dEv]);
+    assert.equal(links.length, 1);
+    assert.deepEqual([links[0].title, links[0].kind], ['Hovden hytter', 'stay']);
+    assert.equal(links[0].member_id, (await seat(dEv, U.emma)).id, 'the link is Emma\'s suggestion');
+    assert.equal((await seat(dEv, U.kari)).status, 'attending');
+    const em = await seat(dEv, U.emma);
+    assert.deepEqual([em.status, em.responded_at, em.opened_at], ['invited', null, null]);
+    assert.equal((await seat(dEv, U.nora)).status, 'invited');
+    assert.equal((await seat(dEv, U.jonas)).status, 'declined', 'declined left alone');
+    assert.equal((await guestSeat(dEv, 'Ida')).status, 'invited');
+  });
+
+  await check('trip_decide: exactly those who are on the plan and not declined hear «Det blir» with the days; the text says so', async () => {
+    const n = await trips(dEv, 'trip_decided');
+    assert.deepEqual(n.map((x) => x.uid).sort(), [U.emma, U.nora, U.maja].sort());
+    for (const x of n) {
+      assert.equal(x.type, 'date_locked');
+      assert.equal(x.title, 'Det blir Hovden!');
+      assert.equal(x.body, '12.–19. juli · er dere med hele turen eller noen dager?');
+    }
+  });
+
+  await check('trip_decide again: the yeses stay, own days are cut to fit, \'Ferien er endret\' only on a real change', async () => {
+    await join(U.emma, dEv, { going: 'some', from: '2027-07-14', to: '2027-07-18' });
+    await join(U.nora, dEv, { going: 'some', from: '2027-07-12', to: '2027-07-19' });
+    await decide(dEv, { place: 'Hovden', start_date: '2027-07-14', end_date: '2027-07-19' });
+    const em = await seat(dEv, U.emma);
+    assert.equal(em.status, 'attending', 'yes kept');
+    const ea = await q(`select from_date::text f, to_date::text t from event_trip_answers where member_id = $1`, [em.id]);
+    assert.deepEqual(ea[0], { f: '2027-07-14', t: '2027-07-18' }, 'fits: kept');
+    const na = await q(`select from_date::text f, to_date::text t from event_trip_answers where member_id = (select id from event_members where event_id = $1 and user_id = $2)`, [dEv, U.nora]);
+    assert.deepEqual(na[0], { f: '2027-07-14', t: '2027-07-19' }, 'cut to fit');
+    assert.equal((await seat(dEv, U.nora)).status, 'attending');
+    const changed = await trips(dEv, 'trip_changed');
+    assert.deepEqual(changed.map((x) => x.uid).sort(), [U.emma, U.nora, U.maja].sort());
+    assert.ok(changed.every((x) => x.title === 'Ferien er endret' && x.body === 'Hovden · 14.–19. juli'));
+    await decide(dEv, { place: 'Hovden', start_date: '2027-07-14', end_date: '2027-07-19' });
+    assert.equal((await trips(dEv, 'trip_changed')).length, 3, 'the same again: nothing new');
+    await assert.rejects(decide(dEv, { place: 'Hovden', start_date: '2020-01-05', end_date: '2020-01-09' }), /trip_past/);
+  });
+
+  await check('trip_decide: the chosen suggestion is kept when none is named again; a refused decide when cancelled', async () => {
+    assert.equal((await tr(dEv)).chosen_option, hovdenId);
+    await q(`update events set status = 'cancelled' where id = $1`, [dEv]);
+    await assert.rejects(decide(dEv, { place: 'Hovden', start_date: '2027-07-14', end_date: '2027-07-19' }), /event_cancelled/);
+    await assert.rejects(answer(U.nora, dEv, { adults: 1 }), /event_cancelled|trip_decided/);
+    await q(`update events set status = 'confirmed' where id = $1`, [dEv]);
+  });
+
+  await check('a decided plan: suggestions and votes are shut, the answers too', async () => {
+    await assert.rejects(suggest(U.emma, dEv, 'add', { title: 'Sent' }), /trip_suggestions_closed/);
+    await assert.rejects(vote(U.emma, dEv, []), /trip_vote_closed/);
+    await assert.rejects(answer(U.nora, dEv, { adults: 1 }), /trip_decided/);
+  });
+
+  // ---- trip_join ----
+  const J = await makeTrip({ title: 'Med svar', guest_names: ['Ida'], member_user_ids: [U.emma, U.nora, U.jonas, U.sofie, U.thea] }, { weeks: W.slice(0, 2) });
+  const jEv = J.event_id;
+  const jIda = J.guests[0].token;
+  await answer(U.emma, jEv, { adults: 1 });
+
+  await check('trip_join: refused before the decision', async () => {
+    await assert.rejects(join(U.emma, jEv, { going: 'all' }), /trip_wrong_phase/);
+  });
+
+  await check('trip_join: all, some, no; days outside the trip refused; no account on a stranger refused', async () => {
+    await decide(jEv, { place: 'Hovden', start_date: '2027-07-12', end_date: '2027-07-19' });
+    assert.equal((await join(U.emma, jEv, { going: 'all' })).member_id, (await seat(jEv, U.emma)).id);
+    assert.equal((await seat(jEv, U.emma)).status, 'attending');
+    await join(U.nora, jEv, { going: 'some', from: '2027-07-13', to: '2027-07-15' });
+    assert.equal((await seat(jEv, U.nora)).status, 'attending');
+    await assert.rejects(join(U.jonas, jEv, { going: 'some', from: '2027-07-11', to: '2027-07-15' }), /trip_bad_days/, 'starts before the trip');
+    await assert.rejects(join(U.jonas, jEv, { going: 'some', from: '2027-07-13', to: '2027-07-20' }), /trip_bad_days/, 'ends after');
+    await assert.rejects(join(U.jonas, jEv, { going: 'some', from: '2027-07-15', to: '2027-07-13' }), /trip_bad_days/, 'backwards');
+    await assert.rejects(join(U.jonas, jEv, { going: 'some' }), /trip_bad_days/, 'no days');
+    await assert.rejects(join(U.jonas, jEv, { going: 'maybe' }), /unknown_action/);
+    await assert.rejects(join(U.ola, jEv, { going: 'all' }), /not_member/);
+  });
+
+  await check('trip_join through the personal link (a guest) and through the open link (a new person, needs a name)', async () => {
+    const r = await join(null, null, { going: 'all' }, jIda);
+    assert.ok(r.member_id);
+    assert.equal((await guestSeat(jEv, 'Ida')).status, 'attending');
+    await assert.rejects(join(null, null, { going: 'all' }, J.invite_token), /name_required/);
+    const lene = await join(null, null, { going: 'all' }, J.invite_token, 'Lene');
+    assert.ok(lene.member_id);
+    assert.equal((await q(`select status::text s from event_members where id = $1`, [lene.member_id]))[0].s, 'attending', 'a new person after the decision');
+  });
+
+  await check('trip_join «no» clears their bookings and declines; before collecting nothing is marked stale', async () => {
+    await booked(U.emma, jEv, true, true);
+    assert.equal((await evt(jEv)).payments_stale, false, 'nothing collected yet');
+    await join(U.emma, jEv, { going: 'no' });
+    const s = await seat(jEv, U.emma);
+    assert.equal(s.status, 'declined');
+    const a = await q(`select travel_booked_at, stay_booked_at from event_trip_answers where member_id = $1`, [s.id]);
+    assert.deepEqual(a[0], { travel_booked_at: null, stay_booked_at: null });
+  });
+
+  await check('trip_join after the money is collected: the price is marked stale', async () => {
+    await q(`update events set payments_collected_at = now(), payments_stale = false where id = $1`, [jEv]);
+    await join(U.nora, jEv, { going: 'some', from: '2027-07-12', to: '2027-07-14' });
+    assert.equal((await evt(jEv)).payments_stale, true);
+  });
+
+  // ---- booked and links ----
+  await check('trip_booked: only attending, only once decided; links: who may, the limit, remove one\'s own vs the organizer\'s', async () => {
+    await assert.rejects(booked(U.sofie, jEv, true, false), /not_member/, 'invited, not in');
+    await booked(U.nora, jEv, true, false);
+    const n = await q(`select travel_booked_at is not null t, stay_booked_at is not null s from event_trip_answers a join event_members m on m.id = a.member_id where m.event_id = $1 and m.user_id = $2`, [jEv, U.nora]);
+    assert.deepEqual(n[0], { t: true, s: false });
+    const g = await view(U.nora, jEv);
+    assert.equal(g.going.find((x) => x.mine).travel_booked, true);
+    await booked(U.nora, jEv, false, false);
+    assert.equal((await view(U.nora, jEv)).going.find((x) => x.mine).travel_booked, false, 'unbooked');
+    await assert.rejects(tlink(U.nora, jEv, 'add', { title: 'Fly', kind: 'travel', url: 'ftp://x.no' }), /trip_bad_link/);
+    await assert.rejects(tlink(U.nora, jEv, 'add', { title: '  ' }), /trip_title_required/);
+    await assert.rejects(tlink(U.sofie, jEv, 'add', { title: 'Fly' }), /not_member/);
+    await tlink(U.nora, jEv, 'add', { title: 'Fly til Bodø', kind: 'weird', url: 'https://example.no/fly', note: 'Hjem 14:00' });
+    const nora = (await q(`select kind from event_trip_links where event_id = $1 and title = 'Fly til Bodø'`, [jEv]))[0];
+    assert.equal(nora.kind, 'other', 'unknown kinds become other');
+    await tlink(U.kari, jEv, 'add', { title: 'Hotell' });
+    const hotel = (await q(`select id from event_trip_links where event_id = $1 and title = 'Hotell'`, [jEv]))[0].id;
+    await tlink(U.nora, jEv, 'remove', { id: hotel });
+    assert.equal((await q(`select count(*)::int n from event_trip_links where id = $1`, [hotel]))[0].n, 1, 'not one\'s own: kept');
+    const flyId = (await q(`select id from event_trip_links where event_id = $1 and title = 'Fly til Bodø'`, [jEv]))[0].id;
+    await tlink(U.kari, jEv, 'remove', { id: flyId });
+    assert.equal((await q(`select count(*)::int n from event_trip_links where id = $1`, [flyId]))[0].n, 0, 'the organizer removes anyone\'s');
+    await tlink(U.nora, jEv, 'add', { title: 'Egen lenke' });
+    const own = (await q(`select id from event_trip_links where event_id = $1 and title = 'Egen lenke'`, [jEv]))[0].id;
+    await tlink(U.nora, jEv, 'remove', { id: own });
+    assert.equal((await q(`select count(*)::int n from event_trip_links where id = $1`, [own]))[0].n, 0, 'one\'s own goes');
+  });
+
+  await check('trip_link: thirty at most', async () => {
+    const before = (await q(`select count(*)::int n from event_trip_links where event_id = $1`, [jEv]))[0].n;
+    for (let i = before; i < 30; i++) await tlink(U.kari, jEv, 'add', { title: `Lenke ${i}` });
+    await assert.rejects(tlink(U.kari, jEv, 'add', { title: 'For mange' }), /trip_too_many/);
+  });
+
+  await check('trip_booked before the decision is refused', async () => {
+    const Y = await makeTrip({ title: 'Ennå ikke' }, { weeks: W.slice(0, 2) });
+    await q(`update event_members set status = 'attending' where event_id = $1 and user_id = $2`, [Y.event_id, U.emma]);
+    await assert.rejects(booked(U.emma, Y.event_id, true, false), /trip_wrong_phase/);
+  });
+
+  // ---- run_trips with given times ----
+  const R1 = await makeTrip({ title: 'Påminnelse' }, { weeks: W.slice(0, 2), suggest_until: '2027-03-10T12:00:00+01:00' });
+  await answer(U.emma, R1.event_id, { adults: 1 });
+  await suggest(U.emma, R1.event_id, 'add', { title: 'Sted 1' });
+  await suggest(U.emma, R1.event_id, 'add', { title: 'Sted 2' });
+
+  await check('run_trips: the day before, only to those who have not answered, once', async () => {
+    await runAt('2027-03-09T12:00:00+01:00');
+    const n = await trips(R1.event_id, 'trip_deadline');
+    assert.deepEqual(n.map((x) => x.uid).sort(), [U.nora, U.jonas].sort());
+    assert.ok(n.every((x) => x.title === 'Frist i morgen: Påminnelse' && x.type === 'reminder_respond'));
+    await runAt('2027-03-09T12:30:00+01:00');
+    assert.equal((await trips(R1.event_id, 'trip_deadline')).length, 2, 'once');
+  });
+
+  await check('run_trips: with two suggestions the vote starts by itself and everyone hears it; then nothing more', async () => {
+    await runAt('2027-03-10T12:30:00+01:00');
+    const t = await tr(R1.event_id);
+    assert.equal(t.phase, 'vote');
+    assert.equal((await q(`select vote_until = '2027-03-10T12:30:00+01:00'::timestamptz + interval '5 days' ok from event_trips where event_id = $1`, [R1.event_id]))[0].ok, true);
+    const v = await trips(R1.event_id, 'trip_vote');
+    assert.deepEqual(v.map((x) => x.uid).sort(), [U.kari, U.emma, U.nora, U.jonas].sort());
+    assert.equal(v[0].title, 'Stem på hvor dere skal');
+    await runAt('2027-03-10T13:00:00+01:00');
+    assert.equal((await trips(R1.event_id, 'trip_vote')).length, 4);
+  });
+
+  await check('run_trips: with one suggestion the organizer is told it is up to them to ask for more', async () => {
+    const R2 = await makeTrip({ title: 'Ett forslag' }, { weeks: W.slice(0, 2), suggest_until: '2027-03-10T12:00:00+01:00' });
+    await answer(U.emma, R2.event_id, { adults: 1 });
+    await suggest(U.emma, R2.event_id, 'add', { title: 'Eneste' });
+    await runAt('2027-03-10T12:30:00+01:00');
+    const n = await trips(R2.event_id, 'trip_ready');
+    assert.deepEqual(n.map((x) => x.uid), [U.kari]);
+    assert.equal(n[0].body, 'Det er bare ett forslag. Bestem dere, eller be om flere.');
+    assert.equal((await tr(R2.event_id)).phase, 'collect');
+  });
+
+  await check('run_trips: with none the organizer is told to suggest or decide; with no places to choose, that the answers are in', async () => {
+    const R3 = await makeTrip({ title: 'Ingen forslag' }, { weeks: W.slice(0, 2), suggest_until: '2027-03-10T12:00:00+01:00' });
+    const R4 = await makeTrip({ title: 'Stedet er gitt' }, { where_open: false, place: 'Hovden', weeks: W.slice(0, 2), suggest_until: '2027-03-10T12:00:00+01:00' });
+    await runAt('2027-03-10T12:30:00+01:00');
+    assert.equal((await trips(R3.event_id, 'trip_ready'))[0].body, 'Ingen har foreslått noe ennå. Legg inn et forslag, eller bestem selv.');
+    assert.equal((await trips(R4.event_id, 'trip_ready'))[0].body, 'Svarene er inne. Nå kan du bestemme.');
+  });
+
+  await check('run_trips: only between 09 and 21 local time (08:59 nothing, 09:00 yes, 20:59 yes, 21:00 nothing)', async () => {
+    const R5 = await makeTrip({ title: 'Klokka' }, { weeks: W.slice(0, 2), suggest_until: '2027-03-10T08:00:00+01:00' });
+    await runAt('2027-03-10T08:59:00+01:00');
+    assert.equal((await trips(R5.event_id, 'trip_ready')).length, 0, '08:59');
+    await runAt('2027-03-10T21:00:00+01:00');
+    assert.equal((await trips(R5.event_id, 'trip_ready')).length, 0, '21:00');
+    await runAt('2027-03-10T09:00:00+01:00');
+    assert.equal((await trips(R5.event_id, 'trip_ready')).length, 1, '09:00');
+  });
+
+  await check('run_trips: the vote is over, the organizer is told who leads, once', async () => {
+    const R6 = await makeTrip({ title: 'Stemmen' }, { weeks: W.slice(0, 2) });
+    for (const k of ['emma', 'nora', 'jonas']) await answer(U[k], R6.event_id, { adults: 1 });
+    await suggest(U.emma, R6.event_id, 'add', { title: 'Lofoten' });
+    await suggest(U.emma, R6.event_id, 'add', { title: 'Hovden' });
+    await move(U.kari, R6.event_id, 'vote', { until: '2027-03-10T12:00:00+01:00' });
+    const o = await opts(R6.event_id);
+    const lof = o.find((x) => x.title === 'Lofoten').id;
+    const hov = o.find((x) => x.title === 'Hovden').id;
+    await vote(U.emma, R6.event_id, [lof]);
+    await vote(U.nora, R6.event_id, [lof]);
+    await vote(U.jonas, R6.event_id, [hov]);
+    await runAt('2027-03-10T13:00:00+01:00');
+    const n = await trips(R6.event_id, 'trip_ready');
+    assert.deepEqual(n.map((x) => x.uid), [U.kari]);
+    assert.equal(n[0].body, 'Lofoten leder. Bestem sted og dato, så får de andre vite det.');
+    await runAt('2027-03-10T13:30:00+01:00');
+    assert.equal((await trips(R6.event_id, 'trip_ready')).length, 1, 'once');
+  });
+
+  await check('run_trips: two days before the day to book by, to those going who have not booked the journey; once; nothing for a called-off plan', async () => {
+    const R7 = await makeTrip({ title: 'Bestilling' }, { weeks: W.slice(0, 2) });
+    await decide(R7.event_id, { title: 'Bestilling', place: 'Hovden', start_date: '2027-07-12', end_date: '2027-07-19', book_by: '2027-06-10' });
+    await join(U.emma, R7.event_id, { going: 'all' });
+    await join(U.nora, R7.event_id, { going: 'all' });
+    await join(U.jonas, R7.event_id, { going: 'all' });
+    await booked(U.emma, R7.event_id, true, false);
+    await runAt('2027-06-07T12:00:00+02:00');
+    assert.equal((await trips(R7.event_id, 'trip_book')).length, 0, 'too early');
+    await runAt('2027-06-08T12:00:00+02:00');
+    const n = await trips(R7.event_id, 'trip_book');
+    assert.deepEqual(n.map((x) => x.uid).sort(), [U.kari, U.nora, U.jonas].sort(), 'the stay alone does not count as booked; Emma booked the journey');
+    assert.equal(n[0].type, 'event_reminder');
+    assert.equal(n[0].body, 'Dere ble enige om å bestille innen 10. juni.');
+    await runAt('2027-06-08T13:00:00+02:00');
+    assert.equal((await trips(R7.event_id, 'trip_book')).length, 3, 'once');
+
+    const R8 = await makeTrip({ title: 'Avlyst' }, { weeks: W.slice(0, 2), suggest_until: '2027-03-10T12:00:00+01:00' });
+    await answer(U.emma, R8.event_id, { adults: 1 });
+    await suggest(U.emma, R8.event_id, 'add', { title: 'Ett' });
+    await suggest(U.emma, R8.event_id, 'add', { title: 'To' });
+    await q(`update events set status = 'cancelled' where id = $1`, [R8.event_id]);
+    await runAt('2027-03-10T12:30:00+01:00');
+    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and data->>'kind' in ('trip_deadline', 'trip_ready', 'trip_vote', 'trip_book')`, [R8.event_id]))[0].n, 0, 'nothing for a cancelled plan');
+    assert.equal((await tr(R8.event_id)).phase, 'collect');
+  });
+
+  await check('a failing run_trips is logged and does not stop the other steps of the 15-minute job', async () => {
+    const STEPS = ['run_trips', 'run_event_payments'];
+    const defs = {};
+    for (const n of STEPS) defs[n] = (await q(`select pg_get_functiondef(p.oid) d from pg_proc p where p.proname = $1 and p.pronamespace = 'public'::regnamespace`, [n]))[0].d;
+    try {
+      await db.exec(`create table probe_ferie (step text)`);
+      await db.exec(`create or replace function public.run_trips(p_now timestamptz default now()) returns void language plpgsql as $$ begin raise exception 'boom %', 'x' using errcode = 'P0001'; end $$`);
+      await db.exec(`create or replace function public.run_event_payments(p_now timestamptz default now()) returns void language plpgsql as $$ begin insert into probe_ferie values ('run_event_payments'); end $$`);
+      const before = (await q(`select count(*)::int n from cron_errors where step = 'run_trips'`))[0].n;
+      await q(`select send_event_reminders_with_series(now())`);
+      assert.deepEqual((await q(`select step from probe_ferie`)).map((r) => r.step), ['run_event_payments'], 'the next step still runs');
+      const [e] = await q(`select step, sqlstate, message from cron_errors where step = 'run_trips' order by id desc limit 1`);
+      assert.deepEqual(e, { step: 'run_trips', sqlstate: 'P0001', message: 'boom x' });
+      assert.equal((await q(`select count(*)::int n from cron_errors where step = 'run_trips'`))[0].n, before + 1);
+    } finally {
+      await db.exec(`drop table if exists probe_ferie`);
+      for (const n of STEPS) await db.exec(defs[n]);
+    }
+  });
+
+  // ---- generate_nudges ----
+  await check('generate_nudges: a plan over several days is completed only after its last day; a one-day plan as before', async () => {
+    const today = `(now() at time zone 'Europe/Oslo')::date`;
+    const G = await makeTrip({ title: 'Flere dager' }, { when_open: false, where_open: false, what_open: false, place: 'Hovden', start_date: '2027-07-12', end_date: '2027-07-19' });
+    await q(`update events set selected_date = ${today} - 2, end_date = ${today} where id = $1`, [G.event_id]);
+    await q(`update event_trips set start_date = ${today} - 2, end_date = ${today} where event_id = $1`, [G.event_id]);
+    await q(`select generate_nudges()`);
+    assert.equal((await evt(G.event_id)).status, 'confirmed', 'the last day is today');
+    await q(`update events set end_date = ${today} - 1 where id = $1`, [G.event_id]);
+    await q(`select generate_nudges()`);
+    assert.equal((await evt(G.event_id)).status, 'completed');
+    const G1 = await makeTrip({ title: 'Én dag' }, { when_open: false, where_open: false, what_open: false, place: 'Hovden', start_date: '2027-07-12', end_date: '2027-07-12' });
+    await q(`update events set selected_date = ${today} - 1, end_date = null where id = $1`, [G1.event_id]);
+    await q(`select generate_nudges()`);
+    assert.equal((await evt(G1.event_id)).status, 'completed');
+  });
+
+  // ---- money: nights, household, currency ----
+  const N = await makeTrip({ title: 'Penger', member_user_ids: [U.emma, U.nora, U.jonas, U.thea] , guest_names: ['Ida'] }, { weeks: W.slice(0, 2) });
+  const nEv = N.event_id;
+  const idaN = N.guests[0].token;
+  await decide(nEv, { title: 'Penger', place: 'Hovden', start_date: '2027-07-12', end_date: '2027-07-19' });
+  await join(U.emma, nEv, { going: 'some', from: '2027-07-12', to: '2027-07-15' });
+  await join(U.nora, nEv, { going: 'no' });
+  await join(U.jonas, nEv, { going: 'all', adults: 1 });
+  await join(U.thea, nEv, { going: 'all', adults: 2, children: 1, with: [(await seat(nEv, U.jonas)).id] });
+  await join(null, null, { going: 'some', from: '2027-07-12', to: '2027-07-12' }, N.guests[0].token);
+
+  await check('night split: nights from-to, the household\'s children and extra adults on the first, at least one night, not coming 0', async () => {
+    const w = async (uid) => (await q(`select expense_weight($1)::float8 w`, [(await seat(nEv, uid)).id]))[0].w;
+    assert.equal(await w(U.kari), 7, 'the organizer: seven nights');
+    assert.equal(await w(U.emma), 3, 'twelfth to fifteenth: three nights');
+    assert.equal(await w(U.nora), 0, 'not coming');
+    const hh = [await w(U.jonas), await w(U.thea)].sort((a, b) => a - b);
+    assert.deepEqual(hh, [7, 14], 'two adults and a child for seven nights: the child on the first only');
+    const ida = (await q(`select expense_weight(id)::float8 w from event_members where event_id = $1 and display_name = 'Ida'`, [nEv]))[0].w;
+    assert.equal(ida, 1, 'one day is one night');
+  });
+
+  await check('the night split adds up: the transfers match each person\'s share, rounded to whole kroner', async () => {
+    await asU(U.emma, `select event_expense($1, 'add', $2::jsonb, null, null)`, [nEv, { label: 'Pizza', amount_ore: 700000 }]);
+    await asU(U.kari, `select event_expense($1, 'add', $2::jsonb, null, null)`, [nEv, { label: 'Bil', amount_ore: 140000 }]);
+    const plan = await q(`select from_member::text f, to_member::text t, amount_ore::int a from event_payment_plan($1)`, [nEv]);
+    const net = {};
+    for (const p of plan) { net[p.t] = (net[p.t] ?? 0) + p.a; net[p.f] = (net[p.f] ?? 0) - p.a; }
+    const total = 840000, units = 32, per = total / units;
+    const m = (uid) => seat(nEv, uid);
+    const w = async (uid) => (await q(`select expense_weight($1)::float8 w`, [(await m(uid)).id]))[0].w;
+    const emmaId = (await m(U.emma)).id, karId = (await m(U.kari)).id;
+    // The plan rounds each person's share to whole kroner (up to 100 øre off the exact share). Emma is owed the sum of
+    // four rounded shares, so her figure may be up to four times that off.
+    assert.ok(Math.abs((net[emmaId] ?? 0) - (700000 - per * 3)) <= 400, 'Emma is owed her part of what she paid');
+    assert.ok(Math.abs((net[karId] ?? 0) - (140000 - per * 7)) <= 100, 'the organizer paid less than the share');
+    const sum = Object.values(net).reduce((s, x) => s + x, 0);
+    assert.ok(Math.abs(sum) <= 5, `the transfers balance: ${sum}`);
+    assert.ok(plan.length >= 1 && plan.every((p) => p.a > 0), 'every transfer is positive');
+    const ex = (await asU(U.kari, `select get_event_expenses($1) v`, [nEv]))[0].v;
+    assert.equal(ex.split_by, 'night');
+  });
+
+  await check('currency on an expense: both or neither, a three-letter code; the rest is kept', async () => {
+    await asU(U.emma, `select event_expense($1, 'add', $2::jsonb, null, null)`, [nEv, { label: 'Tog', amount_ore: 150000, currency: 'EUR', currency_amount: 120.5 }]);
+    const ex = (await asU(U.kari, `select get_event_expenses($1) v`, [nEv]))[0].v;
+    const tog = ex.expenses.find((x) => x.label === 'Tog');
+    assert.equal(tog.currency, 'EUR');
+    assert.equal(Number(tog.currency_amount), 120.5);
+    await assert.rejects(asU(U.emma, `select event_expense($1, 'add', $2::jsonb, null, null)`, [nEv, { label: 'Kun kode', amount_ore: 1000, currency: 'EUR' }]), /event_expenses_currency|check/);
+    await assert.rejects(asU(U.emma, `select event_expense($1, 'add', $2::jsonb, null, null)`, [nEv, { label: 'Kun beløp', amount_ore: 1000, currency_amount: 9 }]), /event_expenses_currency|check/);
+    for (const code of ['kr', 'eur', 'EURO']) {
+      await assert.rejects(asU(U.emma, `select event_expense($1, 'add', $2::jsonb, null, null)`, [nEv, { label: 'Kode', amount_ore: 1000, currency: code, currency_amount: 9 }]), /check/, code);
+    }
+  });
+
+  await check('change_activity: a trip stays a trip, and nothing becomes one', async () => {
+    await assert.rejects(asU(U.kari, `select change_activity($1, 'sauna', null, 'hangout')`, [nEv]), /type_locked/);
+    const plain = (await asU(U.kari, `select create_event($1) r`, [{ title: 'Vanlig', category: 'hangout', date_mode: 'undecided', member_user_ids: [] }]))[0].r.event_id;
+    await assert.rejects(asU(U.kari, `select change_activity($1, 'trip', '{}'::jsonb, 'hangout')`, [plain]), /type_locked/);
+  });
+
+  // ---- deleting an account ----
+  const Q = await makeTrip({ title: 'Slett meg', member_user_ids: [U.sofie, U.emma] }, { weeks: W.slice(0, 2) });
+  await answer(U.sofie, Q.event_id, { adults: 1, budget: 2, no_weeks: [W[0]] });
+  await suggest(U.sofie, Q.event_id, 'add', { title: 'Hos Sofie' });
+  await check('delete_my_account: the trip answers go, the plan keeps its shape and the suggestions', async () => {
+    const sid = (await seat(Q.event_id, U.sofie)).id;
+    await asU(U.sofie, `select delete_my_account()`);
+    assert.equal((await q(`select count(*)::int n from event_trip_answers where member_id = $1`, [sid]))[0].n, 0);
+    const m = (await q(`select user_id, display_name from event_members where id = $1`, [sid]))[0];
+    assert.deepEqual(m, { user_id: null, display_name: 'En gjest' });
+    assert.equal((await tr(Q.event_id)).phase, 'collect');
+    assert.equal((await opts(Q.event_id)).filter((o) => o.title === 'Hos Sofie').length, 1);
+  });
+
+  // ---- the old paths on a holiday ----
+  const OP = await makeTrip({ title: 'Gamle veier', guest_names: ['Ida'] }, { weeks: W.slice(0, 2) });
+  const opEv = OP.event_id;
+  const opIda = OP.guests[0].token;
+
+  await check('old app paths: a personal link answered while collecting, the invitation read before and after the decision, nothing breaks', async () => {
+    await asU(null, `select respond_rsvp($1, true, 'Ida', null)`, [opIda]);
+    assert.equal((await view(U.kari, opEv)).phase, 'collect');
+    assert.ok((await asU(null, `select get_invite($1) v`, [opIda]))[0].v, 'invitation before the decision');
+    await decide(opEv, { place: 'Hovden', start_date: '2027-07-12', end_date: '2027-07-19' });
+    assert.ok((await asU(null, `select get_invite($1) v`, [opIda]))[0].v, 'invitation after the decision');
+    assert.equal((await view(U.kari, opEv)).phase, 'decided');
+  });
+
+  await check('old app paths: locking a date or starting a poll on a plan must not desync it from the trip', async () => {
+    const ok = await asU(U.kari, `select lock_event_date($1, null, null)`, [opEv]).then(() => 'ok', (e) => e.message);
+    assert.notEqual(ok, 'ok', `lock_event_date should be refused: ${ok}`);
+    const draft = await makeTrip({ title: 'Åpen uke' }, { weeks: W.slice(0, 2) });
+    const poll = await asU(U.kari, `select start_event_poll($1, $2::date[], null)`, [draft.event_id, ['2027-08-01', '2027-08-02']]).then(() => 'ok', (e) => e.message);
+    assert.notEqual(poll, 'ok', `start_event_poll should be refused for a trip: ${poll}`);
+    const e = await evt(draft.event_id);
+    assert.equal(e.status, 'draft');
+    assert.equal((await tr(draft.event_id)).phase, 'collect');
+  });
+
+  // ---- what the review found ----
+  await check('moved to other days altogether: everyone is asked again, and one whose days are gone too', async () => {
+    const T = await makeTrip({ title: 'Flyttes' }, { when_open: false, where_open: false, what_open: false, start_date: '2027-07-12', end_date: '2027-07-19', place: 'Kreta', kind: 'house' });
+    const ev = T.event_id;
+    await join(U.emma, ev, { going: 'all' });
+    await join(U.nora, ev, { going: 'some', from: '2027-07-12', to: '2027-07-14' });
+    await decide(ev, { place: 'Kreta', start_date: '2027-07-15', end_date: '2027-07-22' });
+    assert.equal((await seat(ev, U.emma)).status, 'attending', 'some of the days are the same');
+    assert.equal((await seat(ev, U.nora)).status, 'invited', 'none of hers are left');
+    assert.ok((await trips(ev, 'trip_changed')).every((x) => x.body === 'Kreta · 15.–22. juli'));
+    await decide(ev, { place: 'Kreta', start_date: '2027-08-02', end_date: '2027-08-09' });
+    assert.equal((await seat(ev, U.emma)).status, 'invited');
+    assert.equal((await seat(ev, U.kari)).status, 'attending', 'the organizer moved it');
+    assert.ok((await trips(ev, 'trip_changed')).some((x) => x.body === 'Kreta · 2.–9. august · er dere fortsatt med?'));
+  });
+
+  await check('moved while the organizer was there only some days: it goes through, and bookings for the old days are asked about again', async () => {
+    const make = async () => (await makeTrip({ title: 'Egne dager' }, { when_open: false, where_open: false, what_open: false, start_date: '2027-07-12', end_date: '2027-07-19', place: 'Hovden' })).event_id;
+    const mine = async (ev, who = U.kari) => { const { me } = await view(who, ev); return [me.status, me.from, me.to, me.travel_booked]; };
+    for (const [start, end, booked_] of [['2027-07-15', '2027-07-25', true], ['2027-08-01', '2027-08-08', false]]) {
+      const ev = await make();
+      await join(U.kari, ev, { going: 'some', from: '2027-07-13', to: '2027-07-14' });
+      await booked(U.kari, ev, true, false);
+      await decide(ev, { place: 'Hovden', start_date: start, end_date: end });
+      assert.deepEqual(await mine(ev), ['attending', null, null, booked_], start);
+    }
+    const ev = await make();
+    await join(U.emma, ev, { going: 'all' });
+    await booked(U.emma, ev, true, true);
+    await decide(ev, { place: 'Hovden', start_date: '2027-07-13', end_date: '2027-07-20' });
+    assert.deepEqual(await mine(ev, U.emma), ['attending', null, null, true], 'a day later: still booked');
+    await decide(ev, { place: 'Hovden', start_date: '2027-09-01', end_date: '2027-09-08' });
+    await join(U.emma, ev, { going: 'all' });
+    assert.deepEqual(await mine(ev, U.emma), ['attending', null, null, false]);
+  });
+
+  await check('the organizer’s own columns: a holiday stays a holiday, and has a date exactly when it is decided', async () => {
+    const open = (await makeTrip({ title: 'Åpen' })).event_id;
+    const done = (await makeTrip({ title: 'Bestemt' }, { when_open: false, where_open: false, what_open: false, start_date: '2027-07-12', end_date: '2027-07-19', place: 'Kreta' })).event_id;
+    const set = (ev, sql) => asU(U.kari, `update events set ${sql} where id = $1`, [ev]);
+    for (const [ev, sql] of [[open, `status = 'confirmed'`], [open, `status = 'polling'`], [open, `activity_type = 'dinner'`], [done, `status = 'draft'`], [done, `activity_type = null`]]) {
+      await assert.rejects(set(ev, sql), /trip_wrong_phase/, sql);
+    }
+    await set(open, `title = 'Nytt navn'`);
+    await set(open, `status = 'cancelled'`);
+    await set(done, `status = 'cancelled'`);
+  });
+
+  await check('answered from the link without signing in, by someone already on the plan: the answer follows the account', async () => {
+    const T = await makeTrip({ title: 'Slås sammen' }, { weeks: W.slice(0, 2) });
+    const ev = T.event_id;
+    const g = await answer(null, null, { adults: 2, children: 1, no_weeks: [W[0]], budget: 1, suggestions: [{ title: 'Kos' }] }, T.invite_token, 'Nora');
+    assert.ok(g.guest_secret);
+    await asU(U.nora, `select claim_guest_identity($1)`, [g.guest_secret]);
+    const v = await view(U.nora, ev);
+    assert.deepEqual([v.me.answered, v.me.adults, v.me.children, v.me.no_weeks, v.me.budget], [true, 2, 1, [W[0]], 1]);
+    assert.equal(v.options.find((o) => o.title === 'Kos').mine, true);
+    assert.equal((await q(`select count(*)::int n from event_members where event_id = $1 and (user_id = $2 or display_name = 'Nora')`, [ev, U.nora]))[0].n, 1, 'one seat');
+    // The organizer, who opened their own link signed out; one who has answered already keeps that answer.
+    const k = await answer(null, null, { adults: 3, budget: 2 }, T.invite_token, 'Kari');
+    await asU(U.kari, `select claim_guest_identity($1)`, [k.guest_secret]);
+    const org = (await view(U.kari, ev)).me;
+    assert.deepEqual([org.status, org.answered, org.adults, org.budget], ['responded', true, 3, 2]);
+    const again = await answer(null, null, { adults: 1, budget: 0 }, T.invite_token, 'Nora');
+    await asU(U.nora, `select claim_guest_identity($1)`, [again.guest_secret]);
+    assert.equal((await view(U.nora, ev)).me.budget, 1);
+  });
+
+  await check('making one: words and the invite switch go along, a week that has begun is left out, and the reminder names the right day', async () => {
+    const T = await makeTrip({ title: 'Med ord' }, { weeks: ['2020-01-06', W[0]], description: '  Ta med pass  ', guests_can_invite: true, suggest_until: '2027-05-10T17:00:00+02:00' });
+    assert.deepEqual((await tr(T.event_id)).weeks, [W[0]]);
+    assert.deepEqual((await q(`select description, guests_can_invite from events where id = $1`, [T.event_id]))[0], { description: 'Ta med pass', guests_can_invite: true });
+    await assert.rejects(makeTrip({}, { weeks: ['2020-01-06'] }), /trip_no_weeks/);
+    await assert.rejects(makeTrip({}, { when_open: false, start_date: '2020-01-06', end_date: '2020-01-09' }), /trip_past/);
+    await runAt('2027-05-10 09:30:00+02');
+    assert.ok((await trips(T.event_id, 'trip_deadline')).every((x) => x.title === 'Frist i dag: Med ord'));
+    const D = await makeTrip({ title: 'Dagen før' }, { suggest_until: '2027-05-12T12:00:00+02:00' });
+    await runAt('2027-05-11 13:00:00+02');
+    assert.ok((await trips(D.event_id, 'trip_deadline')).length && (await trips(D.event_id, 'trip_deadline')).every((x) => x.title === 'Frist i morgen: Dagen før'));
+  });
+
+  await check('over when it is over: a holiday after its last day, an ordinary plan over several days after its first, as before', async () => {
+    const T = await makeTrip({ title: 'I gang' }, { when_open: false, where_open: false, what_open: false, start_date: '2027-07-12', end_date: '2027-07-19', place: 'Kreta' });
+    const P = (await asU(U.kari, `select create_event($1) r`, [{ title: 'Helgetur', category: 'hangout', date_mode: 'fixed', fixed_date: '2027-07-12', member_user_ids: [] }]))[0].r;
+    const days = (ev, a, b) => q(`update events set selected_date = current_date + $2::int, end_date = current_date + $3::int where id = $1`, [ev, a, b]);
+    await days(T.event_id, -3, 2);
+    await days(P.event_id, -3, 2);
+    await q(`select generate_nudges()`);
+    assert.equal((await evt(T.event_id)).status, 'confirmed');
+    assert.equal((await evt(P.event_id)).status, 'completed');
+    await days(T.event_id, -9, -1);
+    await q(`select generate_nudges()`);
+    assert.equal((await evt(T.event_id)).status, 'completed');
+  });
+
+  await check('«Ikke i år» without a name, then «Bli med likevel» with one: the plan shows the name', async () => {
+    const T = await makeTrip({ title: 'Ombestemt' }, { weeks: W.slice(0, 2) });
+    const no = (await asU(null, `select respond_rsvp($1, false) r`, [T.invite_token]))[0].r;
+    assert.ok(await guestSeat(T.event_id, 'Noen'));
+    await answer(null, null, { adults: 1 }, T.invite_token, 'Ida', no.guest_secret);
+    assert.equal(await guestSeat(T.event_id, 'Noen'), undefined);
+    assert.equal((await guestSeat(T.event_id, 'Ida')).status, 'responded');
+  });
+
+  // ---- privacy: who can reach what ----
+  await check('anon and authenticated cannot read or write the five trip tables, nor call the helpers', async () => {
+    const tables = ['event_trips', 'event_trip_answers', 'event_trip_options', 'event_trip_votes', 'event_trip_links'];
+    for (const role of ['anon', 'authenticated']) {
+      for (const t of tables) {
+        for (const p of ['select', 'insert', 'update', 'delete']) {
+          assert.equal((await q(`select has_table_privilege($1, $2, $3) s`, [role, `public.${t}`, p]))[0].s, false, `${role} ${p} ${t}`);
+        }
+      }
+      for (const fn of ['trip_days_text(date, date)', 'trip_is_in(text, text)', 'trip_count(uuid)', 'trip_budget(uuid)', 'trip_url(jsonb)',
+        'trip_add_option(uuid, uuid, jsonb)', 'trip_tell(uuid, text, text, text, text, uuid)', 'trip_start_vote(uuid, timestamp with time zone, uuid)',
+        'run_trips(timestamp with time zone)']) {
+        assert.equal((await q(`select has_function_privilege($1, $2, 'execute') s`, [role, `public.${fn}`]))[0].s, false, `${role} ${fn}`);
+      }
+    }
+    // The three the app calls are for signed-in users only.
+    for (const fn of ['create_trip(jsonb, jsonb)', 'trip_move(uuid, text, jsonb)', 'trip_decide(uuid, jsonb)']) {
+      assert.equal((await q(`select has_function_privilege('anon', $1, 'execute') s`, [`public.${fn}`]))[0].s, false, `anon ${fn}`);
+      assert.equal((await q(`select has_function_privilege('authenticated', $1, 'execute') s`, [`public.${fn}`]))[0].s, true, `authenticated ${fn}`);
+    }
+    await assert.rejects(asU(U.emma, `select count(*) from event_trips`), /permission denied/);
+    await assert.rejects(asU(U.emma, `insert into event_trip_answers (member_id) values ($1)`, [(await seat(vEv, U.emma)).id]), /permission denied/);
+    await assert.rejects(asU(U.emma, `select trip_budget($1)`, [vEv]), /permission denied/);
+    await assert.rejects(asU(null, `select trip_count($1)`, [vEv]), /permission denied/);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

@@ -18,6 +18,7 @@ import type { GroupMember } from '@/data/types';
 import { daysBetween, formatDayMonth, today } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
 import { lastTimeLine } from '@/lib/lastTime';
+import { isTrip } from '@/lib/trip';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
 import { gutter, spacing, useColors } from '@/theme';
@@ -65,7 +66,7 @@ export default function GroupScreen() {
   const repeat = () => {
     if (!last.data) return;
     prefillFromGroupRepeat(g, last.data, me?.id);
-    router.push('/create/dates');
+    router.push(isTrip(last.data) ? '/create' : '/create/dates');
   };
   // «Hva gjør vi neste gang?» → the winner becomes the plan: same people, the idea as the name.
   const planIdea = (label: string) => {

@@ -22,12 +22,14 @@ import { PaymentCard } from '@/components/payments/PaymentCard';
 import { AnswerSheet, PayPhoneCard, usePayPhoneNeed } from '@/components/payments/PayPhone';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { PollCard } from '@/components/poll/PollCard';
+import { TripInvitation } from '@/components/trip/TripInvitation';
 import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
 import { getGuestName, getGuestSecret } from '@/lib/guestIdentity';
+import { givenName } from '@/lib/names';
 import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
@@ -69,6 +71,8 @@ export default function Invitation() {
       </View>
     );
   }
+  // «Ferie» has questions, a vote and a page of its own.
+  if (kitActivity(invite.data.activity?.activityType)?.kit.trip) return <TripInvitation invite={invite.data} />;
   return <InvitationView invite={invite.data} />;
 }
 
@@ -171,7 +175,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
     // Only «Kommer» needs a name: the organizer has to know who is coming. «Kan ikke» goes without one
     // (the organizer sees «Noen»), and without a number.
     if (attending && !given) {
-      const need = { name: !me && !knownName && !invite.myResponse, phone: await payPhone.check() };
+      const need = { name: !me && !knownName && !givenName(invite.myResponse), phone: await payPhone.check() };
       if (need.name || need.phone) return setAsk(need);
     }
     try {

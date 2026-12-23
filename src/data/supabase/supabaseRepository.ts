@@ -14,6 +14,7 @@ import { fail } from './errors';
 import { cinemaMethods } from './cinemaMethods';
 import { paymentMethods } from './paymentMethods';
 import { planningMethods } from './planningMethods';
+import { setupRow, tripMethods } from './tripMethods';
 import type { ActivityDetailsData, BringCategory, EventKit,
   AppNotification,
   CategoryId,
@@ -618,6 +619,33 @@ const toKit = (k: KitRow): EventKit => ({
     : null,
 });
 
+type CreatedRow = { event_id: string; invite_token: string; group_id: string | null; guests: { guest_id: string; name: string; token: string }[] };
+
+/** As create_event() takes it. */
+const eventPayload = (input: CreateEventInput, cover: string) => ({
+  title: input.title.trim(),
+  category: input.category,
+  cover_image_url: cover,
+  date_mode: input.dateMode,
+  option_dates: input.optionDates,
+  fixed_date: input.fixedDate ?? null,
+  time_hint: input.timeHint,
+  start_time: input.startTime ?? null,
+  period_label: input.periodLabel ?? periodLabelFor(input.optionDates),
+  group_id: input.groupId ?? null,
+  member_user_ids: input.memberIds,
+  guest_ids: input.guestIds ?? [],
+  guest_names: input.guestNames ?? [],
+  save_as_group_name: input.saveAsGroupName ?? null,
+});
+
+const toCreated = (r: CreatedRow) => ({
+  eventId: r.event_id,
+  inviteToken: r.invite_token,
+  groupId: r.group_id,
+  guests: (r.guests ?? []).map((g) => ({ guestId: g.guest_id, name: g.name, token: g.token })),
+});
+
 /** After createEvent: time and days per option, deadline, minimum, and the place question. */
 async function afterCreate(r: Repository, eventId: string, input: CreateEventInput) {
   if (input.optionDetails?.some((d) => d.startTime || d.endDate)) await r.setOptionDetails(eventId, input.optionDetails);
@@ -639,6 +667,7 @@ export const supabaseRepository: Repository = {
   ...planningMethods,
   ...cinemaMethods,
   ...paymentMethods,
+  ...tripMethods,
 
   async getMe() {
     const { data } = await getSupabase().auth.getSession();
@@ -757,33 +786,21 @@ export const supabaseRepository: Repository = {
     const userId = await requireUserId();
     const cover = isLocalUri(input.coverImageUrl) ? await uploadImage('covers', userId, input.coverImageUrl) : input.coverImageUrl;
     const { data, error } = await getSupabase().rpc(input.spontaneous ? 'create_spontaneous_event' : 'create_event', {
-      payload: {
-        title: input.title.trim(),
-        category: input.category,
-        cover_image_url: cover,
-        date_mode: input.dateMode,
-        option_dates: input.optionDates,
-        fixed_date: input.fixedDate ?? null,
-        time_hint: input.timeHint,
-        start_time: input.startTime ?? null,
-        period_label: input.periodLabel ?? periodLabelFor(input.optionDates),
-        group_id: input.groupId ?? null,
-        member_user_ids: input.memberIds,
-        guest_ids: input.guestIds ?? [],
-        guest_names: input.guestNames ?? [],
-        save_as_group_name: input.saveAsGroupName ?? null,
-      },
+      payload: eventPayload(input, cover),
     });
     fail(error);
-    const r = data as { event_id: string; invite_token: string; group_id: string | null; guests: { guest_id: string; name: string; token: string }[] };
+    const r = data as CreatedRow;
     if (input.location || input.description) await this.updateEvent(r.event_id, { location: input.location ?? null, description: input.description ?? null });
     await afterCreate(this, r.event_id, input);
-    return {
-      eventId: r.event_id,
-      inviteToken: r.invite_token,
-      groupId: r.group_id,
-      guests: (r.guests ?? []).map((g) => ({ guestId: g.guest_id, name: g.name, token: g.token })),
-    };
+    return toCreated(r);
+  },
+
+  async createTrip(input, trip) {
+    const userId = await requireUserId();
+    const cover = isLocalUri(input.coverImageUrl) ? await uploadImage('covers', userId, input.coverImageUrl) : input.coverImageUrl;
+    const { data, error } = await getSupabase().rpc('create_trip', { payload: eventPayload(input, cover), p_trip: { ...setupRow(trip), description: input.description ?? null } });
+    fail(error);
+    return toCreated(data as CreatedRow);
   },
 
   async updateEvent(id, patch) {
@@ -1902,6 +1919,10 @@ export const supabaseRepository: Repository = {
   async exportMyData() {
     const me = await this.getMe();
     const [events, groups, notifications, phone] = await Promise.all([this.listEvents(), this.listGroups(), this.listNotifications(), this.getMyPhone()]);
-    return JSON.stringify({ exportedAt: new Date().toISOString(), profile: me, phone, events, groups, notifications }, null, 2);
+    // What I have answered on holidays: weeks, wishes and budget are mine alone.
+    const holidays = await Promise.all(
+      events.filter((e) => e.activityType === 'trip').map(async (e) => ({ eventId: e.id, answers: (await this.getTrip({ eventId: e.id }).catch(() => null))?.me ?? null })),
+    );
+    return JSON.stringify({ exportedAt: new Date().toISOString(), profile: me, phone, events, groups, notifications, holidays }, null, 2);
   },
 };

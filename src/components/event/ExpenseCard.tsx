@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePayPhoneRequired } from '@/components/payments/PhonePrompt';
-import { Button, Card, Divider, Icon, Input, PressableScale, Segmented, Text, useToast } from '@/components/ui';
+import { Button, Card, Chip, Divider, Icon, Input, PressableScale, Segmented, Text, useToast } from '@/components/ui';
 import { useEventExpenses, useEventPayments, useExpenseAction, useSetActivityDetails } from '@/data/hooks';
 import type { KitRef, PlannerEvent } from '@/data/types';
+import { CURRENCIES, currencyInfo, formatMoney, parseAmount, rateDayText, toKr } from '@/lib/currency';
 import { haptics } from '@/lib/haptics';
 import type { SplitBy } from '@/lib/payments';
 import { settleExpenses } from '@/lib/planning';
 import { formatKr, parseKr } from '@/lib/price';
+import { useRates } from '@/lib/useRates';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
@@ -21,24 +23,57 @@ const SPLITS: { id: SplitBy; label: string }[] = [
   { id: 'family', label: 'Per familie' },
 ];
 
+/** On a holiday the nights decide: every head pays for each night they are there. */
+const TRIP_SPLITS: { id: SplitBy; label: string }[] = [
+  { id: 'night', label: 'Per natt' },
+  { id: 'person', label: 'Per person' },
+  { id: 'family', label: 'Per familie' },
+];
+
+const SPLIT_HELP: Record<SplitBy, string> = {
+  person: 'Alle som kommer betaler like mye. Per voksen eller per familie gjør barna gratis.',
+  adult: 'Hver voksen betaler like mye, også de uten egen invitasjon. Barna er gratis.',
+  family: 'Hver familie betaler like mye, uansett hvor mange de er. Barna er gratis.',
+  night: 'Alle betaler for hver natt de er der, også barna. Den som er der færre netter, betaler mindre.',
+};
+
+/** On a holiday the same choices read differently: everyone pays for their nights, children included. */
+const TRIP_HELP: Partial<Record<SplitBy, string>> = {
+  night: 'Alle betaler for hver natt de er der, også barna. Den som er der færre netter, betaler mindre.',
+  person: 'Alle som kommer betaler like mye, også barna.',
+};
+
+const SPLIT_TOAST: Record<SplitBy, string> = {
+  person: 'Delt likt på alle',
+  adult: 'Delt per voksen – barna er gratis',
+  family: 'Delt per familie – barna er gratis',
+  night: 'Delt per natt – alle betaler for hver natt',
+};
+
+/** Kroner first («kr» is the default), then the currencies we offer. */
+const CURRENCY_CHOICES = [{ code: 'NOK', label: 'kr', hint: 'norske kroner' }, ...CURRENCIES.map((c) => ({ code: c.code, label: c.code, hint: c.name }))];
+
 /** «450 kr per voksen · 10 voksne deler · barna er gratis». */
 function shareLine(splitBy: SplitBy, perOre: number, units: number): string {
+  if (splitBy === 'night') return `${formatKr(perOre)} per natt · ${units} netter til sammen`;
   if (splitBy === 'adult') return `${formatKr(perOre)} per voksen · ${units} ${units === 1 ? 'voksen' : 'voksne'} deler · barna er gratis`;
   if (splitBy === 'family') return `${formatKr(perOre)} per familie · ${units} ${units === 1 ? 'familie' : 'familier'} deler · barna er gratis`;
   return `${formatKr(perOre)} per person · ${units} deler`;
 }
 
-/** Mine, when it isn't simply one share: «Du betaler for 2 voksne», or the family's share is on someone else. */
+/** Mine, when it isn't simply one share: «Du betaler for 2 voksne», «Du betaler for 21 netter», or the family's share is on someone else. */
 function myShareLine(splitBy: SplitBy, weight: number, shares: boolean): string | null {
   if (!shares) return null;
+  if (splitBy === 'night') return `Du betaler for ${weight} ${weight === 1 ? 'natt' : 'netter'}.`;
   if (splitBy === 'adult' && weight > 1) return `Du betaler for ${weight} voksne – deg og dem som er med deg uten egen invitasjon.`;
   if (splitBy === 'family' && weight === 0) return 'Familien deres deler én andel, og den står på en av de andre i familien.';
   return null;
 }
 
 /**
- * Utlegg. On a holiday the organizer chooses how it is shared (`split`): per person, per adult or
- * per family – children are free. Everyone sees which.
+ * Utlegg. On a holiday the organizer chooses how it is shared (`split`): per night, per person or per family. Otherwise
+ * per person, per adult or per family – children are free. Everyone sees which. On a holiday, and when a list already has
+ * something paid in another currency, the amount can be given in that currency with the kroner from Norges Bank's rate.
  */
 export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
@@ -50,13 +85,38 @@ export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: 
   const phone = usePayPhoneRequired(kitRef);
   const collected = !!payments.data?.collectedAt;
   const [label, setLabel] = useState('');
+  // The amount is typed in the chosen currency: kroner unless another one is picked.
+  const [currency, setCurrency] = useState('NOK');
   const [amount, setAmount] = useState('');
+  // The kroner typed by hand, when the rate is not what the bank took. Null: the kroner from the rate.
+  const [kroner, setKroner] = useState<string | null>(null);
+  const isForeign = currency !== 'NOK';
+  // Only fetched once a foreign currency is picked.
+  const rates = useRates(isForeign);
   const data = q.data;
   const summary = useMemo(() => (data ? settleExpenses(data) : null), [data]);
   if (!data || !summary || (!data.me && !data.organizer)) return null;
 
+  // A holiday is also known by its nights: guests get no `split`, but the list says «per natt».
+  const holiday = split?.typeId === 'trip' || data.splitBy === 'night';
+  const help = holiday ? { ...SPLIT_HELP, ...TRIP_HELP } : SPLIT_HELP;
+  const showCurrency = holiday || data.expenses.some((x) => !!x.currency);
+  const foreignAmount = isForeign ? parseAmount(amount) : null;
+  const suggestedOre = foreignAmount ? toKr(foreignAmount, currency, rates.data) : null;
+  const krText = kroner ?? (suggestedOre != null ? String(suggestedOre / 100) : '');
+  const foreignIn = isForeign && foreignAmount ? { code: currency, amount: foreignAmount } : null;
+  // What is saved is always kroner: the typed amount, or the kroner for a foreign one.
+  const ore = isForeign ? parseKr(krText) : parseKr(amount);
+  const canAdd = !!label.trim() && !!ore && (!isForeign || !!foreignIn);
+  const currencyName = currencyInfo(currency)?.name ?? currency;
+  const rateLine =
+    rates.data && rates.data.perUnit[currency] != null
+      ? `Kurs fra Norges Bank ${rateDayText(rates.data.date)}. Rett beløpet hvis banken trakk noe annet.`
+      : rates.isPending
+        ? 'Henter kursen …'
+        : 'Fant ikke kursen. Skriv beløpet i kroner selv.';
+
   const name = (id: string) => (id === data.me ? 'Du' : data.members.find((m) => m.id === id)?.name ?? 'Noen');
-  const ore = parseKr(amount);
   const run = async (input: Parameters<typeof act.mutateAsync>[0], done?: string) => {
     try {
       haptics.light();
@@ -67,13 +127,23 @@ export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: 
     }
   };
   const add = () => {
-    if (!label.trim() || !ore) return;
+    if (!label.trim() || !ore || (isForeign && !foreignIn)) return;
     // Those who owe you need somewhere to Vipps.
     phone.ensure(async () => {
-      await run({ action: 'add', label: label.trim(), amountOre: ore });
+      await run({ action: 'add', label: label.trim(), amountOre: ore, currency: foreignIn });
       setLabel('');
       setAmount('');
+      setKroner(null);
     }, 'expense');
+  };
+  const changeCurrency = (code: string) => {
+    setCurrency(code);
+    setKroner(null);
+  };
+  const changeAmount = (text: string) => {
+    setAmount(text.slice(0, 10));
+    // A new amount gets the kroner from the rate again.
+    setKroner(null);
   };
   const mineOwed = summary.transfers.filter((t) => t.from === data.me && !t.settled);
   const mine = data.members.find((m) => m.id === data.me);
@@ -83,7 +153,7 @@ export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: 
     try {
       haptics.light();
       await setDetails.mutateAsync({ eventId: split.event.id, type: split.typeId, details: { ...(split.event.activityDetails ?? {}), splitBy } });
-      toast({ message: splitBy === 'person' ? 'Delt likt på alle' : splitBy === 'adult' ? 'Delt per voksen – barna er gratis' : 'Delt per familie – barna er gratis', tone: 'success', icon: 'check' });
+      toast({ message: SPLIT_TOAST[splitBy], tone: 'success', icon: 'check' });
     } catch {
       toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
     }
@@ -105,15 +175,15 @@ export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: 
 
       {split ? (
         <View style={{ gap: spacing.xs }}>
-          <Segmented items={SPLITS} value={data.splitBy} onChange={chooseSplit} />
+          <Segmented items={holiday ? TRIP_SPLITS : SPLITS} value={data.splitBy} onChange={chooseSplit} />
           <Text variant="caption" color="textSecondary">
-            {data.splitBy === 'person'
-              ? 'Alle som kommer betaler like mye. Per voksen eller per familie gjør barna gratis.'
-              : data.splitBy === 'adult'
-                ? 'Hver voksen betaler like mye, også de uten egen invitasjon. Barna er gratis.'
-                : 'Hver familie betaler like mye, uansett hvor mange de er. Barna er gratis.'}
+            {help[data.splitBy]}
           </Text>
         </View>
+      ) : data.splitBy === 'night' ? (
+        <Text variant="caption" color="textSecondary">
+          {TRIP_HELP.night}
+        </Text>
       ) : null}
 
       {!data.expenses.length ? (
@@ -132,7 +202,9 @@ export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: 
                     {x.mine ? 'Du la ut' : `${name(x.paidBy)} la ut`}
                   </Text>
                 </View>
-                <Text variant="headline">{formatKr(x.amountOre)}</Text>
+                <Text variant="headline" style={{ flexShrink: 1, textAlign: 'right' }}>
+                  {x.currency ? `${formatMoney(x.currency.amount, x.currency.code)} · ${formatKr(x.amountOre)}` : formatKr(x.amountOre)}
+                </Text>
                 {x.mine || data.organizer ? (
                   <PressableScale onPress={() => run({ action: 'remove', expenseId: x.id })} disabled={act.isPending} accessibilityRole="button" accessibilityLabel={`Fjern ${x.label}`} style={{ padding: 4 }}>
                     <Icon name="x" size={16} color="textTertiary" />
@@ -204,9 +276,33 @@ export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: 
         <View style={{ gap: spacing.sm }}>
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <Input containerStyle={{ flex: 1 }} placeholder="Hva? F.eks. «Pizza»" value={label} onChangeText={(t) => setLabel(t.slice(0, 80))} accessibilityLabel="Hva du la ut for" />
-            <Input containerStyle={{ width: 110 }} placeholder="kr" keyboardType="decimal-pad" value={amount} onChangeText={(t) => setAmount(t.slice(0, 10))} accessibilityLabel="Beløp i kroner" returnKeyType="done" onSubmitEditing={add} />
+            <Input
+              containerStyle={{ width: 110 }}
+              placeholder={isForeign ? (currencyInfo(currency)?.symbol ?? currency) : 'kr'}
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={changeAmount}
+              accessibilityLabel={isForeign ? `Beløp i ${currencyName}` : 'Beløp i kroner'}
+              returnKeyType="done"
+              onSubmitEditing={add}
+            />
           </View>
-          <Button title="Legg til utlegg" size="sm" variant="secondary" icon="plus" disabled={!label.trim() || !ore} loading={act.isPending} onPress={add} />
+          {showCurrency ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+              {CURRENCY_CHOICES.map((c) => (
+                <Chip key={c.code} label={c.label} accessibilityHint={c.hint} selected={currency === c.code} onPress={() => changeCurrency(c.code)} />
+              ))}
+            </ScrollView>
+          ) : null}
+          {isForeign ? (
+            <View style={{ gap: spacing.xs }}>
+              <Input label="I kroner" placeholder="kr" keyboardType="decimal-pad" value={krText} onChangeText={(t) => setKroner(t.slice(0, 10))} accessibilityLabel="I kroner" returnKeyType="done" onSubmitEditing={add} />
+              <Text variant="caption" color="textSecondary">
+                {rateLine}
+              </Text>
+            </View>
+          ) : null}
+          <Button title="Legg til utlegg" size="sm" variant="secondary" icon="plus" disabled={!canAdd} loading={act.isPending} onPress={add} />
         </View>
       ) : null}
       {phone.element}

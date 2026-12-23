@@ -159,7 +159,8 @@ function QuickSettings({ event: e, theme, onTheme }: { event: PlannerEvent; them
     <MenuGroup title="Hurtiginnstillinger" note="Lagres med en gang">
       {[
         // A series sets its places for every round, under «Medarrangører og faste plasser».
-        e.series ? null : <PlacesSetting key="places" value={places} onChange={changePlaces} defaultPlaces={kit?.defaultPlaces} max={limit?.max} maxNote={limit ? `${limit.note}. Større? Endre under Alle innstillinger` : undefined} />,
+        // A holiday has none, and its place is set on its own page.
+        e.series || kit?.kit.trip ? null : <PlacesSetting key="places" value={places} onChange={changePlaces} defaultPlaces={kit?.defaultPlaces} max={limit?.max} maxNote={limit ? `${limit.note}. Større? Endre under Alle innstillinger` : undefined} />,
         <GuestsCanInviteSetting
           key="invite"
           value={guestsCanInvite}
@@ -168,7 +169,7 @@ function QuickSettings({ event: e, theme, onTheme }: { event: PlannerEvent; them
             void save({ guestsCanInvite: v }, () => setGuestsCanInvite(!v));
           }}
         />,
-        e.location ? (
+        e.location && !kit?.kit.trip ? (
           <ListRow
             key="pending"
             icon="map-pin"

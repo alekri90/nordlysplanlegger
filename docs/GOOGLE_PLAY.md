@@ -104,17 +104,17 @@ For hver datatype: **Samlet inn** ja, **Delt** nei, **Behandles midlertidig** ne
 
 ## Versjon 1.5.5 (desember 2026)
 
-Versjonsnotat (lim inn i Publiseringsoversikt → utgivelsen i lukket test, «nb-NO»):
+Versjonsnotat, høyst 500 tegn (lim inn i Publiseringsoversikt → utgivelsen i lukket test, «nb-NO»):
 
 > Hva er nytt:
-> - Ny profil og venneliste, med neste plan dere har sammen.
-> - Ledige plasser? Si fra til dem som kommer, eller be en av dem invitere flere.
-> - Arrangøren ser hvem som ikke får varsler, og kan dele lenken med dem på nytt.
-> - Gjester svarer på invitasjonen rett i nettleseren, uten app.
-> - Velg selv hva du vil få varsel om, i innstillingene.
-> - Ingen kan svare på en plan som er avlyst.
+> - Planlegg ferie sammen: hvem, når, forslag med pris og avstemning. Bli med hele turen eller noen dager.
+> - Oppdag: finn på noe nytt å gjøre sammen.
+> - Ny profil og venneside. Marker flere venner og planlegg med alle.
+> - Ledige plasser? Be en som kommer invitere flere.
+> - Gjester svarer rett i nettleseren, uten app.
+> - Velg selv hva du vil få varsel om.
 > - Appen er for alle fra 13 år.
-> - Mange små forbedringer og rettelser.
+> - Mange små forbedringer.
 
 ## Lukket test (krav for personlige kontoer)
 

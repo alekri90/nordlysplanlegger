@@ -11,7 +11,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { BringItemInput, PartyInput, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -948,6 +948,37 @@ export function useCinemaActions(ref: KitRef) {
     ticket: useMutation({ mutationFn: (input: CinemaAction) => repo.cinemaTicket(ref, input), onSuccess: done }),
     book: useMutation({ mutationFn: ({ eventId, payPhone }: { eventId: string; payPhone: string }) => repo.cinemaBook(eventId, payPhone), onSuccess: () => invalidateAll(qc) }),
     unbook: useMutation({ mutationFn: (eventId: string) => repo.cinemaUnbook(eventId), onSuccess: () => invalidateAll(qc) }),
+  };
+}
+
+// --- Ferie -------------------------------------------------------------------
+
+export function useTrip(ref: KitRef, enabled = true) {
+  return useQuery({ queryKey: ['trip', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getTrip(ref), enabled: enabled && !!(ref.eventId || ref.token) });
+}
+
+export function useCreateTrip() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ event, trip }: { event: CreateEventInput; trip: TripSetup }) => repo.createTrip(event, trip), onSuccess: () => invalidateAll(qc) });
+}
+
+export function useTripActions(ref: KitRef) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ['trip'] });
+  // Answers, the decision and who is going change the plan itself (cards, calendar, money) as well.
+  const all = () => {
+    if (ref.token) void repo.recordInviteChannel(ref.token, 'answered');
+    return invalidateAll(qc);
+  };
+  return {
+    answer: useMutation({ mutationFn: (input: TripAnswerInput) => repo.tripAnswer(ref, input), onSuccess: all }),
+    suggest: useMutation({ mutationFn: (input: TripSuggestAction) => repo.tripSuggest(ref, input), onSuccess: done }),
+    vote: useMutation({ mutationFn: (optionIds: string[]) => repo.tripVote(ref, optionIds), onSuccess: done }),
+    move: useMutation({ mutationFn: ({ eventId, input }: { eventId: string; input: TripMoveAction }) => repo.tripMove(eventId, input), onSuccess: done }),
+    decide: useMutation({ mutationFn: ({ eventId, decision }: { eventId: string; decision: TripDecision }) => repo.tripDecide(eventId, decision), onSuccess: () => invalidateAll(qc) }),
+    join: useMutation({ mutationFn: (input: TripJoinInput) => repo.tripJoin(ref, input), onSuccess: all }),
+    booked: useMutation({ mutationFn: ({ travel, stay }: { travel: boolean; stay: boolean }) => repo.tripBooked(ref, travel, stay), onSuccess: done }),
+    link: useMutation({ mutationFn: (input: { action: 'add'; link: TripLinkInput } | { action: 'remove'; id: string }) => repo.tripLink(ref, input), onSuccess: done }),
   };
 }
 

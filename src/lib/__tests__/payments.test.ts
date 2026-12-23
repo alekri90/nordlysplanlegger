@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { breakdownText, paymentPlan, priceToOrganizer } from '../payments.ts';
+import { breakdownText, expenseWeights, paymentPlan, priceToOrganizer } from '../payments.ts';
 import { formatKr } from '../price.ts';
 
 const m = (id: string, name: string, extra: Partial<{ attending: boolean; hasPlace: boolean; paysShare: boolean }> = {}) => ({ id, name, attending: true, hasPlace: true, paysShare: true, ...extra });
@@ -45,4 +45,36 @@ test('tickets are owed to the owner', () => {
   const plan = paymentPlan({ ownerId: 'h', members: [m('h', 'A'), m('b', 'B')], expenses: [], price: null, tickets: [{ memberId: 'b', amountOre: 70000, count: 5 }] });
   assert.equal(plan[0].amountOre, 70000);
   assert.equal(breakdownText(plan[0].breakdown, formatKr), '700 kr for billettene');
+});
+
+test('night: a share for every head and night they are there, children too', () => {
+  const w = expenseWeights(
+    [
+      { id: 'a', sharing: true, household: 'h1', extraAdults: 1, children: 2, nights: 7 },
+      { id: 'b', sharing: true, household: 'h1', nights: 5 },
+      { id: 'c', sharing: true, household: null, nights: 3 },
+    ],
+    'night',
+  );
+  // The first of the household carries the adult and the two children without an invitation of their own: 7 x (1 + 1 + 2).
+  assert.equal(w.get('a'), 28);
+  assert.equal(w.get('b'), 5);
+  assert.equal(w.get('c'), 3);
+});
+
+test('night: at least one night, and those not sharing carry nothing', () => {
+  const w = expenseWeights([{ id: 'a', sharing: true }, { id: 'b', sharing: true, nights: 0 }, { id: 'c', sharing: false, nights: 4, children: 2 }], 'night');
+  assert.deepEqual([...w], [['a', 1], ['b', 1], ['c', 0]]);
+});
+
+test('night: the extra adults and children go to the first one in the household who is sharing', () => {
+  const w = expenseWeights(
+    [
+      { id: 'x', sharing: false, household: 'h', nights: 4 },
+      { id: 'y', sharing: true, household: 'h', nights: 2, extraAdults: 1 },
+    ],
+    'night',
+  );
+  assert.equal(w.get('x'), 0);
+  assert.equal(w.get('y'), 4);
 });

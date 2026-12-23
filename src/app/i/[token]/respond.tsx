@@ -16,6 +16,7 @@ import { monthKey } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
 import { getGuestName } from '@/lib/guestIdentity';
 import { haptics } from '@/lib/haptics';
+import { givenName } from '@/lib/names';
 import { optionLabel } from '@/lib/planning';
 import { onEnter } from '@/lib/onEnter';
 import { useOnce } from '@/lib/useOnce';
@@ -67,8 +68,8 @@ function RespondForm({ invite }: { invite: InviteView }) {
   const moment = (date: string) => ({ date, startTime: invite.event.startTime, timeHint: invite.event.timeHint, eventId: invite.event.id });
   const isBusy = (date: string) => byDate.has(date) && conflictsFor(busy, moment(date)).length > 0;
 
-  const needsName = !me && !invite.myResponse && !knownName;
-  const responderName = me?.name ?? invite.myResponse?.name ?? knownName ?? name.trim();
+  const needsName = !me && !givenName(invite.myResponse) && !knownName;
+  const responderName = me?.name ?? givenName(invite.myResponse) ?? knownName ?? name.trim();
 
   const getState = (date: string): DayState => {
     const id = byDate.get(date);

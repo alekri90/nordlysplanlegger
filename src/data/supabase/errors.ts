@@ -4,6 +4,21 @@ export function fail(error: { message: string } | null): asserts error is null {
 }
 
 export function friendlyError(message: string) {
+  if (message.includes('trip_decided')) return 'Ferien er allerede bestemt. Åpne den på nytt.';
+  if (message.includes('trip_three_votes')) return 'Du kan velge opptil tre';
+  if (message.includes('trip_vote_closed')) return 'Avstemningen er ikke åpen nå';
+  if (message.includes('trip_suggestions_closed')) return 'Fristen for forslag er ute';
+  if (message.includes('trip_two_options')) return 'Det må være minst to forslag å stemme over';
+  if (message.includes('trip_title_required')) return 'Skriv et sted eller et navn først';
+  if (message.includes('trip_bad_link')) return 'Lenken ser ikke riktig ut. Kopier den på nytt.';
+  if (message.includes('trip_too_many')) return 'Det er ikke plass til flere';
+  if (message.includes('trip_bad_days')) return 'Sjekk dagene. Hjemreisen må være etter at dere drar.';
+  if (message.includes('trip_past')) return 'Velg dager som ikke har vært';
+  if (message.includes('trip_no_place')) return 'Skriv hvor dere skal';
+  if (message.includes('trip_no_weeks')) return 'Velg minst én uke';
+  if (message.includes('not_organizer') && !message.includes('not_event_organizer')) return 'Bare arrangøren kan gjøre dette';
+  if (message.includes('not_a_trip')) return 'Fant ikke ferien';
+  if (message.includes('trip_wrong_phase')) return 'Ferien har gått videre. Åpne den på nytt.';
   if (message.includes('poll_closed')) return 'Datoen er allerede bestemt';
   if (message.includes('poll_ended')) return 'Avstemningen er avsluttet';
   if (message.includes('poll_single_choice')) return 'Du kan bare velge ett svar';

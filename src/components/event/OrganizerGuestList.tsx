@@ -8,6 +8,7 @@ import { firstName } from '@/lib/eventText';
 import { guestGroups } from '@/lib/guestGroups';
 import { invitedLine, inviters } from '@/lib/inviters';
 import { askState, NO_PUSH_LABEL } from '@/lib/reach';
+import { isTrip } from '@/lib/trip';
 import { spacing } from '@/theme';
 import { InviteMore } from './GuestList';
 import { NoPushTag } from './NoPushSheet';
@@ -39,7 +40,7 @@ type Props = {
  * «Be om å invitere». Everyone else sees the pictures (GuestList).
  */
 export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, onInvite }: Props) {
-  const g = guestGroups(e.members, true);
+  const g = guestGroups(e.members, true, isTrip(e) && e.status === 'draft');
   const invitedBy = inviters(e, meId);
   const interest = e.status === 'draft';
   const toast = useToast();

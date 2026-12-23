@@ -40,7 +40,7 @@ const first = (name: string) => name.split(' ')[0] || 'Gjest';
 
 export function createDemoPlanning(d: DemoPlanningDeps) {
   const polls: DemoPoll[] = [];
-  const expenses = new Map<string, { id: string; paidBy: string; label: string; amountOre: number }[]>();
+  const expenses = new Map<string, { id: string; paidBy: string; label: string; amountOre: number; currency?: { code: string; amount: number } | null }[]>();
   const settled = new Map<string, { from: string; to: string; amountOre: number }[]>();
   const reactions: { messageId: string; userId: string; name: string; emoji: ReactionEmoji; at: number }[] = [];
   let seeded = false;
@@ -354,7 +354,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
           .filter((m) => m.status === 'attending' || list.some((x) => x.paidBy === m.id))
           .sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'))
           .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false, weight: weights.get(m.id) ?? 0 })),
-        expenses: list.map((x) => ({ ...x, mine: x.paidBy === me?.id })),
+        expenses: list.map((x) => ({ ...x, currency: x.currency ?? null, mine: x.paidBy === me?.id })),
         settled: [...(settled.get(e.id) ?? [])],
       };
       return out;
@@ -369,7 +369,8 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       if (input.action === 'add') {
         if (!me) throw new Error('Du er ikke med på dette');
         if (!input.label.trim() || input.amountOre < 1) throw new Error('Skriv hva og hvor mye');
-        list.push({ id: d.uid('x'), paidBy: me.id, label: input.label.trim().slice(0, 80), amountOre: input.amountOre });
+        if (input.currency && !(input.currency.amount > 0)) throw new Error('Skriv hva og hvor mye');
+        list.push({ id: d.uid('x'), paidBy: me.id, label: input.label.trim().slice(0, 80), amountOre: input.amountOre, currency: input.currency ?? null });
       } else if (input.action === 'remove') {
         const i = list.findIndex((x) => x.id === input.expenseId && (x.paidBy === me?.id || org));
         if (i >= 0) list.splice(i, 1);

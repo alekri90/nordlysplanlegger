@@ -6,10 +6,11 @@ import type { EventMember, PlannerEvent } from '@/data/types';
 import { guestGroups } from '@/lib/guestGroups';
 import { inviters } from '@/lib/inviters';
 import { shortNames } from '@/lib/names';
+import { isTrip } from '@/lib/trip';
 import { spacing } from '@/theme';
 
 type Props = {
-  event: Pick<PlannerEvent, 'members' | 'organizer'>;
+  event: Pick<PlannerEvent, 'members' | 'organizer'> & Partial<Pick<PlannerEvent, 'status' | 'activityType'>>;
   meId?: string | null;
   /** Tap: their profile. */
   onPressMember?: (m: EventMember, e: GestureResponderEvent) => void;
@@ -69,7 +70,7 @@ function Group({ title, members, names, invitedBy, dim, onPress, action, keepEmp
 export function GuestList({ event, meId, onPressMember, interest, onInvite }: Props) {
   const { members } = event;
   const invitedBy = inviters(event, meId);
-  const { coming, notComing, waitlist, unseen } = guestGroups(members);
+  const { coming, notComing, waitlist, unseen } = guestGroups(members, false, isTrip(event) && event.status === 'draft');
   const names = shortNames(members.map((m) => ({ id: m.id, name: m.person.name })));
   return (
     <View>

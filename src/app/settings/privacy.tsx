@@ -118,7 +118,7 @@ export default function Privacy() {
         <Card muted style={{ gap: spacing.sm, marginTop: spacing.lg }}>
           <Text variant="headline">Det andre ser</Text>
           <Text variant="subhead" color="textSecondary">
-            Profilbilde, visningsnavn og @brukernavn – og hva dere har felles. Aldri e-post, arrangementer eller gjenger dere ikke deler. Mobilnummeret ditt ser bare de som skylder deg penger for et arrangement, så de kan Vippse deg. Ingen andre ser kalenderen din.
+            Profilbilde, visningsnavn og @brukernavn – og hva dere har felles. Aldri e-post, arrangementer eller gjenger dere ikke deler. Mobilnummeret på profilen ser bare de som skylder deg penger for et arrangement, så de kan Vippse deg. Et nummer du legger inn når du svarer på en invitasjon, ser bare arrangøren. Ingen andre ser kalenderen din.
           </Text>
         </Card>
         <Text variant="title3" style={{ marginTop: spacing.xxl, marginBottom: spacing.xs }}>

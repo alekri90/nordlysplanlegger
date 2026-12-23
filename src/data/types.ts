@@ -2,6 +2,7 @@ import type { TicketCounts, TicketRow } from '@/lib/cinema';
 import type { PaymentBreakdown, SplitBy } from '@/lib/payments';
 import type { Price } from '@/lib/price';
 import type { RepeatConfig } from '@/lib/recurrence';
+import type { TripKind, TripLength, TripLinkKind, TripPhase } from '@/lib/trip';
 
 /**
  * Domain models. Screens and components only ever see these types —
@@ -1006,7 +1007,10 @@ export interface Expense {
   id: string;
   paidBy: string;
   label: string;
+  /** In kroner, also when it was paid in something else. */
   amountOre: number;
+  /** What was on the receipt, when it wasn't kroner. */
+  currency?: { code: string; amount: number } | null;
   mine: boolean;
 }
 
@@ -1103,9 +1107,181 @@ export type PaymentAction =
   | { action: 'my_phone'; phone: string };
 
 export type ExpenseAction =
-  | { action: 'add'; label: string; amountOre: number }
+  /** `currency` is what was on the receipt; amountOre is always kroner. */
+  | { action: 'add'; label: string; amountOre: number; currency?: { code: string; amount: number } | null }
   | { action: 'remove'; expenseId: string }
   | { action: 'settle' | 'unsettle'; from: string; to: string; amountOre: number };
+
+// ---------------------------------------------------------------------------
+// «Ferie»: planned together, or somewhere others can join
+// ---------------------------------------------------------------------------
+
+export interface TripOption {
+  id: string;
+  title: string;
+  url: string | null;
+  /** First name of who suggested it; null when they are gone. */
+  by: string | null;
+  mine: boolean;
+  /** For everyone together. */
+  stayOre: number | null;
+  /** Each. */
+  travelOre: number | null;
+  /** Each, with everything. */
+  personOre: number | null;
+  /** The day the price was seen. */
+  seenOn: ISODate;
+  /** What it comes to each with those who are in now, and whether the journey is in it. */
+  eachOre: number | null;
+  complete: boolean;
+  /** Within what everybody can spend. Null: not enough have answered, or the price isn't complete. */
+  fits: boolean | null;
+  chosen: boolean;
+  votes: number;
+  voters: string[];
+}
+
+export interface TripLink {
+  id: string;
+  kind: TripLinkKind;
+  title: string;
+  url: string | null;
+  note: string | null;
+  by: string | null;
+  /** I may take it away. */
+  mine: boolean;
+}
+
+/** One who is going, with those who have no invitation of their own. */
+export interface TripGoing {
+  memberId: string;
+  name: string;
+  mine: boolean;
+  adults: number;
+  children: number;
+  from: ISODate;
+  to: ISODate;
+  travelBooked: boolean;
+  stayBooked: boolean;
+}
+
+export interface TripMe {
+  memberId: string;
+  status: InviteStatus;
+  /** Has been through the questions. */
+  answered: boolean;
+  /** Null until they have said how many they are. */
+  adults: number | null;
+  children: number | null;
+  with: string[];
+  noWeeks: ISODate[];
+  length: TripLength | null;
+  kinds: TripKind[];
+  budget: number | null;
+  /** Some of the days; null for the whole trip. */
+  from: ISODate | null;
+  to: ISODate | null;
+  travelBooked: boolean;
+  stayBooked: boolean;
+  votes: string[];
+}
+
+export interface Trip {
+  phase: TripPhase;
+  organizer: boolean;
+  /** «Vi velger sammen» for each; otherwise decided. */
+  whenOpen: boolean;
+  whereOpen: boolean;
+  whatOpen: boolean;
+  /** Mondays to choose between. */
+  weeks: ISODate[];
+  startDate: ISODate | null;
+  endDate: ISODate | null;
+  place: string | null;
+  kind: TripKind | null;
+  suggestUntil: string | null;
+  voteUntil: string | null;
+  bookBy: ISODate | null;
+  count: { families: number; adults: number; children: number };
+  /** Null for someone with the link who hasn't answered. */
+  me: TripMe | null;
+  /** Others on the plan, to say who one travels with. */
+  people: { id: string; name: string; in: boolean }[];
+  /** Null for someone who isn't on the plan. */
+  households: { names: string[]; adults: number; children: number; set: boolean; mine: boolean }[] | null;
+  weekAnswers: { week: ISODate; cannot: number; /** The organizer side only. */ names: string[] | null }[] | null;
+  answered: number;
+  lengths: Partial<Record<TripLength, number>> | null;
+  kinds: Partial<Record<TripKind, number>> | null;
+  options: TripOption[];
+  /** After the decision, for those on the plan. */
+  going: TripGoing[] | null;
+  links: TripLink[];
+  /** The organizer side: first names of those the app can't tell. */
+  untold: string[] | null;
+}
+
+export interface TripSuggestion {
+  title: string;
+  url?: string | null;
+  stayOre?: number | null;
+  travelOre?: number | null;
+  personOre?: number | null;
+}
+
+export type TripLinkInput = { kind: TripLinkKind; title: string; url?: string | null; note?: string | null };
+
+/** What the organizer sets when making one. */
+export interface TripSetup {
+  whenOpen: boolean;
+  whereOpen: boolean;
+  whatOpen: boolean;
+  weeks: ISODate[];
+  startDate: ISODate | null;
+  endDate: ISODate | null;
+  place: string | null;
+  kind: TripKind | null;
+  suggestUntil: string | null;
+  links: TripLinkInput[];
+  guestsCanInvite: boolean;
+}
+
+export type TripParty = { adults: number; children: number; with: string[] };
+
+export type TripAnswerInput = TripParty & {
+  /** Guests without an account, the first time. */
+  name?: string;
+  noWeeks: ISODate[];
+  length: TripLength | null;
+  kinds: TripKind[];
+  budget: number | null;
+  suggestions: TripSuggestion[];
+};
+
+export type TripJoinInput = {
+  name?: string;
+  going: 'all' | 'some' | 'no';
+  from?: ISODate | null;
+  to?: ISODate | null;
+  party?: TripParty;
+};
+
+export type TripSuggestAction = { action: 'add'; option: TripSuggestion } | { action: 'edit'; id: string; option: TripSuggestion } | { action: 'remove'; id: string };
+
+export type TripMoveAction =
+  | { action: 'vote'; until?: string | null }
+  | { action: 'collect'; until?: string | null }
+  | { action: 'deadlines'; suggestUntil?: string | null; voteUntil?: string | null; bookBy?: ISODate | null };
+
+export interface TripDecision {
+  title?: string | null;
+  place: string;
+  optionId?: string | null;
+  kind?: TripKind | null;
+  startDate: ISODate;
+  endDate: ISODate;
+  bookBy: ISODate | null;
+}
 
 // ---------------------------------------------------------------------------
 // Reactions on the organizer's messages

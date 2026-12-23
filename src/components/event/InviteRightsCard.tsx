@@ -7,6 +7,7 @@ import { useEventMessages, useUpdateEvent } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import { datePassed, inviteRightView, seatsHeading } from '@/lib/inviteRights';
 import { announceState, announceWaitLine, freePlaces } from '@/lib/reach';
+import { isTrip } from '@/lib/trip';
 import { radius, spacing, useColors } from '@/theme';
 import { FreePlacesSheet } from './FreePlacesSheet';
 
@@ -75,7 +76,7 @@ function OwnerSeats({ event: e, meId, noPush, style }: { event: PlannerEvent; me
     <Card padded={false} style={style}>
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.md }}>
         <Text variant="headline" accessibilityRole="header">
-          {seatsHeading(e)}
+          {isTrip(e) ? 'Hvem kan invitere' : seatsHeading(e)}
         </Text>
         {free !== null && e.maxParticipants && (e.status === 'confirmed' || e.status === 'date_selected') ? (
           <View style={{ height: 8, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted, overflow: 'hidden', marginTop: spacing.md }}>

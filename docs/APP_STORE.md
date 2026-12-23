@@ -117,13 +117,16 @@ Har du ikke en så stor iPhone, si fra, så lager jeg dem fra simulator/nettvers
 
 ## Versjon 1.5.5 (desember 2026)
 
-Lim inn i App Store Connect → versjon 1.5.5. Bruk siste bygg (33 eller nyere), ikke 32:
+Lim inn i App Store Connect → versjon 1.5.5. Bruk siste bygg (34 eller nyere). Bygg 33 og eldre mangler ferie, Oppdag og den nye vennesiden når appen åpnes første gang:
 
 - **Undertittel:** Finn en dag som passer alle
 - **Hva er nytt i denne versjonen:**
 
 > Hva er nytt:
-> - Ny profil og venneliste. Du ser neste plan dere har sammen, og kan planlegge noe med en venn med ett trykk.
+> - Planlegg ferie sammen: hvem som blir med, hvilke uker som passer, forslag med pris, avstemning og hvem som er der når. Eller si hvor du skal, så kan andre bli med hele turen eller noen dager.
+> - Oppdag: finn på noe nytt å gjøre sammen, og planlegg det med en gang.
+> - Ny profil og venneside. Marker vennene du vil finne på noe med, og planlegg med alle på én gang.
+> - Utlegg på ferie deles per natt, også i andre valutaer.
 > - Ledige plasser? Si fra til dem som kommer, eller be en av dem invitere flere.
 > - Arrangøren ser hvem som ikke får varsler, og kan dele lenken med dem på nytt.
 > - Gjester svarer på invitasjonen rett i nettleseren. Henter de appen fra invitasjonen, kan de lime den inn når appen åpnes første gang.

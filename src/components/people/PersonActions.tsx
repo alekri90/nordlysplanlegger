@@ -26,14 +26,15 @@ export function confirmDestructive(title: string, message: string, action: strin
   ]);
 }
 
-/** «Planlegg noe med …»: a new plan with this one person already invited. Used by every person list. */
+/** «Planlegg noe med …»: a new plan with this person, or these, already invited. Used by every person list. */
 export function usePlanWith() {
   const resetDraft = useCreateDraft((s) => s.reset);
   const setDraft = useCreateDraft((s) => s.set);
   return useCallback(
-    (personId: string, isGuest = false) => {
+    (who: string | string[], isGuest = false) => {
+      const ids = typeof who === 'string' ? [who] : who;
       resetDraft();
-      setDraft(isGuest ? { guestIds: [personId] } : { memberIds: [personId] });
+      setDraft(isGuest ? { guestIds: ids } : { memberIds: ids });
       router.push('/create');
     },
     [resetDraft, setDraft],

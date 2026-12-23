@@ -1,14 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { canChangeActivity } from '@/lib/activities';
-import { addDays, periodLabelFor, today } from '@/lib/dates';
+import { addDays, daysBetween, periodLabelFor, today } from '@/lib/dates';
 import { expenseWeights } from '@/lib/payments';
 import { dateStatus } from '@/lib/roleRequest';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
+import { friendlyError } from '../supabase/errors';
 import { createDemoCinema } from './demoCinema';
 import { createDemoPayments } from './demoPayments';
 import { createDemoPlanning } from './demoPlanning';
+import { createDemoTrip } from './demoTrip';
 import { demoOwnerStats } from './demoStats';
 import type {
   BringCategory,
@@ -22,6 +24,7 @@ import type {
   GroupMember,
   GuestInvite,
   NotificationPreferences,
+  PartyInput,
   Person,
   PersonResult,
   PlannerEvent,
@@ -30,7 +33,7 @@ import type {
   GroupJoinRequest,
   VisibleGroup,
 } from '../types';
-import { createSeed, ME, NEW_YEAR_ID, PEOPLE, seedRoleRequests, STRANGERS, type DemoFriendship, type DemoState } from './seed';
+import { createSeed, ME, NEW_YEAR_ID, PEOPLE, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
 
 /**
  * In-memory implementation used when no backend is configured.
@@ -468,19 +471,23 @@ function bringSetShare(b: DemoBring, member: string, count: number) {
 /** Shares of «Utlegg» per member, as expense_weight() on the server. */
 function weightsOf(e: PlannerEvent): Map<string, number> {
   const k = kitOf(e.id);
+  // A holiday is shared by the nights each one is there: their own days, else the whole stay.
+  const stay = e.endDate && e.selectedDate ? daysBetween(e.selectedDate, e.endDate) : 1;
   return expenseWeights(
     e.members.map((m) => ({
       id: m.id,
       sharing: m.status === 'attending' && m.paysShare !== false,
       household: k.party.get(m.id)?.household ?? null,
       extraAdults: k.party.get(m.id)?.extraAdults ?? 0,
+      children: k.party.get(m.id)?.children ?? 0,
+      nights: Math.max(1, trip.nightsOf(e.id, m.id) ?? stay),
     })),
     e.activityDetails?.splitBy,
   );
 }
 const kitOf = (eventId: string): DemoKit => {
   let k = kits.get(eventId);
-  if (!k) kits.set(eventId, (k = { diets: new Map(), bring: [], rides: [], poker: new Map(), party: new Map() }));
+  if (!k) kits.set(eventId, (k = { diets: new Map(), bring: [], rides: [], poker: new Map(), party: new Map(tripPartySeeds(eventId)) }));
   if (eventId === NEW_YEAR_ID && !k.bring.length && !k.party.size) seedNewYearKit(k);
   return k;
 };
@@ -541,6 +548,37 @@ function kitResolve(ref: KitRef): { e: PlannerEvent; me: EventMember | undefined
   return { e, me, org };
 }
 
+/**
+ * Someone answering through a link: their seat is made the first time, as submitAvailability and submitRsvp do it.
+ * Without an account they are remembered on this device; with one they are the signed-in member.
+ */
+function seatByLink(token: string, name?: string): void {
+  const resolved = resolveToken(token);
+  if (!resolved) throw new Error(friendlyError('invite_not_found'));
+  const { event: e, guestId } = resolved;
+  if (state.signedIn && guestId) mergeGuest(guestId);
+  let m = viewerMember(e, state.signedIn ? null : guestId);
+  const typed = name?.trim() ?? '';
+  if (!m) {
+    if (!state.signedIn && !typed) throw new Error(friendlyError('name_required'));
+    const me = state.me;
+    m = {
+      id: uid('m'),
+      person: state.signedIn ? { id: me.id, name: me.name, avatarUrl: me.avatarUrl, username: me.username } : { id: uid('guest'), name: typed, avatarUrl: null, isGuest: true },
+      userId: state.signedIn ? me.id : null,
+      role: 'guest',
+      status: 'invited',
+      unavailableOptionIds: [],
+    };
+    e.members.push(m);
+  }
+  if (!state.signedIn) {
+    if (typed) m.person.name = typed;
+    state.guestName = m.person.name;
+    if (!deviceGuestIds.includes(m.person.id)) deviceGuestIds.push(m.person.id);
+  }
+}
+
 /** «Blir noe av»: once enough have said yes, everyone with the app hears it. */
 function demoCheckMinimum(e: PlannerEvent) {
   if (!e.minParticipants || e.minReached || e.status === 'cancelled') return;
@@ -595,6 +633,28 @@ const cinema = createDemoCinema({
   findEvent: (id) => findEvent(id),
   kitResolve: (ref) => kitResolve(ref),
   notify: (userId, n) => notify(userId, n),
+});
+
+const trip = createDemoTrip({
+  wait: async (ms) => {
+    await wait(ms);
+  },
+  now,
+  today,
+  uid,
+  meId: () => meId(),
+  signedIn: () => state.signedIn,
+  seeds: seedTrips(),
+  findEvent: (id) => findEvent(id),
+  kitResolve: (ref) => kitResolve(ref),
+  party: (eventId, memberId) => kitOf(eventId).party.get(memberId),
+  // The same setter as the activity kit's, so the households and the headcount agree.
+  setParty: (ref: KitRef, input: PartyInput) => demoRepository.kitSetParty(ref, input),
+  seatByLink: (token, name) => seatByLink(token, name),
+  createEvent: (input) => demoRepository.createEvent(input),
+  notify: (userId, n) => notify(userId, n),
+  getsPush: (m) => demoGetsPush(m),
+  refreshGroups: () => refreshGroupRefs(),
 });
 
 const kitFirst = (e: PlannerEvent, memberId: string | null) => {
@@ -689,6 +749,7 @@ export const demoRepository: Repository = {
   kind: 'demo',
   ...planning,
   ...cinema.methods,
+  ...trip.methods,
   ...payments,
 
   async getMe() {
