@@ -13,6 +13,9 @@ export type DemoPaymentsDeps = {
   expensesOf: (eventId: string) => { paidBy: string; amountOre: number }[];
   /** Shares of the expenses per member (per person, adult or family). */
   weightsOf: (e: PlannerEvent) => Map<string, number>;
+  /** A notification reaches them. */
+  getsPush: (m: EventMember) => boolean;
+  signedIn: () => boolean;
   /** The profile's number (me), or a made-up one for the other demo people. */
   phoneOf: (userId: string) => string | null;
 };
@@ -53,7 +56,7 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
     return (m?.userId ? d.phoneOf(m.userId) : null) ?? guestPhones.get(memberId) ?? null;
   };
 
-  const methods: Pick<Repository, 'getEventPayments' | 'paymentAction' | 'collectPayments'> = {
+  const methods: Pick<Repository, 'getEventPayments' | 'paymentAction' | 'collectPayments' | 'getPayPhone'> = {
     async getEventPayments(ref) {
       await d.wait(150);
       let r: ReturnType<DemoPaymentsDeps['kitResolve']>;
@@ -115,6 +118,43 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
           p.confirmedAt = d.now();
         } else p.confirmedAt = null;
       }
+    },
+
+    async getPayPhone(ref) {
+      await d.wait(120);
+      let r: ReturnType<DemoPaymentsDeps['kitResolve']>;
+      try {
+        r = d.kitResolve(ref);
+      } catch {
+        return null;
+      }
+      const { e, me } = r;
+      if (!ref.token && !me) return null;
+      const owner = d.signedIn() && e.organizer.id === d.meId();
+      const laysOut = e.status !== 'cancelled' && (e.activityType === 'cinema' || priceToOrganizer(e.price ?? null));
+      const given = me ? (guestPhones.get(me.id) ?? null) : null;
+      const debts = rows.get(e.id) ?? [];
+      const told = me ? d.getsPush(me) : d.signedIn() && d.getsPush({ userId: d.meId() } as EventMember);
+      const planned = owner ? planFor(e) : [];
+      const contacts =
+        !d.signedIn() || me?.userId !== d.meId()
+          ? []
+          : e.members
+              .filter(
+                (m) =>
+                  m.id !== me.id &&
+                  (debts.some((p) => p.from === m.id && p.to === me.id && !p.confirmedAt) ||
+                    (owner && laysOut && m.paysShare !== false && ['attending', 'responded'].includes(m.status)) ||
+                    planned.some((p) => p.from === m.id && p.to === me.id)),
+              )
+              .map((m) => ({ memberId: m.id, told: d.getsPush(m), phone: owner && !d.getsPush(m) ? (guestPhones.get(m.id) ?? null) : null }));
+      return {
+        needed: !owner && !told && !given && me?.paysShare !== false && (laysOut || debts.some((p) => p.from === me?.id && !p.paidAt && e.members.some((m) => m.id === p.to && m.userId === e.organizer.id))),
+        givenEnd: given ? given.slice(-3) : null,
+        profilePhone: d.signedIn() ? d.phoneOf(d.meId()) : null,
+        getsNumbers: owner,
+        contacts,
+      };
     },
 
     async collectPayments(eventId) {

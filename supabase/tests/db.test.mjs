@@ -2231,7 +2231,7 @@ console.log('\nBetaling: krav, Vipps-nummer og purring');
   await check('a guest without a profile who laid out money gives a number', async () => {
     await assert.rejects(asAnon(`select event_payment(null, 'my_phone', $1, $2)`, [{ phone: '123' }, nabo]), /bad_phone/);
     await asAnon(`select event_payment(null, 'my_phone', $1, $2)`, [{ phone: '412 34 567' }, nabo]);
-    assert.equal((await pay('anon', [null, nabo, null])).my_phone, '+4741234567');
+    assert.equal((await pay('anon', [null, nabo, null])).my_phone, '•••567', 'a link says that there is one, and how it ends');
   });
 }
 
@@ -4113,13 +4113,13 @@ console.log('\nLimits on links and lookups, and what clients can call');
     await asU(null, `select event_payment(null, 'my_phone', $1, $2)`, [{ phone: '412 34 567' }, jonas.token]);
     await asU(null, `select event_payment(null, 'my_phone', $1, $2)`, [{ phone: '412 34 568' }, jonas.token]);
     const mine = async (u, args) => (await asU(u, `select get_event_payments($1, $2) p`, args))[0].p;
-    assert.equal((await mine(null, [null, jonas.token])).my_phone, '+4741234568');
+    assert.equal((await mine(null, [null, jonas.token])).my_phone, '•••568');
     for (const u of [null, markus, org]) await assert.rejects(asU(u, `select * from event_member_phones`), /permission denied/);
     assert.ok(!JSON.stringify(await mine(markus, [ev, null])).includes('41234568'));
     const gone = await newUser('grense-slettes@example.com', { display_name: 'Slettes Snart', username: 'slettessnart' });
     await asU(gone, `select claim_guest_invite($1)`, [jonas.token]);
     const { id } = await rowOf(ev, gone);
-    assert.equal((await q(`select phone from event_member_phones where member_id = $1`, [id])).length, 1);
+    assert.equal((await q(`select phone from event_member_phones where member_id = $1`, [id]))[0].phone, '+4741234568');
     await asU(gone, `select delete_my_account()`);
     assert.equal((await q(`select display_name from event_members where id = $1`, [id]))[0].display_name, 'En gjest');
     assert.equal((await q(`select phone from event_member_phones where member_id = $1`, [id])).length, 0);
@@ -4310,6 +4310,178 @@ console.log('\nLimits on links and lookups, and what clients can call');
     await q(`update event_members set status = 'attending' where event_id = $1 and user_id = $2`, [ev, b]);
     await q(`update events set status = 'cancelled' where id = $1`, [ev]);
     assert.deepEqual([await label(), await suggested()], [null, undefined], 'cancelled');
+  });
+}
+
+// ---------- asking people without the app for money (20261230000001) ----------
+{
+  console.log('\nMobilnummer når noen skal betale');
+  const asU = async (u, sql, args) => { await as(u); await db.exec(`set role ${u ? 'authenticated' : 'anon'}`); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const mk = (key, name) => newUser(`nummer-${key}@example.com`, { display_name: name, username: `nummer${key}` });
+  const [host, co, app, web] = [await mk('vert', 'Vera Vert'), await mk('med', 'Mona Med'), await mk('app', 'Arne App'), await mk('web', 'Wenche Web')];
+  for (const u of [co, app, web]) { await as(host); await q(`select send_friend_request($1)`, [u]); await as(u); await q(`select send_friend_request($1)`, [host]); }
+  for (const u of [host, co, app]) await q(`insert into push_tokens (user_id, token, platform) values ($1, $2, 'ios')`, [u, `ExponentPushToken[nummer-${u}]`]);
+  await q(`insert into profile_phones (user_id, phone) values ($1, '+4790000001'), ($2, '+4790000002'), ($3, '+4790000003')`, [host, app, web]);
+  const PHONE = '+4791234567';
+
+  /** A plan with a price: the host, a co-host, someone with the app, someone on the website, and the guest Jonas. */
+  const make = async (over = {}, price = { price_ore: 100000, price_mode: 'split' }) => {
+    const [{ r }] = await asU(host, `select create_event($1) r`, [{ title: 'Badstu', category: 'sauna', date_mode: 'fixed', fixed_date: '2099-06-12', time_hint: 'evening', member_user_ids: [co, app, web], guest_names: ['Jonas'], ...over }]);
+    await q(`update events set price_ore = $2, price_mode = $3::text, price_paid_to = $4 where id = $1`, [r.event_id, price?.price_ore ?? null, price?.price_mode ?? null, price?.paid_to ?? null]);
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [r.event_id, co]);
+    const [open] = await q(`select token from event_invites where event_id = $1 and guest_profile_id is null and revoked_at is null`, [r.event_id]);
+    const seat = async (u) => (await q(`select * from event_members where event_id = $1 and ${u ? 'user_id = $2' : `display_name = 'Jonas' and $2::uuid is null`}`, [r.event_id, u]))[0];
+    return { ev: r.event_id, open: open.token, jonas: r.guests[0]?.token, seat };
+  };
+  const look = async (u, { ev = null, token = null, secret = null }) => (await asU(u, `select event_pay_phone($1, $2, $3) p`, [ev, token, secret]))[0].p;
+  const give = (u, { ev = null, token = null, secret = null }, phone = PHONE) => asU(u, `select event_payment($1, 'my_phone', $2, $3, $4)`, [ev, { phone }, token, secret]);
+  const yes = (u, token, secret = null, name = null) => asU(u, `select respond_rsvp($1, true, $2, $3) r`, [token, name, secret]);
+  const contact = (p, id) => p.contacts.find((c) => c.member === id);
+
+  await check('asked: a guest, and someone the app cannot tell; not those with the app, and not the one who lays out', async () => {
+    const { ev, open, jonas } = await make();
+    assert.equal((await look(null, { token: open })).needed, true, 'someone new on the open link');
+    assert.equal((await look(null, { token: jonas })).needed, true);
+    assert.equal((await look(web, { ev })).needed, true);
+    assert.equal((await look(web, { ev })).profile_phone, '+4790000003', 'their own, to fill in');
+    for (const u of [app, co, host]) assert.equal((await look(u, { ev })).needed, false, u);
+    assert.equal((await look(null, { token: open })).profile_phone, null);
+  });
+
+  await check('only when the money goes to the organizer: not paid at the place, without a price, called off, or for someone who does not pay', async () => {
+    for (const price of [null, { price_ore: 20000, price_mode: 'per_person' }, { price_ore: 20000, price_mode: 'split', paid_to: 'venue' }]) {
+      const { open } = await make({}, price);
+      assert.equal((await look(null, { token: open })).needed, false, JSON.stringify(price));
+    }
+    const { ev, jonas, seat } = await make({}, { price_ore: 20000, price_mode: 'per_person', paid_to: 'organizer' });
+    assert.equal((await look(null, { token: jonas })).needed, true);
+    await q(`update event_members set pays_share = false where id = $1`, [(await seat(null)).id]);
+    assert.equal((await look(null, { token: jonas })).needed, false, 'invited for free');
+    await q(`update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.equal((await look(web, { ev })).needed, false);
+  });
+
+  await check('cinema tickets are owed to the organizer, so there too', async () => {
+    const { ev, open } = await make({}, null);
+    await q(`update events set activity_type = 'cinema', activity_details = '{}' where id = $1`, [ev]);
+    assert.equal((await look(null, { token: open })).needed, true);
+  });
+
+  await check('the number goes to the one who is owed, and to nobody else', async () => {
+    const { ev, open, jonas, seat } = await make();
+    for (const [u, t] of [[null, jonas], [web, open], [app, open], [co, open]]) await yes(u, t);
+    await give(null, { token: jonas });
+    await give(web, { ev }, '+4790000009');
+    const [j, w, a] = [await seat(null), await seat(web), await seat(app)];
+    const p = await look(host, { ev });
+    assert.deepEqual(contact(p, j.id), { member: j.id, told: false, phone: PHONE });
+    assert.deepEqual(contact(p, w.id), { member: w.id, told: false, phone: '+4790000009' }, 'the one given here, not the one on the profile');
+    assert.deepEqual(contact(p, a.id), { member: a.id, told: true, phone: null }, 'the app tells Arne: no number');
+    for (const u of [co, app, web]) assert.deepEqual((await look(u, { ev })).contacts, [], 'not the co-host or the others');
+    // Through the links: that there is one, and how it ends. Never the whole number.
+    for (const [u, ref] of [[null, { token: jonas }], [co, { token: jonas }], [null, { token: open }]]) {
+      assert.ok(!JSON.stringify(await look(u, ref)).includes('912345'), 'event_pay_phone');
+      const pay = (await asU(u, `select get_event_payments(null, $1) g`, [ref.token]))[0].g;
+      assert.ok(!JSON.stringify(pay).includes('912345'), 'get_event_payments');
+    }
+    assert.equal((await look(null, { token: jonas })).needed, false, 'not asked twice');
+    assert.equal((await look(null, { token: jonas })).given_end, '567');
+    assert.equal((await asU(null, `select get_event_payments(null, $1) g`, [jonas]))[0].g.my_phone, '•••567');
+    // Someone with the id only, and not on the plan, hears nothing.
+    const stranger = await mk(`frem${Math.random().toString(36).slice(2, 6)}`, 'Frem Med');
+    assert.equal(await look(stranger, { ev }), null);
+    assert.equal(await look(null, { ev }), null);
+    for (const role of ['anon', 'authenticated']) assert.equal((await q(`select has_table_privilege($1, 'public.event_member_phones', 'select') s`, [role]))[0].s, false);
+  });
+
+  await check('an expense: only the organizer gets numbers, not whoever says they paid for something', async () => {
+    const { ev, open, jonas, seat } = await make({}, null);
+    for (const [u, t] of [[null, jonas], [web, open], [app, open], [co, open]]) await yes(u, t);
+    assert.equal((await look(null, { token: jonas })).needed, false, 'nothing to pay yet');
+    await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Pizza', 50000)`, [ev, (await seat(co)).id]);
+    await asU(host, `select collect_event_payments($1)`, [ev]);
+    assert.equal((await look(null, { token: jonas })).needed, false, 'Jonas owes Mona, who may not have it');
+    await give(null, { token: jonas });
+    assert.deepEqual(contact(await look(co, { ev }), (await seat(null)).id), { member: (await seat(null)).id, told: false, phone: null }, 'Mona hears that the app does not tell him');
+    assert.deepEqual((await look(host, { ev })).contacts, [], 'nobody owes the host');
+    // A number given to the host for the price does not go to someone who then makes up an expense.
+    const b = await make();
+    for (const [u, t] of [[null, b.jonas], [web, b.open], [app, b.open], [co, b.open]]) await yes(u, t);
+    await give(null, { token: b.jonas });
+    await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Oppdiktet', 90000000)`, [b.ev, (await b.seat(app)).id]);
+    await asU(host, `select collect_event_payments($1)`, [b.ev]);
+    assert.ok(!JSON.stringify(await look(app, { ev: b.ev })).includes('912345'));
+    assert.ok(!JSON.stringify((await asU(app, `select get_event_payments($1) g`, [b.ev]))[0].g).includes('912345'));
+    // The host paid for the pizza: then he owes the host, and is asked.
+    const c = await make({}, null);
+    for (const [u, t] of [[null, c.jonas], [app, c.open]]) await yes(u, t);
+    await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Pizza', 50000)`, [c.ev, (await c.seat(host)).id]);
+    await asU(host, `select collect_event_payments($1)`, [c.ev]);
+    assert.equal((await look(null, { token: c.jonas })).needed, true);
+    await give(null, { token: c.jonas });
+    assert.equal(contact(await look(host, { ev: c.ev }), (await c.seat(null)).id).phone, PHONE);
+    // Either has blocked the other: the number is not a way around it.
+    const w = await make();
+    await yes(web, w.open);
+    await give(web, { ev: w.ev }, '+4790000009');
+    assert.equal(contact(await look(host, { ev: w.ev }), (await w.seat(web)).id).phone, '+4790000009');
+    await q(`insert into user_blocks (blocker_id, blocked_id) values ($1, $2)`, [web, host]);
+    assert.equal(contact(await look(host, { ev: w.ev }), (await w.seat(web)).id).phone, null);
+    await q(`delete from user_blocks where blocker_id = $1`, [web]);
+    // Settled: no more need of it.
+    await q(`update event_payments set paid_at = now(), confirmed_at = now() where event_id = $1`, [ev]);
+    assert.deepEqual((await look(co, { ev })).contacts, []);
+  });
+
+  await check('collected by the app the day after: the organizer hears that some have to be asked', async () => {
+    const a = await make();
+    const b = await make({ member_user_ids: [co, app], guest_names: [] });
+    for (const x of [a, b]) {
+      await q(`update event_members set status = 'attending' where event_id = $1`, [x.ev]);
+      await q(`update events set selected_date = '2027-03-01', payments_collected_at = null, payments_auto_done = false where id = $1`, [x.ev]);
+    }
+    await q(`select run_event_payments('2027-03-02 11:00+01')`);
+    const body = async (ev) => (await q(`select body from notifications where event_id = $1 and data ->> 'kind' = 'payments_collected'`, [ev]))[0].body;
+    assert.equal(await body(a.ev), '2 får ikke varsler fra appen. Åpne planen og be om pengene i Vipps.');
+    assert.equal(await body(b.ev), 'Alle som skylder, har fått beskjed. Appen minner dem på til det er betalt.');
+    // They owe somebody else than the organizer: nothing to ask for, but someone has to say it.
+    const c = await make({ member_user_ids: [co, web], guest_names: [] }, null);
+    await q(`update event_members set status = 'attending' where event_id = $1`, [c.ev]);
+    await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Kake', 30000)`, [c.ev, (await c.seat(co)).id]);
+    await q(`update events set selected_date = '2027-03-01', payments_collected_at = null, payments_auto_done = false where id = $1`, [c.ev]);
+    await q(`select run_event_payments('2027-03-02 11:00+01')`);
+    assert.equal(await body(c.ev), '1 får ikke varsler fra appen, så si fra til dem at de skylder noe.');
+  });
+
+  await check('the number is deleted when there is nothing left to settle', async () => {
+    const has = async (id) => (await q(`select 1 from event_member_phones where member_id = $1`, [id])).length === 1;
+    const run = (at) => q(`select run_event_payments($1)`, [at]);
+    const set = async () => {
+      const x = await make();
+      await yes(null, x.jonas);
+      await give(null, { token: x.jonas });
+      await q(`update events set selected_date = '2027-03-01', payments_collected_at = now(), payments_auto_done = true where id = $1`, [x.ev]);
+      return { ...x, id: (await x.seat(null)).id, hostSeat: (await x.seat(host)).id };
+    };
+    const owes = (x, paid) => q(`insert into event_payments (event_id, from_member, to_member, amount_ore, paid_at) values ($1, $2, $3, 25000, $4)`, [x.ev, x.id, x.hostSeat, paid]);
+    const [open, paid, no, off, old, film] = [await set(), await set(), await set(), await set(), await set(), await set()];
+    // Called off with a cinema ticket nobody will pay for now.
+    await q(`update events set activity_type = 'cinema', status = 'cancelled' where id = $1`, [film.ev]);
+    await q(`insert into event_tickets (member_id, event_id, amount_ore) values ($1, $2, 18000)`, [film.id, film.ev]);
+    await owes(open, null);
+    await owes(paid, '2027-03-20 12:00+01');
+    await owes(old, null);
+    await q(`update event_members set status = 'declined' where id = $1`, [no.id]);
+    await q(`update events set status = 'cancelled' where id = $1`, [off.ev]);
+    await q(`update events set selected_date = '2026-02-01' where id = $1`, [old.ev]);
+    await run('2027-03-02 12:00+01');
+    assert.deepEqual([await has(open.id), await has(paid.id), await has(no.id), await has(off.id), await has(old.id), await has(film.id)], [true, true, false, false, false, false], 'declined, called off and a year old: at once');
+    await run('2027-04-10 12:00+01');
+    assert.deepEqual([await has(open.id), await has(paid.id)], [true, true], 'paid 21 days ago');
+    await run('2027-04-20 12:00+01');
+    assert.deepEqual([await has(open.id), await has(paid.id)], [true, false], 'unpaid stays, settled goes after 30 days');
+    await run('2028-03-05 12:00+01');
+    assert.equal(await has(open.id), false, 'never more than a year');
   });
 }
 

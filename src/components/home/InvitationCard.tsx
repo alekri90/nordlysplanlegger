@@ -9,6 +9,7 @@ import type { PlannerEvent } from '@/data/types';
 import { thumb } from '@/lib/categories';
 import { formatShort, formatTime } from '@/lib/dates';
 import { firstName, optionsSummary, spontaneousWhen } from '@/lib/eventText';
+import { priceToOrganizer } from '@/lib/payments';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
@@ -25,8 +26,13 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
   const interest = e.status === 'draft';
   // Places are given out once there is a date (as on the server).
   const full = !poll && !interest && !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
-  // The waiting list needs notifications: without them the invitation says what to do.
-  const canWait = useCanGetPush(full) !== false;
+  // The waiting list needs notifications: without them the invitation says what to do. And when somebody lays out
+  // the money, the invitation asks for a number.
+  const laidOut = !poll && (e.activityType === 'cinema' || priceToOrganizer(e.price ?? null));
+  const push = useCanGetPush(full || laidOut);
+  const canWait = push !== false;
+  // Until we know that the app can tell them, the invitation decides.
+  const mayAsk = laidOut && push !== true;
 
   const time = e.startTime ? `kl. ${formatTime(e.startTime)}` : null;
   const when = poll
@@ -51,7 +57,7 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
       toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' });
     }
   };
-  const accept = () => (poll ? router.push({ pathname: '/i/[token]/respond', params: { token } }) : full && !canWait ? open() : answer(true));
+  const accept = () => (poll ? router.push({ pathname: '/i/[token]/respond', params: { token } }) : (full && !canWait) || mayAsk ? open() : answer(true));
   const decline = () => confirmDecline(host, true, () => void answer(false));
 
   return (

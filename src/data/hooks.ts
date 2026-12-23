@@ -305,10 +305,14 @@ export function useAnnounceFreePlaces(eventId: string) {
   });
 }
 
+export function useCanGetPushQuery(enabled = true) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: keys.canGetPush, queryFn: () => repo.canGetPush(), enabled: enabled && signedIn });
+}
+
 /** Can a notification reach me on some phone? Undefined until we know. */
 export function useCanGetPush(enabled = true) {
-  const signedIn = useIsSignedIn();
-  return useQuery({ queryKey: keys.canGetPush, queryFn: () => repo.canGetPush(), enabled: enabled && signedIn }).data;
+  return useCanGetPushQuery(enabled).data;
 }
 
 /** Am I the owner of the app? Asked once; false until we know, and when it can't be asked. */
@@ -914,6 +918,11 @@ export function useExpenseAction(ref: KitRef) {
 
 export function useEventPayments(ref: KitRef, enabled = true) {
   return useQuery({ queryKey: ['payments', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getEventPayments(ref), enabled: enabled && !!(ref.eventId || ref.token) });
+}
+
+/** Must I leave a number on this plan, and the numbers of those who owe me and hear nothing from the app. */
+export function usePayPhone(ref: KitRef, enabled = true) {
+  return useQuery({ queryKey: ['payments', 'phone', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getPayPhone(ref), enabled: enabled && !!(ref.eventId || ref.token), retry: false });
 }
 
 export function usePaymentActions(ref: KitRef) {

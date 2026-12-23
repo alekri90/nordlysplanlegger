@@ -1,6 +1,6 @@
 import { getGuestSecret } from '@/lib/guestIdentity';
 import type { Repository } from '../repository';
-import type { EventPayments } from '../types';
+import type { EventPayments, PayPhone } from '../types';
 import { getSupabase } from './client';
 import { fail } from './errors';
 
@@ -30,7 +30,7 @@ type PaymentsRow = {
 const secretFor = async (ref: { token?: string | null }) => (ref.token ? await getGuestSecret() : null);
 
 /** Betaling: what is owed, «Jeg har betalt» and «Krev inn» — the Supabase side. */
-export const paymentMethods: Pick<Repository, 'getEventPayments' | 'paymentAction' | 'collectPayments'> = {
+export const paymentMethods: Pick<Repository, 'getEventPayments' | 'paymentAction' | 'collectPayments' | 'getPayPhone'> = {
   async getEventPayments(ref) {
     const { data, error } = await getSupabase().rpc('get_event_payments', { p_event_id: ref.eventId ?? null, p_token: ref.token ?? null, p_secret: await secretFor(ref) });
     fail(error);
@@ -75,6 +75,21 @@ export const paymentMethods: Pick<Repository, 'getEventPayments' | 'paymentActio
       p_secret: await secretFor(ref),
     });
     fail(error);
+  },
+
+  async getPayPhone(ref) {
+    const { data, error } = await getSupabase().rpc('event_pay_phone', { p_event_id: ref.eventId ?? null, p_token: ref.token ?? null, p_secret: await secretFor(ref) });
+    fail(error);
+    if (!data) return null;
+    const x = data as { needed: boolean; given_end: string | null; profile_phone: string | null; gets_numbers: boolean; contacts: { member: string; told: boolean; phone: string | null }[] };
+    const out: PayPhone = {
+      needed: !!x.needed,
+      givenEnd: x.given_end,
+      profilePhone: x.profile_phone,
+      getsNumbers: !!x.gets_numbers,
+      contacts: (x.contacts ?? []).map((c) => ({ memberId: c.member, told: c.told, phone: c.phone })),
+    };
+    return out;
   },
 
   async collectPayments(eventId) {

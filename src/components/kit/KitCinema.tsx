@@ -2,15 +2,17 @@ import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 
+import { AskForMoneySheet, type Debtor } from '@/components/payments/AskForMoney';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { Button, Card, Divider, Icon, Input, PressableScale, Sheet, Text, useToast } from '@/components/ui';
-import { useCinema, useCinemaActions, useMyPhone } from '@/data/hooks';
+import { useCinema, useCinemaActions, useMyPhone, usePayPhone } from '@/data/hooks';
 import type { CinemaAction, CinemaView, KitRef } from '@/data/types';
 import { countsAmount, countTotal, estimateTotal, ONE_ADULT, ticketOptions, ticketsLabel, ticketSummary, vippsNumber, type TicketCounts, type TicketRow } from '@/lib/cinema';
 import { haptics } from '@/lib/haptics';
 import { openVipps } from '@/lib/openVipps';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { formatKr } from '@/lib/price';
+import { namesLine } from '@/lib/reach';
 import { radius, spacing, useColors } from '@/theme';
 
 import { BindingCheck, TicketCountsPicker } from './CinemaJoin';
@@ -233,6 +235,10 @@ function OrganizerPart({ c, eventId, options, run, busy, bookBy }: { c: CinemaVi
   const rows = c.tickets ?? [];
   const s = ticketSummary(rows);
   const [editing, setEditing] = useState<TicketRow | null>(null);
+  // Those who hear nothing from the app: I ask them for the money myself.
+  const contacts = usePayPhone({ eventId }).data?.contacts ?? [];
+  const [asking, setAsking] = useState<Debtor | null>(null);
+  const untold = (r: TicketRow) => contacts.find((x) => x.memberId === r.memberId && !x.told);
   const price = (r: TicketRow) => r.amountOre ?? (options[0].amountOre !== null ? countsAmount(r.counts, options) : null);
   const people = rows.filter((r) => r.attending).reduce((n, r) => n + countTotal(r.counts), 0);
 
@@ -293,6 +299,14 @@ function OrganizerPart({ c, eventId, options, run, busy, bookBy }: { c: CinemaVi
                 </View>
                 {c.booked ? <PayStatus r={r} busy={busy} run={run} /> : !r.organizer ? <Consent accepted={r.accepted} /> : null}
               </View>
+              {c.booked && !r.organizer && r.amountOre && !r.paid && !r.confirmed && untold(r) ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.md }}>
+                  <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
+                    {untold(r)!.phone ? 'Får ikke varsler' : 'Får ikke varsler, og nummeret mangler'}
+                  </Text>
+                  <Button title="Be om penger" size="sm" variant="ink" fullWidth={false} accessibilityLabel={`Be ${r.name} om ${formatKr(r.amountOre)}`} onPress={() => setAsking({ memberId: r.memberId, name: r.name, phone: untold(r)!.phone, amountOre: r.amountOre!, canGive: true })} />
+                </View>
+              ) : null}
             </View>
           ))}
         </View>
@@ -342,6 +356,8 @@ function OrganizerPart({ c, eventId, options, run, busy, bookBy }: { c: CinemaVi
         ) : null}
       </Sheet>
 
+      <AskForMoneySheet eventId={eventId} debtor={asking} payTo={c.booked?.payPhone ? (c.booked.payPhone.startsWith('+') ? c.booked.payPhone : `+47${c.booked.payPhone}`) : null} onClose={() => setAsking(null)} />
+
       <Sheet visible={bookOpen} onClose={() => setBookOpen(false)} title={c.booked ? 'Billetter til flere' : 'Har du bestilt billettene?'}>
         <BookForm
           key={`${bookOpen}`}
@@ -353,7 +369,8 @@ function OrganizerPart({ c, eventId, options, run, busy, bookBy }: { c: CinemaVi
             try {
               const n = await actions.book.mutateAsync({ eventId, payPhone: phone });
               setBookOpen(false);
-              toast({ message: n ? 'Billettene er registrert. Alle har fått beskjed.' : 'Lagret', tone: 'success', icon: 'check' });
+              const missed = rows.filter((r) => r.attending && !r.organizer && untold(r)).map((r) => r.name);
+              toast({ message: !n ? 'Lagret' : missed.length ? `Billettene er registrert. Be ${namesLine(missed)} om pengene selv.` : 'Billettene er registrert. Alle har fått beskjed.', tone: 'success', icon: 'check' });
             } catch (e) {
               toast({ message: e instanceof Error ? e.message : 'Noe gikk galt', tone: 'error' });
             }

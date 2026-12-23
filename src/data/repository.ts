@@ -53,6 +53,7 @@ import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef,
   InviteView,
   NotificationPreferences,
   OwnerStats,
+  PayPhone,
   Friend,
   Person,
   PersonResult,
@@ -283,6 +284,8 @@ export interface Repository {
   // --- Betaling ----------------------------------------------------------------
   getEventPayments(ref: KitRef): Promise<EventPayments | null>;
   paymentAction(ref: KitRef, input: PaymentAction): Promise<void>;
+  /** Must I leave a number here, and the numbers of those who owe me and hear nothing from the app. */
+  getPayPhone(ref: KitRef): Promise<PayPhone | null>;
   /** «Krev inn»: how many payments were asked for. */
   collectPayments(eventId: string): Promise<number>;
 

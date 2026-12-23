@@ -20,10 +20,12 @@ type Props = {
   radio?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityHint?: string;
+  /** The title may take two lines. One where the row has to keep its height (Hjem). */
+  titleLines?: number;
 };
 
 /** Generic tappable row: settings, people, groups, options. */
-export function ListRow({ title, subtitle, icon, leading, trailing, onPress, chevron, destructive, selected, radio, style, accessibilityHint }: Props) {
+export function ListRow({ title, subtitle, icon, leading, trailing, onPress, chevron, destructive, selected, radio, style, accessibilityHint, titleLines = 2 }: Props) {
   const colors = useColors();
   const content = (
     <>
@@ -43,11 +45,12 @@ export function ListRow({ title, subtitle, icon, leading, trailing, onPress, che
           </View>
         ) : null)}
       <View style={{ flex: 1 }}>
-        <Text variant="callout" color={destructive ? 'danger' : 'text'} numberOfLines={1}>
+        <Text variant="callout" color={destructive ? 'danger' : 'text'} numberOfLines={titleLines}>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="footnote" color="textSecondary" numberOfLines={2} style={{ marginTop: 1 }}>
+          // Never cut: it explains what the row does, and there is nowhere else to read the rest.
+          <Text variant="footnote" color="textSecondary" style={{ marginTop: 1 }}>
             {subtitle}
           </Text>
         ) : null}

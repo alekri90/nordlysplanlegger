@@ -578,6 +578,8 @@ const payments = createDemoPayments({
   findEvent: (id) => findEvent(id),
   kitResolve: (ref) => kitResolve(ref),
   notify: (userId, n) => notify(userId, n),
+  getsPush: (m) => demoGetsPush(m),
+  signedIn: () => state.signedIn,
   expensesOf: (eventId) => planning.expensesOf(eventId),
   weightsOf: (e) => weightsOf(e),
   // Me: what I typed in. The others: a made-up number, so the demo shows the Vipps part.

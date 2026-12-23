@@ -19,6 +19,7 @@ import { EventMenu } from '@/components/event/EventMenu';
 import { EventMessages } from '@/components/event/EventMessages';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { PaymentCard } from '@/components/payments/PaymentCard';
+import { PayPhoneCard, usePayPhoneFirst } from '@/components/payments/PayPhone';
 import { PhotoViewer } from '@/components/event/PhotoViewer';
 import { useActivityChange } from '@/components/event/ChangeActivity';
 import { PollList, type PollActivity } from '@/components/poll/PollCard';
@@ -173,8 +174,10 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const cinemaActions = useCinemaActions({ eventId: e.id });
   const ticketsBooked = !!cinemaType && !!cinemaQ.data?.booked;
   const [joinOpen, setJoinOpen] = useState(false);
+  // Without notifications, and someone lays out the money: a number first, so they can be asked for it.
+  const payPhone = usePayPhoneFirst({ eventId: e.id }, firstName(e.organizer.name), !isOrganizer);
   /** «Kommer»: straight away, or for a cinema trip through the binding sheet. */
-  const sayYes = (send: () => void) => (cinemaType ? setJoinOpen(true) : send());
+  const sayYes = (send: () => void) => void payPhone.first(() => (cinemaType ? setJoinOpen(true) : send()));
   const cancel = useCancelEvent(e.id);
   const remove = useDeleteEvent(e.id);
   const [themeOpen, setThemeOpen] = useState(false);
@@ -485,7 +488,13 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       </View>
     </Card>
   ) : null;
-  const payPart = e.status !== 'cancelled' && e.status !== 'draft' && !kit?.kit.cinema ? <PaymentCard kitRef={{ eventId: e.id }} eventId={e.id} style={{ marginTop: spacing.xl }} /> : null;
+  const payPhonePart = !isOrganizer && (mine?.status === 'attending' || mine?.status === 'responded') ? <PayPhoneCard kitRef={{ eventId: e.id }} payee={firstName(e.organizer.name)} style={{ marginTop: spacing.xl }} /> : null;
+  const payPart = (
+    <>
+      {payPhonePart}
+      {e.status !== 'cancelled' && e.status !== 'draft' && !kit?.kit.cinema ? <PaymentCard kitRef={{ eventId: e.id }} eventId={e.id} style={{ marginTop: spacing.xl }} /> : null}
+    </>
+  );
   const messagesPart = e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} tellThem={tellThem} style={{ marginTop: spacing.xl }} /> : null;
   const pollsPart = e.status !== 'cancelled' && !roleHolder && (polls.data?.length || (isOrganizer && !isPast)) ? (
     <View style={{ marginTop: spacing.xl }}>
@@ -676,6 +685,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           variant={mine!.status === 'attending' ? 'ink' : 'primary'}
           style={{ flex: 1 }}
           disabled={ticketsBooked}
+          loading={payPhone.checking}
           onPress={() =>
             sayYes(() =>
               rsvp.mutate(true, {
@@ -797,6 +807,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           }}
         />
       ) : null}
+      {payPhone.element}
       <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} event={e} />
       {people.element}
       <NoPushSheet

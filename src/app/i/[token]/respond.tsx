@@ -6,16 +6,19 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { CalendarLegend, MonthCalendar, type DayState } from '@/components/calendar/MonthCalendar';
 import { PlansNote, usePlannedDays, withoutOurs } from '@/components/calendar/usePlannedDays';
 import { ConflictNote } from '@/components/event/CalendarConflict';
+import { AnswerSheet, usePayPhoneNeed } from '@/components/payments/PayPhone';
 import { BottomBar, Button, Header, Icon, Input, PageSkeleton, PageTitle, PressableScale, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { useInvite, useSubmitAvailability } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { useBusyItems } from '@/lib/calendarBusy';
 import { conflictsFor } from '@/lib/calendarConflicts';
 import { monthKey } from '@/lib/dates';
+import { firstName } from '@/lib/eventText';
 import { getGuestName } from '@/lib/guestIdentity';
 import { haptics } from '@/lib/haptics';
 import { optionLabel } from '@/lib/planning';
 import { onEnter } from '@/lib/onEnter';
+import { useOnce } from '@/lib/useOnce';
 import { useMe } from '@/state/session';
 import { spacing } from '@/theme';
 
@@ -41,6 +44,11 @@ function RespondForm({ invite }: { invite: InviteView }) {
   const [maybe, setMaybe] = useState<Set<string>>(() => new Set(invite.myResponse?.maybeOptionIds ?? []));
   const [name, setName] = useState('');
   const [knownName, setKnownName] = useState<string | null>(null);
+  // Someone lays out the money and the app can't tell them: the number comes with the answer. Those who can
+  // are set to «Kommer» when the date is locked, and many never open the link again.
+  const payPhone = usePayPhoneNeed({ token }, { guest: me ? null : (invite.myResponse?.name ?? knownName) });
+  const once = useOnce();
+  const [askPhone, setAskPhone] = useState(false);
 
   useEffect(() => {
     getGuestName().then(setKnownName);
@@ -84,17 +92,26 @@ function RespondForm({ invite }: { invite: InviteView }) {
     }
   };
 
-  const send = async () => {
+  const allMarked = unavailable.size === options.length && options.length > 0;
+  const send = (phone?: string) => once(() => answer(phone));
+  const answer = async (phone?: string) => {
     try {
+      if (!allMarked && !phone && (await payPhone.check())) return setAskPhone(true);
       await submit.mutateAsync({ name: responderName, unavailableOptionIds: [...unavailable], maybeOptionIds: [...maybe].filter((id) => !unavailable.has(id)) });
+      const kept = !phone || (await payPhone.save(phone, responderName).then(() => true, () => false));
       haptics.success();
+      setAskPhone(false);
+      if (!kept) {
+        // The invitation asks again.
+        toast({ message: 'Svaret er sendt, men nummeret ble ikke lagret. Legg det inn her.', tone: 'error' });
+        return router.replace({ pathname: '/i/[token]', params: { token } });
+      }
       router.replace({ pathname: '/i/[token]/done', params: { token, name: responderName } });
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende svaret', tone: 'error' });
     }
   };
 
-  const allMarked = unavailable.size === options.length && options.length > 0;
   const summary = [
     unavailable.size === 0 ? (maybe.size ? 'Du kan alle dagene' : 'Ingen dager markert – da kan du alle.') : allMarked ? 'Du kan ingen av dagene.' : `Du kan ikke ${unavailable.size} av ${options.length} dager`,
     maybe.size ? `${maybe.size} helst ikke` : null,
@@ -157,10 +174,18 @@ function RespondForm({ invite }: { invite: InviteView }) {
           </Text>
         </Animated.View>
         {needsName ? (
-          <Input placeholder="Hva heter du?" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} textContentType="givenName" autoComplete="given-name" accessibilityLabel="Navnet ditt" {...onEnter(send, !!responderName && !submit.isPending)} />
+          <Input placeholder="Hva heter du?" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} textContentType="givenName" autoComplete="given-name" accessibilityLabel="Navnet ditt" {...onEnter(() => void send(), !!responderName && !submit.isPending)} />
         ) : null}
-        <Button variant="ink" title="Send svar" disabled={!responderName} loading={submit.isPending} onPress={send} />
+        <Button variant="ink" title="Send svar" disabled={!responderName} loading={submit.isPending || payPhone.checking} onPress={() => void send()} />
       </BottomBar>
+      <AnswerSheet
+        ask={askPhone ? { name: false, phone: true } : null}
+        payee={firstName(invite.organizer.name)}
+        suggestion={payPhone.suggestion}
+        loading={submit.isPending}
+        onClose={() => setAskPhone(false)}
+        onSend={({ phone }) => void send(phone)}
+      />
     </Screen>
   );
 }
