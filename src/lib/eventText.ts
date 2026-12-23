@@ -2,6 +2,7 @@ import type { InviteView, PlannerEvent, TimeHint } from '@/data/types';
 import { addDays, countWeekends, daysBetween, formatDayMonth, formatLong, formatShort, formatTime, today, weekday } from './dates.ts';
 import { formatRange } from './planning.ts';
 import { responseProgress } from './ranking.ts';
+import { isTrip } from './trip.ts';
 
 /** Human copy for an event's time preference. */
 export function timeHintLabel(hint: TimeHint, startTime?: string | null): string {
@@ -26,6 +27,11 @@ export function eventStatusLine(e: PlannerEvent, meId?: string): { text: string;
     if (me && me.role === 'guest' && (me.status === 'invited' || me.status === 'opened')) return { text: 'Venter på svaret ditt', tone: 'primary' };
     const p = responseProgress(e.members);
     return { text: `${p.responded} av ${p.invited} har svart`, tone: p.pending === 0 ? 'success' : 'neutral' };
+  }
+  if (e.status === 'draft' && isTrip(e)) {
+    if (me && me.role === 'guest') return me.status === 'declined' ? { text: 'Ikke i år', tone: 'neutral' } : me.status === 'responded' || me.status === 'attending' ? { text: 'Dere er med på planleggingen', tone: 'success' } : { text: 'Bli med på planleggingen', tone: 'primary' };
+    const n = e.members.filter((m) => m.role === 'guest' && (m.status === 'responded' || m.status === 'attending')).length;
+    return { text: n ? `${n} er med på planleggingen` : 'Ingen har svart ennå', tone: 'neutral' };
   }
   if (e.status === 'draft') {
     // No date yet: guests say whether they're in; the organizer sees how many are.

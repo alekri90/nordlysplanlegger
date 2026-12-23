@@ -7,6 +7,8 @@ export const CREATE_STEPS = 4;
 export const ACTIVITY_STEPS = 6;
 /** A building-block type (poker, dinner …): what, when, days, its details, participants. */
 export const KIT_STEPS = 5;
+/** «Ferie»: what, what is decided, participants. */
+export const TRIP_CREATE_STEPS = 3;
 
 /** Back a step; on the first step out of the flow. Opened straight on a step (a reload on the web) there is nothing under it, so home. */
 function leave() {

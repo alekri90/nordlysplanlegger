@@ -22,6 +22,7 @@ import { PaymentCard } from '@/components/payments/PaymentCard';
 import { AnswerSheet, PayPhoneCard, usePayPhoneNeed } from '@/components/payments/PayPhone';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { PollCard } from '@/components/poll/PollCard';
+import { TripInvitation } from '@/components/trip/TripInvitation';
 import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
@@ -69,6 +70,8 @@ export default function Invitation() {
       </View>
     );
   }
+  // «Ferie» has questions, a vote and a page of its own.
+  if (kitActivity(invite.data.activity?.activityType)?.kit.trip) return <TripInvitation invite={invite.data} />;
   return <InvitationView invite={invite.data} />;
 }
 

@@ -12,6 +12,9 @@ export type TripKind = 'house' | 'charter' | 'city' | 'cabin' | 'camping' | 'oth
 export type TripLength = 'weekend' | 'week' | 'two_weeks';
 export type TripLinkKind = 'travel' | 'stay' | 'other';
 
+/** A plan of the type «Ferie». */
+export const isTrip = (e: { activityType?: string | null }) => e.activityType === 'trip';
+
 export const TRIP_KINDS: { id: TripKind; label: string }[] = [
   { id: 'house', label: 'Leie hus' },
   { id: 'charter', label: 'Charter' },
@@ -262,17 +265,6 @@ export function tripTitle(text: string, keywords: string[], from: string = toISO
 export function tripInviteTitle(title: string): string {
   return /^(.*\S)?\s*20\d\d$/.test(title) && /ferie/i.test(title) ? `Bli med å planlegge ${title.charAt(0).toLowerCase()}${title.slice(1).replace(/\s+(20\d\d)$/, ' i $1')}` : `Bli med å planlegge ${title}`;
 }
-
-/** Where a holiday is, in a few words, for cards and lists. */
-export function phaseLine(phase: TripPhase): string {
-  return phase === 'collect' ? 'Samler forslag' : phase === 'vote' ? 'Dere stemmer nå' : 'Er dere med?';
-}
-
-export const TRIP_STEPS: { id: string; label: string }[] = [
-  { id: 'answer', label: 'Svar' },
-  { id: 'vote', label: 'Stemme' },
-  { id: 'book', label: 'Bestille' },
-];
 
 /** Default time for suggestions: ten days, at eight in the evening. */
 export function suggestDeadline(days: number, now: Date = new Date()): string {

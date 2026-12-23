@@ -24,10 +24,10 @@ const base: PreviewDraft = {
 
 describe('the invitation preview, before sending', () => {
   it('a fixed date reads like the invitation: day, time, place, who from, and two buttons', () => {
-    const p = invitePreview(base, 'Alexander Kristensen');
+    const p = invitePreview(base, 'Kari Nordmann');
     assert.deepEqual(
       { title: p.title, organizer: p.organizer, when: p.when, place: p.place, ask: p.ask, buttons: p.buttons, invited: p.invited },
-      { title: 'Badstu med jentene', organizer: 'Arrangert av Alexander', when: 'Lørdag 26. desember · kl. 18:00', place: 'Sørenga sjøbad', ask: 'yesno', buttons: { decline: 'Kan ikke', accept: 'Kommer' }, invited: 4 },
+      { title: 'Badstu med jentene', organizer: 'Arrangert av Kari', when: 'Lørdag 26. desember · kl. 18:00', place: 'Sørenga sjøbad', ask: 'yesno', buttons: { decline: 'Kan ikke', accept: 'Kommer' }, invited: 4 },
     );
   });
 

@@ -7,7 +7,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { ActivitySuggestions } from '@/components/create/ActivitySuggestions';
 import { CoverPicker } from '@/components/create/CoverPicker';
-import { StepHeader } from '@/components/create/StepHeader';
+import { StepHeader, TRIP_CREATE_STEPS } from '@/components/create/StepHeader';
 import { BottomBar, Button, Card, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, Sheet, Text } from '@/components/ui';
 import { useEvents } from '@/data/hooks';
 import { coverOptionsFor, defaultCoverFor, thumb } from '@/lib/categories';
@@ -47,7 +47,7 @@ export default function CreateWhat() {
 
   return (
     <Screen>
-      <StepHeader step={0} />
+      <StepHeader step={0} total={draft.trip ? TRIP_CREATE_STEPS : undefined} />
       <ScreenScroll>
         {offer.saved && leftHalfway ? (
           <Animated.View entering={FadeIn.duration(250)} style={{ marginBottom: spacing.lg }}>
@@ -132,7 +132,9 @@ export default function CreateWhat() {
         </Animated.View>
       </ScreenScroll>
       <BottomBar>
-        {draft.datePreset && draft.fixedDate ? (
+        {draft.trip ? (
+          <Button title="Neste" disabled={!valid} onPress={() => router.push('/create/trip')} />
+        ) : draft.datePreset && draft.fixedDate ? (
           <Button title={`Velg klokkeslett · ${formatLong(draft.fixedDate)}`} disabled={!valid} onPress={() => router.push('/create/fixed')} />
         ) : (
           <Button title="Velg dato og tid" disabled={!valid} onPress={() => router.push('/create/when')} />

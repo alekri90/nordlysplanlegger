@@ -10,6 +10,7 @@ import { thumb } from '@/lib/categories';
 import { formatShort, formatTime } from '@/lib/dates';
 import { firstName, optionsSummary, spontaneousWhen } from '@/lib/eventText';
 import { priceToOrganizer } from '@/lib/payments';
+import { daysText, isTrip } from '@/lib/trip';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
@@ -24,6 +25,7 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
   const host = firstName(e.organizer.name);
   const poll = e.status === 'polling';
   const interest = e.status === 'draft';
+  const trip = isTrip(e);
   // Places are given out once there is a date (as on the server).
   const full = !poll && !interest && !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
   // The waiting list needs notifications: without them the invitation says what to do. And when somebody lays out
@@ -35,12 +37,14 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
   const mayAsk = laidOut && push !== true;
 
   const time = e.startTime ? `kl. ${formatTime(e.startTime)}` : null;
-  const when = poll
+  const when = trip
+    ? (e.selectedDate ? daysText(e.selectedDate, e.endDate) : 'Bli med å planlegge')
+    : poll
     ? `Velg dager · ${optionsSummary(e.options.map((o) => o.date))}`
     : interest
       ? 'Dato ikke satt ennå'
       : (e.spontaneous && spontaneousWhen(e)) || [e.selectedDate ? formatShort(e.selectedDate) : null, time].filter(Boolean).join(' · ');
-  const yes = poll ? 'Svar' : interest ? 'Jeg er med' : full ? (canWait ? 'Venteliste' : 'Se invitasjonen') : e.spontaneous ? 'Jeg blir med' : 'Bli med';
+  const yes = poll || (trip && !interest) ? 'Svar' : trip ? 'Bli med' : interest ? 'Jeg er med' : full ? (canWait ? 'Venteliste' : 'Se invitasjonen') : e.spontaneous ? 'Jeg blir med' : 'Bli med';
 
   const open = () => router.push(`/i/${token}`);
   const answer = async (attending: boolean) => {
@@ -57,7 +61,8 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
       toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' });
     }
   };
-  const accept = () => (poll ? router.push({ pathname: '/i/[token]/respond', params: { token } }) : (full && !canWait) || mayAsk ? open() : answer(true));
+  // A holiday asks for more than a yes: who is coming, and when.
+  const accept = () => (trip ? (interest ? router.push({ pathname: '/i/[token]/ferie', params: { token } }) : open()) : poll ? router.push({ pathname: '/i/[token]/respond', params: { token } }) : (full && !canWait) || mayAsk ? open() : answer(true));
   const decline = () => confirmDecline(host, true, () => void answer(false));
 
   return (

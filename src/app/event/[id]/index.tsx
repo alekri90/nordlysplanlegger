@@ -19,6 +19,7 @@ import { EventMenu } from '@/components/event/EventMenu';
 import { EventMessages } from '@/components/event/EventMessages';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { PaymentCard } from '@/components/payments/PaymentCard';
+import { TripPlan } from '@/components/trip/TripPlan';
 import { PayPhoneCard, usePayPhoneFirst } from '@/components/payments/PayPhone';
 import { PhotoViewer } from '@/components/event/PhotoViewer';
 import { useActivityChange } from '@/components/event/ChangeActivity';
@@ -192,7 +193,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
     if (unseen) repo.markEventOpened(e.id).catch(() => {});
   }, [unseen, e.id]);
   const when = e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatLong(e.selectedDate)) : e.periodLabel ?? 'Dato ikke bestemt';
-  const time = e.startTime ? `Kl. ${formatTime(e.startTime)}` : e.selectedDate ? timeHintLabel(e.timeHint) : null;
+  const time = e.startTime ? `Kl. ${formatTime(e.startTime)}` : e.selectedDate && e.activityType !== 'trip' ? timeHintLabel(e.timeHint) : null;
   const place = e.location ? `${e.location.name}${e.location.detailsPending ? ' (detaljer kommer)' : ''}` : null;
 
   const findDate = () => {
@@ -266,7 +267,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
     }
   };
 
-  const showRsvp = !isOrganizer && !!mine && (e.status === 'confirmed' || e.status === 'date_selected');
+  const showRsvp = !isOrganizer && !!mine && e.activityType !== 'trip' && (e.status === 'confirmed' || e.status === 'date_selected');
   const waitlist = e.members.filter((m) => m.status === 'waitlisted').sort((a, b) => (a.waitlistedAt ?? '').localeCompare(b.waitlistedAt ?? ''));
   const full = !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
   // Full, and a push can't reach me: what to do first instead of «Sett meg på venteliste».
@@ -278,6 +279,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   // Aufguss (a key person confirms), or a type made of building blocks (poker, dinner …).
   const activity = roleActivity(e.activityType);
   const kit = kitActivity(e.activityType);
+  // «Ferie»: the questions, the vote and the trip stand on the page, instead of a date and a yes at the bottom.
+  const trip = !!kit?.kit.trip;
   const themeSpec = activityType(e.activityType)?.theme ?? null;
   // The sauna master looking at their own evening: not a participant, sees time, place and theme.
   const roleHolder = !!e.activityRole?.mine && !mine && !isOrganizer;
@@ -300,7 +303,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       : `${Math.max(0, e.maxParticipants - (e.placesTaken ?? 0))} av ${e.maxParticipants} plasser ledige`
     : `${coming.length} kommer`;
   // «Tir 24. november · kl. 19:00»
-  const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : e.selectedDate ? timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase()) : null;
+  const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : e.selectedDate && !trip ? timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase()) : null;
   const whenLine = [e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatMedium(e.selectedDate)) : (e.periodLabel ?? 'Dato kommer'), timePart].filter(Boolean).join(' · ');
   const minNote = isPast || e.status === 'cancelled' ? null : minimumNote(e);
   // A shared total (Aufguss): total, how many share it, and per person — an estimate until full.
@@ -311,12 +314,12 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const pill = activity ? rolePill(e.activityType, e.activityRole, isOrganizer) : null;
   const roleRequestId = isOrganizer ? e.activityRole?.requestId : null;
   const rolePress = roleRequestId ? () => router.push({ pathname: '/rolle/[id]', params: { id: roleRequestId } }) : undefined;
-  const going = e.status === 'draft' ? e.members.filter((m) => m.status === 'attending') : coming;
+  const going = e.status === 'draft' ? e.members.filter((m) => m.status === 'attending' || (trip && m.status === 'responded')) : coming;
   const free = e.maxParticipants ? Math.max(0, e.maxParticipants - (e.placesTaken ?? 0)) : null;
   const peopleLine =
     e.status === 'draft'
       ? going.length
-        ? `${going.length} er med`
+        ? `${going.length} er med${trip ? ' på planleggingen' : ''}`
         : 'Ingen har svart'
       : [
           going.length ? `${going.length} ${isPast ? 'var med' : 'kommer'}` : 'Ingen ja ennå',
@@ -405,12 +408,13 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       </Animated.View>
     </View>
   );
-  const factsPart = (
+  // Before a holiday is decided there is nothing here that its own cards don't say.
+  const factsPart = trip && e.status === 'draft' ? null : (
     <EventFacts
       when={whenLine}
       onAddToCalendar={canAddToCalendar ? calendar : undefined}
       inCalendar={inCalendar}
-      whenAction={isOrganizer && !e.startTime && e.selectedDate && !isPast && e.status !== 'cancelled' ? { label: 'Sett tid', onPress: () => router.push(`/event/${e.id}/edit`) } : undefined}
+      whenAction={isOrganizer && !trip && !e.startTime && e.selectedDate && !isPast && e.status !== 'cancelled' ? { label: 'Sett tid', onPress: () => router.push(`/event/${e.id}/edit`) } : undefined}
       place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : null, address: e.location.address } : null}
       price={price ? { view: price, title: kit?.kit.price?.label ?? 'Pris', exempt: mine?.paysShare === false } : null}
       notes={[
@@ -445,7 +449,17 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const rolePart = activity && e.status !== 'cancelled' && e.activityRole && e.activityRole.status !== 'confirmed' && !e.activityRole.mine ? (
     <ActivityRoleCard activity={e.activityType} role={e.activityRole} isOrganizer={isOrganizer} style={{ marginTop: spacing.xl }} />
   ) : null;
-  const kitPart = kit && e.status !== 'cancelled' ? (
+  const kitPart = trip && e.status !== 'cancelled' ? (
+    <TripPlan
+      kitRef={{ eventId: e.id }}
+      eventId={e.id}
+      organizerName={firstName(e.organizer.name)}
+      onQuestions={() => router.push({ pathname: '/event/[id]/ferie', params: { id: e.id } })}
+      onShare={() => setShareOpen(true)}
+      closed={isPast}
+      style={{ marginTop: e.status === 'draft' ? spacing.sm : spacing.xl }}
+    />
+  ) : kit && e.status !== 'cancelled' ? (
     <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} isMember={!!mine} style={{ marginTop: spacing.xl }} />
   ) : null;
   const readyPart = activity && isOrganizer && canInvite && e.activityRole?.status === 'confirmed' && !e.members.some((m) => m.role !== 'organizer') ? (
@@ -492,6 +506,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const payPart = (
     <>
       {payPhonePart}
+      {/* On a holiday much is shared, so it stands on the page and not in a tab. */}
+      {trip && e.status !== 'draft' && e.status !== 'cancelled' ? <ExpenseCard kitRef={{ eventId: e.id }} split={isOrganizer ? { event: e, typeId: kit!.id } : null} style={{ marginTop: spacing.xl }} /> : null}
       {e.status !== 'cancelled' && e.status !== 'draft' && !kit?.kit.cinema ? <PaymentCard kitRef={{ eventId: e.id }} eventId={e.id} style={{ marginTop: spacing.xl }} /> : null}
     </>
   );
@@ -562,7 +578,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
         </Card>
         {isOrganizer ? <Button title="Legg til detaljer" variant="secondary" icon="edit-2" onPress={() => router.push(`/event/${e.id}/edit`)} /> : null}
-        {e.status !== 'cancelled' && e.status !== 'draft' && (!kit || blockOn(kit, e.activityDetails, 'split')) ? (
+        {!trip && e.status !== 'cancelled' && e.status !== 'draft' && (!kit || blockOn(kit, e.activityDetails, 'split')) ? (
           <ExpenseCard kitRef={{ eventId: e.id }} split={kit?.kit.party && isOrganizer ? { event: e, typeId: kit.id } : null} />
         ) : null}
       </View>
@@ -587,7 +603,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   </>
   );
   // The answer, or the organizer's next step: at the bottom of the screen, or first in the right column on a computer.
-  const actionsPart = e.status === 'draft' && isOrganizer ? (
+  const actionsPart = trip ? null : e.status === 'draft' && isOrganizer ? (
     <BottomBar>
       {interested || notInterested ? (
         <Text variant="callout" align="center" color="textSecondary">
@@ -735,9 +751,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
               {actionsPart ? <View style={{ marginTop: spacing.lg }}><InlineActions>{actionsPart}</InlineActions></View> : null}
               <View style={{ marginTop: spacing.md }}>{factsPart}</View>
               {gatedPart}
-              {rightsPart}
+              {trip ? kitPart : rightsPart}
               {rolePart}
-              {kitPart}
+              {trip ? rightsPart : kitPart}
               {readyPart}
               {againPart}
               {payPart}
@@ -755,9 +771,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           <View style={{ paddingHorizontal: gutter, paddingTop: spacing.lg }}>
             <Animated.View entering={FadeInDown.delay(120).duration(420)}>{factsPart}</Animated.View>
             {gatedPart}
-            {rightsPart}
+            {trip ? kitPart : rightsPart}
             {rolePart}
-            {kitPart}
+            {trip ? rightsPart : kitPart}
             {readyPart}
             {againPart}
             {payPart}

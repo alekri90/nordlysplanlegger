@@ -31,7 +31,7 @@ export function splitEvents(events: PlannerEvent[], meId?: string) {
     if (e.status === 'cancelled') continue;
     const mine = e.members.find((m) => m.userId === meId);
     if (mine?.role === 'guest' && mine.status === 'declined') continue;
-    if (e.status === 'completed' || (e.selectedDate && e.selectedDate < t)) {
+    if (e.status === 'completed' || (e.selectedDate && (e.endDate ?? e.selectedDate) < t)) {
       past.push(e);
       continue;
     }

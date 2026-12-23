@@ -1,11 +1,12 @@
 import type { CreateDraft } from '../state/createDraft';
 import { formatLong } from './dates.ts';
 import { optionsSummary, timeHintLabel } from './eventText.ts';
+import { daysText, kindLabel, tripInviteTitle } from './trip.ts';
 
 /** What the preview needs from the plan being made. */
 export type PreviewDraft = Pick<
   CreateDraft,
-  'title' | 'placeName' | 'details' | 'coverImageUrl' | 'dateMode' | 'optionDates' | 'fixedDate' | 'timeHint' | 'startTime' | 'maxParticipants' | 'minParticipants' | 'placeOptions' | 'memberIds' | 'guestIds' | 'guestNames'
+  'title' | 'placeName' | 'details' | 'coverImageUrl' | 'dateMode' | 'optionDates' | 'fixedDate' | 'timeHint' | 'startTime' | 'maxParticipants' | 'minParticipants' | 'placeOptions' | 'memberIds' | 'guestIds' | 'guestNames' | 'trip'
 >;
 
 export interface InvitePreviewData {
@@ -30,6 +31,7 @@ export interface InvitePreviewData {
  */
 export function invitePreview(d: PreviewDraft, organizerName: string | null): InvitePreviewData {
   const title = d.title.trim() || 'Uten navn ennå';
+  if (d.trip) return tripPreview(d, d.trip, title, organizerName);
   const time = d.startTime ? `kl. ${d.startTime.slice(0, 5)}` : timeHintLabel(d.timeHint).replace(/^./, (c) => c.toLowerCase());
   const dates = [...d.optionDates].sort();
   const day = d.dateMode === 'fixed' && d.fixedDate ? formatLong(d.fixedDate) : d.dateMode === 'poll' && dates.length ? optionsSummary(dates) : 'Dato kommer';
@@ -48,6 +50,23 @@ export function invitePreview(d: PreviewDraft, organizerName: string | null): In
     notes,
     ask,
     buttons: ask === 'poll' ? { decline: 'Kan ikke være med denne gangen', accept: 'Hvilke dager kan du ikke?' } : ask === 'undecided' ? { decline: 'Ikke denne gangen', accept: 'Jeg er med' } : { decline: 'Kan ikke', accept: 'Kommer' },
+    invited: d.memberIds.length + d.guestIds.length + d.guestNames.length,
+  };
+}
+
+/** «Ferie»: what is decided, and that the rest is asked about. */
+function tripPreview(d: PreviewDraft, trip: NonNullable<PreviewDraft['trip']>, title: string, organizerName: string | null): InvitePreviewData {
+  const decided = !trip.whenOpen && !trip.whereOpen && !trip.whatOpen;
+  const open = [trip.whenOpen ? 'når' : null, trip.whereOpen ? 'hvor' : null, trip.whatOpen ? 'hva slags ferie' : null].filter((x): x is string => !!x);
+  return {
+    title: decided ? title : tripInviteTitle(title),
+    organizer: organizerName?.trim() ? `Arrangert av ${organizerName.trim().split(/\s+/)[0]}` : 'Arrangert av deg',
+    when: !trip.whenOpen && trip.startDate ? daysText(trip.startDate, trip.endDate) : `${trip.weeks.length} uker å velge mellom`,
+    place: trip.whereOpen ? null : d.placeName.trim() || null,
+    details: d.details.trim() || null,
+    notes: [trip.whatOpen ? null : kindLabel(trip.kind), open.length ? `Dere velger ${open.length > 1 ? `${open.slice(0, -1).join(', ')} og ${open.at(-1)}` : open[0]} sammen` : null].filter((n): n is string => !!n),
+    ask: decided ? 'yesno' : 'undecided',
+    buttons: decided ? { decline: 'Vi kan ikke', accept: 'Vi er med' } : { decline: 'Ikke i år', accept: 'Ja, bli med' },
     invited: d.memberIds.length + d.guestIds.length + d.guestNames.length,
   };
 }

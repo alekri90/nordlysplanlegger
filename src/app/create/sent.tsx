@@ -69,13 +69,15 @@ export default function CreateSent() {
         </Animated.View>
         <Animated.View entering={FadeInDown.delay(200).duration(380)}>
           <Text variant="title1" align="center" style={{ marginTop: spacing.xl }} accessibilityRole="header">
-            {notified.length ? 'Invitasjonen er sendt!' : isPoll ? 'Invitasjonen er klar!' : 'Arrangementet er klart!'}
+            {notified.length ? 'Invitasjonen er sendt!' : isPoll || e?.status === 'draft' ? 'Invitasjonen er klar!' : 'Arrangementet er klart!'}
           </Text>
           <Text variant="body" color="textSecondary" align="center" style={{ marginTop: spacing.sm, paddingHorizontal: spacing.lg }}>
             {notified.length
               ? `${namesLine(notified)} har fått beskjed.`
               : isPoll
                 ? 'Del lenken med gjengen. De trykker på dagene de ikke kan – uten app eller konto.'
+                : e?.activityType === 'trip' && e.status === 'draft'
+                  ? 'Del lenken med gjengen. De sier hvem de er, når de kan og hva de har lyst på, uten app eller konto.'
                 : 'Del lenken, så kan alle svare om de kommer.'}
           </Text>
         </Animated.View>

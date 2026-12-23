@@ -4,6 +4,7 @@ import { Linking, Platform, Share } from 'react-native';
 import type { PlannerEvent } from '@/data/types';
 import { eventWhenLong, firstName } from '@/lib/eventText';
 import { tagInviteMessage, tagInviteUrl } from '@/lib/inviteChannel';
+import { daysText, isTrip, tripInviteTitle } from '@/lib/trip';
 
 export type ShareChannel = 'sms' | 'messenger' | 'whatsapp' | 'snapchat' | 'instagram' | 'email' | 'copy' | 'more';
 
@@ -33,9 +34,14 @@ export function inviteMessage(title: string, url: string, organizerFirstName?: s
  * The text for an event invitation, fitted to what is shared: a date poll asks which days work,
  * a set date asks if you come. «Aufguss med Ola (tema: Eukalyptus) tirsdag 17. november …»
  */
-export function eventInviteMessage(e: Pick<PlannerEvent, 'title' | 'status' | 'selectedDate' | 'startTime' | 'timeHint' | 'activityTheme' | 'organizer'>, url: string, toFirstName?: string) {
+export function eventInviteMessage(e: Pick<PlannerEvent, 'title' | 'status' | 'selectedDate' | 'startTime' | 'timeHint' | 'activityTheme' | 'organizer'> & { activityType?: string | null; endDate?: string | null }, url: string, toFirstName?: string) {
   const hi = `Hei${toFirstName ? ` ${toFirstName}` : ''}!`;
   const org = firstName(e.organizer.name);
+  if (isTrip(e)) {
+    return e.selectedDate
+      ? `${hi} ${org} inviterer deg til ${e.title}, ${daysText(e.selectedDate, e.endDate)} 🎉 Trykk på lenken og si om dere er med hele turen eller noen dager: ${url}`
+      : `${hi} ${tripInviteTitle(e.title)} 🎉 Trykk på lenken og si hvem dere er, når dere kan og hva dere har lyst på. Det er ikke bindende: ${url}`;
+  }
   const what = e.activityTheme ? `${e.title} (tema: ${e.activityTheme})` : e.title;
   if (e.status === 'polling' || !e.selectedDate) return inviteMessage(what, url, org, toFirstName);
   const when = eventWhenLong(e);

@@ -79,6 +79,16 @@ async function eventCard(token: string): Promise<Card | null> {
   if (!v?.event) return null;
   const activity = await rpc('get_invite_activity', { p_token: token }).catch(() => null);
   const theme: string | null = activity?.theme ?? null;
+  if (activity?.activity_type === 'trip') {
+    const org = v.organizer?.name ?? 'Noen';
+    return {
+      title: v.event.selected_date ? `${org} inviterer deg til ${v.event.title}` : `Bli med å planlegge ${v.event.title}`,
+      description: v.event.selected_date
+        ? `${sentence(day(v.event.selected_date))} Trykk og si om dere er med hele turen eller noen dager. Du trenger ikke appen.`
+        : `${org} inviterer deg. Si hvem dere er, når dere kan og hva dere har lyst på. Du trenger ikke appen.`,
+      image: moved(v.event.cover_image_url) || FALLBACK_IMAGE,
+    };
+  }
   return {
     title: `${v.organizer?.name ?? 'Noen'} inviterer deg til ${v.event.title}`,
     description: [

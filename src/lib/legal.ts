@@ -32,6 +32,7 @@ export const PRIVACY: LegalSection[] = [
       'Venner og gjenger: hvem du er venn med, venneforespørsler og hvilke gjenger du er med i.',
       'Varsler: en anonym push-nøkkel for telefonen din og hvilke varsler du vil ha.',
       'Mobilnummer: hvis du legger det inn på profilen, er det Vipps-nummeret ditt i appen. Skylder noen deg penger for et arrangement (pris, utlegg eller kinobilletter), ser de nummeret, så de kan betale deg. Ellers vises det ikke for andre. Kommer du på noe der arrangøren legger ut, og appen ikke kan varsle deg, ber vi om mobilnummeret når du svarer. Bare arrangøren ser det, og bruker det til å be deg om pengene. Du kan endre det på invitasjonen. Det slettes 30 dager etter at alt er gjort opp, og senest etter ett år. Slår du på «Finn meg via nummeret», kan folk som har nummeret i kontaktene sine finne deg. Du kan endre eller slette nummeret under Profil.',
+      'Ferier: hvor mange dere er, uker som ikke passer, hva dere har lyst på, hva dere kan bruke per person, forslag og stemmer, og når den er bestemt, hvilke dager dere er med og om dere har bestilt. De som er med, ser navn, antall, forslag, stemmer og dager. Hvem som ikke kan en uke, ser bare arrangørene. Hva du svarer om budsjett, ser ingen andre: appen sier bare om et forslag passer for alle, og først når minst tre familier har svart. Den som har lenken, ser forslagene med fornavn, hvor dere skal og når.',
       'Kontaktlisten: hvis du trykker «Finn venner fra kontaktene», leser appen telefonnumrene i kontaktlisten din og sjekker dem mot mobilnumrene på profilene. Vi lagrer ikke kontaktlisten, navn eller numre fra den – du får bare se hvem som allerede bruker appen. Vi teller hvor mange numre du sjekker per dag, så ingen kan prøve seg fram til andres numre.',
       'Kalendersynk (valgfritt): slår du det på, legger appen arrangementene dine i kalenderen du velger, og endrer eller fjerner dem igjen. Det skjer bare på telefonen din, og ingenting fra kalenderen sendes til oss.',
       'Vis kollisjoner (valgfritt): slår du det på, leser appen tidspunkt, tittel og kalendernavn i kalenderne du har valgt, for å vise det under Kalender og si fra hvis du allerede er opptatt. Det leses bare på telefonen din, når det trengs. Det lagres ikke, sendes ikke til oss, og bare du ser det.',
@@ -54,6 +55,7 @@ export const PRIVACY: LegalSection[] = [
     title: 'Leverandører',
     paragraphs: [
       'Vi bruker noen få leverandører for å drive tjenesten: Supabase (database, innlogging og bildelagring), Vercel (nettsiden), Resend (e-post med innloggingskoder) og Expo, Apple og Google (push-varsler). De behandler opplysningene bare på våre vegne.',
+      'Velger du en annen valuta i et utlegg, henter appen dagens kurs fra Norges Bank. Vi sender ikke med noe om deg eller utlegget.',
     ],
   },
   {

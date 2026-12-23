@@ -247,7 +247,8 @@ function PartyForm({ kit, kitRef, memberId, onDone }: { kit: EventKit; kitRef: K
   );
 }
 
-function CountRow({ title, note, value, min, max, onChange }: { title: string; note: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
+/** «Voksne  – 2 +» */
+export function CountRow({ title, note, value, min, max, onChange }: { title: string; note: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
   const colors = useColors();
   const round = { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceMuted, alignItems: 'center' as const, justifyContent: 'center' as const };
   const step = (d: number) => {

@@ -16,6 +16,8 @@ export function friendlyError(message: string) {
   if (message.includes('trip_past')) return 'Velg dager som ikke har vært';
   if (message.includes('trip_no_place')) return 'Skriv hvor dere skal';
   if (message.includes('trip_no_weeks')) return 'Velg minst én uke';
+  if (message.includes('not_organizer') && !message.includes('not_event_organizer')) return 'Bare arrangøren kan gjøre dette';
+  if (message.includes('not_a_trip')) return 'Fant ikke ferien';
   if (message.includes('trip_wrong_phase')) return 'Ferien har gått videre. Åpne den på nytt.';
   if (message.includes('poll_closed')) return 'Datoen er allerede bestemt';
   if (message.includes('poll_ended')) return 'Avstemningen er avsluttet';

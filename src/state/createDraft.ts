@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import type { CategoryId, DateMode, DeadlineAction, Group, PlannerEvent, ProgramItem, TimeHint } from '@/data/types';
+import type { CategoryId, DateMode, DeadlineAction, Group, PlannerEvent, ProgramItem, TimeHint, TripLinkInput } from '@/data/types';
 import { activityType, defaultBlocks, defaultPolls, firstBring, kitActivity, nextHoliday, startFromText, type ActivityTypeId, type BlockId } from '@/lib/activities';
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
@@ -8,6 +8,7 @@ import { today, weekday } from '@/lib/dates';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
 import { suggestDatesForWeekdays, suggestedMonth, type Period } from '@/lib/period';
+import { defaultWeeks, tripYears, type TripKind } from '@/lib/trip';
 
 /**
  * The event being created. Lives outside the screens so the user can sign in
@@ -95,7 +96,30 @@ export type CreateDraft = {
   minParticipants: number | null;
   /** «Sted bestemmes sammen»: the places to vote over; null = one place (or none). */
   placeOptions: string[] | null;
+  /** «Ferie»: what is decided and what the group chooses. Null for everything else. */
+  trip: TripDraft | null;
 };
+
+/** The holiday's setup page (create/trip.tsx). The place is `placeName` above. */
+export type TripDraft = {
+  year: number;
+  whenOpen: boolean;
+  whereOpen: boolean;
+  whatOpen: boolean;
+  /** Mondays the group can choose between. */
+  weeks: string[];
+  startDate: string | null;
+  endDate: string | null;
+  kind: TripKind | null;
+  /** Days until the vote; null = no deadline. */
+  suggestDays: number | null;
+  links: TripLinkInput[];
+};
+
+export function blankTrip(from: string = today()): TripDraft {
+  const year = tripYears(from)[0];
+  return { year, whenOpen: true, whereOpen: true, whatOpen: true, weeks: defaultWeeks(year, from), startDate: null, endDate: null, kind: null, suggestDays: 10, links: [] };
+}
 
 type Actions = {
   /** Empties the plan on screen. The copy on the device stays until the plan is sent or thrown away. */
@@ -165,6 +189,7 @@ const initial = (): CreateDraft => ({
   deadlineAction: 'lock',
   minParticipants: null,
   placeOptions: null,
+  trip: null,
 });
 
 /** An empty plan: what «Planlegg noe» starts from. */
@@ -203,6 +228,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       clearance: false,
       spontaneous: false,
       repeat: { ...get().repeat, enabled: false },
+      trip: type?.kind === 'kit' && type.kit.trip ? (get().trip ?? blankTrip()) : null,
     });
     // A holiday has its day: only the time is left to choose («Når på dagen?»).
     const holiday = type?.kind === 'kit' ? type.kit.holiday : undefined;

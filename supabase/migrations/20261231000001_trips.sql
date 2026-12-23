@@ -172,14 +172,15 @@ declare
   v_id uuid;
 begin
   if v_title = '' then raise exception 'trip_title_required' using errcode = '22023'; end if;
+  -- The same place twice, with nothing new about it, would only split the votes. (Before the limits: answering again
+  -- with what is already there must go through.)
+  select id into v_id from event_trip_options
+  where event_id = p_event_id and lower(title) = lower(v_title) and (v_url is null or url is not distinct from v_url) limit 1;
+  if v_id is not null then return v_id; end if;
   if (select count(*) from event_trip_options where event_id = p_event_id) >= 40
      or (select count(*) from event_trip_options where event_id = p_event_id and member_id = p_member) >= 10 then
     raise exception 'trip_too_many' using errcode = 'P0001';
   end if;
-  -- The same place twice, with nothing new about it, would only split the votes.
-  select id into v_id from event_trip_options
-  where event_id = p_event_id and lower(title) = lower(v_title) and (v_url is null or url is not distinct from v_url) limit 1;
-  if v_id is not null then return v_id; end if;
   insert into event_trip_options (event_id, member_id, title, url, stay_ore, travel_ore, person_ore)
   values (p_event_id, p_member, v_title, v_url, (p_input ->> 'stay_ore')::int, (p_input ->> 'travel_ore')::int, (p_input ->> 'person_ore')::int)
   returning id into v_id;
@@ -210,6 +211,18 @@ end $$;
 revoke all on function public.trip_days_text(date, date), public.trip_is_in(text, text), public.trip_count(uuid),
   public.trip_price(event_trip_options, int), public.trip_budget(uuid), public.trip_url(jsonb), public.trip_add_option(uuid, uuid, jsonb),
   public.trip_tell(uuid, text, text, text, text, uuid), public.trip_start_vote(uuid, timestamptz, uuid) from public, anon, authenticated;
+
+-- A holiday never becomes an ordinary date poll («Finn dato» on an older app): the two would go on side by side.
+create or replace function public.events_trip_status()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from event_trips t where t.event_id = new.id) then raise exception 'trip_wrong_phase' using errcode = 'P0001'; end if;
+  return new;
+end $$;
+revoke all on function public.events_trip_status() from public, anon, authenticated;
+create trigger events_trip_status before update of status on public.events
+  for each row when (new.status in ('polling', 'date_selected') and old.status is distinct from new.status)
+  execute function public.events_trip_status();
 
 -- ---------------------------------------------------------------------------
 -- What everyone sees
@@ -929,7 +942,7 @@ begin
     end if;
     insert into event_expenses (event_id, paid_by, label, amount_ore, currency, currency_amount)
     values (v_event, v_me.id, left(btrim(p_input ->> 'label'), 80), (p_input ->> 'amount_ore')::int,
-            nullif(p_input ->> 'currency', ''), case when nullif(p_input ->> 'currency', '') is not null then (p_input ->> 'currency_amount')::numeric end);
+            nullif(p_input ->> 'currency', ''), nullif(p_input ->> 'currency_amount', '')::numeric);
   elsif p_action = 'remove' then
     delete from event_expenses where id = (p_input ->> 'expense_id')::uuid and event_id = v_event and (paid_by = v_me.id or v_org);
   elsif p_action in ('settle', 'unsettle') then
