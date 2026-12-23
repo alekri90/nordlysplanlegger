@@ -67,7 +67,7 @@ describe('shortNames', () => {
   });
 });
 
-test('givenName: a «Kan ikke» without a name is not a name', () => {
+it('givenName: a «Kan ikke» without a name is not a name', () => {
   assert.equal(givenName({ name: 'Noen' }), null);
   assert.equal(givenName({ name: 'Kari' }), 'Kari');
   assert.equal(givenName(null), null);

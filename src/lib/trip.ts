@@ -199,6 +199,7 @@ export const roundKr = (ore: number) => formatKr(Math.round(ore / 100) * 100);
 /** «6 100 kr per person med reise», «3 600 kr per person, reisen kommer i tillegg», «Reisen: 2 500 kr». */
 export function priceLine(o: TripCost & { eachOre: number | null; complete: boolean }): string | null {
   if (o.eachOre == null) return o.travelOre != null ? `Reisen koster ca. ${roundKr(o.travelOre)} per person` : null;
+  if (o.personOre != null) return `${roundKr(o.eachOre)} per person, alt inkludert`;
   return `${roundKr(o.eachOre)} per person${o.complete ? ' med reise' : ', reisen kommer i tillegg'}`;
 }
 

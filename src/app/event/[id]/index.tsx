@@ -59,6 +59,7 @@ import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
 import { formatRange, minimumNote } from '@/lib/planning';
+import { isTrip } from '@/lib/trip';
 import { useIsInCalendar } from '@/state/calendarSync';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
@@ -185,6 +186,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const setTheme = useSetActivityTheme(e.id);
   const addPhotosMutation = useAddEventPhotos(e.id);
   const prefillFromEvent = useCreateDraft((s) => s.prefillFromEvent);
+  const duplicateEvent = useCreateDraft((s) => s.duplicateEvent);
 
   const mine = e.members.find((m) => m.userId === meId);
   const inCalendar = useIsInCalendar(e.id);
@@ -197,6 +199,11 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const place = e.location ? `${e.location.name}${e.location.detailsPending ? ' (detaljer kommer)' : ''}` : null;
 
   const findDate = () => {
+    // A holiday again is planned as one, not as a poll about days.
+    if (isTrip(e)) {
+      duplicateEvent(e, meId);
+      return router.push('/create');
+    }
     prefillFromEvent(e, meId);
     router.push('/create/dates');
   };

@@ -62,7 +62,7 @@ function Steps({ trip }: { trip: Trip }) {
   const steps = [{ id: 'collect', label: 'Svar' }, ...(trip.whereOpen ? [{ id: 'vote', label: 'Stemme' }] : []), { id: 'decided', label: 'Bestille' }];
   const now = steps.findIndex((s) => s.id === trip.phase);
   return (
-    <View style={{ flexDirection: 'row', gap: spacing.sm }} accessible accessibilityLabel={`Steg ${now + 1} av ${steps.length}: ${steps[now]?.label ?? ''}`}>
+    <Card style={{ flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.md }} accessible accessibilityLabel={`Steg ${now + 1} av ${steps.length}: ${steps[now]?.label ?? ''}`}>
       {steps.map((s, i) => {
         const tint = i < now ? colors.success : i === now ? colors.primary : colors.border;
         return (
@@ -77,7 +77,7 @@ function Steps({ trip }: { trip: Trip }) {
           </View>
         );
       })}
-    </View>
+    </Card>
   );
 }
 

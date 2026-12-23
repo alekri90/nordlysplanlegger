@@ -84,7 +84,7 @@ function Decide({ event, trip }: { event: PlannerEvent; trip: Trip }) {
     <Screen>
       <Header back="close" />
       <ScreenScroll bottomInset={150}>
-        <PageTitle title={again ? 'Endre ferien' : 'Bestem ferien'} subtitle={again ? 'De som er med, får beskjed om endringen.' : 'Da får alle spørsmål om de blir med hele turen eller noen dager.'} />
+        <PageTitle title={again ? 'Endre ferien' : 'Bestem ferien'} subtitle={again ? 'De som er med, får beskjed. Flytter du til helt andre dager, spør vi dem på nytt.' : 'Da får alle spørsmål om de blir med hele turen eller noen dager.'} />
 
         <SectionHeader title="Hvor" />
         {ranked.length > 1 || (ranked.length && !leader) ? (
