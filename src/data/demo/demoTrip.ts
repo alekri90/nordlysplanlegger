@@ -165,12 +165,13 @@ export function createDemoTrip(d: DemoTripDeps) {
 
   /** The people's view of the holiday, as get_trip() gives it to this viewer. */
   function view(e: PlannerEvent, t: DemoTrip, me: EventMember | undefined, org: boolean): Trip {
-    const inV = !!me || org;
+    // Someone who said no is as anybody else with the link.
+    const inV = org || (!!me && me.status !== 'declined');
     const count = countOf(e, t);
     const heads = count.adults + count.children;
     const votesOn = t.phase !== 'collect';
-    // Worked out once, at the vote, and only for those on the plan: followed live it would give people away.
-    const limit = inV && votesOn ? t.budgetOre : null;
+    // Worked out once, at the vote, and only for those who vote: followed live it would give people away.
+    const limit = t.phase === 'vote' && (org || (!!me && isIn(me.status, t.phase))) ? t.budgetOre : null;
     const answer = (id: string) => t.answers.get(id);
     const nameOf = (id: string) => first(e.members.find((m) => m.id === id)?.person.name ?? '');
     const byOf = (id: string | null) => (id ? nameOf(id) : null);
@@ -356,6 +357,7 @@ export function createDemoTrip(d: DemoTripDeps) {
       const start = setup.startDate;
       const end = setup.endDate;
       if (!setup.whenOpen && (!start || !end || end < start || daysBetween(start, end) > 90)) fail('trip_bad_days');
+      if (!setup.whenOpen && start! < d.today()) fail('trip_past');
       const weeks = [...new Set(setup.weeks)].filter((w) => w > d.today()).sort();
       if (setup.whenOpen && (weeks.length < 1 || weeks.length > 60 || weeks.some((w) => weekday(w) !== 0))) fail('trip_no_weeks');
       const place = setup.place?.trim().slice(0, 80) || null;
@@ -581,9 +583,13 @@ export function createDemoTrip(d: DemoTripDeps) {
             m.respondedAt = null;
           }
           if (a) {
-            const stays = m.status === 'attending';
-            a.from = stays && a.from ? (a.from < start ? start : a.from) : null;
-            a.to = stays && a.to ? (a.to > end ? end : a.to) : null;
+            const stays = m.status === 'attending' && !moved;
+            const own = stays && a.from != null && a.to != null && a.from <= end && a.to >= start;
+            a.from = own ? (a.from! < start ? start : a.from) : null;
+            a.to = own ? (a.to! > end ? end : a.to) : null;
+            // A booking was for the old days too.
+            a.travelBooked = stays && a.travelBooked;
+            a.stayBooked = stays && a.stayBooked;
           }
         }
         if (was.place !== place || was.start !== start || was.end !== end) {

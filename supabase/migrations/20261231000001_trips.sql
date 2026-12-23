@@ -261,9 +261,10 @@ begin
   select * into v_t from event_trips where event_id = v_event;
   if v_t.event_id is null then return null; end if;
   select * into v_a from event_trip_answers where member_id = v_me.id;
-  v_in := v_me.id is not null or v_org;
+  -- Someone who said no is as anybody else with the link.
+  v_in := v_org or (v_me.id is not null and v_me.status::text <> 'declined');
   select c.adults + c.children into v_heads from trip_count(v_event) c;
-  v_limit := case when v_in and v_t.phase <> 'collect' then v_t.budget_ore end;
+  v_limit := case when v_t.phase = 'vote' and (v_org or trip_is_in(v_me.status::text, v_t.phase)) then v_t.budget_ore end;
   v_votes := v_t.phase <> 'collect';
 
   return jsonb_build_object(
@@ -575,7 +576,7 @@ begin
   update event_trips
   set phase = 'decided', place = v_place, kind = coalesce(nullif(p_input ->> 'kind', ''), kind), start_date = v_start, end_date = v_end,
       chosen_option = coalesce(v_o.id, case when v_again then chosen_option end),
-      book_by = v_book, book_reminded_at = case when v_book is distinct from book_by then null else book_reminded_at end
+      book_by = v_book, book_reminded_at = case when v_book is distinct from book_by or v_moved then null else book_reminded_at end
   where event_id = p_event_id;
   update events
   set title = coalesce(nullif(left(btrim(coalesce(p_input ->> 'title', '')), 80), ''), title), status = 'confirmed', selected_date = v_start, end_date = v_end,
@@ -590,10 +591,13 @@ begin
     update event_members m set status = 'invited', opened_at = null, responded_at = null
     where m.event_id = p_event_id and m.role::text = 'guest' and m.status::text = 'attending'
       and (v_moved or exists (select 1 from event_trip_answers a where a.member_id = m.id and (a.from_date > v_end or a.to_date < v_start)));
+    -- (The organizer isn't asked: without days of their own they are there the whole trip.) A booking was for the old days too.
     update event_trip_answers a
-    set from_date = case when m.status::text = 'attending' then greatest(a.from_date, v_start) end,
-        to_date = case when m.status::text = 'attending' then least(a.to_date, v_end) end
-    from event_members m where m.id = a.member_id and m.event_id = p_event_id and (a.from_date is not null or a.to_date is not null);
+    set from_date = case when x.stays and a.from_date <= v_end and a.to_date >= v_start then greatest(a.from_date, v_start) end,
+        to_date = case when x.stays and a.from_date <= v_end and a.to_date >= v_start then least(a.to_date, v_end) end,
+        travel_booked_at = case when x.stays then a.travel_booked_at end,
+        stay_booked_at = case when x.stays then a.stay_booked_at end
+    from (select id, status::text = 'attending' and not v_moved as stays from event_members where event_id = p_event_id) x where x.id = a.member_id;
     if (v_t.place, v_t.start_date, v_t.end_date) is distinct from (v_place, v_start, v_end) then
       perform trip_tell(p_event_id, 'event_updated', 'trip_changed', 'Ferien er endret', v_place || ' · ' || trip_days_text(v_start, v_end) || case when v_moved then ' · er dere fortsatt med?' else '' end, auth.uid());
     end if;
@@ -730,6 +734,7 @@ begin
     raise exception 'trip_no_weeks' using errcode = '22023';
   end if;
   if not v_where and v_place is null then raise exception 'trip_no_place' using errcode = '22023'; end if;
+  if not v_when and v_start < (now() at time zone 'Europe/Oslo')::date then raise exception 'trip_past' using errcode = '22023'; end if;
   v_decided := not v_when and not v_where and not v_what;
 
   v_out := create_event(payload || case when v_decided then jsonb_build_object('date_mode', 'fixed', 'fixed_date', v_start)
@@ -1057,7 +1062,7 @@ begin
 end $$;
 
 -- As in 20261005000001, with one step before the duplicate goes: somebody with an account who answered a holiday from
--- the link without signing in keeps what they answered.
+-- the link without signing in keeps what they answered. Votes already given with the account stand.
 create or replace function public.merge_guest_into_user(p_guest_id uuid, p_user_id uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -1080,7 +1085,8 @@ begin
     end if;
     if exists (select 1 from event_trip_answers where member_id = r.guest_seat)
        and not exists (select 1 from event_trip_answers where member_id = r.seat and answered_at is not null)
-       and exists (select 1 from event_members where id = r.seat and status::text in ('invited', 'opened')) then
+       -- («responded» without an answer is the organizer, who is on the planning from the start.)
+       and exists (select 1 from event_members where id = r.seat and status::text in ('invited', 'opened', 'responded')) then
       delete from event_trip_answers where member_id = r.seat;
       update event_trip_answers set member_id = r.seat where member_id = r.guest_seat;
       update event_members u set status = g.status, responded_at = g.responded_at, household_id = g.household_id, party_extra_adults = g.party_extra_adults,

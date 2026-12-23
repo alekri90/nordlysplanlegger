@@ -1,6 +1,7 @@
 // Relative imports so it runs in the Node test runner.
 import type { Group, GroupEventRef, PlannerEvent } from '../data/types';
 import { today } from './dates.ts';
+import { lastDay } from './trip.ts';
 
 const UPCOMING = new Set<PlannerEvent['status']>(['draft', 'polling', 'date_selected', 'confirmed']);
 
@@ -35,7 +36,7 @@ export function withGangPlans(group: Group, events: readonly PlannerEvent[] | un
 
   // Soonest first; a plan still finding its date comes after the dated ones.
   const coming = theirs
-    .filter((e) => UPCOMING.has(e.status) && (!e.selectedDate || e.selectedDate >= now))
+    .filter((e) => UPCOMING.has(e.status) && (!e.selectedDate || lastDay(e)! >= now))
     .sort((a, b) => (a.selectedDate ?? '9999-12-31').localeCompare(b.selectedDate ?? '9999-12-31'));
   const met = theirs
     .filter((e) => e.status === 'completed' && !!e.selectedDate)

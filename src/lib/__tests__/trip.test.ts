@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { guestGroups } from '../guestGroups.ts';
+
 import {
-  budgetLimit, costLine, countLine, daysShort, daysText, defaultWeeks, easterSunday, hostOf, likelyDays, mondayOfWeek, nights, normalizeUrl, priceLine,
+  budgetLimit, costLine, countLine, daysShort, daysText, defaultWeeks, easterSunday, hostOf, lastDay, likelyDays, mondayOfWeek, nights, normalizeUrl, priceLine,
   rankWeeks, seasons, splitPasted, topLength, tripInviteTitle, tripPrice, tripTitle, tripYears, weekGroups, weekLabel, weeksInYear, yearWeeks,
 } from '../trip.ts';
 
@@ -115,5 +117,24 @@ describe('trip: links and texts', () => {
     assert.equal(tripInviteTitle('Jentetur til syden'), 'Bli med å planlegge Jentetur til syden');
     assert.equal(countLine({ families: 4, adults: 7, children: 3 }), '4\u00a0familier · 7\u00a0voksne · 3\u00a0barn');
     assert.equal(countLine({ families: 1, adults: 1, children: 0 }), '1\u00a0familie · 1\u00a0voksen');
+  });
+});
+
+describe('when a plan is over', () => {
+  it('a holiday after its last day, others after their first', () => {
+    const days = { selectedDate: '2027-07-10', endDate: '2027-07-17' };
+    assert.equal(lastDay({ ...days, activityType: 'trip' }), '2027-07-17');
+    assert.equal(lastDay({ ...days, activityType: 'trip', endDate: null }), '2027-07-10');
+    assert.equal(lastDay(days), '2027-07-10');
+    assert.equal(lastDay({}), null);
+  });
+});
+
+describe('the guest list while a holiday is planned', () => {
+  it('those who have answered are in on it', () => {
+    const members = [{ status: 'responded', role: 'organizer' }, { status: 'responded', role: 'guest' }, { status: 'invited', role: 'guest' }, { status: 'declined', role: 'guest' }] as unknown as Parameters<typeof guestGroups>[0];
+    const sizes = (planning: boolean) => { const g = guestGroups(members, false, planning); return [g.coming.length, g.unseen.length, g.notComing.length]; };
+    assert.deepEqual(sizes(true), [2, 1, 1]);
+    assert.deepEqual(sizes(false), [1, 2, 1], 'an ordinary poll as before');
   });
 });

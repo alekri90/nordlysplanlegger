@@ -23,10 +23,10 @@ function tapped(d: Days, day: string): Days {
 export function DaysLine({ from, to }: Days) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm }}>
-      <Text variant="headline">{from ? (to ? `${formatMedium(from)} – ${formatMedium(to).toLowerCase()}` : `Fra ${formatMedium(from).toLowerCase()}. Når drar du hjem?`) : 'Velg dagen dere drar'}</Text>
+      <Text variant="headline">{from ? (to === from ? formatMedium(from) : to ? `${formatMedium(from)} – ${formatMedium(to).toLowerCase()}` : `Fra ${formatMedium(from).toLowerCase()}. Når drar du hjem?`) : 'Velg dagen dere drar'}</Text>
       {from && to ? (
         <Text variant="footnote" color="textSecondary">
-          {nightsText(nights(from, to))}
+          {to === from ? 'Dagstur' : nightsText(nights(from, to))}
         </Text>
       ) : null}
     </View>

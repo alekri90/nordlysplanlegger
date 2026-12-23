@@ -39,6 +39,13 @@ describe('which arrangements go in the calendar', () => {
     for (const myStatus of ['invited', 'opened', 'declined', 'waitlisted']) assert.equal(entriesOf(event({ myStatus })).length, 0, myStatus);
     assert.equal(entriesOf(event({ myStatus: 'responded', unavailable: ['o1'] })).length, 0, 'said they cannot that day');
   });
+  it('several days: until the last one, also when the plan is marked as over after the first', () => {
+    const days = { selectedDate: '2030-05-08', endDate: '2030-05-12' };
+    assert.equal(entriesOf(event(days))[0].endDate, '2030-05-12');
+    assert.equal(entriesOf(event({ ...days, status: 'completed' })).length, 1);
+    assert.equal(entriesOf(event({ ...days, endDate: '2030-05-09' })).length, 0, 'over');
+    assert.equal(entriesOf(event({ status: 'completed' })).length, 0, 'one day, over');
+  });
   it('not what is cancelled, past or without a date', () => {
     assert.equal(entriesOf(event({ status: 'cancelled' })).length, 0);
     assert.equal(entriesOf(event({ status: 'polling', selectedDate: null })).length, 0);

@@ -1,11 +1,12 @@
 // Relative imports so it runs in the Node test runner.
 import type { PlannerEvent } from '../data/types';
 import { formatDayMonth, formatShort, today } from './dates.ts';
+import { lastDay } from './trip.ts';
 
 /** listEvents loads at most this many of your plans (newest first). */
 export const EVENTS_LOAD_LIMIT = 100;
 
-type Plan = Pick<PlannerEvent, 'id' | 'title' | 'status' | 'selectedDate' | 'createdAt' | 'members' | 'activityRole'>;
+type Plan = Pick<PlannerEvent, 'id' | 'title' | 'status' | 'selectedDate' | 'createdAt' | 'members' | 'activityRole' | 'activityType' | 'endDate'>;
 
 export interface Together<E extends Plan = PlannerEvent> {
   /** Coming up with both of you in it: dated soonest first, then those still finding a date. */
@@ -32,7 +33,7 @@ export function together<E extends Plan>(events: readonly E[] | undefined, meId:
     const mine = e.members.find((m) => m.userId === meId);
     const theirs = e.members.find((m) => m.userId === friendId);
     if (!mine || !theirs || mine.status === 'declined' || theirs.status === 'declined') continue;
-    const past = e.status === 'completed' || (!!e.selectedDate && e.selectedDate < now);
+    const past = e.status === 'completed' || (!!e.selectedDate && lastDay(e)! < now);
     if (past) {
       if (tookPart(mine) && tookPart(theirs)) met.push(e);
     } else {

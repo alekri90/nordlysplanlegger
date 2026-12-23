@@ -4,6 +4,7 @@ import { ACTIVITY_TYPES, type ActivityTypeId } from './activities.ts';
 import { coverOptionsFor, defaultCoverFor, photoSetFor, photoUrl, suggestCategory } from './categories.ts';
 import { seasonalIdeas } from './ideas.ts';
 import { activity } from './inspiration.ts';
+import { lastDay } from './trip.ts';
 
 /**
  * «Hva frister?» on the home screen: three pictures that make you want to plan something (FEATURED),
@@ -101,7 +102,7 @@ export function featuredCards(): TemptingCard[] {
 export function earlierPlans(events: PlannerEvent[], meId: string | undefined, today: string, limit = 8): PlannerEvent[] {
   const seen = new Set<string>();
   return events
-    .filter((e) => e.status === 'completed' || (e.status !== 'cancelled' && !!e.selectedDate && e.selectedDate < today))
+    .filter((e) => e.status === 'completed' || (e.status !== 'cancelled' && !!e.selectedDate && lastDay(e)! < today))
     .filter((e) => e.members.find((m) => m.userId === meId)?.status !== 'declined')
     .sort((a, b) => (b.selectedDate ?? b.createdAt).localeCompare(a.selectedDate ?? a.createdAt))
     .filter((e) => {

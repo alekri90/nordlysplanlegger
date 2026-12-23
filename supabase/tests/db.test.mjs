@@ -4914,7 +4914,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
   });
 
   await check('the budget: nothing with two households, worked out once at the vote, and nobody can be read out of it', async () => {
-    const F = await makeTrip({ title: 'To og tre' }, { weeks: W.slice(0, 2) });
+    const F = await makeTrip({ title: 'To og tre', member_user_ids: [U.emma, U.nora, U.jonas, U.thea] }, { weeks: W.slice(0, 2) });
     const ev = F.event_id;
     const fits = async (who = U.emma, token = null) => (await view(who, token ? null : ev, token)).options.map((o) => o.fits);
     await answer(U.emma, ev, { adults: 1, budget: 0 });
@@ -4930,9 +4930,12 @@ console.log('\nLimits on links and lookups, and what clients can call');
     assert.deepEqual(await fits(), [true, false]);
     assert.deepEqual(await fits(U.kari), [true, false], 'the organizer sees the same');
     assert.deepEqual(await fits(null, F.invite_token), [null, null], 'not for someone who only has the link');
+    assert.deepEqual(await fits(U.thea), [null, null], 'nor for someone invited who has not answered');
     // The one with the least leaves: the answer must not turn, or everybody would know whose it was.
     await asU(U.emma, `select respond_rsvp($1, false)`, [F.invite_token]);
     assert.deepEqual(await fits(U.nora), [true, false]);
+    const gone = await view(U.emma, ev);
+    assert.deepEqual([gone.options.map((o) => o.fits), gone.households, gone.week_answers], [[null, null], null, null], 'who said no is no longer on the inside');
     // Nor when the organizer goes back and starts the vote again to look.
     await move(U.kari, ev, 'collect');
     await move(U.kari, ev, 'vote');
@@ -5472,6 +5475,26 @@ console.log('\nLimits on links and lookups, and what clients can call');
     assert.ok((await trips(ev, 'trip_changed')).some((x) => x.body === 'Kreta · 2.–9. august · er dere fortsatt med?'));
   });
 
+  await check('moved while the organizer was there only some days: it goes through, and bookings for the old days are asked about again', async () => {
+    const make = async () => (await makeTrip({ title: 'Egne dager' }, { when_open: false, where_open: false, what_open: false, start_date: '2027-07-12', end_date: '2027-07-19', place: 'Hovden' })).event_id;
+    const mine = async (ev, who = U.kari) => { const { me } = await view(who, ev); return [me.status, me.from, me.to, me.travel_booked]; };
+    for (const [start, end, booked_] of [['2027-07-15', '2027-07-25', true], ['2027-08-01', '2027-08-08', false]]) {
+      const ev = await make();
+      await join(U.kari, ev, { going: 'some', from: '2027-07-13', to: '2027-07-14' });
+      await booked(U.kari, ev, true, false);
+      await decide(ev, { place: 'Hovden', start_date: start, end_date: end });
+      assert.deepEqual(await mine(ev), ['attending', null, null, booked_], start);
+    }
+    const ev = await make();
+    await join(U.emma, ev, { going: 'all' });
+    await booked(U.emma, ev, true, true);
+    await decide(ev, { place: 'Hovden', start_date: '2027-07-13', end_date: '2027-07-20' });
+    assert.deepEqual(await mine(ev, U.emma), ['attending', null, null, true], 'a day later: still booked');
+    await decide(ev, { place: 'Hovden', start_date: '2027-09-01', end_date: '2027-09-08' });
+    await join(U.emma, ev, { going: 'all' });
+    assert.deepEqual(await mine(ev, U.emma), ['attending', null, null, false]);
+  });
+
   await check('the organizer’s own columns: a holiday stays a holiday, and has a date exactly when it is decided', async () => {
     const open = (await makeTrip({ title: 'Åpen' })).event_id;
     const done = (await makeTrip({ title: 'Bestemt' }, { when_open: false, where_open: false, what_open: false, start_date: '2027-07-12', end_date: '2027-07-19', place: 'Kreta' })).event_id;
@@ -5494,6 +5517,14 @@ console.log('\nLimits on links and lookups, and what clients can call');
     assert.deepEqual([v.me.answered, v.me.adults, v.me.children, v.me.no_weeks, v.me.budget], [true, 2, 1, [W[0]], 1]);
     assert.equal(v.options.find((o) => o.title === 'Kos').mine, true);
     assert.equal((await q(`select count(*)::int n from event_members where event_id = $1 and (user_id = $2 or display_name = 'Nora')`, [ev, U.nora]))[0].n, 1, 'one seat');
+    // The organizer, who opened their own link signed out; one who has answered already keeps that answer.
+    const k = await answer(null, null, { adults: 3, budget: 2 }, T.invite_token, 'Kari');
+    await asU(U.kari, `select claim_guest_identity($1)`, [k.guest_secret]);
+    const org = (await view(U.kari, ev)).me;
+    assert.deepEqual([org.status, org.answered, org.adults, org.budget], ['responded', true, 3, 2]);
+    const again = await answer(null, null, { adults: 1, budget: 0 }, T.invite_token, 'Nora');
+    await asU(U.nora, `select claim_guest_identity($1)`, [again.guest_secret]);
+    assert.equal((await view(U.nora, ev)).me.budget, 1);
   });
 
   await check('making one: words and the invite switch go along, a week that has begun is left out, and the reminder names the right day', async () => {
@@ -5501,6 +5532,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
     assert.deepEqual((await tr(T.event_id)).weeks, [W[0]]);
     assert.deepEqual((await q(`select description, guests_can_invite from events where id = $1`, [T.event_id]))[0], { description: 'Ta med pass', guests_can_invite: true });
     await assert.rejects(makeTrip({}, { weeks: ['2020-01-06'] }), /trip_no_weeks/);
+    await assert.rejects(makeTrip({}, { when_open: false, start_date: '2020-01-06', end_date: '2020-01-09' }), /trip_past/);
     await runAt('2027-05-10 09:30:00+02');
     assert.ok((await trips(T.event_id, 'trip_deadline')).every((x) => x.title === 'Frist i dag: Med ord'));
     const D = await makeTrip({ title: 'Dagen før' }, { suggest_until: '2027-05-12T12:00:00+02:00' });

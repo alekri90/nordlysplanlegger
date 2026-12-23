@@ -12,6 +12,7 @@ import type { EventMember, PlannerEvent } from '@/data/types';
 import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { useBackCloses } from '@/lib/useBackCloses';
+import { isTrip } from '@/lib/trip';
 import { profilePath } from '@/lib/username';
 import { motion, radius, shadows, spacing, useColors } from '@/theme';
 
@@ -27,9 +28,9 @@ const ANSWERS: { id: Answer; label: string }[] = [
 const answerOf = (m: EventMember): Answer | 'waitlisted' =>
   m.status === 'attending' || m.status === 'declined' || m.status === 'waitlisted' ? m.status : 'invited';
 
-function statusLine(m: EventMember) {
+function statusLine(m: EventMember, planning: boolean) {
   const answer =
-    m.status === 'attending' ? 'Kommer' : m.status === 'declined' ? 'Kan ikke' : m.status === 'waitlisted' ? 'På ventelisten' : m.status === 'opened' ? 'Har sett, ikke svart' : 'Har ikke svart';
+    planning && (m.status === 'responded' || m.status === 'attending') ? 'Er med på planleggingen' : m.status === 'attending' ? 'Kommer' : m.status === 'declined' ? 'Kan ikke' : m.status === 'waitlisted' ? 'På ventelisten' : m.status === 'opened' ? 'Har sett, ikke svart' : 'Har ikke svart';
   return [answer, m.answerSetBy ? `satt av ${m.answerSetBy}` : null, m.isCohost ? 'medarrangør' : null].filter(Boolean).join(' · ');
 }
 
@@ -157,7 +158,7 @@ export function MemberMenu({ event: e, member, anchor, isOwner, told, onClose }:
               {m.person.name}
             </Text>
             <Text variant="footnote" color="textSecondary" numberOfLines={1}>
-              {statusLine(m)}
+              {statusLine(m, isTrip(e) && e.status === 'draft')}
             </Text>
           </View>
         </View>

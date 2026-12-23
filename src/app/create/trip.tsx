@@ -26,8 +26,9 @@ export default function CreateTrip() {
   const t = today();
   const draft = useCreateDraft();
   const saved = draft.trip ?? blankTrip();
-  // A plan kept on the phone for some days may hold weeks that have begun.
-  const trip = { ...saved, weeks: saved.weeks.filter((w) => w > t) };
+  // A plan kept on the phone for some days may hold weeks that have begun, or days that have been.
+  const been = !!saved.startDate && saved.startDate < t;
+  const trip = { ...saved, weeks: saved.weeks.filter((w) => w > t), ...(been && { startDate: null, endDate: null }) };
   const [adding, setAdding] = useState(false);
   const set = (patch: Partial<TripDraft>) => draft.set({ trip: { ...trip, ...patch } });
 

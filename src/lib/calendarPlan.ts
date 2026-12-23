@@ -47,8 +47,11 @@ export function calendarFingerprint(e: CalendarEntry) {
 export function calendarEntries(events: PlannerEvent[], meId: string, today: string, webUrl: string): CalendarEntry[] {
   const entries: CalendarEntry[] = [];
   for (const e of events) {
-    if (e.status !== 'date_selected' && e.status !== 'confirmed') continue;
-    if (!e.selectedDate || e.selectedDate < today) continue;
+    if (!e.selectedDate) continue;
+    // Over several days: it stays until the last one, also when the plan was marked as over after the first.
+    const several = !!e.endDate && e.endDate > e.selectedDate;
+    if (e.status !== 'date_selected' && e.status !== 'confirmed' && !(several && e.status === 'completed')) continue;
+    if ((several ? e.endDate! : e.selectedDate) < today) continue;
     const mine = e.members.find((m) => m.userId === meId);
     const hosting = e.organizer.id === meId || !!mine?.isCohost;
     const going = mine?.status === 'attending' || (mine?.status === 'responded' && !mine.unavailableOptionIds.includes(e.selectedOptionId ?? ''));
@@ -59,7 +62,7 @@ export function calendarEntries(events: PlannerEvent[], meId: string, today: str
       eventId: e.id,
       title: e.title,
       date: e.selectedDate,
-      endDate: e.endDate && e.endDate > e.selectedDate ? e.endDate : null,
+      endDate: several ? e.endDate : null,
       startTime: e.startTime ?? (e.timeHint === 'evening' ? '18:00' : null),
       location: e.location ? [e.location.name, e.location.address].filter(Boolean).join(', ') : null,
       notes: [e.description, link].filter(Boolean).join('\n\n'),

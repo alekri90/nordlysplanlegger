@@ -50,7 +50,7 @@ export function TripQuestions({ kitRef, trip, needsName, knownName, onDone, onEx
   useEffect(() => {
     if (Platform.OS !== 'android' || !at) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setAt((x) => x - 1);
+      setAt(at - 1);
       return true;
     });
     return () => sub.remove();
