@@ -1,7 +1,7 @@
 # Google Play – innsending
 
-Alt som skal limes inn i Play Console, og svarene på skjemaene. Grafikken ligger i `google-play/`
-(ikke i git) og på skrivebordet i mappen «Planlegger Google Play».
+Alt som skal limes inn i Play Console, og svarene på skjemaene. Grafikken ligger i
+`butikkbilder/1.5.5/Google Play/` (ikke i git).
 
 ## Grafikk
 
@@ -9,7 +9,7 @@ Alt som skal limes inn i Play Console, og svarene på skjemaene. Grafikken ligge
 |---|---|---|
 | App-ikon | `ikon-512.png` | 512 × 512 PNG |
 | Fremhevet grafikk | `feature-graphic-1024x500.jpg` | 1024 × 500, uten gjennomsiktighet |
-| Skjermbilder for telefon | `telefon-1-hjem.jpg` … `telefon-7-gjeng.jpg` (i den rekkefølgen) | 2–8 bilder, 1080 × 1920 |
+| Skjermbilder for telefon | `telefon-1-dag.jpg` … `telefon-8-meg.jpg` (i den rekkefølgen) | 2–8 bilder, 1080 × 1920 |
 
 Nettbrett-skjermbilder er valgfrie. Hopp over dem.
 

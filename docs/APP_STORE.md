@@ -121,15 +121,9 @@ Apple kan ikke motta e-postkoder. Lag en egen testbruker **med passord**:
 
 ## 6. Skjermbilder
 
-Påkrevd: iPhone 6,9" (1320 × 2868), 3–10 bilder. Ta dem på en iPhone 15/16/17 Pro Max eller Plus (sideknapp + volum opp) fra TestFlight-appen. Forslag:
+Ti ferdige bilder ligger i `butikkbilder/1.5.5/App Store/` (ikke i git), i to størrelser: `iPhone 6,9` (1320 × 2868) og `iPhone 6,1` (1179 × 2556). Slett de gamle og last opp i nummerrekkefølgen. Begge størrelsene må byttes, ellers viser mindre telefoner de gamle.
 
-1. Forsiden med arrangementer
-2. «Når passer det?» / velg datoer
-3. Resultater med beste dato øverst
-4. Invitasjonen slik gjestene ser den
-5. En gjeng med «Inviter på Snapchat»
-
-Har du ikke en så stor iPhone, si fra, så lager jeg dem fra simulator/nettversjonen.
+De tre første er de som vises i søket: finn dagen, svar uten app og ferie.
 
 ## Versjon 1.5.5 (desember 2026)
 
