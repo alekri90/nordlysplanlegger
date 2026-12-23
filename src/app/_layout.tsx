@@ -91,7 +91,7 @@ function ScreenFrame({ children }: { children: React.ReactNode }) {
 
 function AppStack() {
   const { colors, scheme } = useTheme();
-  const status = useSession((s) => s.status);
+  const known = useSession((s) => s.status !== 'loading' || s.unreachable);
   const needsOnboarding = useSession((s) => s.status === 'signedIn' && !!s.profile && !s.profile.onboarded);
   const segments = useSegments();
   useSessionBootstrap();
@@ -108,8 +108,8 @@ function AppStack() {
   useNewestVersion();
 
   useEffect(() => {
-    if (status !== 'loading') SplashScreen.hideAsync().catch(() => {});
-  }, [status]);
+    if (known) SplashScreen.hideAsync().catch(() => {});
+  }, [known]);
 
   // Signed up with an e-mail code (generated @username) and never confirmed name/@username → one short setup step.
   const segment = segments[0] as string | undefined;

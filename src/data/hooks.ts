@@ -1,9 +1,9 @@
-import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import { Platform } from 'react-native';
 
 import { useIsSignedIn, useMe } from '@/state/session';
 import { repo } from './index';
+import { queryClient } from './queryClient';
 import type { GuestResponseInput, PollSetup, ProfilePatch, SeriesBasics } from './repository';
 import { roleActivity, type ActivityTypeId } from '@/lib/activities';
 import { firstEventInput, nextEventInput, okDates, type ClearanceInviteMode } from '@/lib/clearance';
@@ -13,12 +13,7 @@ import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
 import type { BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    // In a browser there is no push and no pull to refresh: look again when the page comes back in view.
-    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: Platform.OS === 'web' },
-  },
-});
+export { queryClient };
 
 export const keys = {
   events: ['events'] as const,

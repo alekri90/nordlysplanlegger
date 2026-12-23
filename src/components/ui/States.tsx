@@ -66,7 +66,7 @@ export function EmptyState({ icon = 'sun', title, body, action, onAction, style 
           {body}
         </Text>
       ) : null}
-      {action ? <Button title={action} onPress={onAction} size="md" fullWidth={false} style={{ marginTop: spacing.xl }} /> : null}
+      {action ? <Button title={action} onPress={onAction} size="md" fullWidth={false} style={{ marginTop: spacing.xl, alignSelf: 'center' }} /> : null}
     </View>
   );
 }

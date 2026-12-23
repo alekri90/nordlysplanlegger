@@ -1,3 +1,5 @@
+import { isNetworkMessage, NO_NETWORK } from '../../lib/network.ts';
+
 /** Database errors as short Norwegian messages. */
 export function fail(error: { message: string } | null): asserts error is null {
   if (error) throw new Error(friendlyError(error.message));
@@ -56,6 +58,6 @@ export function friendlyError(message: string) {
   if (message.toLowerCase().includes('already registered')) return 'Det finnes allerede en konto med denne e-posten';
   if (message.toLowerCase().includes('invalid login credentials')) return 'Feil e-post eller passord';
   if (message.toLowerCase().includes('password should be')) return 'Passordet må ha minst 8 tegn';
-  if (message.toLowerCase().includes('network')) return 'Ingen nettforbindelse';
+  if (isNetworkMessage(message)) return NO_NETWORK;
   return message;
 }
