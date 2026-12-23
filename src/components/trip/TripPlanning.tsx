@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { SuggestionSheet } from '@/components/trip/SuggestionSheet';
-import { CardTitle, LinkOut, Untold, useRun, type TripPlanProps } from '@/components/trip/tripParts';
+import { CardTitle, FollowUp, LinkOut, useRun, type TripPlanProps } from '@/components/trip/tripParts';
 import { Button, Card, Divider, Icon, PressableScale, Radio, Tag, Text, useToast } from '@/components/ui';
 import { useTripActions } from '@/data/hooks';
 import type { KitRef, Trip, TripOption, TripSuggestion } from '@/data/types';
@@ -15,7 +15,7 @@ import { countLine, daysText, deadlineDay, headsText, MAX_VOTES, priceLine, rank
 import { radius, spacing, useColors } from '@/theme';
 
 /** Before the decision: the answers, the suggestions and the vote. */
-export function TripPlanning({ trip, kitRef, eventId, organizerName, onQuestions, onShare, closed }: TripPlanProps & { trip: Trip }) {
+export function TripPlanning({ trip, kitRef, eventId, organizerName, onQuestions, onShare, onRemind, reminding, closed }: TripPlanProps & { trip: Trip }) {
   const colors = useColors();
   const me = trip.me;
   const answered = !!me?.answered && me.status !== 'declined';
@@ -50,7 +50,7 @@ export function TripPlanning({ trip, kitRef, eventId, organizerName, onQuestions
       )}
 
       {voting ? <Vote trip={trip} kitRef={kitRef} /> : trip.whereOpen ? <Suggestions trip={trip} kitRef={kitRef} canAdd={answered && trip.phase === 'collect' && !closed} /> : null}
-      {trip.organizer && !closed ? <NextStep trip={trip} eventId={eventId} onShare={onShare} /> : null}
+      {trip.organizer && !closed ? <NextStep trip={trip} eventId={eventId} onShare={onShare} onRemind={onRemind} reminding={reminding} /> : null}
       {answered || trip.organizer ? <Answers trip={trip} organizerName={organizerName} /> : null}
     </>
   );
@@ -204,7 +204,7 @@ function Vote({ trip, kitRef }: { trip: Trip; kitRef: KitRef }) {
 }
 
 /** What the organizer can do now, and who has to be sent the link again. */
-function NextStep({ trip, eventId, onShare }: { trip: Trip; eventId: string; onShare?: () => void }) {
+function NextStep({ trip, eventId, ...follow }: { trip: Trip; eventId: string } & Pick<TripPlanProps, 'onShare' | 'onRemind' | 'reminding'>) {
   const { move } = useTripActions({ eventId });
   const run = useRun();
   const vote = trip.phase === 'vote';
@@ -225,6 +225,7 @@ function NextStep({ trip, eventId, onShare }: { trip: Trip; eventId: string; onS
       <Text variant="footnote" color="textSecondary">
         {text}
       </Text>
+      <FollowUp trip={trip} untoldText={vote ? 'så send lenken når det er tid for å stemme.' : 'så send lenken når det skjer noe nytt.'} {...follow} />
       {vote ? (
         <>
           <Button title="Bestem sted og dager" variant="ink" size="md" onPress={decide} />
@@ -238,7 +239,6 @@ function NextStep({ trip, eventId, onShare }: { trip: Trip; eventId: string; onS
       ) : (
         <Button title="Bestem ferien" variant="ink" size="md" onPress={decide} />
       )}
-      <Untold names={trip.untold ?? []} text={vote ? 'så send lenken når det er tid for å stemme.' : 'så send lenken når det skjer noe nytt.'} onShare={onShare} />
     </Card>
   );
 }

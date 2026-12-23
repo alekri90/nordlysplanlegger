@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Missing } from '@/components/Missing';
 import { GroupLookPicker } from '@/components/group/GroupLookPicker';
 import { BottomBar, Button, Card, Header, Input, ListRow, PageSkeleton, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { useGroup, useUpdateGroup } from '@/data/hooks';
@@ -12,7 +13,7 @@ import { spacing } from '@/theme';
 export default function EditGroup() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const group = useGroup(id);
-  if (!group.data) return <Screen><PageSkeleton /></Screen>;
+  if (!group.data) return group.isError ? <Missing query={group} back="close" title="Fant ikke gjengen" /> : <Screen><PageSkeleton /></Screen>;
   return <EditGroupForm group={group.data} />;
 }
 

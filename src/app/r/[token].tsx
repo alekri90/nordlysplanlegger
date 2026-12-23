@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { Missing } from '@/components/Missing';
 import { CalendarLegend, MonthCalendar, type DayState } from '@/components/calendar/MonthCalendar';
 import { PlansNote, usePlannedDays, withoutOurs, type Plan } from '@/components/calendar/usePlannedDays';
 import { ConflictNote } from '@/components/event/CalendarConflict';
@@ -31,11 +32,7 @@ export default function RoleAnswerPage() {
   const q = useRoleRequestByToken(token);
   if (q.isLoading) return <Screen><PageSkeleton /></Screen>;
   if (!q.data) {
-    return (
-      <Screen>
-        <EmptyState icon="link-2" title="Lenken virker ikke" body="Forespørselen kan være avbrutt. Spør den som sendte den." />
-      </Screen>
-    );
+    return <Missing query={q} icon="link-2" title="Lenken virker ikke" body="Forespørselen kan være avbrutt. Spør den som sendte den." />;
   }
   return <Answering v={q.data} />;
 }

@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { membersText } from '@/lib/planning';
+import { Missing } from '@/components/Missing';
 import { GroupInviteCard } from '@/components/group/GroupInviteCard';
 import { PeoplePicker } from '@/components/people/PeoplePicker';
 import { BottomBar, Button, Header, PageSkeleton, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
@@ -16,7 +18,7 @@ export default function AddMembers() {
   const add = useAddGroupMembers(id);
   const [userIds, setUserIds] = useState<string[]>([]);
 
-  if (!group.data) return <Screen><PageSkeleton /></Screen>;
+  if (!group.data) return group.isError ? <Missing query={group} back="close" title="Fant ikke gjengen" /> : <Screen><PageSkeleton /></Screen>;
   const count = userIds.length;
 
   const save = async () => {
@@ -35,7 +37,7 @@ export default function AddMembers() {
       <Header back="close" title="Inviter eller legg til" />
       <ScreenScroll bottomInset={140}>
         <Text variant="subhead" color="textSecondary" style={{ marginBottom: spacing.lg }}>
-          {group.data.name} · {group.data.members.length} medlemmer
+          {group.data.name} · {membersText(group.data.members.length)}
         </Text>
         <PeoplePicker
           selectedIds={userIds}

@@ -96,7 +96,7 @@ export default function Me() {
         ) : null}
 
         <SectionHeader title="Mine gjenger" action={list.length ? 'Ny gjeng' : undefined} onAction={() => router.push('/group/new')} style={{ marginTop: spacing.xxl }} />
-        {groups.isError ? (
+        {groups.isError && !groups.data ? (
           <ErrorState onRetry={() => groups.refetch()} />
         ) : groups.isLoading ? (
           <View style={{ gap: spacing.lg }}>

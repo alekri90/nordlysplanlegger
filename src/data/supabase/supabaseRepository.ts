@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 
 import { coverUrl, defaultCover } from '@/lib/categories';
@@ -9,6 +10,7 @@ import { clearGuestSecret, getGuestSecret, getPendingClaimToken, setGuestName, s
 import type { PriceMode } from '@/lib/price';
 import type { RepeatConfig, RepeatDateMode, RepeatUnit } from '@/lib/recurrence';
 import { firstCount, inviteChannelFor, openInviteToken } from '@/lib/inviteChannel';
+import { NO_NETWORK } from '@/lib/network';
 import { isLocalUri, readImageBytes } from '@/lib/upload';
 import type { Repository } from '../repository';
 import { fail } from './errors';
@@ -468,10 +470,12 @@ function seriesPatchJson(patch: Partial<RepeatConfig> & { status?: string }) {
 
 async function loadProfile(userId: string, email?: string | null): Promise<Profile | null> {
   const sb = getSupabase();
-  const [{ data: p }, { data: sub }] = await Promise.all([
+  const [{ data: p, error }, { data: sub }] = await Promise.all([
     sb.from('profiles').select('id, display_name, avatar_url, username, bio, discoverability, onboarded_at').eq('id', userId).maybeSingle(),
     sb.from('subscriptions').select('tier').eq('user_id', userId).maybeSingle(),
   ]);
+  // No answer isn't the same as no profile.
+  fail(error);
   if (!p) return null;
   return {
     id: p.id,
@@ -544,7 +548,8 @@ async function currentUserId(): Promise<string | null> {
 }
 
 async function requireUserId(): Promise<string> {
-  const { data } = await getSupabase().auth.getSession();
+  const { data, error } = await getSupabase().auth.getSession();
+  if (error && isAuthRetryableFetchError(error)) throw new Error(NO_NETWORK);
   const id = data.session?.user.id;
   if (!id) throw new Error('Du må logge inn først');
   return id;
@@ -671,7 +676,9 @@ export const supabaseRepository: Repository = {
   ...tripMethods,
 
   async getMe() {
-    const { data } = await getSupabase().auth.getSession();
+    const { data, error } = await getSupabase().auth.getSession();
+    // Signed in, but the session couldn't be renewed without a network.
+    if (error && isAuthRetryableFetchError(error)) throw new Error(NO_NETWORK);
     const user = data.session?.user;
     return user ? loadProfile(user.id, user.email) : null;
   },
@@ -680,9 +687,24 @@ export const supabaseRepository: Repository = {
     const { data } = getSupabase().auth.onAuthStateChange((event, session) => {
       // Never await Supabase calls inside this callback (can deadlock the auth lock).
       setTimeout(async () => {
-        if (!session?.user) return cb(null);
+        if (!session?.user) {
+          // At the start getMe() says who it is: here «nobody» may also mean that there was no network.
+          if (event !== 'INITIAL_SESSION') cb(null);
+          return;
+        }
         if (event === 'SIGNED_IN') await claimGuestHistory();
-        cb(await loadProfile(session.user.id, session.user.email));
+        for (let wait = 2000; wait < 60_000; wait *= 1.7) {
+          try {
+            const profile = await loadProfile(session.user.id, session.user.email);
+            // Signed out, or in as somebody else, while we waited: that is newer.
+            if (wait > 2000 && (await getSupabase().auth.getSession()).data.session?.user.id !== session.user.id) return;
+            return cb(profile);
+          } catch {
+            // No answer: whoever was signed in still is. A new sign-in is worth some tries, or they would be left outside.
+            if (event !== 'SIGNED_IN') return;
+            await new Promise((resolve) => setTimeout(resolve, wait));
+          }
+        }
       }, 0);
     });
     return () => data.subscription.unsubscribe();
@@ -721,7 +743,9 @@ export const supabaseRepository: Repository = {
   async signOut() {
     // This phone stops getting the account's notifications. Never in the way of signing out.
     await Promise.race([this.unregisterPushToken().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
-    await getSupabase().auth.signOut();
+    const { error } = await getSupabase().auth.signOut();
+    // Without a network a session that has to be renewed first can't be ended: say so, rather than leave them signed in.
+    if (error && (await getSupabase().auth.getSession()).error) fail(error);
   },
 
   async checkUsername(username, displayName) {

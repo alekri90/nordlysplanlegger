@@ -9,6 +9,7 @@ import { useCalendarSyncState } from '@/state/calendarSync';
 import { calendarEntries, calendarFingerprint, eventIdFromNotes, planCalendarSync, type CalendarEntry } from './calendarPlan';
 import { env, isDemoMode } from './config';
 import { addDays, daysBetween, parseISODate, today } from './dates';
+import { isNoNetwork } from './network';
 
 /** On web there's no calendar to write to; the demo shows the screen with made-up calendars. */
 export const calendarSyncSupported = Platform.OS !== 'web' || isDemoMode;
@@ -108,8 +109,9 @@ const inTurn = <T,>(run: () => Promise<T>) => {
 async function stillWanted(eventId: string, userId: string) {
   try {
     return calendarEntries([await repo.getEvent(eventId)], userId, today(), env.webUrl).length > 0;
-  } catch {
-    return false;
+  } catch (e) {
+    // Gone, or not theirs any more. Without an answer there is no knowing, so it stays.
+    return isNoNetwork(e);
   }
 }
 

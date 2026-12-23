@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Missing } from '@/components/Missing';
 import { CoverPicker } from '@/components/create/CoverPicker';
 import { ActivitySetting } from '@/components/event/ChangeActivity';
 import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSetting';
@@ -25,7 +26,7 @@ import { radius, spacing, useColors } from '@/theme';
 export default function EditEvent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const event = useEvent(id);
-  if (!event.data) return <Screen><PageSkeleton /></Screen>;
+  if (!event.data) return event.isError ? <Missing query={event} back="close" title="Fant ikke arrangementet" /> : <Screen><PageSkeleton /></Screen>;
   return <EditForm event={event.data} />;
 }
 

@@ -5,7 +5,7 @@ import { Alert, Platform, View } from 'react-native';
 
 import { AppearanceSetting } from '@/components/settings/AppearanceSetting';
 import { WidgetCountdownSetting } from '@/components/settings/WidgetCountdownSetting';
-import { Card, Divider, Header, ListRow, Screen, ScreenScroll, Text } from '@/components/ui';
+import { Card, Divider, Header, ListRow, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useCanGetPush } from '@/data/hooks';
 import { calendarSyncSupported } from '@/lib/calendarSync';
@@ -16,13 +16,20 @@ import { spacing } from '@/theme';
 export default function Settings() {
   const calendarTitle = useCalendarSyncState((s) => s.calendarTitle);
   const [signingOut, setSigningOut] = useState(false);
+  const toast = useToast();
   // The website can't notify anyone: only someone who also has the app has anything to choose.
   const noPush = useCanGetPush(Platform.OS === 'web') === false && Platform.OS === 'web';
 
   const signOut = async () => {
     const run = async () => {
       setSigningOut(true);
-      await repo.signOut();
+      try {
+        await repo.signOut();
+      } catch (e) {
+        setSigningOut(false);
+        toast({ message: e instanceof Error ? e.message : 'Kunne ikke logge ut. Prøv igjen.', tone: 'error' });
+        return;
+      }
       queryClient.clear();
       router.replace('/welcome');
     };

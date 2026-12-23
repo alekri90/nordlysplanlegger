@@ -284,3 +284,14 @@ export const deadlineDay = (iso: string) => {
   const d = new Date(iso);
   return daysText(toISODate(d));
 };
+
+/**
+ * For the organizer: who the next step waits for. `others` is how many there are besides them: with nobody else on the
+ * plan there is nothing to say (null).
+ */
+export function waitingLine(phase: TripPhase, names: string[], others: number): string | null {
+  if (!names.length) return others ? (phase === 'vote' ? 'Alle har stemt.' : 'Alle har svart.') : null;
+  const short = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} til`] : names;
+  const who = short.length === 1 ? short[0] : `${short.slice(0, -1).join(', ')} og ${short[short.length - 1]}`;
+  return `${who} har ikke ${phase === 'collect' ? 'svart ennå' : phase === 'vote' ? 'stemt ennå' : 'svart på om de blir med'}.`;
+}

@@ -79,7 +79,7 @@ export default function Friends() {
         contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: choosing ? 190 : spacing.huge }}
         ListHeaderComponent={
           <View style={{ gap: spacing.md, marginBottom: spacing.sm }}>
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
               <Shortcut icon="user-plus" title="Finn venner" onPress={() => router.push('/friends/find')} />
               <Shortcut icon="inbox" title="Forespørsler" badge={pending} onPress={() => router.push('/friends/requests')} />
             </View>
@@ -143,7 +143,7 @@ export default function Friends() {
         ListEmptyComponent={
           friends.isLoading ? (
             <EventListSkeleton count={2} />
-          ) : friends.isError ? (
+          ) : friends.isError && !friends.data ? (
             <ErrorState onRetry={() => friends.refetch()} />
           ) : query ? (
             <Card muted padded={false}>
@@ -152,10 +152,9 @@ export default function Friends() {
           ) : (
             <View style={{ gap: spacing.md }}>
               <Card muted padded={false}>
-                <EmptyState icon="users" title="Ingen venner ennå" body="Del profilen din, så finner de deg." />
+                <EmptyState icon="users" title="Ingen venner ennå" body="Finn dem du kjenner, eller del profilen din, så finner de deg." />
               </Card>
               <Button title="Del profilen din" icon="share-2" variant="ink" onPress={() => setShareOpen(true)} />
-              <Button title="Finn venner" variant="outline" onPress={() => router.push('/friends/find')} />
             </View>
           )
         }

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -13,10 +13,15 @@ import { IconButton } from './IconButton';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
 
+/** How tall the page's BottomBar is, so the end of the page is never behind it (with large text it grows). */
+const BarHeight = createContext<{ height: number; setHeight: (h: number) => void }>({ height: 0, setHeight: () => {} });
+
 /** Full-screen page with themed background and top safe area. */
 export function Screen({ children, style, edges = ['top'] }: { children: ReactNode; style?: StyleProp<ViewStyle>; edges?: ('top' | 'bottom')[] }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const [height, setHeight] = useState(0);
+  const bar = useMemo(() => ({ height, setHeight }), [height]);
   return (
     <View
       style={[
@@ -29,7 +34,7 @@ export function Screen({ children, style, edges = ['top'] }: { children: ReactNo
         style,
       ]}
     >
-      {children}
+      <BarHeight.Provider value={bar}>{children}</BarHeight.Provider>
     </View>
   );
 }
@@ -38,13 +43,14 @@ export function Screen({ children, style, edges = ['top'] }: { children: ReactNo
 export function ScreenScroll({ children, contentContainerStyle, bottomInset = 120, ...rest }: ScrollViewProps & { bottomInset?: number }) {
   // In a card on a computer the scrollbar shows there is more below.
   const inCard = useFrame().kind === 'card';
+  const inset = Math.max(bottomInset, useContext(BarHeight).height + spacing.sm);
   return (
     <KeyboardAwareScrollView
-      bottomOffset={bottomInset}
+      bottomOffset={inset}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={inCard && HAS_MOUSE}
-      contentContainerStyle={[{ paddingHorizontal: gutter, paddingBottom: bottomInset }, contentContainerStyle]}
+      contentContainerStyle={[{ paddingHorizontal: gutter, paddingBottom: inset }, contentContainerStyle]}
       {...rest}
     >
       {children}
@@ -119,6 +125,8 @@ export function BottomBar({ children, style, transparent }: { children: ReactNod
   const insets = useSafeAreaInsets();
   const paddingBottom = Math.max(insets.bottom, spacing.lg) + spacing.xs;
   const inside = useContext(InsidePage);
+  const { setHeight } = useContext(BarHeight);
+  useEffect(() => () => setHeight(0), [setHeight]);
   if (inside) {
     return <View style={[{ gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }, shadows.sm, style]}>{children}</View>;
   }
@@ -126,6 +134,7 @@ export function BottomBar({ children, style, transparent }: { children: ReactNod
     <KeyboardStickyView
       offset={{ opened: paddingBottom - spacing.md }}
       pointerEvents="box-none"
+      onLayout={(e) => setHeight(Math.round(e.nativeEvent.layout.height))}
       style={[
         {
           position: 'absolute',
@@ -141,12 +150,11 @@ export function BottomBar({ children, style, transparent }: { children: ReactNod
       ]}
     >
       {!transparent ? (
-        <LinearGradient
-          pointerEvents="none"
-          colors={[`${colors.background}00`, colors.background, colors.background]}
-          locations={[0, 0.35, 1]}
-          style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
-        />
+        // Fades out over the room above the content, however tall the bar is, so nothing shows through behind its words.
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
+          <LinearGradient colors={[`${colors.background}00`, colors.background]} style={{ height: spacing.xxl }} />
+          <View style={{ flex: 1, backgroundColor: colors.background }} />
+        </View>
       ) : null}
       {children}
     </KeyboardStickyView>

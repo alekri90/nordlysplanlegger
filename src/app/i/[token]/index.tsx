@@ -7,6 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Missing } from '@/components/Missing';
 import { useFrame } from '@/components/shell/frame';
 import { AppLogo, BRAND } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
@@ -15,6 +16,7 @@ import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
 import { EventFacts } from '@/components/event/EventFacts';
+import { UpdateAppCard } from '@/components/event/UpdateAppCard';
 import { useWaitlistGate } from '@/components/event/useWaitlistGate';
 import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
@@ -23,14 +25,14 @@ import { AnswerSheet, PayPhoneCard, usePayPhoneNeed } from '@/components/payment
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { PollCard } from '@/components/poll/PollCard';
 import { TripInvitation } from '@/components/trip/TripInvitation';
-import { Avatar, AvatarStack, Button, EmptyState, Icon, IconButton, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
+import { Avatar, AvatarStack, Button, Icon, IconButton, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
 import { getGuestName, getGuestSecret } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
-import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
+import { activityType, blockOn, isNewerType, kitActivity, roleActivity } from '@/lib/activities';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
 import { ONE_ADULT, ticketOptions, type TicketCounts } from '@/lib/cinema';
@@ -38,7 +40,7 @@ import { priceView } from '@/lib/price';
 import { deadlineText, formatRange } from '@/lib/planning';
 import { useOnce } from '@/lib/useOnce';
 import { useMe } from '@/state/session';
-import { gutter, spacing, useColors } from '@/theme';
+import { gutter, spacing } from '@/theme';
 
 const INK = '#16120F';
 
@@ -47,10 +49,8 @@ const INK = '#16120F';
  * Works without an account, in the app and as a mobile web page.
  */
 export default function Invitation() {
-  const colors = useColors();
   const { token, c } = useLocalSearchParams<{ token: string; c?: string }>();
   const invite = useInvite(token);
-  const insets = useSafeAreaInsets();
   // Which channel the link came through (?c=whatsapp): counted once per invitation, numbers only.
   const loaded = !!invite.data;
   useEffect(() => {
@@ -65,11 +65,7 @@ export default function Invitation() {
     );
   }
   if (!invite.data) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + spacing.huge }}>
-        <EmptyState icon="link-2" title="Invitasjonen finnes ikke lenger" body="Den kan ha blitt avlyst. Spør den som inviterte deg om en ny lenke." />
-      </View>
-    );
+    return <Missing query={invite} icon="link-2" title="Invitasjonen finnes ikke lenger" body="Den kan ha blitt avlyst. Spør den som inviterte deg om en ny lenke." />;
   }
   // «Ferie» has questions, a vote and a page of its own.
   if (kitActivity(invite.data.activity?.activityType)?.kit.trip) return <TripInvitation invite={invite.data} />;
@@ -207,7 +203,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
               {soon ? <Tag label={soon} tone="glass" /> : null}
               <Avatar name={invite.organizer.name} uri={invite.organizer.avatarUrl} size={22} />
-              <Text variant="footnote" style={{ color: 'rgba(255,255,255,0.85)', flexShrink: 1 }} numberOfLines={1}>
+              <Text variant="footnote" style={{ color: 'rgba(255,255,255,0.85)', flexShrink: 1 }} numberOfLines={2}>
                 Arrangert av {firstName(invite.organizer.name)}
               </Text>
             </View>
@@ -254,6 +250,8 @@ function InvitationView({ invite }: { invite: InviteView }) {
             notes={notes}
             style={{ marginTop: spacing.sm }}
           />
+
+          {isNewerType(invite.activity?.activityType) ? <UpdateAppCard style={{ marginTop: spacing.lg }} /> : null}
 
           {provisional ? (
             <Text variant="footnote" align="center" style={{ color: 'rgba(255,255,255,0.75)', marginTop: spacing.md }}>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { Missing } from '@/components/Missing';
 import { EventHero } from '@/components/event/EventHero';
 import { groupNextLine } from '@/components/group/GroupCard';
 import { GroupFriendsCard } from '@/components/group/GroupFriendsCard';
@@ -12,7 +13,7 @@ import { PersonRow } from '@/components/people/PersonRow';
 import { PollList } from '@/components/poll/PollCard';
 import { confirmDestructive, PersonSheet } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
-import { BottomBar, Button, Card, Divider, ErrorState, IconButton, ListRow, PageSkeleton, Screen, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
+import { BottomBar, Button, Card, Divider, IconButton, ListRow, PageSkeleton, Screen, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
 import { useEvent, useGangPlan, useGroup, useLeaveGroup, usePolls, useRemoveGroupMember, useSetGroupMemberRole } from '@/data/hooks';
 import type { GroupMember } from '@/data/types';
 import { daysBetween, formatDayMonth, today } from '@/lib/dates';
@@ -49,7 +50,7 @@ export default function GroupScreen() {
   const [selected, setSelected] = useState<GroupMember | null>(null);
 
   if (group.isLoading) return <Screen><PageSkeleton /></Screen>;
-  if (!gang) return <Screen><ErrorState title="Fant ikke gjengen" onRetry={() => group.refetch()} /></Screen>;
+  if (!gang) return <Missing query={group} icon="cloud-off" title="Fant ikke gjengen" body="Du er kanskje ikke med i den lenger." action="Prøv igjen" onAction={() => void group.refetch()} />;
 
   const g = gang;
   const isAdmin = g.myRole === 'owner' || g.myRole === 'admin';

@@ -645,6 +645,9 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
 export const activityType = (id: string | null | undefined): ActivityType | null =>
   id && id in ACTIVITY_TYPES ? ACTIVITY_TYPES[id as ActivityTypeId] : null;
 
+/** Made with a newer version, in a type this one doesn't have. */
+export const isNewerType = (id: string | null | undefined): boolean => !!id && !(id in ACTIVITY_TYPES);
+
 /** A type whose dates go to a key person first (Aufguss). */
 export const roleActivity = (id: string | null | undefined): RoleActivityType | null => {
   const t = activityType(id);

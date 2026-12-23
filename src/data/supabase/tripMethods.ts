@@ -34,6 +34,7 @@ type TripRow = {
   going: { id: string; name: string; mine: boolean; adults: number; children: number; from: string; to: string; travel_booked: boolean; stay_booked: boolean }[] | null;
   links: Trip['links'];
   untold: string[] | null;
+  waiting: Trip['waiting'];
 };
 
 const toTrip = (x: TripRow): Trip => ({
@@ -86,6 +87,7 @@ const toTrip = (x: TripRow): Trip => ({
     : null,
   links: x.links ?? [],
   untold: x.untold,
+  waiting: x.waiting,
 });
 
 const optionRow = (o: TripSuggestion) => ({ title: o.title.trim(), url: o.url ?? null, stay_ore: o.stayOre ?? null, travel_ore: o.travelOre ?? null, person_ore: o.personOre ?? null });

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { membersText } from '@/lib/planning';
 import { AppLogo, BRAND } from '@/components/brand/AppLogo';
 import { ClearanceCards } from '@/components/event/ClearanceCards';
 import { splitEvents } from '@/components/event/EventSections';
@@ -59,8 +60,8 @@ export default function Home() {
   // Three pictures to get you going while there's little ahead (dated, invitations, still finding a date).
   const tempting = useMemo(() => ([...invitations, ...planned, ...deciding].length > TEMPTING_UP_TO ? [] : featuredCards()), [invitations, planned, deciding]);
   // Nothing dated: «Hvem vil du samle?» is the call to action, so «Planlegg» steps aside.
-  const quiet = !events.isLoading && !events.isError && !next;
-  const noGroups = !groups.isLoading && !groups.data?.length;
+  const quiet = !events.isLoading && !!events.data && !next;
+  const noGroups = !!groups.data && !groups.data.length;
   const unread = (notifications.data ?? []).filter((n) => !n.readAt).length;
   // More than one invitation: swipe between them, with the next one peeking in.
   const cardWidth = Math.min(width, 560) - gutter * 2 - (invitations.length > 1 ? 28 : 0);
@@ -236,7 +237,7 @@ export default function Home() {
             </Text>
             {pushOff}
           </View>
-          {events.isError ? (
+          {events.isError && !events.data ? (
             <ErrorState onRetry={() => events.refetch()} />
           ) : events.isLoading ? (
             loading
@@ -295,7 +296,7 @@ export default function Home() {
 
         {pushOff}
 
-        {events.isError ? (
+        {events.isError && !events.data ? (
           <ErrorState onRetry={() => events.refetch()} />
         ) : events.isLoading ? (
           loading
@@ -381,7 +382,7 @@ function GangList({ groups, loading }: { groups: Group[] | undefined; loading: b
               <ListRow
                 titleLines={1}
                 title={g.name}
-                subtitle={[`${g.members.length} medlemmer`, g.nextEvent?.date ? `neste: ${formatShort(g.nextEvent.date).toLowerCase()}` : null].filter(Boolean).join(' · ')}
+                subtitle={[membersText(g.members.length), g.nextEvent?.date ? `neste: ${formatShort(g.nextEvent.date).toLowerCase()}` : null].filter(Boolean).join(' · ')}
                 leading={<Image source={{ uri: thumb(g.coverImageUrl, 200) }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceMuted }} contentFit="cover" />}
                 chevron
                 onPress={() => router.push(`/group/${g.id}`)}

@@ -113,6 +113,7 @@ export interface Repository {
   readonly kind: 'demo' | 'supabase';
 
   // --- Session -------------------------------------------------------------
+  /** Null when signed out. Rejects when the server doesn't answer, so there is no knowing. */
   getMe(): Promise<Profile | null>;
   /** Subscribe to sign-in / sign-out. Returns an unsubscribe function. */
   onAuthChange(cb: (profile: Profile | null) => void): () => void;

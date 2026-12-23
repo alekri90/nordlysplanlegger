@@ -6,15 +6,16 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Missing } from '@/components/Missing';
 import { useFrame } from '@/components/shell/frame';
 import { AppLogo } from '@/components/brand/AppLogo';
-import { Avatar, AvatarStack, Button, EmptyState, IconButton, Skeleton, Text, useToast } from '@/components/ui';
+import { Avatar, AvatarStack, Button, IconButton, Skeleton, Text, useToast } from '@/components/ui';
 import { useGroupInvite, useJoinGroup } from '@/data/hooks';
 import type { GroupInviteView } from '@/data/types';
 import { haptics } from '@/lib/haptics';
 import { setPendingGroupJoin } from '@/lib/pendingJoin';
 import { useSession } from '@/state/session';
-import { gutter, spacing, useColors } from '@/theme';
+import { gutter, spacing } from '@/theme';
 
 const INK = '#16120F';
 
@@ -23,10 +24,8 @@ const INK = '#16120F';
  * account (e-mail code, no password). Works in the app and as a mobile web page.
  */
 export default function GroupInvitation() {
-  const colors = useColors();
   const { token } = useLocalSearchParams<{ token: string }>();
   const invite = useGroupInvite(token);
-  const insets = useSafeAreaInsets();
 
   if (invite.isLoading) {
     return (
@@ -36,11 +35,7 @@ export default function GroupInvitation() {
     );
   }
   if (!invite.data) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + spacing.huge }}>
-        <EmptyState icon="link-2" title="Lenken virker ikke lenger" body="Spør den som inviterte deg om en ny lenke." />
-      </View>
-    );
+    return <Missing query={invite} icon="link-2" title="Lenken virker ikke lenger" body="Spør den som inviterte deg om en ny lenke." />;
   }
   return <GroupInvitationView invite={invite.data} />;
 }

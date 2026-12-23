@@ -190,7 +190,7 @@ export default function CalendarTab() {
   );
   const comingTitle = upcoming.length ? `Kommende (${upcoming.length})` : 'Kommende';
   const lists = (heading: React.ReactNode) =>
-    events.isError ? (
+    events.isError && !events.data ? (
       <ErrorState onRetry={() => events.refetch()} />
     ) : events.isLoading ? (
       <View style={{ marginTop: spacing.md }}>

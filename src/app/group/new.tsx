@@ -16,7 +16,7 @@ import { spacing } from '@/theme';
 
 /**
  * Name it, pick people, pick a look. `?fromEvent=` pre-selects everyone from that event
- * and suggests a name ("Kortkveld hos Alexander" → "Kort").
+ * and suggests a name ("Kortkveld hos Kari" → "Kort").
  */
 export default function NewGroup() {
   const { fromEvent } = useLocalSearchParams<{ fromEvent?: string }>();

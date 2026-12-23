@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Missing } from '@/components/Missing';
 import { Avatar, BottomBar, Button, Card, EmptyState, Icon, Input, PageSkeleton, PressableScale, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { useAnswerDateClearance, useClearanceByToken } from '@/data/hooks';
 import type { ClearanceView } from '@/data/types';
@@ -20,11 +21,7 @@ export default function ClearanceAnswerPage() {
   const q = useClearanceByToken(token);
   if (q.isLoading) return <Screen><PageSkeleton /></Screen>;
   if (!q.data) {
-    return (
-      <Screen>
-        <EmptyState icon="link-2" title="Lenken virker ikke" body="Forespørselen kan være avbrutt. Spør den som sendte den." />
-      </Screen>
-    );
+    return <Missing query={q} icon="link-2" title="Lenken virker ikke" body="Forespørselen kan være avbrutt. Spør den som sendte den." />;
   }
   return <Answer c={q.data} />;
 }

@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useBigText } from '@/lib/useBigText';
 import { radius, shadows, spacing, useColors } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { PressableScale } from './Pressable';
@@ -51,6 +52,8 @@ export function Button({
 }: Props) {
   const colors = useColors();
   const isDisabled = disabled || loading;
+  // With large text a long label gets two lines instead of losing its end.
+  const big = useBigText();
 
   const surfaces: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
     primary: { bg: colors.primary, fg: colors.textOnPrimary },
@@ -79,7 +82,7 @@ export function Button({
       style={[
         styles.base,
         {
-          height: HEIGHT[size],
+          ...(big ? { minHeight: HEIGHT[size], paddingVertical: spacing.xs } : { height: HEIGHT[size] }),
           borderRadius: radius.pill,
           backgroundColor: s.bg,
           paddingHorizontal: size === 'sm' ? spacing.md + 2 : spacing.xl,
@@ -105,7 +108,7 @@ export function Button({
         <View style={styles.row}>
           {leading}
           {icon ? <Icon name={icon} size={iconSize} tint={s.fg} /> : null}
-          <Text variant={textVariant} style={{ color: s.fg }} numberOfLines={1}>
+          <Text variant={textVariant} align="center" style={{ color: s.fg, flexShrink: 1 }} numberOfLines={big ? 2 : 1}>
             {title}
           </Text>
           {iconRight ? <Icon name={iconRight} size={iconSize} tint={s.fg} /> : null}
@@ -117,5 +120,5 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: { alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, maxWidth: '100%' },
 });

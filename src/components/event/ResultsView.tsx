@@ -31,6 +31,7 @@ import { EventMessages } from './EventMessages';
 import { useMemberActions } from './MemberMenu';
 import { DeadlineSetting, MinimumSetting } from './PlanningSettings';
 import { RemindButton } from './RemindButton';
+import { ShareSheet } from './ShareSheet';
 
 const VISIBLE = 5;
 
@@ -91,6 +92,9 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
   const respondents = event.members.filter((m) => hasResponded(m) && m.status !== 'declined');
   const declined = event.members.filter((m) => m.status === 'declined');
   const share = progress.invited ? progress.responded / progress.invited : 0;
+  // Nobody but the organizer yet: the next thing is to send the link, not to look at one's own answer.
+  const alone = event.members.length < 2;
+  const [shareOpen, setShareOpen] = useState(false);
 
   // Svarfrist and minimum, edited in a sheet.
   const firstDate = event.options[0]?.date ?? null;
@@ -161,7 +165,14 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       </Text>
     </View>
   );
-  const answers = (
+  const answers = alone ? (
+    <View style={{ gap: spacing.xs }}>
+      <Text variant="title2">Ingen har svart ennå</Text>
+      <Text variant="body" color="textSecondary">
+        Send lenken til gjengen, så trykker de på dagene de ikke kan.
+      </Text>
+    </View>
+  ) : (
     <View style={{ gap: spacing.sm }}>
       <Text variant="title2" accessibilityLiveRegion="polite">
         {progress.responded} av {progress.invited} har svart
@@ -205,7 +216,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       {(showAll ? scores : scores.slice(0, VISIBLE)).map((s, i) => (
         <DateResultRow
           key={s.option.id}
-          score={s}
+          score={s.responded > 1 ? s : { ...s, isBest: false }}
           index={i}
           selected={selected?.option.id === s.option.id}
           onPress={() => setSelectedId(s.option.id)}
@@ -237,7 +248,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       </Text>
     </Card>
   );
-  const guests = (
+  const guests = alone ? null : (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.md }}>
         <Text variant="title3">Svar fra gjestene</Text>
@@ -281,19 +292,28 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       ) : null}
     </View>
   );
-  const messages = <EventMessages eventId={event.id} isOrganizer tellThem={tellThem} />;
+  const messages = <EventMessages eventId={event.id} isOrganizer alone={alone} tellThem={tellThem} />;
   const pollList = (
     <PollList polls={polls.data ?? []} pollRef={{ eventId: event.id }} canCreate activity={{ current: event.activityType ?? null, change: activityChange.run, pending: activityChange.pending }} emptyHint="Sted, mat, tema – la gjengen stemme mens dere finner dato" />
   );
   const lockButton = (
     <Button
-      variant="ink"
-      title={selected ? `Lås ${formatDayMonth(selected.option.date)}` : 'Lås dato'}
+      variant={alone ? 'secondary' : 'ink'}
+      style={alone ? { flex: 1 } : undefined}
+      title={selected && !alone ? `Lås ${formatDayMonth(selected.option.date)}` : 'Lås dato'}
       icon="lock"
       disabled={!selected}
       onPress={openLock}
       accessibilityHint="Bekreft datoen og gi beskjed til alle"
     />
+  );
+  const actions = alone ? (
+    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      {lockButton}
+      <Button title="Send lenken" icon="share-2" style={{ flex: 1 }} onPress={() => setShareOpen(true)} />
+    </View>
+  ) : (
+    lockButton
   );
 
   return (
@@ -320,7 +340,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
                   <InlineActions>
                     <BottomBar>
                       {answers}
-                      {lockButton}
+                      {actions}
                     </BottomBar>
                   </InlineActions>
                   {factsCard}
@@ -335,7 +355,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
               <InlineActions>
                 <BottomBar>
                   {answers}
-                  {lockButton}
+                  {actions}
                 </BottomBar>
               </InlineActions>
               {factsCard}
@@ -369,15 +389,16 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
             </Animated.View>
             {roleCard}
             {days}
-            <View style={{ marginTop: spacing.xxl }}>{guests}</View>
+            {guests ? <View style={{ marginTop: spacing.xxl }}>{guests}</View> : null}
             <View style={{ marginTop: spacing.xl }}>{messages}</View>
             <View style={{ marginTop: spacing.xl }}>{pollList}</View>
           </ScreenScroll>
-          <BottomBar>{lockButton}</BottomBar>
+          <BottomBar>{actions}</BottomBar>
         </>
       )}
 
       {people.element}
+      <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} event={event} />
 
       <Sheet visible={confirmOpen} onClose={() => setConfirmOpen(false)} title={selected ? `Lås ${optionLabel({ ...selected.option, startTime: null }).replace(/^./, (c) => c.toLowerCase())}?` : ''} subtitle={toldNowLine(event.members, noPush, 'får beskjed med en gang.') || undefined} scroll>
         {pending.length ? (

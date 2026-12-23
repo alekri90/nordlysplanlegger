@@ -48,7 +48,7 @@ export const USERNAME_MESSAGES: Record<UsernameProblem, string> = {
   taken: 'er opptatt',
 };
 
-/** Slug from a display name, used to pre-fill the username field: "Alexander Kristensen" → "alexander". */
+/** Slug from a display name, used to pre-fill the username field: "Kari Nordmann" → "kari". */
 export function usernameFromName(name: string): string {
   const first = name.trim().split(/\s+/)[0] ?? '';
   return sanitizeUsernameInput(first).toLowerCase();

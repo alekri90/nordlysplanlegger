@@ -7,7 +7,7 @@ import { confirmDestructive } from '@/components/people/PersonSheet';
 import { DayStrip, type Days } from '@/components/trip/DaysPicker';
 import { LinkSheet } from '@/components/trip/LinkSheet';
 import { PartyFields, partyOf } from '@/components/trip/PartyFields';
-import { CardTitle, LinkOut, Untold, useRun, type TripPlanProps } from '@/components/trip/tripParts';
+import { CardTitle, FollowUp, LinkOut, useRun, type TripPlanProps } from '@/components/trip/tripParts';
 import { Button, Card, Divider, Icon, PressableScale, Radio, Text, type IconName } from '@/components/ui';
 import { useTripActions } from '@/data/hooks';
 import type { KitRef, Trip, TripGoing, TripLink } from '@/data/types';
@@ -16,7 +16,7 @@ import { daysText, headsText, nights, nightsText } from '@/lib/trip';
 import { radius, spacing, useColors } from '@/theme';
 
 /** After the decision: are you in, who is there when, and what to book. */
-export function TripDecided({ trip, kitRef, eventId, onShare, needsName, knownName, onJoined, closed }: TripPlanProps & { trip: Trip }) {
+export function TripDecided({ trip, kitRef, eventId, onShare, onRemind, reminding, needsName, knownName, onJoined, closed }: TripPlanProps & { trip: Trip }) {
   const going = trip.me?.status === 'attending';
   return (
     <>
@@ -26,7 +26,7 @@ export function TripDecided({ trip, kitRef, eventId, onShare, needsName, knownNa
       {trip.organizer && !closed ? (
         <Card style={{ gap: spacing.md }}>
           <CardTitle icon="flag" title="For deg som arrangerer" />
-          <Untold names={trip.untold ?? []} text="så send lenken på nytt." onShare={onShare} />
+          <FollowUp trip={trip} untoldText="så send lenken på nytt." onShare={onShare} onRemind={onRemind} reminding={reminding} />
           <Button title="Endre sted, dager eller frist" variant="secondary" size="md" onPress={() => router.push({ pathname: '/event/[id]/bestem', params: { id: eventId } })} />
         </Card>
       ) : null}

@@ -72,7 +72,7 @@ export default function Auth() {
             onPress={() => router.push(sending ? '/auth-otp?reason=send' : '/auth-otp')}
             accessibilityHint="Vi sender deg en kode – ingen passord å huske"
           />
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.xl, paddingVertical: spacing.sm }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: spacing.xl, rowGap: spacing.md, paddingVertical: spacing.sm }}>
             <PressableScale onPress={() => router.push(sending ? '/auth-password?reason=send' : '/auth-password')} hitSlop={8} accessibilityLabel="Logg inn med passord">
               <Text variant="callout" style={{ color: '#fff', textDecorationLine: 'underline' }}>
                 Logg inn med passord

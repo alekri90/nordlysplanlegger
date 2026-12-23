@@ -24,10 +24,11 @@ type Props = {
 export function DateResultRow({ score, index, selected, onPress, unavailable, maybeNames = [], footer }: Props) {
   const colors = useColors();
   const best = score.isBest;
+  const counted = score.responded > 1;
   const ratio = score.responded ? score.available / score.responded : 0;
   const title = optionLabel(score.option);
   const names = unavailable.map((u) => u.name);
-  const label = `${title}. ${score.available} av ${score.responded} kan.${best ? ' Beste dato.' : ''}${names.length ? ` Kan ikke: ${names.join(', ')}.` : ''}${
+  const label = `${title}.${counted ? ` ${score.available} av ${score.responded} kan.` : ''}${best ? ' Beste dato.' : ''}${names.length ? ` Kan ikke: ${names.join(', ')}.` : ''}${
     maybeNames.length ? ` Helst ikke: ${maybeNames.join(', ')}.` : ''
   }${footer ? ` ${footer}.` : ''}`;
 
@@ -67,10 +68,13 @@ export function DateResultRow({ score, index, selected, onPress, unavailable, ma
         <View style={{ flex: 1, gap: 3 }}>
           {best ? <Tag label="Beste dato" tone="success" /> : null}
           <Text variant="headline">{title}</Text>
-          <Text variant="footnote" color="textSecondary">
-            {score.available} av {score.responded} kan
-            {maybeNames.length ? ` · ${maybeNames.length} helst ikke` : ''}
-          </Text>
+          {/* Only the organizer has answered: nothing to count yet. */}
+          {counted ? (
+            <Text variant="footnote" color="textSecondary">
+              {score.available} av {score.responded} kan
+              {maybeNames.length ? ` · ${maybeNames.length} helst ikke` : ''}
+            </Text>
+          ) : null}
           {unavailable.length ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 }}>
               <AvatarStack people={unavailable.map((u) => u.person)} size={20} max={4} />
@@ -84,9 +88,11 @@ export function DateResultRow({ score, index, selected, onPress, unavailable, ma
               {footer}
             </Text>
           ) : null}
-          <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.surfaceMuted, marginTop: 4, overflow: 'hidden' }}>
-            <View style={{ width: `${Math.round(ratio * 100)}%`, height: 4, borderRadius: 2, backgroundColor: best ? colors.success : colors.borderStrong }} />
-          </View>
+          {counted ? (
+            <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.surfaceMuted, marginTop: 4, overflow: 'hidden' }}>
+              <View style={{ width: `${Math.round(ratio * 100)}%`, height: 4, borderRadius: 2, backgroundColor: best ? colors.success : colors.borderStrong }} />
+            </View>
+          ) : null}
         </View>
         {selected ? <Icon name="check-circle" size={20} tint={best ? colors.success : colors.ink} /> : null}
       </PressableScale>

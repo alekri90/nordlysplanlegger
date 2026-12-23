@@ -1,6 +1,6 @@
 /**
  * Suggest a group name from an event title.
- * "Quiz hos Alexander" → "Quiz", "Badstu med jentene" → "Jentene", "Spillkveld" → "Spill".
+ * "Quiz hos Kari" → "Quiz", "Badstu med jentene" → "Jentene", "Spillkveld" → "Spill".
  */
 export function suggestGroupName(title: string): string {
   let t = title.trim();

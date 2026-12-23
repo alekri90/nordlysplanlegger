@@ -5,6 +5,7 @@ import { AvatarStack, Button, Card, PressableScale, Text } from '@/components/ui
 import type { Group } from '@/data/types';
 import { thumb } from '@/lib/categories';
 import { formatDayMonth } from '@/lib/dates';
+import { membersText } from '@/lib/planning';
 import { radius, spacing, useColors } from '@/theme';
 
 export function groupNextLine(g: Group) {
@@ -25,7 +26,7 @@ export function GroupCard({ group, onPress, onFindDate }: { group: Group; onPres
       <PressableScale
         onPress={onPress}
         scaleTo={0.985}
-        accessibilityLabel={`${group.name}, ${group.members.length} medlemmer. Neste: ${groupNextLine(group)}`}
+        accessibilityLabel={`${group.name}, ${membersText(group.members.length)}. Neste: ${groupNextLine(group)}`}
         accessibilityHint="Åpner gjengen"
         style={{ gap: spacing.md }}
       >
@@ -36,9 +37,9 @@ export function GroupCard({ group, onPress, onFindDate }: { group: Group; onPres
               {group.name}
             </Text>
             <Text variant="footnote" color="textSecondary">
-              {group.members.length} medlemmer{last ? ` · Sist ${last}` : ''}
+              {membersText(group.members.length)}{last ? ` · Sist ${last}` : ''}
             </Text>
-            <Text variant="footnote" color={group.nextEvent ? 'text' : 'textTertiary'} numberOfLines={1}>
+            <Text variant="footnote" color={group.nextEvent ? 'text' : 'textTertiary'} numberOfLines={2}>
               Neste: {groupNextLine(group)}
             </Text>
           </View>

@@ -11,7 +11,7 @@ import { spacing, useColors } from '@/theme';
 type Props = {
   value: string;
   onChange: (v: string) => void;
-  /** Used for suggestions ("Alexander Kristensen" → @alexanderk, @alexk …). */
+  /** Used for suggestions ("Kari Nordmann" → @karin, @kari.nordmann …). */
   displayName?: string;
   /** Reports whether the current value can be saved. */
   onValidChange?: (valid: boolean) => void;

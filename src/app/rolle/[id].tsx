@@ -2,11 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 
+import { Missing } from '@/components/Missing';
 import { ShareGrid } from '@/components/event/ShareSheet';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { PersonRow } from '@/components/people/PersonRow';
-import { BottomBar, Button, Card, Divider, EmptyState, Header, Icon, Input, ListRow, PageSkeleton, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Sheet, Tag, Text, useToast, type IconName } from '@/components/ui';
+import { BottomBar, Button, Card, Divider, Header, Icon, Input, ListRow, PageSkeleton, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Sheet, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useAddRoleCandidates, useAssignRole, useCancelRoleRequest, useCanGetPush, useEvents, useFriends, useRoleRequest, useSetActivityTheme } from '@/data/hooks';
 import type { ColorTokens } from '@/theme/tokens';
@@ -43,12 +44,7 @@ export default function RoleRequestPage() {
   const q = useRoleRequest(id);
   if (q.isLoading) return <Screen><PageSkeleton /></Screen>;
   if (!q.data) {
-    return (
-      <Screen>
-        <Header back="back" />
-        <EmptyState icon="help-circle" title="Fant ikke forespørselen" body="Den kan være avbrutt." />
-      </Screen>
-    );
+    return <Missing query={q} title="Fant ikke forespørselen" body="Den kan være avbrutt." />;
   }
   return <Overview r={q.data} fresh={fresh === '1'} />;
 }

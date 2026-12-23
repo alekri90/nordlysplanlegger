@@ -11,6 +11,7 @@ import { useBackCloses } from '@/lib/useBackCloses';
 import { gutter, motion, radius, spacing, useColors } from '@/theme';
 import { IconButton } from './IconButton';
 import { Text } from './Text';
+import { ToastLayer } from './Toast';
 
 type Props = {
   visible: boolean;
@@ -156,6 +157,7 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
           )}
         </Animated.View>
         </View>
+        <ToastLayer />
       </GestureHandlerRootView>
     </Modal>
   );

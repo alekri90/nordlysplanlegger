@@ -1,9 +1,41 @@
+import { isNetworkMessage, NO_NETWORK } from '../../lib/network.ts';
+
 /** Database errors as short Norwegian messages. */
 export function fail(error: { message: string } | null): asserts error is null {
   if (error) throw new Error(friendlyError(error.message));
 }
 
+/** The short codes, each exactly as the database raises it. */
+const CODES: Record<string, string> = {
+  taken: 'Noen andre har tatt den allerede',
+  seats_taken: 'Flere sitter allerede på enn det',
+  below_taken: 'Det er allerede tatt mer enn det – be noen angre først',
+  full: 'Bilen er full',
+  is_driver: 'Du kjører selv – avlys turen din først',
+  own_ride: 'Du kjører selv – avlys turen din først',
+  bad_seats: 'Velg mellom 1 og 8 seter',
+  not_asked: 'Spørsmålet er allerede besvart',
+  no_one: 'Velg noen som er med på arrangementet',
+  too_many: 'Listen er full',
+  several: 'Flere tar med denne – be dem angre først, så bare én har den',
+  bad_count: 'Velg mellom 1 og 30 voksne og opptil 30 barn',
+  bad_amount: 'Velg mellom 1 og 50',
+  already_done: 'Det er allerede gjort',
+  event_closed: 'Arrangementet er avsluttet',
+  date_in_past: 'Velg en dag som ikke har vært',
+  no_dates: 'Velg minst én dag',
+  not_friend: 'Dere er ikke venner i appen ennå',
+  nothing_to_answer: 'Det er ingenting å svare på nå',
+  spontaneous_is_today_or_tomorrow: 'Spontant er i dag eller i morgen',
+};
+for (const what of ['not_found', 'member_not_found', 'option_not_found', 'poll_not_found', 'request_not_found', 'group_not_found']) CODES[what] = 'Den finnes ikke lenger. Åpne siden på nytt.';
+
+/** Something only we understand: a code we have no words for, or English from the database. */
+const technical = (m: string) =>
+  /^[a-z0-9]+(_[a-z0-9]+)*$/.test(m) || /violates|constraint|permission denied|syntax error|does not exist|invalid input|null value|could not find|schema cache|\bJ(SON|WT)\b|coerce|database error|unexpected|canceling statement/i.test(m);
+
 export function friendlyError(message: string) {
+  if (message in CODES) return CODES[message];
   if (message.includes('trip_decided')) return 'Ferien er allerede bestemt. Åpne den på nytt.';
   if (message.includes('trip_three_votes')) return 'Du kan velge opptil tre';
   if (message.includes('trip_vote_closed')) return 'Avstemningen er ikke åpen nå';
@@ -56,6 +88,12 @@ export function friendlyError(message: string) {
   if (message.toLowerCase().includes('already registered')) return 'Det finnes allerede en konto med denne e-posten';
   if (message.toLowerCase().includes('invalid login credentials')) return 'Feil e-post eller passord';
   if (message.toLowerCase().includes('password should be')) return 'Passordet må ha minst 8 tegn';
-  if (message.toLowerCase().includes('network')) return 'Ingen nettforbindelse';
-  return message;
+  const wait = /only request this (?:after|once every) (\d+) second/i.exec(message);
+  if (wait) return `Vent ${wait[1]} sekunder før du ber om en ny kode`;
+  if (/rate limit/i.test(message)) return 'Det er sendt mange koder nå. Prøv igjen om litt.';
+  if (/expired or is invalid|otp_expired/i.test(message)) return 'Koden stemmer ikke eller er utløpt. Prøv igjen, eller få en ny.';
+  if (/validate email|email address .*invalid|invalid format/i.test(message)) return 'E-postadressen ser ikke riktig ut';
+  if (isNetworkMessage(message)) return NO_NETWORK;
+  // Whole sentences come from the database as they should be read.
+  return technical(message) ? 'Noe gikk galt. Prøv igjen.' : message;
 }
