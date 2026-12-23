@@ -46,7 +46,7 @@ export function ChooseTogether({ ideas, onChange, onRemove }: { ideas: ChooseIde
       </View>
 
       <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
-        <Input containerStyle={{ flex: 1 }} value={text} onChangeText={setText} placeholder="Et forslag, gjerne med lenke" maxLength={400} accessibilityLabel="Et forslag" {...onEnter(() => add(text), !!text.trim())} />
+        <Input containerStyle={{ flex: 1 }} value={text} onChangeText={setText} placeholder="Forslag eller lenke" maxLength={400} accessibilityLabel="Et forslag" {...onEnter(() => add(text), !!text.trim())} />
         <IconButton icon="plus" accessibilityLabel="Legg til forslaget" onPress={() => add(text)} />
       </View>
       {ideas.length ? (

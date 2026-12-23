@@ -3066,6 +3066,11 @@ console.log('\nThe gang chooses what to do');
     const p = await ask(named.event_id);
     await close(p, (await options(p))[0].id);
     assert.equal(await title(named.event_id), 'Jentekveld');
+    // Also when it happens to be one of the options.
+    const same = await plan('Quiz');
+    const s = await ask(same.event_id);
+    await close(s, (await options(s))[0].id);
+    assert.equal(await title(same.event_id), 'Quiz');
     const other = await plan();
     const general = await ask(other.event_id, { kind: 'general', question: 'Hvem kjører?' });
     await close(general, (await options(general))[0].id);
@@ -3092,6 +3097,9 @@ console.log('\nNotifications in the browser');
     await q(`update web_push_subscriptions set last_seen_at = now() - interval '61 days'`);
     assert.equal((await asUser(kari, `select can_i_get_push() r`))[0].r, false);
     await reg(ola, url('en'));
+    assert.deepEqual([await mine(kari), await mine(ola)], [[], ['en']]);
+    // Not by somebody who only knows the address.
+    await reg(kari, url('en'), K, 'd'.repeat(22));
     assert.deepEqual([await mine(kari), await mine(ola)], [[], ['en']]);
   });
 

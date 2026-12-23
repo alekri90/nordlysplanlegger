@@ -5,6 +5,7 @@ import { create } from 'zustand';
 
 import { repo } from '@/data';
 import { keys, queryClient } from '@/data/hooks';
+import { useSession } from '@/state/session';
 import { browserAddress, browserPushPossible, signOffBrowser, signUpBrowser } from './browserPush';
 
 /**
@@ -16,7 +17,7 @@ import { browserAddress, browserPushPossible, signOffBrowser, signUpBrowser } fr
  */
 export type WebPush = 'none' | 'off' | 'blocked' | 'on';
 
-/** «On» on this phone: kept when signing out, so it comes back with the next sign-in without asking again. */
+/** Who turned them on here: kept when signing out, so they come back with that person, and nobody else gets them unasked. */
 const WANTED = 'samle.webpush';
 
 export const useWebPush = create<{ state: WebPush; busy: boolean }>(() => ({ state: 'none', busy: false }));
@@ -41,7 +42,7 @@ export async function turnOnWebPush(): Promise<boolean> {
       return false;
     }
     if (!(await signUp())) return false;
-    await AsyncStorage.setItem(WANTED, '1').catch(() => {});
+    await AsyncStorage.setItem(WANTED, useSession.getState().profile?.id ?? '').catch(() => {});
     return true;
   } catch {
     return false;
@@ -78,13 +79,13 @@ export function useWebPushRegistration(userId: string | null) {
     if (!browserPushPossible()) return;
     let here = true;
     (async () => {
-      const wanted = (await AsyncStorage.getItem(WANTED).catch(() => null)) === '1';
+      const wanted = !!userId && (await AsyncStorage.getItem(WANTED).catch(() => null)) === userId;
       if (!here) return;
       if (Notification.permission === 'denied') {
         useWebPush.setState({ state: 'blocked' });
         // Said no in the browser's settings since last time: organizers see that this person has to be told.
-        if (wanted && userId) await turnOffWebPush().finally(() => useWebPush.setState({ state: 'blocked' }));
-      } else if (wanted && userId && Notification.permission === 'granted') {
+        if (wanted) await turnOffWebPush().finally(() => useWebPush.setState({ state: 'blocked' }));
+      } else if (wanted && Notification.permission === 'granted') {
         // Seen again, with the address the browser has now (it may have made a new one).
         if (!(await signUp().catch(() => false)) && here) useWebPush.setState({ state: 'off' });
       } else useWebPush.setState({ state: 'off' });

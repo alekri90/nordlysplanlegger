@@ -6,14 +6,19 @@
 
 alter table public.poll_options add column url text check (url is null or (url ~* '^https?://[^\s]+$' and char_length(url) <= 1000));
 
+-- This poll has given the plan its name, so another winner may change it.
+alter table public.polls add column named_plan boolean not null default false;
+
 -- The winner names the plan, when it has no name of its own: the one it began with (OPEN_TITLE in src/lib/planning.ts), or
 -- what won before somebody opened the poll again.
 create or replace function public.poll_names_plan(p_poll polls, p_label text)
-returns void language sql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public as $$
+begin
   update events e set title = left(p_label, 80)
   where e.id = p_poll.event_id and p_poll.kind = 'idea' and e.status <> 'cancelled'
-    and (e.title = 'Noe gøy sammen' or exists (select 1 from poll_options o where o.poll_id = p_poll.id and o.label = e.title));
-$$;
+    and (e.title = 'Noe gøy sammen' or (p_poll.named_plan and exists (select 1 from poll_options o where o.poll_id = p_poll.id and o.label = e.title)));
+  if found then update polls set named_plan = true where id = p_poll.id; end if;
+end $$;
 revoke all on function public.poll_names_plan(polls, text) from public, anon, authenticated;
 
 -- As in 20261227000002, with a link on an option.

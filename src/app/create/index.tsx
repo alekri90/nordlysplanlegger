@@ -106,7 +106,7 @@ export default function CreateWhat() {
                 icon={<Icon name="users" size={17} color="primary" />}
                 label="Vet dere ikke? La gjengen velge"
                 onPress={() => {
-                  draft.set({ choose: [] });
+                  draft.set({ choose: [], clearance: false });
                   if (!draft.title.trim()) draft.setTitle(OPEN_TITLE);
                 }}
               />

@@ -121,7 +121,10 @@ export async function sendToBrowsers(subs: Subscription[], text: string, keys: K
   return out;
 }
 
-/** The app comes first. The browser is for someone without a phone that has the app, so nobody hears it twice. */
+/**
+ * The app comes first, so nobody hears it twice. The browser is for someone without the app, or whose app has not been
+ * opened for 60 days (can_get_push counts it as gone too): that may be an old phone in a drawer, and twice is better than never.
+ */
 export function needsBrowser(accepted: number, tokens: { last_seen_at: string | null }[], now = Date.now()): boolean {
   const used = tokens.some((t) => t.last_seen_at && now - Date.parse(t.last_seen_at) < 60 * 86_400_000);
   return !(accepted > 0 && used);

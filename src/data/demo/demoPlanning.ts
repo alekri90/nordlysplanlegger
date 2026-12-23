@@ -33,6 +33,8 @@ type DemoPoll = {
   closedAt: string | null;
   winnerOptionId: string | null;
   createdAt: string;
+  /** Its winner gave the plan its name. */
+  namedPlan?: boolean;
   options: { id: string; label: string; url?: string | null; addedByName: string | null }[];
   votes: { optionId: string; voter: string; name: string; at: number }[];
 };
@@ -309,7 +311,10 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       // As poll_names_plan: only a plan without a name of its own.
       if (winner && p.kind === 'idea' && p.eventId) {
         const e = d.findEvent(p.eventId);
-        if (e.title === OPEN_TITLE || p.options.some((o) => o.label === e.title)) e.title = winner.label;
+        if (e.title === OPEN_TITLE || (p.namedPlan && p.options.some((o) => o.label === e.title))) {
+          e.title = winner.label;
+          p.namedPlan = true;
+        }
       }
     },
 

@@ -186,6 +186,8 @@ En trigger på `insert` (`push_dispatch_notify`, med URL og nøkler i Vault) kal
 `generate_nudges()` daglig for «3 personer mangler å svare» og «Kortklubben har ikke møttes
 på 7 uker». Maks én påminnelse per arrangement per 48 timer — nyttig, ikke masete.
 
+På Android uten appen kan nettsiden selv vise varsler (Web Push): `public/sw.js` viser dem, `src/lib/webPush.ts` slår dem av og på, og `push-dispatch/webpush.ts` sender når ingen telefon med appen tar imot. Nøkkelparet lages av `push-dispatch` første gang migreringen `20270101000002_web_push` kjøres. Ny `push-dispatch` må derfor ut før migreringen.
+
 Appen ber om push-tillatelse først når det gir mening: rett etter at første invitasjon er sendt.
 
 ## 7. Kalender

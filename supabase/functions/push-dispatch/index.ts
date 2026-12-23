@@ -99,14 +99,13 @@ async function handle(n: NotificationRow): Promise<Response> {
 async function deliver(supabase: ReturnType<typeof createClient>, n: NotificationRow): Promise<Response> {
   const { data: tokens } = await supabase.from('push_tokens').select('token, last_seen_at').eq('user_id', n.user_id);
   const app = tokens?.length ? await toApp(supabase, n, tokens.map((t) => t.token as string)) : null;
-  const browser = needsBrowser(app?.accepted ?? 0, tokens ?? []) ? await toBrowser(supabase, n) : null;
-  if (!app && !browser) return new Response('no tokens', { status: 200 });
-
   // Pushed only when it was taken for at least one phone. A refused push stays unmarked, so the numbers
   // show what actually went out.
-  if ((app?.accepted ?? 0) + (browser?.accepted ?? 0) > 0) {
-    await supabase.from('notifications').update({ pushed_at: new Date().toISOString() }).eq('id', n.id);
-  }
+  const mark = () => supabase.from('notifications').update({ pushed_at: new Date().toISOString() }).eq('id', n.id);
+  if (app?.accepted) await mark();
+  const browser = needsBrowser(app?.accepted ?? 0, tokens ?? []) ? await toBrowser(supabase, n) : null;
+  if (browser?.accepted && !app?.accepted) await mark();
+  if (!app && !browser) return new Response('no tokens', { status: 200 });
   return new Response(JSON.stringify({ ...app, ...(browser && { browsers: browser.sent, browsersAccepted: browser.accepted }) }), { headers: { 'content-type': 'application/json' } });
 }
 

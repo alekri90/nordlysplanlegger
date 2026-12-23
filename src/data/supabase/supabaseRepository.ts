@@ -1900,8 +1900,13 @@ export const supabaseRepository: Repository = {
   async unregisterPushToken() {
     if (Platform.OS === 'web') {
       const here = await browserAddress();
-      if (here) await this.unregisterWebPush(here.endpoint);
-      return signOffBrowser();
+      // Also without a connection: then the address answers «gone», and push-dispatch takes it out.
+      try {
+        if (here) await this.unregisterWebPush(here.endpoint);
+      } finally {
+        await signOffBrowser();
+      }
+      return;
     }
     const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY).catch(() => null);
     if (!token) return;

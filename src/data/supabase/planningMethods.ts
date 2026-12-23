@@ -95,7 +95,7 @@ export const planningMethods: Pick<
         multiple: !!input.multiple,
         guests_can_add: !!input.guestsCanAdd,
         closes_at: input.closesAt ?? null,
-        options: input.options.map((o) => (typeof o === 'string' ? o.trim() : { label: o.label.trim(), url: o.url })).filter((o) => (typeof o === 'string' ? o : o.label)),
+        options: input.options.map((o) => (typeof o === 'string' ? o.trim() : o.url ? { label: o.label.trim(), url: o.url } : o.label.trim())).filter((o) => (typeof o === 'string' ? o : o.label)),
         ...(input.quiet && { quiet: true }),
       },
     });
