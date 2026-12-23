@@ -2,9 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Missing } from '@/components/Missing';
 import { DaysPicker, type Days } from '@/components/trip/DaysPicker';
 import { useRun } from '@/components/trip/tripParts';
-import { BottomBar, Button, Card, Chip, ErrorState, Header, Input, ListRow, PageSkeleton, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Text } from '@/components/ui';
+import { BottomBar, Button, Card, Chip, Header, Input, ListRow, PageSkeleton, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Text } from '@/components/ui';
 import { useEvent, useTrip, useTripActions } from '@/data/hooks';
 import type { PlannerEvent, Trip } from '@/data/types';
 import { addDays, monthKey, today } from '@/lib/dates';
@@ -26,12 +27,7 @@ export default function DecideTrip() {
     );
   }
   if (!event.data || !trip.data?.organizer) {
-    return (
-      <Screen>
-        <Header />
-        <ErrorState title="Fant ikke ferien" body="Bare den som arrangerer, kan bestemme sted og dager." onRetry={() => void trip.refetch()} />
-      </Screen>
-    );
+    return <Missing query={event.data ? trip : event} title="Fant ikke ferien" body="Bare den som arrangerer, kan bestemme sted og dager." />;
   }
   return <Decide event={event.data} trip={trip.data} />;
 }

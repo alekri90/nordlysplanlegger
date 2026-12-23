@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Missing } from '@/components/Missing';
 import { AppLogo } from '@/components/brand/AppLogo';
 import { GroupBubble } from '@/components/group/GroupBubble';
 import { VisibleGroups } from '@/components/group/VisibleGroups';
@@ -66,12 +67,7 @@ export default function ProfileByHandle() {
     );
   }
   if (!p) {
-    return (
-      <Screen>
-        {back}
-        <EmptyState icon="user-x" title={`Fant ikke @${username}`} body="Profilen finnes ikke, eller personen har valgt å ikke være synlig." />
-      </Screen>
-    );
+    return <Missing query={profile} icon="user-x" title={`Fant ikke @${username}`} body="Profilen finnes ikke, eller personen har valgt å ikke være synlig." />;
   }
 
   return (

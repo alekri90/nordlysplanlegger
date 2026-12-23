@@ -1,23 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSegments } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 
 import { Button, Input, Sheet, Text, Toggle, useToast } from '@/components/ui';
-import { useEventPayments, useMyPhone, usePaymentActions, useSetMyPhone } from '@/data/hooks';
+import { useEventPayments, useEvents, useMyPhone, usePaymentActions, useSetMyPhone } from '@/data/hooks';
 import type { KitRef } from '@/data/types';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { isPhonePromptSnoozed, PHONE_GATE_NOT_DONE, parseSnoozedAt, phoneSnoozeKey, type PhoneGateAction } from '@/lib/phonePrompt';
+import { usePushPermission } from '@/lib/push';
 import { useSession } from '@/state/session';
 import { spacing } from '@/theme';
-
-/** Screens where a sheet on top would be in the way (the last two: a request that just went out, with a link to send). */
-const QUIET = new Set(['profile-setup', 'signup', 'auth', 'auth-otp', 'auth-password', 'welcome', 'i', 'a', 'r', 'personvern', 'vilkar', 'support', 'barnesikkerhet', 'create', 'avklaring', 'rolle']);
 
 /**
  * Once signed in (and set up): no mobile number yet → ask for it. It is the Vipps number the
  * people who owe you money see. It is voluntary: «Senere» (or closing it) keeps it away for a week
- * on this phone. Asking for the number to get paid is the payment gate (usePhoneRequired), never quiet.
+ * on this phone. Only on the front pages, where nobody is in the middle of something. Somebody new isn't met by it: it
+ * waits for their first plan, and for the phone's own question about notifications to be answered. Asking for the number to get paid is the payment gate (usePhoneRequired), never quiet.
  */
 export function PhonePrompt() {
   const ready = useSession((s) => s.status === 'signedIn' && !!s.profile?.onboarded);
@@ -54,7 +53,10 @@ export function PhonePrompt() {
   const known = !!userId && snooze?.userId === userId;
   const quiet = !known || isPhonePromptSnoozed(snooze.at, now);
   const missing = ready && myPhone.isSuccess && !myPhone.data?.phone;
-  const open = missing && !quiet && !QUIET.has(segment ?? '');
+  const started = !!useEvents().data?.length;
+  const permission = usePushPermission();
+  const asking = Platform.OS !== 'web' && (permission === null || permission === 'undetermined');
+  const open = missing && !quiet && started && !asking && segment === '(tabs)';
   const later = () => {
     if (!userId) return;
     const at = Date.now();

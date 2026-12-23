@@ -41,7 +41,7 @@ export default function Notifications() {
   return (
     <Screen>
       <Header title="Varsler" />
-      {notifications.isError ? (
+      {notifications.isError && !notifications.data ? (
         <ErrorState onRetry={() => notifications.refetch()} />
       ) : notifications.isLoading ? (
         <View style={{ padding: gutter }}>

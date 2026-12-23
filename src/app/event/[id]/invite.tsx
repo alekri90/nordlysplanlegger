@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { Missing } from '@/components/Missing';
 import { PersonalLinks } from '@/components/event/PersonalLinks';
 import { ShareSheet } from '@/components/event/ShareSheet';
 import { GroupPickList } from '@/components/people/GroupPickList';
@@ -28,6 +29,7 @@ export default function InviteToEvent() {
   const many = events ? events.split(',').filter(Boolean) : [];
   const event = useEvent(id);
   const cl = useDateClearance(clearance);
+  if (!event.data && event.isError) return <Missing query={event} back="close" title="Fant ikke arrangementet" />;
   if (!event.data || (clearance && cl.isLoading)) return <Screen><PageSkeleton /></Screen>;
   const c = cl.data;
   return (
@@ -53,6 +55,7 @@ function InviteForm({ e, eventIds, initialUserIds, initialGuestNames, dates }: {
   const [sending, setSending] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const many = eventIds.length > 1;
+  const others = e.members.filter((m) => m.role !== 'organizer').length;
 
   const toggle = (personId: string) => setUserIds((ids) => (ids.includes(personId) ? ids.filter((x) => x !== personId) : [...ids, personId]));
   const newFrom = (g: Group) => g.members.filter((m) => !m.isGuest && m.id !== me?.id && !existingIds.includes(m.id)).map((m) => m.id);
@@ -85,7 +88,7 @@ function InviteForm({ e, eventIds, initialUserIds, initialGuestNames, dates }: {
       <Header back="close" title="Inviter" />
       <ScreenScroll bottomInset={220}>
         <Text variant="subhead" color="textSecondary" style={{ marginBottom: spacing.lg }}>
-          {many ? `${e.title} · ${eventIds.length} ganger. Alle du velger, blir invitert til alle gangene.` : `${e.title} · ${e.members.length} invitert. Venner får beskjed i appen med en gang.`}
+          {many ? `${e.title} · ${eventIds.length} ganger. Alle du velger, blir invitert til alle gangene.` : `${e.title}${others ? ` · ${others} invitert` : ''}. Venner får beskjed i appen med en gang.`}
         </Text>
         <PeoplePicker
           selectedIds={userIds}

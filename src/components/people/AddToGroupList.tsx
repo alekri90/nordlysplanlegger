@@ -1,3 +1,4 @@
+import { membersText } from '@/lib/planning';
 import { ListRow, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useGroups } from '@/data/hooks';
@@ -32,7 +33,7 @@ export function AddToGroupList({ person, onDone }: { person: Person; onDone: () 
   return (
     <>
       {open.map((g) => (
-        <ListRow key={g.id} icon="users" title={`${g.emoji ? `${g.emoji} ` : ''}${g.name}`} subtitle={`${g.members.length} medlemmer`} onPress={() => add(g.id, g.name)} />
+        <ListRow key={g.id} icon="users" title={`${g.emoji ? `${g.emoji} ` : ''}${g.name}`} subtitle={membersText(g.members.length)} onPress={() => add(g.id, g.name)} />
       ))}
     </>
   );

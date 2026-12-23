@@ -127,7 +127,7 @@ export default function CreateWho() {
         const v = await saveVenue.mutateAsync({ activityType: type.id, name: venue.name, capacity: venue.capacity });
         venue = { id: v.id, name: v.name, capacity: v.capacity };
       } catch {
-        // Saving it for next time is a bonus; the plan goes out anyway.
+        // Saving it for next time is a bonus; the plan goes out anyway. (The action is `quiet`.)
       }
     }
     try {

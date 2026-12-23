@@ -6,6 +6,7 @@ import { PersonRow } from '@/components/people/PersonRow';
 import { AvatarStack, Card, Divider, Icon, PressableScale, SectionHeader, Text } from '@/components/ui';
 import type { Group, Person } from '@/data/types';
 import { haptics } from '@/lib/haptics';
+import { useBigText } from '@/lib/useBigText';
 import { radius, spacing, useColors } from '@/theme';
 
 type Props = {
@@ -31,6 +32,8 @@ type Props = {
  */
 export function GroupPickList({ groups, meId, selectedIds, onToggle, onSelectAll, onClearAll, existingIds = [], existingLabel = 'Invitert', accountsOnly, title = 'Gjengene dine' }: Props) {
   const [open, setOpen] = useState<string | null>(null);
+  // Large text needs the room the faces take.
+  const big = useBigText();
   const selected = selectedIds instanceof Set ? selectedIds : new Set(selectedIds);
   const existing = new Set(existingIds);
   if (!groups.length) return null;
@@ -62,12 +65,12 @@ export function GroupPickList({ groups, meId, selectedIds, onToggle, onSelectAll
                   accessibilityHint={isOpen ? 'Skjuler medlemmene' : 'Viser medlemmene, så du kan velge enkeltpersoner'}
                   style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
                 >
-                  <AvatarStack people={members.slice(0, 3)} size={30} max={3} />
+                  {big ? null : <AvatarStack people={members.slice(0, 3)} size={30} max={3} />}
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text variant="callout" numberOfLines={1}>
+                    <Text variant="callout" numberOfLines={2}>
                       {name}
                     </Text>
-                    <Text variant="footnote" color={picked ? 'primary' : 'textSecondary'} numberOfLines={1}>
+                    <Text variant="footnote" color={picked ? 'primary' : 'textSecondary'} numberOfLines={big ? 2 : 1}>
                       {picked ? `${picked} av ${pickable.length} valgt` : pickable.length < members.length ? `${pickable.length} ikke invitert ennå` : `${members.length} personer`}
                     </Text>
                   </View>

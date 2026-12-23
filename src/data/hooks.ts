@@ -549,7 +549,7 @@ export function useSetNotificationPreferences() {
 
 export function useMarkNotificationsRead() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: () => repo.markNotificationsRead(), onSuccess: () => qc.invalidateQueries({ queryKey: keys.notifications }) });
+  return useMutation({ meta: { quiet: true }, mutationFn: () => repo.markNotificationsRead(), onSuccess: () => qc.invalidateQueries({ queryKey: keys.notifications }) });
 }
 
 // --- «Avklar med noen først» ------------------------------------------------
@@ -664,7 +664,7 @@ export function useVenues(activityType: string | null | undefined) {
 
 export function useSaveVenue() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (v: Omit<Venue, 'id'> & { id?: string }) => repo.saveVenue(v), onSuccess: () => qc.invalidateQueries({ queryKey: ['venues'] }) });
+  return useMutation({ meta: { quiet: true }, mutationFn: (v: Omit<Venue, 'id'> & { id?: string }) => repo.saveVenue(v), onSuccess: () => qc.invalidateQueries({ queryKey: ['venues'] }) });
 }
 
 export function useDeleteVenue() {

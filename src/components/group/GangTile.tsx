@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { membersText } from '@/lib/planning';
 import { AvatarStack, Button, PressableScale, Text } from '@/components/ui';
 import type { Group } from '@/data/types';
 import { thumb } from '@/lib/categories';
@@ -16,7 +17,7 @@ import { groupNextLine } from './GroupCard';
 export function GangTile({ group, onPress, onFindDate, style }: { group: Group; onPress: () => void; onFindDate: () => void; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const last = group.lastEvent?.date ? `Sist sammen ${formatDayMonth(group.lastEvent.date)}` : 'Ikke møttes ennå';
-  const people = `${group.members.length} ${group.members.length === 1 ? 'medlem' : 'medlemmer'}`;
+  const people = membersText(group.members.length);
   return (
     <View style={[{ borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, shadows.sm, style]}>
       <PressableScale

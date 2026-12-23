@@ -1,14 +1,15 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { TextInput } from 'react-native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 
-import { BottomBar, Button, Header, Input, PageTitle, PressableScale, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
+import { EmailHint, NoCode } from '@/components/people/EmailHint';
+import { BottomBar, Button, Header, Input, PageTitle, Screen, ScreenScroll, useToast } from '@/components/ui';
 import { repo } from '@/data';
+import { isNoNetwork, NO_NETWORK } from '@/lib/network';
 import { codeSentTo, forgetCodeSent, rememberCodeSent } from '@/lib/codeSent';
 import { goOnPlanning } from '@/state/savedDraft';
 import { useIsSignedIn } from '@/state/session';
-import { spacing } from '@/theme';
 
 /** Supabase sends 6- or 8-digit codes depending on project settings; accept both. */
 const OTP_MIN = 6;
@@ -57,6 +58,23 @@ export default function AuthOtp() {
     }
   };
 
+  const resend = async () => {
+    try {
+      await repo.sendOtp({ email: normalized });
+      setError(null);
+      toast({ message: 'Ny kode sendt', tone: 'success' });
+    } catch (e) {
+      toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende kode', tone: 'error' });
+    }
+  };
+
+  const toEmail = () => {
+    forgetCodeSent();
+    setError(null);
+    setCode('');
+    setStep('enter');
+  };
+
   const verify = async (c = code) => {
     if (c.length < OTP_MIN || busy) return;
     // Looked up now: a new account gets «Velkommen» on top of this as soon as it is signed in.
@@ -70,9 +88,13 @@ export default function AuthOtp() {
       const left = !opened && (await goOnPlanning(reason === 'send'));
       toast({ message: left ? 'Du er logget inn. Nå kan du sende.' : 'Du er logget inn', tone: 'success' });
       if (opened) router.dismiss(2);
-    } catch {
-      setError('Koden stemmer ikke. Prøv igjen.');
-      setCode('');
+    } catch (e) {
+      // Without a network the code may well be right: keep it.
+      if (isNoNetwork(e)) setError(NO_NETWORK);
+      else {
+        setError('Koden stemmer ikke eller er utløpt. Prøv igjen, eller få en ny.');
+        setCode('');
+      }
     } finally {
       verifying.current = false;
       setBusy(false);
@@ -81,7 +103,7 @@ export default function AuthOtp() {
 
   return (
     <Screen>
-      <Header onBack={step === 'code' ? () => { forgetCodeSent(); setStep('enter'); } : undefined} />
+      <Header onBack={step === 'code' ? toEmail : undefined} />
       <ScreenScroll>
         {step === 'enter' ? (
           <Animated.View key="enter" entering={FadeInRight.duration(220)}>
@@ -101,10 +123,11 @@ export default function AuthOtp() {
               error={error}
               accessibilityLabel="E-post"
             />
+            <EmailHint email={email} onFix={setEmail} />
           </Animated.View>
         ) : (
           <Animated.View key="code" entering={FadeInRight.duration(220)}>
-            <PageTitle title="Skriv inn koden" subtitle={`Vi sendte en kode til ${normalized}. Sjekk søppelpost hvis du ikke finner den.`} />
+            <PageTitle title="Skriv inn koden" subtitle={`Vi sendte en kode til ${normalized}`} />
             <Input
               ref={codeRef}
               size="lg"
@@ -126,13 +149,7 @@ export default function AuthOtp() {
               accessibilityLabel="Engangskode"
               onSubmitEditing={() => void verify()}
             />
-            <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: spacing.lg }}>
-              <PressableScale onPress={send} hitSlop={10} accessibilityLabel="Send ny kode">
-                <Text variant="footnote" color="textSecondary">
-                  Fikk du ingen kode? <Text variant="footnote" color="primary">Send på nytt</Text>
-                </Text>
-              </PressableScale>
-            </View>
+            <NoCode onResend={() => void resend()} onChange={toEmail} />
           </Animated.View>
         )}
       </ScreenScroll>

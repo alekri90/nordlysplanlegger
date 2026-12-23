@@ -39,7 +39,7 @@ export default function Groups() {
       >
         <PageTitle title="Gjengene dine" subtitle="Folk du gjør ting med – igjen og igjen." />
 
-        {groups.isError ? (
+        {groups.isError && !groups.data ? (
           <ErrorState onRetry={() => groups.refetch()} />
         ) : groups.isLoading ? (
           <View style={{ gap: spacing.md }}>

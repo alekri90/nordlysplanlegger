@@ -16,7 +16,7 @@ const SHOWN = 2;
  * so it stays a short notice board, not another group chat. Everyone notifications reach gets a push;
  * the organizer sees how many have seen each one.
  */
-export function EventMessages({ eventId, isOrganizer, tellThem, style }: { eventId: string; isOrganizer: boolean; /** Organizer side: «Nora får ikke varsler, så si fra selv.» */ tellThem?: string | null; style?: StyleProp<ViewStyle> }) {
+export function EventMessages({ eventId, isOrganizer, alone, tellThem, style }: { eventId: string; isOrganizer: boolean; /** Nobody else is on the plan yet, so there is nobody to write to. */ alone?: boolean; /** Organizer side: «Nora får ikke varsler, så si fra selv.» */ tellThem?: string | null; style?: StyleProp<ViewStyle> }) {
   const toast = useToast();
   const list = useEventMessages(eventId);
   const post = usePostEventMessage(eventId);
@@ -31,7 +31,7 @@ export function EventMessages({ eventId, isOrganizer, tellThem, style }: { event
   };
   useMarkMessagesSeen(eventId, messages[0]?.createdAt);
 
-  if (!messages.length && !isOrganizer) return null;
+  if (!messages.length && (!isOrganizer || alone)) return null;
 
   const send = async () => {
     const body = draft.trim();

@@ -41,7 +41,7 @@ export function PageSkeleton() {
   );
 }
 
-type EmptyProps = {
+export type EmptyProps = {
   icon?: IconName;
   title: string;
   body?: string;

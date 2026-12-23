@@ -4,15 +4,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 
+import { EmailHint, NoCode } from '@/components/people/EmailHint';
 import { FriendButton } from '@/components/people/FriendButton';
 import { UsernameField } from '@/components/people/UsernameField';
-import { Avatar, BottomBar, Button, Card, Confetti, Header, Icon, Input, PressableScale, Screen, ScreenScroll, Tag, Text, useToast, type IconName } from '@/components/ui';
+import { Avatar, BottomBar, Button, Card, Confetti, Divider, Header, Icon, Input, ListRow, PressableScale, Screen, ScreenScroll, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useGroups, useInvite, usePublicProfile, useUpdateProfile } from '@/data/hooks';
 import { codeSentTo, forgetCodeSent, rememberCodeSent } from '@/lib/codeSent';
 import { firstName } from '@/lib/eventText';
 import { setPendingClaimToken } from '@/lib/guestIdentity';
 import { usernameFromName } from '@/lib/username';
+import { isNoNetwork, NO_NETWORK } from '@/lib/network';
 import { onEnter } from '@/lib/onEnter';
 import { useMe, useSession } from '@/state/session';
 import { spacing, useColors } from '@/theme';
@@ -43,9 +45,14 @@ export default function SignUp() {
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The first code makes the account. Sent again to the same address it only signs in, so a name changed since then is saved after.
+  const [made, setMade] = useState<{ email: string; name: string; username: string } | null>(null);
   const [step, setStep] = useState<'form' | 'code' | 'done'>(waitingFor ? 'code' : 'form');
   useEffect(() => forgetCodeSent, []);
   const onValid = useCallback((v: boolean) => setUsernameValid(v), []);
+  // The address belonged to a profile already: that is the one they are in now.
+  const [known, setKnown] = useState(false);
+  const setProfile = useSession((s) => s.setProfile);
 
   const emailValid = /^\S+@\S+\.\S+$/.test(email.trim());
   const canSubmit = displayName.trim().length > 0 && usernameValid && emailValid;
@@ -53,12 +60,14 @@ export default function SignUp() {
   // No password: the e-mailed code both verifies the address and signs in (same as logging in).
   const submit = async () => {
     setBusy(true);
+    const address = email.trim().toLowerCase();
     try {
       // Remember the personal link so the guest seat is linked to the new profile.
       if (token) await setPendingClaimToken(token);
       await repo.signUp({ displayName: displayName.trim(), username: username.trim(), email: email.trim() });
       setCode('');
       setCodeError(null);
+      if (made?.email !== address) setMade({ email: address, name: displayName.trim(), username: username.trim() });
       rememberCodeSent('signup', email.trim());
       setStep('code');
     } catch (e) {
@@ -83,29 +92,43 @@ export default function SignUp() {
     setCodeError(null);
     try {
       await repo.verifyOtp({ email: email.trim() }, value);
-      await repo.claimGuest({ inviteToken: token });
-      queryClient.invalidateQueries();
-      forgetCodeSent();
-      setStep('done');
-    } catch {
-      setCodeError('Koden stemmer ikke eller er utløpt. Prøv igjen eller send en ny.');
-    } finally {
+    } catch (e) {
+      setCodeError(isNoNetwork(e) ? NO_NETWORK : 'Koden stemmer ikke eller er utløpt. Prøv igjen, eller få en ny.');
       setBusy(false);
+      return;
     }
+    // Signed in: nothing below is worth stopping for.
+    await repo.claimGuest({ inviteToken: token }).catch(() => {});
+    const me = await repo.getMe().catch(() => null);
+    if (me && made?.email === email.trim().toLowerCase()) {
+      if (me.name !== made.name) setKnown(true);
+      else if (displayName.trim() !== made.name || username.trim() !== made.username) {
+        await repo.updateProfile({ name: displayName.trim(), username: username.trim() }).then(setProfile, () => {});
+      }
+    }
+    queryClient.invalidateQueries();
+    forgetCodeSent();
+    setBusy(false);
+    setStep('done');
   };
-  if (step === 'done') return <SignedUpView token={token} />;
+  const toForm = () => {
+    forgetCodeSent();
+    setCodeError(null);
+    setStep('form');
+  };
+  if (step === 'done') return <SignedUpView token={token} known={known} />;
 
   if (step === 'code') {
     return (
       <Screen>
-        <Header back="back" onBack={() => { forgetCodeSent(); setStep('form'); }} />
+        <Header back="back" onBack={toForm} />
         <ScreenScroll>
           <Animated.View entering={FadeIn.duration(220)}>
             <Text variant="title1" accessibilityRole="header">
               Skriv inn koden
             </Text>
             <Text variant="body" color="textSecondary" style={{ marginTop: spacing.sm, marginBottom: spacing.xl }}>
-              Vi sendte en kode til {email.trim()}. Sjekk søppelpost hvis du ikke finner den.
+              Vi sendte en kode til {email.trim()}
             </Text>
             <Input
               size="lg"
@@ -128,11 +151,7 @@ export default function SignUp() {
               accessibilityLabel="Engangskode"
               {...onEnter(() => void verify())}
             />
-            <PressableScale onPress={resend} hitSlop={10} style={{ alignSelf: 'center', marginTop: spacing.lg }} accessibilityLabel="Send ny kode">
-              <Text variant="footnote" color="textSecondary">
-                Fikk du ingen kode? <Text variant="footnote" color="primary">Send på nytt</Text>
-              </Text>
-            </PressableScale>
+            <NoCode onResend={() => void resend()} onChange={toForm} />
           </Animated.View>
         </ScreenScroll>
         <BottomBar>
@@ -167,10 +186,11 @@ export default function SignUp() {
             <Input value={displayName} onChangeText={setDisplayName} placeholder="Navnet ditt" autoCapitalize="words" textContentType="name" autoComplete="name" maxLength={60} accessibilityLabel="Visningsnavn" />
           </Field>
           <Field label="Brukernavn" visibility="public" hint="Brukes for å finne og legge deg til.">
-            <UsernameField value={username} onChange={setUsername} displayName={displayName} onValidChange={onValid} />
+            <UsernameField value={username} onChange={setUsername} displayName={displayName} current={made?.email === email.trim().toLowerCase() ? made.username : undefined} onValidChange={onValid} />
           </Field>
           <Field label="E-post" visibility="private" hint="Vi sender deg en kode her – ingen passord å huske. Vises aldri for andre.">
             <Input value={email} onChangeText={setEmail} placeholder="navn@epost.no" keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" accessibilityLabel="E-post" {...onEnter(submit, canSubmit && !busy)} />
+            <EmailHint email={email} onFix={setEmail} />
           </Field>
         </View>
 
@@ -214,7 +234,7 @@ function Field({ label, visibility, hint, children }: { label: string; visibilit
 }
 
 /** "Profil opprettet" — then the two things that make the next invite direct: a friend and the crew. */
-function SignedUpView({ token }: { token?: string }) {
+function SignedUpView({ token, known }: { token?: string; /** They had a profile from before. */ known?: boolean }) {
   const colors = useColors();
   const me = useMe();
   const setProfile = useSession((s) => s.setProfile);
@@ -225,9 +245,16 @@ function SignedUpView({ token }: { token?: string }) {
   const update = useUpdateProfile();
   const group = invite.data?.groupId ? groups.data?.find((g) => g.id === invite.data?.groupId) : undefined;
 
+  const goTo = (path: '/friends/find' | '/create') => {
+    router.replace('/(tabs)');
+    router.push(path);
+  };
+
   const pickPhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 });
-    if (!result.canceled && result.assets[0]) setProfile(await update.mutateAsync({ avatarUri: result.assets[0].uri }));
+    if (result.canceled || !result.assets[0]) return;
+    // (A failure is said by the toast.)
+    await update.mutateAsync({ avatarUri: result.assets[0].uri }).then(setProfile, () => {});
   };
 
   return (
@@ -244,7 +271,7 @@ function SignedUpView({ token }: { token?: string }) {
         </Animated.View>
         <Animated.View entering={FadeInDown.delay(150).duration(360)}>
           <Text variant="title1" align="center" style={{ marginTop: spacing.lg }} accessibilityRole="header">
-            Profil opprettet
+            {known ? 'Velkommen tilbake' : 'Profil opprettet'}
           </Text>
           <Text variant="body" color="textSecondary" align="center" style={{ marginTop: spacing.xs }}>
             {me?.name} · @{me?.username}
@@ -281,6 +308,15 @@ function SignedUpView({ token }: { token?: string }) {
                   </Text>
                 </View>
                 <FriendButton userId={organizer.data.person.id} state={organizer.data.friendship} requestId={organizer.data.requestId} name={firstName(organizer.data.person.name)} />
+              </Card>
+            </Animated.View>
+          ) : null}
+          {!token ? (
+            <Animated.View entering={FadeInDown.delay(250).duration(360)}>
+              <Card style={{ paddingVertical: spacing.xs }}>
+                <ListRow icon="user-plus" title="Finn venner" subtitle="Se hvem du kjenner her" chevron onPress={() => goTo('/friends/find')} />
+                <Divider />
+                <ListRow icon="calendar" title="Planlegg noe" subtitle="Vennene dine trenger ikke appen for å svare" chevron onPress={() => goTo('/create')} />
               </Card>
             </Animated.View>
           ) : null}

@@ -17,7 +17,8 @@ create role anon nologin; create role authenticated nologin;
 grant usage on schema public, extensions to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}');
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}',
+  email_confirmed_at timestamptz default now(), last_sign_in_at timestamptz, created_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
 create table storage.buckets (id text primary key, name text, public boolean);
@@ -5806,6 +5807,77 @@ console.log('\nLimits on links and lookups, and what clients can call');
     await assert.rejects(asU(U.emma, `insert into event_trip_answers (member_id) values ($1)`, [(await seat(vEv, U.emma)).id]), /permission denied/);
     await assert.rejects(asU(U.emma, `select trip_budget($1)`, [vEv]), /permission denied/);
     await assert.rejects(asU(null, `select trip_count($1)`, [vEv]), /permission denied/);
+  });
+}
+
+// ---------- signing up again after a mistyped address ----------
+{
+  const tryIt = async (email, name, username, ago = '0 minutes') =>
+    (await q(`insert into auth.users (email, raw_user_meta_data, email_confirmed_at, created_at) values ($1, $2, null, now() - $3::interval) returning id`, [email, { display_name: name, username }, ago]))[0].id;
+  const nameOf = async (id) => (await q(`select username u, onboarded_at is not null done from profiles where id = $1`, [id]))[0];
+  const free = async (username, name) => {
+    await as(null);
+    return (await q(`select check_username($1, $2) r`, [username, name]))[0].r.available;
+  };
+
+  await check('a username held by a try that never got further goes to the next one: the same name at once, others after an hour', async () => {
+    const wrong = await tryIt('tuva@gmial.test', 'Tuva Berg', 'tuvaberg');
+    assert.equal(await free('tuvaberg', 'Tuva Berg'), true, 'the same person again');
+    assert.equal(await free('TuvaBerg', ' tuva berg '), true);
+    assert.equal(await free('tuvaberg', 'Noen Andre'), false);
+    assert.equal(await free('tuvaberg', ''), false);
+    const right = await tryIt('tuva@gmail.test', 'Tuva Berg', 'tuvaberg');
+    assert.deepEqual(await nameOf(right), { u: 'tuvaberg', done: true });
+    assert.notEqual((await nameOf(wrong)).u, 'tuvaberg');
+
+    const old = await tryIt('a@x.test', 'Ada Lund', 'adalund', '61 minutes');
+    assert.equal(await free('adalund', 'Noen Andre'), true, 'the code no longer works');
+    const next = await tryIt('b@x.test', 'Adam Lund', 'adalund');
+    assert.equal((await nameOf(next)).u, 'adalund');
+    assert.notEqual((await nameOf(old)).u, 'adalund');
+  });
+
+  await check('a username somebody has signed in with is never given away', async () => {
+    const real = (await q(`insert into auth.users (email, raw_user_meta_data) values ('siv@x.test', $1) returning id`, [{ display_name: 'Siv Moe', username: 'sivmoe' }]))[0].id;
+    assert.equal(await free('sivmoe', 'Siv Moe'), false);
+    const other = await tryIt('siv2@x.test', 'Siv Moe', 'sivmoe');
+    assert.equal((await nameOf(real)).u, 'sivmoe');
+    assert.notEqual((await nameOf(other)).u, 'sivmoe');
+    // Signed in, though the address isn't confirmed (a password): theirs as well.
+    const odd = await tryIt('odd@x.test', 'Odd Vik', 'oddvik', '2 days');
+    await q(`update auth.users set last_sign_in_at = now() where id = $1`, [odd]);
+    assert.equal(await free('oddvik', 'Odd Vik'), false);
+    await as(real);
+    assert.equal((await q(`select check_username('sivmoe') r`))[0].r.available, true, 'their own');
+    await as(null);
+  });
+
+  await check('an address nobody confirmed is forgotten after a week, and nobody else', async () => {
+    const ids = {
+      gone: await tryIt('gone@x.test', 'Gro Nes', 'gronesx', '8 days'),
+      fresh: await tryIt('fresh@x.test', 'Fia Nes', 'fianesx', '6 days'),
+      signedIn: await tryIt('in@x.test', 'Ine Nes', 'inenesx', '8 days'),
+      planned: await tryIt('plan@x.test', 'Pia Nes', 'pianesx', '8 days'),
+    };
+    await q(`update auth.users set last_sign_in_at = now() - interval '8 days' where id = $1`, [ids.signedIn]);
+    const ev = (await q(`select id from events limit 1`))[0].id;
+    await q(`insert into event_members (event_id, user_id, display_name) values ($1, $2, 'Pia')`, [ev, ids.planned]);
+    const before = (await q(`select count(*)::int n from auth.users`))[0].n;
+    await q(`select send_event_reminders_with_series(now())`);
+    const left = (await q(`select id from auth.users where id = any ($1::uuid[])`, [Object.values(ids)])).map((r) => r.id).sort();
+    assert.deepEqual(left, [ids.fresh, ids.signedIn, ids.planned].sort());
+    assert.equal((await q(`select count(*)::int n from profiles where id = $1`, [ids.gone]))[0].n, 0);
+    assert.ok(before - (await q(`select count(*)::int n from auth.users`))[0].n <= 2, 'only tries that never got further');
+    assert.equal((await q(`select count(*)::int n from cron_errors where step = 'forget_unconfirmed'`))[0].n, 0);
+    await as(ids.fresh);
+    await db.exec('set role authenticated');
+    try {
+      await assert.rejects(q(`select forget_unconfirmed()`), /permission denied/);
+      await assert.rejects(q(`select username_waiting('gronesx', '')`), /permission denied/);
+    } finally {
+      await db.exec('reset role');
+      await as(null);
+    }
   });
 }
 

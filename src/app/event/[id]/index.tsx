@@ -16,6 +16,7 @@ import { AttendeesSheet } from '@/components/event/AttendeesSheet';
 import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMenu } from '@/components/event/EventMenu';
+import { Missing } from '@/components/Missing';
 import { EventMessages } from '@/components/event/EventMessages';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { PaymentCard } from '@/components/payments/PaymentCard';
@@ -44,7 +45,7 @@ import { ShareSheet } from '@/components/event/ShareSheet';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
-import { Avatar, AvatarStack, BottomBar, Button, Card, EmptyState, ErrorState, Icon, IconButton, InlineActions, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
+import { Avatar, AvatarStack, BottomBar, Button, Card, EmptyState, Icon, IconButton, InlineActions, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useAddEventPhotos, useCancelEvent, useDeleteEvent, useEventPeopleStatus, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
 import type { EventMember, EventSeriesInfo, PlannerEvent, RemindResult, SeriesPeople } from '@/data/types';
@@ -55,6 +56,7 @@ import { formatLong, formatMedium, formatTime, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
 import { invitedLine, inviters } from '@/lib/inviters';
 import { countdown, firstName, timeHintLabel } from '@/lib/eventText';
+import { isNoNetwork } from '@/lib/network';
 import { activityType, blockOn, isNewerType, kitActivity, roleActivity } from '@/lib/activities';
 import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
@@ -83,12 +85,9 @@ export default function EventScreen() {
       </Screen>
     );
   }
-  if (event.isError || !event.data) {
-    return (
-      <Screen>
-        <ErrorState title="Fant ikke arrangementet" body="Det kan ha blitt avlyst eller slettet." onRetry={() => event.refetch()} />
-      </Screen>
-    );
+  // Loaded before, and only the network is gone: what we have is still right.
+  if (!event.data || (event.isError && !isNoNetwork(event.error))) {
+    return <Missing query={event} icon="cloud-off" title="Fant ikke arrangementet" body="Det kan ha blitt avlyst eller slettet." action="Prøv igjen" onAction={() => void event.refetch()} />;
   }
 
   const e = event.data;
@@ -523,7 +522,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       {e.status !== 'cancelled' && e.status !== 'draft' && !kit?.kit.cinema ? <PaymentCard kitRef={{ eventId: e.id }} eventId={e.id} style={{ marginTop: spacing.xl }} /> : null}
     </>
   );
-  const messagesPart = e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} tellThem={tellThem} style={{ marginTop: spacing.xl }} /> : null;
+  const messagesPart = e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} alone={e.members.length < 2} tellThem={tellThem} style={{ marginTop: spacing.xl }} /> : null;
   const pollsPart = e.status !== 'cancelled' && !roleHolder && (polls.data?.length || (isOrganizer && !isPast)) ? (
     <View style={{ marginTop: spacing.xl }}>
       <PollList polls={polls.data ?? []} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} />
@@ -640,6 +639,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           title="Ikke denne gangen"
           variant={mine!.status === 'declined' ? 'ink' : 'secondary'}
           style={{ flex: 1 }}
+          disabled={rsvp.isPending}
           onPress={() =>
             mine!.status === 'declined' || confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast(`${firstName(e.organizer.name)} har fått svaret ditt`) }))
           }
@@ -649,6 +649,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           icon="check"
           variant={mine!.status === 'attending' ? 'ink' : 'primary'}
           style={{ flex: 1 }}
+          loading={rsvp.isPending || payPhone.checking}
           onPress={() => sayYes(() => rsvp.mutate(true, { onSuccess: () => toast({ message: `Supert! ${firstName(e.organizer.name)} vet at du er med.`, tone: 'success' }) }))}
         />
       </View>
@@ -667,6 +668,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           title="Meld av"
           variant="secondary"
           size="sm"
+          loading={rsvp.isPending}
           onPress={() => confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Du er meldt av ventelisten') }))}
         />
       </View>
@@ -683,6 +685,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           title="Kan ikke likevel"
           variant="secondary"
           size="sm"
+          loading={rsvp.isPending}
           onPress={() =>
             confirmDestructive(
               'Kan du ikke likevel?',
@@ -705,6 +708,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           title="Kan ikke"
           variant={mine!.status === 'declined' ? 'ink' : 'secondary'}
           style={{ flex: 1 }}
+          disabled={rsvp.isPending}
           onPress={() => mine!.status === 'declined' || confirmDecline(firstName(e.organizer.name), true, () => rsvp.mutate(false, { onSuccess: () => toast('Svaret ditt er sendt') }))}
         />
         <Button
@@ -713,7 +717,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           variant={mine!.status === 'attending' ? 'ink' : 'primary'}
           style={{ flex: 1 }}
           disabled={ticketsBooked}
-          loading={payPhone.checking}
+          loading={rsvp.isPending || payPhone.checking}
           onPress={() =>
             sayYes(() =>
               rsvp.mutate(true, {

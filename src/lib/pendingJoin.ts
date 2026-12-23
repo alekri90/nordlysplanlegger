@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import { useToast } from '@/components/ui';
 import { useJoinGroup } from '@/data/hooks';
+import { isNoNetwork } from '@/lib/network';
 import { useSession } from '@/state/session';
 
 /**
@@ -38,12 +39,14 @@ export function usePendingGroupJoin() {
     (async () => {
       const token = await getPendingGroupJoin();
       if (!token) return;
-      await setPendingGroupJoin(null);
       try {
         const groupId = await join.mutateAsync(token);
+        await setPendingGroupJoin(null);
         toast({ message: 'Du er med i gjengen 🎉', tone: 'success' });
         router.push(`/group/${groupId}`);
       } catch (e) {
+        // Without an answer they haven't joined yet: once more the next time the app is opened.
+        if (!isNoNetwork(e)) await setPendingGroupJoin(null);
         toast({ message: e instanceof Error ? e.message : 'Kunne ikke bli med', tone: 'error' });
       }
     })().finally(() => {

@@ -2,9 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Missing } from '@/components/Missing';
 import { ShareGrid } from '@/components/event/ShareSheet';
 import { confirmDestructive } from '@/components/people/PersonSheet';
-import { BottomBar, Button, Card, EmptyState, Header, Icon, ListRow, PageSkeleton, PageTitle, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
+import { BottomBar, Button, Card, Header, Icon, ListRow, PageSkeleton, PageTitle, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { useCancelDateClearance, useDateClearance, useInviteFromClearance } from '@/data/hooks';
 import type { ClearanceDay, DateClearance } from '@/data/types';
 import { clearanceSummary, okDates, type ClearanceInviteMode } from '@/lib/clearance';
@@ -22,12 +23,7 @@ export default function ClearancePage() {
   const q = useDateClearance(id);
   if (q.isLoading) return <Screen><PageSkeleton /></Screen>;
   if (!q.data) {
-    return (
-      <Screen>
-        <Header back="back" />
-        <EmptyState icon="help-circle" title="Fant ikke forespørselen" body="Den kan være avbrutt." />
-      </Screen>
-    );
+    return <Missing query={q} title="Fant ikke forespørselen" body="Den kan være avbrutt." />;
   }
   return <ClearanceView c={q.data} fresh={fresh === '1'} />;
 }

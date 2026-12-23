@@ -162,7 +162,7 @@ function Row({ icon, title, subtitle, below, trailing, quiet, c }: { icon: IconN
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" style={{ color: c.soft }} numberOfLines={1}>
+          <Text variant="caption" style={{ color: c.soft }} numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}
