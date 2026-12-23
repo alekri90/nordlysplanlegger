@@ -1,0 +1,6 @@
+# Invitations, plans and profiles say «noindex» themselves (vercel.json, api/preview.ts). They are not shut out here:
+# the previews in Messenger, Snapchat and others read this file too and would lose their pictures.
+User-agent: *
+Allow: /
+
+Sitemap: https://samlegjengen.no/sitemap.xml

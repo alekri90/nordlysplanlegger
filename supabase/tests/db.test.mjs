@@ -3017,6 +3017,165 @@ console.log('\nNotification settings by content; cancelling tells the members; t
   });
 }
 
+console.log('\nThe gang chooses what to do');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const host = await newUser('velg-vert@example.com', { display_name: 'Kari Velger', username: 'karivelger' });
+  const plan = async (title = 'Noe gøy sammen') => (await asUser(host, `select create_event($1) r`, [{ title, category: 'hangout', date_mode: 'poll', option_dates: ['2099-02-10', '2099-02-11'], time_hint: 'any' }]))[0].r;
+  const ask = async (ev, over = {}) => (await asUser(host, `select create_poll($1) p`, [{ event_id: ev, question: 'Hva skal vi gjøre?', kind: 'idea', multiple: true, guests_can_add: true, quiet: true, options: [{ label: 'Bowling', url: 'https://bowling.example/oslo' }, 'Quiz', { label: 'bowling' }], ...over }]))[0].p;
+  const title = async (ev) => (await q(`select title from events where id = $1`, [ev]))[0].title;
+  const options = async (p) => q(`select id, label, url from poll_options where poll_id = $1 order by seq`, [p]);
+  const close = (p, o) => asUser(host, `select close_poll($1, $2)`, [p, o]);
+
+  await check('options with and without a link; a guest adds one with a link, and an older app without', async () => {
+    const e = await plan();
+    const p = await ask(e.event_id);
+    assert.deepEqual((await options(p)).map((o) => [o.label, o.url]), [['Bowling', 'https://bowling.example/oslo'], ['Quiz', null]]);
+    const days = await q(`select id from event_date_options where event_id = $1`, [e.event_id]);
+    const g = (await asAnon(`select submit_guest_response($1, 'Ida', $2::uuid[]) r`, [e.invite_token, [days[0].id]]))[0].r;
+    await asAnon(`select add_poll_option(p_poll_id => $1, p_label => 'Klatring', p_token => $2, p_guest_secret => $3, p_url => 'https://klatring.example')`, [p, e.invite_token, g.guest_secret]);
+    await asAnon(`select add_poll_option(p_poll_id => $1, p_label => 'Kino', p_token => $2, p_guest_secret => $3)`, [p, e.invite_token, g.guest_secret]);
+    await assert.rejects(asAnon(`select add_poll_option(p_poll_id => $1, p_label => 'Rart', p_token => $2, p_guest_secret => $3, p_url => 'javascript:alert(1)')`, [p, e.invite_token, g.guest_secret]), /trip_bad_link/);
+    const seen = (await asAnon(`select list_polls(p_token => $1, p_guest_secret => $2) r`, [e.invite_token, g.guest_secret]))[0].r[0];
+    assert.deepEqual(seen.options.map((o) => [o.label, o.url, o.mine]), [['Bowling', 'https://bowling.example/oslo', false], ['Quiz', null, false], ['Klatring', 'https://klatring.example', true], ['Kino', null, true]]);
+    assert.equal((await q(`select count(*)::int n from pg_proc where proname = 'add_poll_option'`))[0].n, 1, 'one to call');
+  });
+
+  await check('the winner names the plan, also after a change of mind, and by itself at the deadline', async () => {
+    const e = await plan();
+    const p = await ask(e.event_id);
+    const [bowling, quiz] = await options(p);
+    await close(p, null);
+    assert.equal(await title(e.event_id), 'Noe gøy sammen', 'no winner');
+    await close(p, bowling.id);
+    assert.equal(await title(e.event_id), 'Bowling');
+    await asUser(host, `select reopen_poll($1, null)`, [p]);
+    await close(p, quiz.id);
+    assert.equal(await title(e.event_id), 'Quiz');
+    const f = await plan();
+    const due = await ask(f.event_id, { closes_at: '2098-01-01T10:00:00Z' });
+    const [first] = await options(due);
+    await asUser(host, `select vote_poll($1, $2::uuid[])`, [due, [first.id]]);
+    await q(`select close_due_polls('2098-01-01 11:00+00')`);
+    assert.equal(await title(f.event_id), 'Bowling');
+  });
+
+  await check('a name the organizer wrote stays, and so does one in any other poll', async () => {
+    const named = await plan('Jentekveld');
+    const p = await ask(named.event_id);
+    await close(p, (await options(p))[0].id);
+    assert.equal(await title(named.event_id), 'Jentekveld');
+    // Also when it happens to be one of the options.
+    const same = await plan('Quiz');
+    const s = await ask(same.event_id);
+    await close(s, (await options(s))[0].id);
+    assert.equal(await title(same.event_id), 'Quiz');
+    const other = await plan();
+    const general = await ask(other.event_id, { kind: 'general', question: 'Hvem kjører?' });
+    await close(general, (await options(general))[0].id);
+    assert.equal(await title(other.event_id), 'Noe gøy sammen');
+  });
+}
+
+console.log('\nNotifications in the browser');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const kari = await newUser('nettvarsel-kari@example.com', { display_name: 'Kari Nett', username: 'karinett' });
+  const ola = await newUser('nettvarsel-ola@example.com', { display_name: 'Ola Nett', username: 'olanett' });
+  const K = 'B'.padEnd(87, 'a');
+  const A = 'c'.repeat(22);
+  const url = (x) => `https://fcm.googleapis.com/fcm/send/${x}`;
+  const reg = (u, endpoint, k = K, a = A) => asUser(u, `select register_web_push($1, $2, $3)`, [endpoint, k, a]);
+  const mine = async (u) => (await q(`select endpoint from web_push_subscriptions where user_id = $1 order by endpoint`, [u])).map((r) => r.endpoint.split('/').pop());
+
+  await check('a browser counts as a phone notifications reach, for 60 days, and is taken over by the next to sign in on it', async () => {
+    assert.equal((await asUser(kari, `select can_i_get_push() r`))[0].r, false);
+    await reg(kari, url('en'));
+    assert.equal((await asUser(kari, `select can_i_get_push() r`))[0].r, true);
+    await q(`update web_push_subscriptions set last_seen_at = now() - interval '61 days'`);
+    assert.equal((await asUser(kari, `select can_i_get_push() r`))[0].r, false);
+    await reg(ola, url('en'));
+    assert.deepEqual([await mine(kari), await mine(ola)], [[], ['en']]);
+    // Not by somebody who only knows the address.
+    await reg(kari, url('en'), K, 'd'.repeat(22));
+    assert.deepEqual([await mine(kari), await mine(ola)], [[], ['en']]);
+  });
+
+  await check('only the push services there are, and only keys that look like keys', async () => {
+    for (const bad of ['https://example.com/fcm/send/x', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.example.com/x', 'https://fcm.googleapis.com@example.com/x', 'https://fcm.googleapis.com/', '', null]) {
+      await assert.rejects(reg(kari, bad), /bad_subscription/, String(bad));
+    }
+    await assert.rejects(reg(kari, url('x'), 'kort'), /bad_subscription/);
+    await assert.rejects(reg(kari, url('x'), K, 'kort'), /bad_subscription/);
+    await assert.rejects(asAnon(`select register_web_push($1, $2, $3)`, [url('x'), K, A]), /permission denied/);
+    for (const good of ['https://updates.push.services.mozilla.com/wpush/v2/abc', 'https://wns2-by3p.notify.windows.com/w/?token=abc', 'https://web.push.apple.com/abc']) await reg(kari, good);
+    assert.equal((await mine(kari)).length, 3);
+  });
+
+  await check('at most five, one can be taken out by its owner only, and they go with the account', async () => {
+    for (const x of ['a', 'b', 'c', 'd', 'e', 'f']) { await reg(kari, url(x)); await q(`update web_push_subscriptions set last_seen_at = last_seen_at - interval '1 minute' where user_id = $1`, [kari]); }
+    assert.deepEqual(await mine(kari), ['b', 'c', 'd', 'e', 'f']);
+    await asUser(ola, `select unregister_web_push($1)`, [url('f')]);
+    await asUser(kari, `select unregister_web_push($1)`, [url('b')]);
+    assert.deepEqual(await mine(kari), ['c', 'd', 'e', 'f']);
+    await asUser(kari, `select delete_my_account()`);
+    assert.deepEqual(await mine(kari), []);
+  });
+
+  await check('nobody reads the keys or the addresses; the public key is for those signed in', async () => {
+    assert.equal((await asUser(ola, `select web_push_public_key() k`))[0].k, null);
+    await q(`insert into web_push_keys (public_key, private_jwk) values ('offentlig', '{"d":"hemmelig"}')`);
+    await assert.rejects(q(`insert into web_push_keys (public_key, private_jwk) values ('to', '{}')`), /duplicate key/);
+    assert.equal((await asUser(ola, `select web_push_public_key() k`))[0].k, 'offentlig');
+    await assert.rejects(asAnon(`select web_push_public_key()`), /permission denied/);
+    for (const t of ['web_push_keys', 'web_push_subscriptions']) for (const role of ['anon', 'authenticated']) for (const p of ['select', 'insert', 'update', 'delete']) {
+      assert.equal((await q(`select has_table_privilege($1, $2, $3) s`, [role, `public.${t}`, p]))[0].s, false, `${role} ${p} ${t}`);
+    }
+  });
+}
+
+console.log('\nHow far a plan gets: counted as numbers only');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const someone = await newUser('steg@example.com', { display_name: 'Kari Steg', username: 'karisteg' });
+  const boss = await newUser('steg-eier@example.com', { display_name: 'Ola Eier', username: 'olaeier' });
+  const n = async (step, place) => (await q(`select coalesce(sum(n), 0)::int n from plan_step_counts where step = $1 and place = $2`, [step, place]))[0].n;
+
+  await check('anyone can count, signed in or not, each step once per call and only the steps there are', async () => {
+    await asAnon(`select record_plan_steps(array['what', 'when', 'when', 'tull'], 'web')`);
+    await asUser(someone, `select record_plan_steps(array['what'], 'app')`);
+    assert.deepEqual([await n('what', 'web'), await n('when', 'web'), await n('what', 'app')], [1, 1, 1]);
+    for (const [steps, place] of [[['what'], 'klokke'], [['what'], null], [null, 'web'], [[], 'web']]) await asAnon(`select record_plan_steps($1::text[], $2)`, [steps, place]);
+    assert.equal((await q(`select sum(n)::int n from plan_step_counts`))[0].n, 3);
+  });
+
+  await check('there is a ceiling per day, and nobody can read or write the table itself', async () => {
+    await q(`update plan_step_counts set n = 5000 where step = 'when'`);
+    await asAnon(`select record_plan_steps(array['when'], 'web')`);
+    assert.equal(await n('when', 'web'), 5000);
+    for (const role of ['anon', 'authenticated']) for (const p of ['select', 'insert', 'update', 'delete']) {
+      assert.equal((await q(`select has_table_privilege($1, 'public.plan_step_counts', $2) s`, [role, p]))[0].s, false, `${role} ${p}`);
+    }
+  });
+
+  await check('only the owner sees the numbers, and the owner’s own plans are not in them', async () => {
+    const before = await q(`select value from ops_settings where key = 'alert_user'`);
+    await q(`insert into ops_settings (key, value) values ('alert_user', $1) on conflict (key) do update set value = excluded.value`, [boss]);
+    await asUser(boss, `select record_plan_steps(array['sent'], 'app')`);
+    assert.equal(await n('sent', 'app'), 0);
+    assert.equal((await asUser(someone, `select owner_stats_more() r`))[0].r, null);
+    await assert.rejects(asAnon(`select owner_stats_more()`), /permission denied/);
+    const r = (await asUser(boss, `select owner_stats_more() r`))[0].r.planSteps;
+    assert.deepEqual(r.steps.map((s) => s.step), ['what', 'when', 'who', 'sign_in', 'sent']);
+    assert.deepEqual(r.steps[0], { step: 'what', app: 1, web: 1 });
+    assert.equal((await asUser(boss, `select owner_stats_more() r`))[0].r.browsers, 1);
+    await q(before.length ? `update ops_settings set value = $1 where key = 'alert_user'` : `delete from ops_settings where key = 'alert_user' and value <> $1`, [before[0]?.value ?? '']);
+  });
+}
+
 console.log('\nInvitation channels: counted as numbers only');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };

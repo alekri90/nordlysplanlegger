@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { defaultCoverFor } from '@/lib/categories';
+import { planStepOf, resumedAt } from '@/lib/planSteps';
 import { isFreshStart, resumeStep, SAVED_DRAFT_VERSION, shouldSave, usableSaved, type SavedDraft } from '@/lib/savedDraft';
 import { blankDraft, useCreateDraft, type CreateDraft } from '@/state/createDraft';
 import { useSession } from '@/state/session';
@@ -89,6 +90,12 @@ export function forgetSentDraft(draft: Pick<CreateDraft, 'existingEventId'>) {
   if (!draft.existingEventId) forgetSavedDraft();
 }
 
+/** The plan as it was. How far it had come is counted already. */
+function putBack(saved: SavedDraft) {
+  resumedAt(planStepOf(saved.step));
+  useCreateDraft.getState().restore(saved.draft);
+}
+
 /** Mounted in the create flow: saves the plan and the step after each change. */
 export function useDraftAutosave() {
   const pathname = usePathname();
@@ -121,7 +128,7 @@ export function useWebDraftRestore() {
     let here = true;
     (first ? loadSavedDraft(ownerId) : Promise.resolve(null)).then((saved) => {
       if (!isFreshStart(useCreateDraft.getState())) return;
-      if (saved && resumeStep(saved.step) === resumeStep(pathname)) useCreateDraft.getState().restore(saved.draft);
+      if (saved && resumeStep(saved.step) === resumeStep(pathname)) putBack(saved);
       else if (here) router.replace('/create');
     });
     return () => {
@@ -141,7 +148,7 @@ export async function goOnPlanning(sending: boolean): Promise<boolean> {
     router.replace('/(tabs)');
     return false;
   }
-  useCreateDraft.getState().restore(saved.draft);
+  putBack(saved);
   router.replace(step as Href);
   return true;
 }
@@ -166,7 +173,7 @@ export function useSavedDraftOffer() {
 
   const resume = useCallback(() => {
     if (!saved) return;
-    useCreateDraft.getState().restore(saved.draft);
+    putBack(saved);
     setSaved(null);
     const step = resumeStep(saved.step);
     if (step) router.push(step as Href);

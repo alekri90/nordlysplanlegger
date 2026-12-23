@@ -161,6 +161,7 @@ export async function GET(request: Request) {
 <head>
 <meta charset="utf-8" />
 <title>${escape(card.title)}</title>
+<meta name="robots" content="noindex" />
 <meta name="description" content="${escape(card.description)}" />
 <meta property="og:site_name" content="${SITE}" />
 <meta property="og:type" content="website" />
@@ -176,6 +177,6 @@ ${image.size ? `<meta property="og:image:width" content="${image.size.width}" />
 </html>`;
 
   return new Response(html, {
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600' },
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600', 'X-Robots-Tag': 'noindex' },
   });
 }

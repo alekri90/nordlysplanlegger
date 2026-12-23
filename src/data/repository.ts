@@ -1,4 +1,6 @@
+import type { BrowserAddress } from '@/lib/browserPush';
 import type { InviteChannel } from '@/lib/inviteChannel';
+import type { PlanStep } from '@/lib/planSteps';
 import type { RepeatConfig } from '@/lib/recurrence';
 
 import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef, PartyInput,
@@ -276,7 +278,7 @@ export interface Repository {
   /** All my votes at once; an empty list takes them back. */
   votePoll(pollId: string, optionIds: string[], ref: PollRef): Promise<void>;
   /** Also votes for it. */
-  addPollOption(pollId: string, label: string, ref: PollRef): Promise<void>;
+  addPollOption(pollId: string, label: string, ref: PollRef, url?: string | null): Promise<void>;
   /** Closes it; with a winner a place question sets the event's place. */
   closePoll(pollId: string, winnerOptionId: string | null): Promise<void>;
   reopenPoll(pollId: string): Promise<void>;
@@ -333,6 +335,8 @@ export interface Repository {
    * the link came through; shared names the app the organizer used. Numbers only, nothing about who.
    */
   recordInviteChannel(token: string, kind: 'shared' | 'opened' | 'answered', channel?: InviteChannel): Promise<void>;
+  /** How far a plan has come on its way to being sent. Numbers only, nothing about who or which plan. */
+  recordPlanSteps(steps: PlanStep[]): Promise<void>;
 
   // --- People & friends ----------------------------------------------------
   /** People you have planned something with, most recent first ("Nylig"). */
@@ -392,6 +396,10 @@ export interface Repository {
   registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>;
   /** This phone no longer shows notifications (turned off, or signed out). */
   unregisterPushToken(): Promise<void>;
+  /** The site's public key, which the browser needs to say yes to our notifications. Null: not set up. */
+  webPushKey(): Promise<string | null>;
+  registerWebPush(address: BrowserAddress): Promise<void>;
+  unregisterWebPush(endpoint: string): Promise<void>;
   /** Can a notification reach me on some phone? The waiting list is only for those who can be told. */
   canGetPush(): Promise<boolean>;
 

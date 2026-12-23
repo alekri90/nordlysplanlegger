@@ -9,6 +9,7 @@ import { Card, Divider, ErrorState, Header, Icon, ListRow, Screen, Segmented, Sk
 import { useIsAppOwner, useOwnerStats } from '@/data/hooks';
 import type { OwnerStats } from '@/data/types';
 import { CATEGORIES } from '@/lib/categories';
+import { biggestDrop, type PlanStep } from '@/lib/planSteps';
 import { SHARE_CHANNELS } from '@/lib/share';
 import { biggest, duration, num, share } from '@/lib/stats';
 import { useSession } from '@/state/session';
@@ -147,6 +148,32 @@ function Content({ s, wide, rest }: { s: OwnerStats; wide: boolean; rest: boolea
       <Bar label="Gjester som fikk konto" value={[guests.text, guests.percent].filter(Boolean).join(' · ')} part={guests.part} />
     </StatCard>
   );
+  const step = (id: PlanStep) => s.planSteps?.steps.find((x) => x.step === id) ?? { app: 0, web: 0 };
+  const total = (id: PlanStep) => step(id).app + step(id).web;
+  const drop = biggestDrop({ what: total('what'), when: total('when'), who: total('who'), sign_in: total('sign_in'), sent: total('sent') });
+  const steps = s.planSteps ? (
+    <StatCard title="Fra idé til sendt plan" note={s.planSteps.since ? 'De siste 30 dagene. Dine egne planer er ikke med.' : undefined}>
+      {s.planSteps.since ? (
+        <>
+          {PLAN_WAY.map((w) => (
+            <Bar key={w.id} label={w.label} value={num(total(w.id))} part={share(total(w.id), total('what')).part} />
+          ))}
+          <Line label="Måtte logge inn for å sende" value={num(total('sign_in'))} />
+          <Line label="Sendt fra appen" value={share(step('sent').app, step('what').app).text} />
+          <Line label="Sendt fra nettsiden" value={share(step('sent').web, step('what').web).text} />
+          {drop ? (
+            <Text variant="footnote" color="textSecondary">
+              Flest gir opp {PLAN_WAY.find((w) => w.id === drop.from)!.where}: {num(drop.lost)}.
+            </Text>
+          ) : null}
+        </>
+      ) : (
+        <Text variant="callout" color="textSecondary">
+          Ingen tall ennå.
+        </Text>
+      )}
+    </StatCard>
+  ) : null;
   const plans = (
     <StatCard title="Planene">
       {states.map((x) => (
@@ -173,7 +200,8 @@ function Content({ s, wide, rest }: { s: OwnerStats; wide: boolean; rest: boolea
     <StatCard title="Hvem kan få varsler">
       <Line label="På iPhone" value={num(s.phones.ios)} />
       <Line label="På Android" value={num(s.phones.android)} />
-      <Line label="Ingen telefon med varsler" value={num(s.phones.none)} />
+      <Line label="I nettleseren på Android" value={num(s.browsers)} />
+      <Line label="Ingen telefon med varsler" value={num(Math.max(0, s.phones.none - s.browsers))} />
     </StatCard>
   );
   const channels = (
@@ -240,6 +268,7 @@ function Content({ s, wide, rest }: { s: OwnerStats; wide: boolean; rest: boolea
           main={
             <>
               {weeks}
+              {steps}
               {answers}
               {plans}
               {doing}
@@ -260,6 +289,7 @@ function Content({ s, wide, rest }: { s: OwnerStats; wide: boolean; rest: boolea
         <>
           {trouble ? health : null}
           {weeks}
+          {steps}
           {answers}
           {plans}
           {doing}
@@ -274,6 +304,14 @@ function Content({ s, wide, rest }: { s: OwnerStats; wide: boolean; rest: boolea
     </>
   );
 }
+
+/** The way to a sent plan, and how to say that somebody stopped there. */
+const PLAN_WAY: { id: PlanStep; label: string; where: string }[] = [
+  { id: 'what', label: 'Begynte på en plan', where: 'før de kommer til dagene' },
+  { id: 'when', label: 'Kom til dagene', where: 'når de velger dager' },
+  { id: 'who', label: 'Kom til hvem som skal med', where: 'når de velger hvem, eller må logge inn' },
+  { id: 'sent', label: 'Sendte den', where: '' },
+];
 
 function ChannelRow({ name, cells, head, say }: { name: string; cells: string[]; head?: boolean; say?: string }) {
   return (

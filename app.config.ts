@@ -5,7 +5,8 @@ const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://samlegjengen.no';
 // Links open the app on the new address and on the old one, which links already shared in group chats
 // and older app versions use. Both are the same Vercel project, so both serve the association files.
 const LINK_HOSTS = [...new Set([new URL(WEB_URL).host, 'samlegjengen.no', 'nordlysplanlegger.vercel.app'])];
-const LINK_PATHS = ['/i/', '/g/', '/a/', '/r/', '/@'];
+// The same as in public/.well-known/apple-app-site-association.
+const LINK_PATHS = ['/i/', '/g/', '/a/', '/r/', '/event/', '/@'];
 // Public identifier from `eas init`, not a secret. The env var can override it.
 const EAS_PROJECT_ID = process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? '623cc93d-c24b-46f6-aac0-0fa470305919';
 

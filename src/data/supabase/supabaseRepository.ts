@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import { coverUrl, defaultCover } from '@/lib/categories';
 import { addDays, periodLabelFor } from '@/lib/dates';
+import { browserAddress, signOffBrowser } from '@/lib/browserPush';
 import { clearGuestSecret, getGuestSecret, getPendingClaimToken, setGuestName, setGuestSecret, setPendingClaimToken } from '@/lib/guestIdentity';
 import type { PriceMode } from '@/lib/price';
 import type { RepeatConfig, RepeatDateMode, RepeatUnit } from '@/lib/recurrence';
@@ -1526,6 +1527,12 @@ export const supabaseRepository: Repository = {
       .then(() => {}, () => {});
   },
 
+  async recordPlanSteps(steps) {
+    await getSupabase()
+      .rpc('record_plan_steps', { p_steps: steps, p_place: Platform.OS === 'web' ? 'web' : 'app' })
+      .then(() => {}, () => {});
+  },
+
   async listGroups() {
     const meId = await currentUserId();
     const { data, error } = await getSupabase().from('groups').select(GROUP_SELECT).is('archived_at', null).order('last_activity_at', { ascending: false });
@@ -1874,7 +1881,33 @@ export const supabaseRepository: Repository = {
     await AsyncStorage.setItem(PUSH_TOKEN_KEY, token).catch(() => {});
   },
 
+  async webPushKey() {
+    const { data, error } = await getSupabase().rpc('web_push_public_key');
+    fail(error);
+    return (data as string | null) ?? null;
+  },
+
+  async registerWebPush({ endpoint, p256dh, auth }) {
+    const { error } = await getSupabase().rpc('register_web_push', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth });
+    fail(error);
+  },
+
+  async unregisterWebPush(endpoint) {
+    const { error } = await getSupabase().rpc('unregister_web_push', { p_endpoint: endpoint });
+    fail(error);
+  },
+
   async unregisterPushToken() {
+    if (Platform.OS === 'web') {
+      const here = await browserAddress();
+      // Also without a connection: then the address answers «gone», and push-dispatch takes it out.
+      try {
+        if (here) await this.unregisterWebPush(here.endpoint);
+      } finally {
+        await signOffBrowser();
+      }
+      return;
+    }
     const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY).catch(() => null);
     if (!token) return;
     const { error } = await getSupabase().from('push_tokens').delete().eq('token', token);
@@ -1895,9 +1928,10 @@ export const supabaseRepository: Repository = {
   },
 
   async getOwnerStats(withoutMe) {
-    const { data, error } = await getSupabase().rpc('owner_stats', { p_without_me: withoutMe });
+    const [{ data, error }, more] = await Promise.all([getSupabase().rpc('owner_stats', { p_without_me: withoutMe }), getSupabase().rpc('owner_stats_more')]);
     fail(error);
-    return (data as OwnerStats | null) ?? null;
+    if (!data) return null;
+    return { ...(data as Omit<OwnerStats, 'planSteps' | 'browsers'>), planSteps: null, browsers: 0, ...(more.data as Partial<OwnerStats> | null) };
   },
 
   async listSponsored(placement, category) {

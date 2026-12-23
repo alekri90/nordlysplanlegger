@@ -1,19 +1,57 @@
 {
-  "buildCommand": "npx expo export --platform web",
+  "buildCommand": "npx expo export --platform web && node scripts/open-pages.mjs",
   "outputDirectory": "dist",
   "headers": [
     {
       "source": "/.well-known/apple-app-site-association",
-      "headers": [{ "key": "Content-Type", "value": "application/json" }]
+      "headers": [
+        { "key": "Content-Type", "value": "application/json" }
+      ]
+    },
+    {
+      "source": "/:kind(i|g|r|a|event|group|rolle|avklaring|poll)/:rest*",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex" }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
+      "source": "/@:handle",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex" }
+      ]
     }
   ],
   "rewrites": [
     {
       "source": "/:kind(g|i|r|a)/:token",
-      "has": [{ "type": "header", "key": "user-agent", "value": ".*(facebookexternalhit|Facebot|Twitterbot|Snap URL Preview|WhatsApp/|TelegramBot|Slackbot|Discordbot|LinkedInBot|Googlebot|bingbot|Applebot|redditbot|Embedly|SkypeUriPreview|Pinterestbot).*" }],
-      "missing": [{ "type": "query", "key": "web" }],
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|Snap URL Preview|WhatsApp/|TelegramBot|Slackbot|Discordbot|LinkedInBot|Googlebot|bingbot|Applebot|redditbot|Embedly|SkypeUriPreview|Pinterestbot).*"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "web"
+        }
+      ],
       "destination": "/api/preview?kind=:kind&token=:token"
     },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/:page(personvern|vilkar|support|barnesikkerhet)",
+      "destination": "/:page.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/app.html"
+    }
   ]
 }

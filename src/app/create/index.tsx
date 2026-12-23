@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { ActivitySuggestions } from '@/components/create/ActivitySuggestions';
+import { ChooseTogether } from '@/components/create/ChooseTogether';
 import { CoverPicker } from '@/components/create/CoverPicker';
 import { StepHeader, TRIP_CREATE_STEPS } from '@/components/create/StepHeader';
 import { BottomBar, Button, Card, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, Sheet, Text } from '@/components/ui';
@@ -16,6 +17,7 @@ import { savedDraftLine } from '@/lib/savedDraft';
 import { eventDateLine } from '@/lib/eventText';
 import { earlierPlans } from '@/lib/tempting';
 import { onEnter } from '@/lib/onEnter';
+import { OPEN_TITLE } from '@/lib/planning';
 import { useCreateDraft } from '@/state/createDraft';
 import { useSavedDraftOffer } from '@/state/savedDraft';
 import { useMe } from '@/state/session';
@@ -30,6 +32,8 @@ export default function CreateWhat() {
   const draft = useCreateDraft();
   const me = useMe();
   const valid = draft.title.trim().length > 0;
+  // Not for a plan that exists, and not when an activity with its own steps is chosen.
+  const canChoose = draft.source !== 'event' && !draft.activityType;
 
   // «Gjenta et tidligere arrangement»: same picture, place and people as last time.
   const events = useEvents();
@@ -81,7 +85,7 @@ export default function CreateWhat() {
           value={draft.title}
           onChangeText={draft.setTitle}
           placeholder="F.eks. Badstu med jentene"
-          autoFocus={!draft.title}
+          autoFocus={!draft.title && !draft.choose}
           clearable
           maxLength={80}
           returnKeyType="done"
@@ -89,14 +93,30 @@ export default function CreateWhat() {
           accessibilityLabel="Hva skal dere gjøre?"
           {...onEnter(() => router.push('/create/when'), valid && draft.source === 'new' && !draft.activityType && !draft.datePreset)}
         />
-        {draft.source !== 'event' ? <ActivitySuggestions text={draft.title} chosen={draft.activityType} onChoose={draft.chooseActivity} /> : null}
+        {draft.choose ? (
+          <ChooseTogether ideas={draft.choose} onChange={(choose) => draft.set({ choose })} onRemove={() => draft.set({ choose: null, ...(draft.title === OPEN_TITLE && { title: '' }) })} />
+        ) : draft.source !== 'event' ? (
+          <ActivitySuggestions text={draft.title} chosen={draft.activityType} onChoose={draft.chooseActivity} />
+        ) : null}
 
-        <View style={{ marginTop: spacing.sm }}>
-          <LinkRow icon={<Ionicons name="bulb-outline" size={18} color={colors.primary} />} label="Trenger du inspirasjon?" onPress={() => router.push('/create/inspiration')} />
-          {earlier.length && draft.source === 'new' && !draft.groupId ? (
-            <LinkRow icon={<Icon name="copy" size={17} color="textSecondary" />} label="Gjenta et tidligere arrangement" onPress={() => setAgainOpen(true)} />
-          ) : null}
-        </View>
+        {draft.choose ? null : (
+          <View style={{ marginTop: spacing.sm }}>
+            {canChoose ? (
+              <LinkRow
+                icon={<Icon name="users" size={17} color="primary" />}
+                label="Vet dere ikke? La gjengen velge"
+                onPress={() => {
+                  draft.set({ choose: [], clearance: false });
+                  if (!draft.title.trim()) draft.setTitle(OPEN_TITLE);
+                }}
+              />
+            ) : null}
+            <LinkRow icon={<Ionicons name="bulb-outline" size={18} color={colors.primary} />} label="Trenger du inspirasjon?" onPress={() => router.push('/create/inspiration')} />
+            {earlier.length && draft.source === 'new' && !draft.groupId ? (
+              <LinkRow icon={<Icon name="copy" size={17} color="textSecondary" />} label="Gjenta et tidligere arrangement" onPress={() => setAgainOpen(true)} />
+            ) : null}
+          </View>
+        )}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.xl, marginBottom: spacing.md }}>
           <Text variant="title3" accessibilityRole="header">

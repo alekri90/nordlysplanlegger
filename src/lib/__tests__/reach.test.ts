@@ -143,6 +143,9 @@ describe('the waiting list needs someone who can be told', () => {
     assert.equal(waitlistGate({ ...base, where: 'ios-web', signedIn: false, canGetPush: undefined }), 'get_app');
     assert.equal(waitlistGate({ ...base, where: 'android-web', signedIn: false }), 'ask');
     assert.equal(waitlistGate({ ...base, where: 'web' }), 'ask');
+    assert.equal(waitlistGate({ ...base, where: 'android-web', browser: true }), 'turn_on');
+    assert.equal(waitlistGate({ ...base, where: 'android-web', browser: true, signedIn: false }), 'ask');
+    assert.equal(waitlistGate({ ...base, where: 'android-web', browser: false }), 'ask', 'inside Messenger');
   });
   it('stops nobody when there is room, when they have a place or are in line, or when we don\'t know', () => {
     assert.equal(waitlistGate({ ...base, full: false }), null);

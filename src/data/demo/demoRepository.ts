@@ -2019,6 +2019,8 @@ export const demoRepository: Repository = {
 
   async recordInviteChannel() {},
 
+  async recordPlanSteps() {},
+
   async submitRsvp(token, attending, name) {
     await wait(400);
     const resolved = resolveToken(token);
@@ -2503,6 +2505,12 @@ export const demoRepository: Repository = {
 
   async registerPushToken() {},
   async unregisterPushToken() {},
+  // A key that fits, so the browser says yes; nothing is ever sent in the demo.
+  async webPushKey() {
+    return 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8';
+  },
+  async registerWebPush() {},
+  async unregisterWebPush() {},
   async canGetPush() {
     return !websiteOnly.has(meId());
   },

@@ -215,6 +215,12 @@ export function minimumNote(e: { minParticipants?: number | null; minReached?: b
   return { text: `Blir noe av når ${e.minParticipants} er med (${going} nå)`, reached: false };
 }
 
+/** What a plan is called while the gang chooses what to do. The winner takes its place (poll_names_plan in the database). */
+export const OPEN_TITLE = 'Noe gøy sammen';
+export const CHOOSE_QUESTION = 'Hva skal vi gjøre?';
+/** As many as the database takes in one poll. */
+export const MAX_POLL_OPTIONS = 20;
+
 /** Every day an event covers: one, or each day of a weekend or a trip. */
 export function eventDays(e: { selectedDate?: string | null; endDate?: string | null }): string[] {
   if (!e.selectedDate) return [];

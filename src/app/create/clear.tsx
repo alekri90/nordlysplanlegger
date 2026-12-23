@@ -11,6 +11,7 @@ import { firstName, timeHintLabel } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { useCreateDraft } from '@/state/createDraft';
 import { useLeaveCreate } from '@/state/leaveCreate';
+import { countPlanStep } from '@/state/planSteps';
 import { forgetSentDraft } from '@/state/savedDraft';
 import { useIsSetUp, useIsSignedIn } from '@/state/session';
 import { spacing } from '@/theme';
@@ -42,6 +43,7 @@ export default function CreateClear() {
 
   const send = async () => {
     if (!signedIn) {
+      countPlanStep('sign_in');
       awaitingAuth.current = true;
       router.push({ pathname: '/auth', params: { reason: 'send' } });
       return;
@@ -71,6 +73,7 @@ export default function CreateClear() {
         },
       });
       haptics.success();
+      countPlanStep('sent');
       forgetSentDraft(draft);
       draft.reset();
       void leave({ pathname: '/avklaring/[id]', params: { id: r.id, fresh: '1' } });

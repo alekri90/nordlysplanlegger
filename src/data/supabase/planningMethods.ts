@@ -22,7 +22,7 @@ type PollRow = {
   can_manage: boolean;
   can_vote: boolean;
   voters: number;
-  options: { id: string; label: string; added_by_name: string | null; votes: number; mine: boolean; voters: string[] }[];
+  options: { id: string; label: string; url?: string | null; added_by_name: string | null; votes: number; mine: boolean; voters: string[] }[];
 };
 
 const toPoll = (p: PollRow): Poll => ({
@@ -42,7 +42,7 @@ const toPoll = (p: PollRow): Poll => ({
   canManage: p.can_manage,
   canVote: p.can_vote,
   voters: p.voters ?? 0,
-  options: (p.options ?? []).map((o) => ({ id: o.id, label: o.label, addedByName: o.added_by_name, votes: o.votes, mine: o.mine, voters: o.voters ?? [] })),
+  options: (p.options ?? []).map((o) => ({ id: o.id, label: o.label, url: o.url ?? null, addedByName: o.added_by_name, votes: o.votes, mine: o.mine, voters: o.voters ?? [] })),
 });
 
 /** Guests on a link answer with the secret kept on this device. */
@@ -95,7 +95,7 @@ export const planningMethods: Pick<
         multiple: !!input.multiple,
         guests_can_add: !!input.guestsCanAdd,
         closes_at: input.closesAt ?? null,
-        options: input.options.map((o) => o.trim()).filter(Boolean),
+        options: input.options.map((o) => (typeof o === 'string' ? o.trim() : o.url ? { label: o.label.trim(), url: o.url } : o.label.trim())).filter((o) => (typeof o === 'string' ? o : o.label)),
         ...(input.quiet && { quiet: true }),
       },
     });
@@ -108,8 +108,8 @@ export const planningMethods: Pick<
     fail(error);
   },
 
-  async addPollOption(pollId, label, ref) {
-    const { error } = await getSupabase().rpc('add_poll_option', { p_poll_id: pollId, p_label: label.trim(), p_token: ref.token ?? null, p_guest_secret: await secretFor(ref) });
+  async addPollOption(pollId, label, ref, url) {
+    const { error } = await getSupabase().rpc('add_poll_option', { p_poll_id: pollId, p_label: label.trim(), p_token: ref.token ?? null, p_guest_secret: await secretFor(ref), ...(url && { p_url: url }) });
     fail(error);
   },
 

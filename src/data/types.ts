@@ -1,5 +1,6 @@
 import type { TicketCounts, TicketRow } from '@/lib/cinema';
 import type { PaymentBreakdown, SplitBy } from '@/lib/payments';
+import type { PlanStep } from '@/lib/planSteps';
 import type { Price } from '@/lib/price';
 import type { RepeatConfig } from '@/lib/recurrence';
 import type { TripKind, TripLength, TripLinkKind, TripPhase } from '@/lib/trip';
@@ -671,6 +672,10 @@ export interface OwnerStats {
   /** The last five weeks. */
   push: { sent: number; muted: number; noPhone: number; failed: number };
   health: { errors7: number; reports: number };
+  /** Gets notifications in the browser on Android, and has no phone with the app. */
+  browsers: number;
+  /** How far those who begin on a plan get, the last 30 days. Null when it could not be read. */
+  planSteps: { since: string | null; steps: { step: PlanStep; app: number; web: number }[] } | null;
 }
 
 export interface AppNotification {
@@ -938,7 +943,7 @@ export interface SponsoredSuggestion {
 // Avstemning: in an event («Hvor skal vi spise?») or a group («Hva gjør vi neste gang?»)
 // ---------------------------------------------------------------------------
 
-/** general · place: the winner becomes the event's place · idea: the winner can become an event. */
+/** general · place: the winner becomes the event's place · idea: the winner can become an event, or on an event its name. */
 export type PollKind = 'general' | 'place' | 'idea';
 
 /** Which polls: an event by id (signed in) or invitation link (guests), or a group. */
@@ -947,6 +952,8 @@ export type PollRef = { eventId?: string | null; token?: string | null; groupId?
 export interface PollOption {
   id: string;
   label: string;
+  /** Where to read about it. */
+  url: string | null;
   /** First name of the guest who added it. */
   addedByName: string | null;
   votes: number;
@@ -985,7 +992,7 @@ export interface CreatePollInput {
   multiple?: boolean;
   guestsCanAdd?: boolean;
   closesAt?: string | null;
-  options: string[];
+  options: (string | { label: string; url: string | null })[];
   /** Sent together with the invitation: no notification of its own. */
   quiet?: boolean;
 }

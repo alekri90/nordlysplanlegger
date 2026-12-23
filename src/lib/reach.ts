@@ -116,7 +116,7 @@ export type Where = 'app' | 'ios-web' | 'android-web' | 'web';
 
 /**
  * The plan is full and this person can't be told when a place comes free. What they can do about it:
- *   turn_on  in the app: notifications are off
+ *   turn_on  in the app, or a browser on Android: notifications are off
  *   profile  in the app without an account
  *   get_app  in a browser on an iPhone or iPad
  *   ask      any other browser (the app is not on Google Play yet): ask the organizer
@@ -132,10 +132,13 @@ export function waitlistGate(p: {
   /** What the server says about my phones; undefined while loading or after an error. */
   canGetPush?: boolean;
   where: Where;
+  /** This browser can show notifications (Android). */
+  browser?: boolean;
 }): WaitlistGate | null {
   if (!p.full || p.status === 'attending' || p.status === 'waitlisted') return null;
   if (p.signedIn && p.canGetPush !== false) return null;
   if (p.where === 'app') return p.signedIn ? 'turn_on' : 'profile';
+  if (p.browser && p.signedIn) return 'turn_on';
   return p.where === 'ios-web' ? 'get_app' : 'ask';
 }
 

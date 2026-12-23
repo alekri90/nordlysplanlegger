@@ -74,6 +74,14 @@ export const TEMPTING: Temptation[] = [
 /** The three on the home screen: the big one first, then the two beside it. Pictures in categories.ts. */
 export const FEATURED: Temptation[] = [{ title: 'Badstu og kaldkulp', kit: 'sauna' },{ title: 'Pizzakveld' }, { title: 'Søndagstur' }];
 
+/** A few things most gangs could do, for someone without an idea: not a holiday or a big day, and not what is there already. */
+export function quickIdeas(taken: string[], count = 5): string[] {
+  const have = new Set(taken.map((t) => t.toLowerCase()));
+  return TEMPTING.filter((t) => !t.seasonal && t.kit !== 'trip' && t.kit !== 'aufguss' && !have.has(t.title.toLowerCase()))
+    .slice(0, count)
+    .map((t) => t.title);
+}
+
 /** The picture on the empty home screen: three friends laughing at a candlelit table. */
 export const GATHER_PHOTO = photoUrl('own:samle');
 /** «Opprett en gjeng»: friends laughing together. */

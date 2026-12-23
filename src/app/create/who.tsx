@@ -24,10 +24,11 @@ import { periodLabelFor } from '@/lib/dates';
 import { priceToOrganizer } from '@/lib/payments';
 import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
-import { deadlineFor, optionDetailsFor } from '@/lib/planning';
+import { CHOOSE_QUESTION, deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { suggestDeadline } from '@/lib/trip';
 import { useCreateDraft, type TripDraft } from '@/state/createDraft';
 import { useDropSteps, useLeaveCreate } from '@/state/leaveCreate';
+import { countPlanStep } from '@/state/planSteps';
 import { forgetSentDraft } from '@/state/savedDraft';
 import { useIsSetUp, useIsSignedIn, useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
@@ -157,6 +158,7 @@ export default function CreateWho() {
         note: draft.roleNote.trim() || null,
       });
       haptics.success();
+      countPlanStep('sent');
       forgetSentDraft(draft);
       draft.reset();
       void leave({ pathname: '/rolle/[id]', params: { id: r.requestId, fresh: '1' } });
@@ -201,6 +203,7 @@ export default function CreateWho() {
         },
       });
       haptics.success();
+      countPlanStep('sent');
       forgetSentDraft(draft);
       dropSteps();
       router.replace({ pathname: '/create/sent', params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) } });
@@ -211,6 +214,7 @@ export default function CreateWho() {
 
   const send = async () => {
     if (!signedIn) {
+      countPlanStep('sign_in');
       awaitingAuth.current = true;
       router.push({ pathname: '/auth', params: { reason: 'send' } });
       return;
@@ -274,6 +278,23 @@ export default function CreateWho() {
           toast({ message: 'Arrangementet er sendt, men detaljene kunne ikke lagres. Legg dem til på arrangementet.', tone: 'error' });
         }
       }
+      // «La gjengen velge»: asked together with the invitation, and as long as the days are.
+      if (draft.choose) {
+        try {
+          await repo.createPoll({
+            eventId: result.eventId,
+            question: CHOOSE_QUESTION,
+            kind: 'idea',
+            options: draft.choose,
+            multiple: true,
+            guestsCanAdd: true,
+            closesAt: draft.dateMode === 'poll' && draft.deadlineDays ? deadlineFor(draft.deadlineDays, [...draft.optionDates].sort()[0] ?? null) : null,
+            quiet: true,
+          });
+        } catch {
+          toast({ message: 'Arrangementet er sendt, men avstemningen kom ikke med. Lag den på arrangementet.', tone: 'error' });
+        }
+      }
       if (draft.repeat.enabled && draft.dateMode !== 'undecided') {
         const { enabled: _on, ...config } = draft.repeat;
         try {
@@ -283,6 +304,7 @@ export default function CreateWho() {
         }
       }
       haptics.success();
+      countPlanStep('sent');
       forgetSentDraft(draft);
       dropSteps();
       router.replace({

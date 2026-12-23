@@ -8,6 +8,7 @@ import { AppLogo } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { KitParty } from '@/components/kit/KitParty';
 import { PollCard } from '@/components/poll/PollCard';
+import { WebPushCard } from '@/components/WebPushCard';
 import { BottomBar, Button, Card, Icon, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
 import { useCanGetPush, useEventKit, useInvite, usePolls } from '@/data/hooks';
 import { kitActivity } from '@/lib/activities';
@@ -15,13 +16,15 @@ import { APP_STORE_URL, PLAY_STORE_URL } from '@/lib/config';
 import { firstName } from '@/lib/eventText';
 import { isIosWeb, openAppStore, whereAmI } from '@/lib/getApp';
 import { getGuestSecret } from '@/lib/guestIdentity';
+import { useWebPush } from '@/lib/webPush';
 import { useIsSignedIn } from '@/state/session';
 import { spacing, useColors } from '@/theme';
 
-/** What the app (or a profile on the website, which can't send notifications) gives you, said about this very plan. */
-function benefits(organizer: string, app: boolean): { icon: IconName; text: string }[] {
+/** What the app, or a profile on the website, gives you, said about this very plan. `push`: this browser can show notifications. */
+function benefits(organizer: string, app: boolean, push: boolean): { icon: IconName; text: string }[] {
   if (!app) {
     return [
+      ...(push ? [{ icon: 'bell' as const, text: 'Beskjed på telefonen når noe endres, om du vil' }] : []),
       { icon: 'calendar', text: 'Alle planene dine på ett sted, uten å lete etter lenker' },
       { icon: 'users', text: 'Se hvem som kommer, og skriv til de andre' },
       { icon: 'user-plus', text: `Du og ${organizer} blir venner, så ${organizer} kan invitere deg direkte` },
@@ -42,6 +45,7 @@ export default function Done() {
   const { token, name, attending } = useLocalSearchParams<{ token: string; name?: string; attending?: string }>();
   const invite = useInvite(token);
   const signedIn = useIsSignedIn();
+  const browserPush = useWebPush((s) => s.state);
   const organizer = invite.data ? firstName(invite.data.organizer.name) : 'arrangøren';
   const isWeb = Platform.OS === 'web';
   const iosWeb = isIosWeb();
@@ -74,15 +78,16 @@ export default function Done() {
   // No date yet: «Jeg er med» / «Ikke denne gangen».
   const undecided = invite.data?.event.status === 'draft';
   // Said yes: what's still open to vote on (middag, aktiviteter) comes right here, while they're at it.
-  const openPolls = attending === '1' && !waitlisted ? (polls.data ?? []).filter((p) => !p.closed && p.options.length) : [];
+  // What to do is asked everyone who hasn't said no, also those who have only marked days.
+  const openPolls = waitlisted ? [] : (polls.data ?? []).filter((p) => !p.closed && (p.kind === 'idea' ? attending !== '0' : attending === '1' && p.options.length > 0));
   const body = waitlisted
     ? told
-      ? 'Du står på venteliste. Du får beskjed i appen hvis det blir ledig plass.'
+      ? 'Du står på venteliste. Du får beskjed hvis det blir ledig plass.'
       : `Du står på venteliste. Åpne lenken igjen senere for å se om du har fått plass, eller spør ${organizer}.`
     : undecided
     ? attending === '1'
       ? told
-        ? `${organizer} vet at du er med. Du får beskjed i appen når det er foreslått datoer.`
+        ? `${organizer} vet at du er med. Du får beskjed når det er foreslått datoer.`
         : `${organizer} vet at du er med. Når det er foreslått datoer, åpner du den samme lenken og svarer.`
       : `${organizer} vet at du ikke er med denne gangen.`
     : attending === '1'
@@ -90,7 +95,7 @@ export default function Done() {
       : attending === '0'
         ? `${organizer} vet at du ikke kan denne gangen.`
         : told
-          ? `Du får beskjed i appen når ${organizer} har låst datoen.`
+          ? `Du får beskjed når ${organizer} har låst datoen.`
           : `${organizer} gir beskjed når datoen er satt. Du kan også åpne lenken igjen for å se den.`;
 
   return (
@@ -134,6 +139,8 @@ export default function Done() {
           </Animated.View>
         ) : null}
 
+        {attending !== '0' ? <WebPushCard title="Få beskjed når noe skjer" body={`Varslene kommer på telefonen når ${organizer} bestemmer eller endrer noe.`} style={{ marginTop: spacing.xxl }} /> : null}
+
         {!signedIn ? (
           <Animated.View entering={FadeInDown.delay(300).duration(380)}>
             <Card style={{ marginTop: spacing.xxxl, gap: spacing.md, paddingVertical: spacing.xl }}>
@@ -148,7 +155,7 @@ export default function Done() {
                 </Text>
               </View>
               <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
-                {benefits(organizer, !isWeb || appFirst).map((b) => (
+                {benefits(organizer, !isWeb || appFirst, browserPush !== 'none').map((b) => (
                   <View key={b.icon} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                     <Icon name={b.icon} size={16} color="primary" />
                     <Text variant="subhead" color="textSecondary" style={{ flex: 1 }}>
