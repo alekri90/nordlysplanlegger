@@ -124,6 +124,7 @@ describe('the order of the friends list', () => {
     const many = [...few, ...Array.from({ length: 45 }, (_, i) => f(`Dag ${i}`))];
     assert.deepEqual(friendSections(few, 'name', shared).map((s) => s.title), ['']);
     assert.deepEqual(friendSections(many, 'name', shared).map((s) => s.title), ['B', 'C', 'D', 'O', 'Å']);
+    assert.deepEqual(friendSections([...many, f('😀 Kari'), f('4H'), f('øyvind')], 'name', shared).map((s) => s.title), ['B', 'C', 'D', 'O', 'Ø', 'Å', '#']);
     assert.deepEqual(friendSections(many, 'next', shared).length, 1);
     assert.deepEqual(friendSections([], 'name', shared), []);
   });

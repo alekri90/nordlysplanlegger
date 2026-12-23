@@ -80,10 +80,12 @@ export function friendSections<F extends { id: string; name: string }>(friends: 
     if (friends.length < LETTERS_FROM) return [{ title: '', data: byName }];
     const letters = new Map<string, F[]>();
     for (const f of byName) {
-      const letter = f.name.trim().charAt(0).toLocaleUpperCase('nb');
+      // A name that starts with an emoji or a number has no letter: they go together at the end.
+      const first = [...f.name.trim()][0] ?? '';
+      const letter = first.toLocaleUpperCase('nb') !== first.toLocaleLowerCase('nb') ? first.toLocaleUpperCase('nb') : '#';
       letters.set(letter, [...(letters.get(letter) ?? []), f]);
     }
-    return [...letters].sort(([a], [b]) => a.localeCompare(b, 'nb')).map(([title, data]) => ({ title, data }));
+    return [...letters].sort(([a], [b]) => Number(a === '#') - Number(b === '#') || a.localeCompare(b, 'nb')).map(([title, data]) => ({ title, data }));
   }
   const key = (f: F): string => {
     const t = shared.get(f.id);

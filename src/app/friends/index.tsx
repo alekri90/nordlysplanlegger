@@ -38,12 +38,15 @@ export default function Friends() {
   const [marked, setMarked] = useState<string[]>([]);
 
   const list = useMemo(() => friends.data ?? [], [friends.data]);
+  const tools = list.length >= TOOLS_FROM;
+  // A handful of friends has no choice of order, so it is by name also when another one is remembered.
+  const order = tools ? sort : 'name';
   // What you and each friend share, computed once for everyone on the list.
   const shared = useMemo(() => togetherByFriend(events.data, me?.id, list.map((f) => f.id)), [events.data, me?.id, list]);
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase().replace(/^@/, '');
-    return friendSections(q ? list.filter((f) => f.name.toLowerCase().includes(q) || (f.username ?? '').toLowerCase().includes(q)) : list, sort, shared);
-  }, [list, query, sort, shared]);
+    return friendSections(q ? list.filter((f) => f.name.toLowerCase().includes(q) || (f.username ?? '').toLowerCase().includes(q)) : list, order, shared);
+  }, [list, query, order, shared]);
 
   // Someone who is no longer a friend is no longer marked either.
   const chosen = marked.filter((id) => list.some((f) => f.id === id));
@@ -62,7 +65,6 @@ export default function Friends() {
     return () => sub.remove();
   }, [choosing]);
 
-  const tools = list.length >= TOOLS_FROM;
   const pending = requests.data?.length ?? 0;
 
   return (
@@ -81,7 +83,7 @@ export default function Friends() {
               <Shortcut icon="user-plus" title="Finn venner" onPress={() => router.push('/friends/find')} />
               <Shortcut icon="inbox" title="Forespørsler" badge={pending} onPress={() => router.push('/friends/requests')} />
             </View>
-            {tools ? <Input icon="search" placeholder="Søk i vennene dine" value={query} onChangeText={setQuery} clearable /> : null}
+            {tools || query ? <Input icon="search" placeholder="Søk i vennene dine" value={query} onChangeText={setQuery} clearable /> : null}
             {list.length ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 }}>
                 <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
