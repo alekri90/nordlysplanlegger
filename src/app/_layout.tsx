@@ -18,6 +18,7 @@ import { PhonePrompt } from '@/components/payments/PhonePrompt';
 import { WebShell } from '@/components/shell/WebShell';
 import { ToastProvider } from '@/components/ui';
 import { queryClient } from '@/data/hooks';
+import { useNewestVersion } from '@/lib/appUpdate';
 import { configMissing } from '@/lib/config';
 import { usePendingGroupJoin } from '@/lib/pendingJoin';
 import { useCalendarSync } from '@/lib/calendarSync';
@@ -104,6 +105,7 @@ function AppStack() {
   useLiveActivity(widgetUser);
   usePendingGroupJoin();
   useForgetDraftOnSignOut();
+  useNewestVersion();
 
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync().catch(() => {});

@@ -1226,6 +1226,8 @@ export interface Trip {
   links: TripLink[];
   /** The organizer side: first names of those the app can't tell. */
   untold: string[] | null;
+  /** The organizer side: those the next step waits for (an answer, a vote, «Er dere med?»), and whether the app can tell them. */
+  waiting: { id: string; name: string; told: boolean }[] | null;
 }
 
 export interface TripSuggestion {

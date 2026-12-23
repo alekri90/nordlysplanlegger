@@ -2,12 +2,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { blockOn, canChangeActivity, CHANGEABLE_TYPES, changeableFromText, defaultBlocks, firstBring, defaultPolls, holidayItems, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, startFromText, venueIn, weekdaysIn } from '../activities.ts';
+import { blockOn, canChangeActivity, CHANGEABLE_TYPES, changeableFromText, defaultBlocks, firstBring, defaultPolls, holidayItems, isNewerType, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, startFromText, venueIn, weekdaysIn } from '../activities.ts';
 import { describeSharedPrice, sharedPrice } from '../price.ts';
 import { candidateAnswer, dateStatus, dateStatusLabel, requestCounts, requestSummary, setAll, whoCan, whoCannot } from '../roleRequest.ts';
 import type { RoleRequestDate } from '../../data/types';
 
 describe('activity types', () => {
+  it('a kind of plan this version has never heard of, and only that', () => {
+    assert.deepEqual(['trip', 'aufguss', 'christmas_eve', null, undefined, '', 'noe_nytt'].map(isNewerType), [false, false, false, false, false, false, true]);
+  });
+
   it('suggests Aufguss while typing', () => {
     for (const t of ['auf', 'Aufguss', 'aufguss med jentene', 'løyly']) {
       assert.deepEqual(matchActivities(t).map((a) => a.id), ['aufguss'], t);

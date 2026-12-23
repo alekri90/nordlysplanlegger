@@ -323,7 +323,19 @@ export function createDemoTrip(d: DemoTripDeps) {
             .map((m) => nameOf(m.id))
             .sort(byName)
         : null,
+      waiting: org ? waitingOn(e, t).map((m) => ({ id: m.id, name: nameOf(m.id), told: d.getsPush(m) })).sort((a, b) => byName(a.name, b.name)) : null,
     };
+  }
+
+  /** Who the next step waits for (event_waiting): the questions, the vote, or «Er dere med?». */
+  function waitingOn(e: PlannerEvent, t: DemoTrip): EventMember[] {
+    const voted = new Set(t.votes.map((v) => keyOf(e.id, v.memberId)));
+    return e.members.filter((m) => {
+      if (m.role !== 'guest' || m.status === 'declined') return false;
+      if (t.phase === 'collect') return !t.answers.get(m.id)?.answeredAt;
+      if (t.phase === 'vote') return !voted.has(keyOf(e.id, m.id));
+      return m.status === 'invited' || m.status === 'opened';
+    });
   }
 
   /** Tells everyone with an account who is not out of it, except the one who did it (trip_tell). */
@@ -682,5 +694,13 @@ export function createDemoTrip(d: DemoTripDeps) {
     },
   };
 
-  return { methods, nightsOf };
+  return {
+    methods,
+    nightsOf,
+    /** Null for a plan that isn't a holiday. */
+    waitingOn: (e: PlannerEvent) => {
+      const t = trips.get(e.id);
+      return t ? waitingOn(e, t) : null;
+    },
+  };
 }

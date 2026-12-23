@@ -5,7 +5,7 @@ import { guestGroups } from '../guestGroups.ts';
 
 import {
   budgetLimit, costLine, countLine, daysShort, daysText, defaultWeeks, easterSunday, hostOf, lastDay, likelyDays, mondayOfWeek, nights, normalizeUrl, priceLine,
-  rankWeeks, seasons, splitPasted, topLength, tripInviteTitle, tripPrice, tripTitle, tripYears, weekGroups, weekLabel, weeksInYear, yearWeeks,
+  rankWeeks, seasons, splitPasted, topLength, tripInviteTitle, tripPrice, tripTitle, tripYears, waitingLine, weekGroups, weekLabel, weeksInYear, yearWeeks,
 } from '../trip.ts';
 
 describe('trip: weeks', () => {
@@ -127,6 +127,16 @@ describe('when a plan is over', () => {
     assert.equal(lastDay({ ...days, activityType: 'trip', endDate: null }), '2027-07-10');
     assert.equal(lastDay(days), '2027-07-10');
     assert.equal(lastDay({}), null);
+  });
+});
+
+describe('who the next step waits for', () => {
+  it('names a few, counts the rest, and says when everyone has', () => {
+    assert.equal(waitingLine('collect', ['Emma'], 3), 'Emma har ikke svart ennå.');
+    assert.equal(waitingLine('vote', ['Emma', 'Jonas'], 3), 'Emma og Jonas har ikke stemt ennå.');
+    assert.equal(waitingLine('decided', ['Emma', 'Ida', 'Jonas', 'Nora'], 6), 'Emma, Ida, Jonas og Nora har ikke svart på om de blir med.');
+    assert.equal(waitingLine('collect', ['Emma', 'Ida', 'Jonas', 'Nora', 'Sofie'], 6), 'Emma, Ida, Jonas og 2 til har ikke svart ennå.');
+    assert.deepEqual([waitingLine('collect', [], 2), waitingLine('vote', [], 2), waitingLine('collect', [], 0)], ['Alle har svart.', 'Alle har stemt.', null]);
   });
 });
 

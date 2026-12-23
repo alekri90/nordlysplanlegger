@@ -5433,6 +5433,66 @@ console.log('\nLimits on links and lookups, and what clients can call');
     assert.equal((await trips(R5.event_id, 'trip_ready')).length, 1, '09:00');
   });
 
+  await check('«Minn på» for a holiday: who the next step waits for, also those who said yes without answering or haven\'t voted', async () => {
+    const M = await makeTrip({ title: 'Minne på', guest_names: ['Ida'] }, { weeks: W.slice(0, 2) });
+    const ev = M.event_id;
+    const id = async (who) => (await seat(ev, who)).id;
+    const ida = (await guestSeat(ev, 'Ida')).id;
+    const waiting = async () => (await view(U.kari, ev)).waiting.map((w) => w.id).sort();
+    const remind = async () => (await asU(U.kari, `select remind_pending($1) x`, [ev]))[0].x;
+    const all = (x) => [...x.reached, ...x.recent, ...x.unreached].sort();
+    const later = () => q(`update notifications set created_at = created_at - interval '13 hours' where event_id = $1 and data ->> 'kind' = 'manual_reminder'`, [ev]);
+
+    // Said yes as to any other plan (an app that didn't know holidays), and never saw the questions.
+    await q(`update event_members set status = 'attending' where id = $1`, [await id(U.emma)]);
+    await answer(U.nora, ev, { adults: 2, with: [await id(U.jonas)] });
+    assert.deepEqual(await waiting(), [await id(U.emma), await id(U.jonas), ida].sort(), 'Jonas is counted when he has answered himself');
+    assert.equal((await view(U.emma, ev)).waiting, null, 'for the organizer only');
+    let x = await remind();
+    assert.deepEqual(all(x), await waiting());
+    assert.equal(x.sent, 2);
+    assert.equal(x.without_account, 1);
+    const last = async (who) => (await q(`select title, body from notifications where event_id = $1 and user_id = $2 and data ->> 'kind' = 'manual_reminder' order by created_at desc limit 1`, [ev, who]))[0];
+    assert.deepEqual(await last(U.emma), { title: 'Kari venter på svaret ditt', body: 'Minne på – bli med på planleggingen' });
+    assert.equal(await last(U.nora), undefined);
+    assert.equal((await remind()).sent, 0, 'not again at once');
+    await answer(U.emma, ev, { adults: 1 });
+    assert.deepEqual(await waiting(), [await id(U.jonas), ida].sort());
+
+    await suggest(U.emma, ev, 'add', { title: 'Lofoten' });
+    await suggest(U.emma, ev, 'add', { title: 'Hovden' });
+    await move(U.kari, ev, 'vote', { until: '2027-03-12T12:00:00+01:00' });
+    assert.deepEqual(await waiting(), [await id(U.emma), await id(U.nora), await id(U.jonas), ida].sort());
+    const [o] = await opts(ev);
+    await vote(U.nora, ev, [o.id]);
+    assert.deepEqual(await waiting(), [await id(U.emma), ida].sort(), 'the one Nora travels with needn\'t vote as well');
+    await later();
+    x = await remind();
+    assert.equal(x.sent, 1);
+    assert.equal((await last(U.emma)).body, 'Minne på – stem på hvor dere skal');
+
+    // The day before the vote is over: by itself, once, and anew when it is moved.
+    await runAt('2027-03-11T08:00:00+01:00');
+    assert.equal((await trips(ev, 'trip_deadline')).length, 0, 'not before nine');
+    await runAt('2027-03-11T12:30:00+01:00');
+    await runAt('2027-03-11T13:00:00+01:00');
+    const n = await trips(ev, 'trip_deadline');
+    assert.deepEqual(n.map((y) => [y.uid, y.title, y.body]), [[U.emma, 'Stem senest i morgen: Minne på', 'Velg opptil tre steder du har lyst på.']]);
+    await move(U.kari, ev, 'deadlines', { vote_until: '2027-03-14T20:00:00+01:00' });
+    await runAt('2027-03-14T10:00:00+01:00');
+    assert.deepEqual((await trips(ev, 'trip_deadline')).map((y) => y.title).sort(), ['Siste dag å stemme: Minne på', 'Stem senest i morgen: Minne på'].sort());
+
+    await decide(ev, { place: 'Lofoten', start_date: '2027-07-12', end_date: '2027-07-19' });
+    await join(U.emma, ev, { going: 'all' });
+    await join(U.nora, ev, { going: 'no' });
+    assert.deepEqual(await waiting(), [await id(U.jonas), ida].sort());
+    await later();
+    await remind();
+    assert.equal((await last(U.jonas)).body, 'Minne på – er dere med?');
+    await assert.rejects(asU(U.kari, `select event_waiting($1)`, [ev]), /permission denied/);
+    await assert.rejects(asU(U.emma, `select remind_pending($1)`, [ev]), /not_organizer/);
+  });
+
   await check('run_trips: the vote is over, the organizer is told who leads, once', async () => {
     const R6 = await makeTrip({ title: 'Stemmen' }, { weeks: W.slice(0, 2) });
     for (const k of ['emma', 'nora', 'jonas']) await answer(U[k], R6.event_id, { adults: 1 });

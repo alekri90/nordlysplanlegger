@@ -1082,7 +1082,8 @@ export const demoRepository: Repository = {
 
   async remindPending(eventId) {
     await wait(300);
-    const pending = findEvent(eventId).members.filter((m) => m.role === 'guest' && (m.status === 'invited' || m.status === 'opened'));
+    const e = findEvent(eventId);
+    const pending = trip.waitingOn(e) ?? e.members.filter((m) => m.role === 'guest' && (m.status === 'invited' || m.status === 'opened'));
     return {
       sent: pending.filter((m) => m.userId).length,
       withoutAccount: pending.filter((m) => !m.userId).length,

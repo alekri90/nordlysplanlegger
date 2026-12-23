@@ -15,6 +15,7 @@ import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
 import { EventFacts } from '@/components/event/EventFacts';
+import { UpdateAppCard } from '@/components/event/UpdateAppCard';
 import { useWaitlistGate } from '@/components/event/useWaitlistGate';
 import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
@@ -30,7 +31,7 @@ import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
 import { getGuestName, getGuestSecret } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
-import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
+import { activityType, blockOn, isNewerType, kitActivity, roleActivity } from '@/lib/activities';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
 import { ONE_ADULT, ticketOptions, type TicketCounts } from '@/lib/cinema';
@@ -254,6 +255,8 @@ function InvitationView({ invite }: { invite: InviteView }) {
             notes={notes}
             style={{ marginTop: spacing.sm }}
           />
+
+          {isNewerType(invite.activity?.activityType) ? <UpdateAppCard style={{ marginTop: spacing.lg }} /> : null}
 
           {provisional ? (
             <Text variant="footnote" align="center" style={{ color: 'rgba(255,255,255,0.75)', marginTop: spacing.md }}>

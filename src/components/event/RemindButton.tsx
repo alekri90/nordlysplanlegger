@@ -6,7 +6,8 @@ import type { PlannerEvent, RemindResult } from '@/data/types';
 import { RemindSheet } from './RemindSheet';
 
 const pendingOf = (event: PlannerEvent) => event.members.filter((m) => m.role === 'guest' && (m.status === 'invited' || m.status === 'opened'));
-export const canRemind = (event: PlannerEvent) => pendingOf(event).length > 0 && ['draft', 'polling', 'confirmed', 'date_selected'].includes(event.status);
+/** (A holiday has its own «Minn på» on the plan: there it is also about the questions and the vote.) */
+export const canRemind = (event: PlannerEvent) => event.activityType !== 'trip' && pendingOf(event).length > 0 && ['draft', 'polling', 'confirmed', 'date_selected'].includes(event.status);
 
 /**
  * Sends «Minn på» to everyone with an account who hasn't answered. When notifications don't reach some of

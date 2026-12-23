@@ -28,6 +28,7 @@ import { GuestList } from '@/components/event/GuestList';
 import { NoPushSheet } from '@/components/event/NoPushSheet';
 import { OrganizerGuestList } from '@/components/event/OrganizerGuestList';
 import { RemindSheet } from '@/components/event/RemindSheet';
+import { UpdateAppCard } from '@/components/event/UpdateAppCard';
 import { useWaitlistGate } from '@/components/event/useWaitlistGate';
 import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
 import { tellThemLine, withoutPush } from '@/lib/reach';
@@ -54,7 +55,7 @@ import { formatLong, formatMedium, formatTime, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
 import { invitedLine, inviters } from '@/lib/inviters';
 import { countdown, firstName, timeHintLabel } from '@/lib/eventText';
-import { activityType, blockOn, kitActivity, roleActivity } from '@/lib/activities';
+import { activityType, blockOn, isNewerType, kitActivity, roleActivity } from '@/lib/activities';
 import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
@@ -463,11 +464,15 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       organizerName={firstName(e.organizer.name)}
       onQuestions={() => router.push({ pathname: '/event/[id]/ferie', params: { id: e.id } })}
       onShare={() => setShareOpen(true)}
+      onRemind={() => void reminder.send()}
+      reminding={reminder.pending}
       closed={isPast}
       style={{ marginTop: e.status === 'draft' ? spacing.sm : spacing.xl }}
     />
   ) : kit && e.status !== 'cancelled' ? (
     <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} isMember={!!mine} style={{ marginTop: spacing.xl }} />
+  ) : isNewerType(e.activityType) && e.status !== 'cancelled' ? (
+    <UpdateAppCard style={{ marginTop: spacing.xl }} />
   ) : null;
   const readyPart = activity && isOrganizer && canInvite && e.activityRole?.status === 'confirmed' && !e.members.some((m) => m.role !== 'organizer') ? (
     <Card style={{ marginTop: spacing.md, gap: spacing.md }}>

@@ -1,9 +1,9 @@
 import { Linking, View } from 'react-native';
 
 import { Button, Icon, PressableScale, Text, useToast, type IconName } from '@/components/ui';
-import type { KitRef } from '@/data/types';
+import type { KitRef, Trip } from '@/data/types';
 import { namesText } from '@/lib/planning';
-import { hostOf } from '@/lib/trip';
+import { hostOf, waitingLine } from '@/lib/trip';
 import { spacing } from '@/theme';
 
 export type TripPlanProps = {
@@ -15,6 +15,9 @@ export type TripPlanProps = {
   onQuestions: () => void;
   /** The link again, for those the app can't tell. Only for the organizer. */
   onShare?: () => void;
+  /** «Minn på»: those the next step waits for. Only for the organizer. */
+  onRemind?: () => void;
+  reminding?: boolean;
   /** Someone without an account who hasn't given a name. */
   needsName?: boolean;
   /** … or the name this phone remembers. */
@@ -68,8 +71,35 @@ export function LinkOut({ url }: { url: string }) {
   );
 }
 
+/**
+ * For the organizer: who the next step waits for, with «Minn på» (which also gives a link for each it can't reach), and
+ * those who have done theirs but hear nothing from the app.
+ */
+export function FollowUp({ trip, untoldText, onShare, onRemind, reminding }: { trip: Trip; untoldText: string } & Pick<TripPlanProps, 'onShare' | 'onRemind' | 'reminding'>) {
+  const waiting = trip.waiting ?? [];
+  const line = waitingLine(trip.phase, waiting.map((w) => w.name), trip.people.length);
+  const untold = [...(trip.untold ?? [])];
+  for (const w of waiting) if (!w.told && untold.includes(w.name)) untold.splice(untold.indexOf(w.name), 1);
+  return (
+    <>
+      {line && trip.waiting ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 170, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <Icon name={waiting.length ? 'clock' : 'check-circle'} size={16} color={waiting.length ? 'textSecondary' : 'success'} />
+            <Text variant="footnote" style={{ flex: 1 }}>
+              {line}
+            </Text>
+          </View>
+          {waiting.length && onRemind ? <Button title="Minn på" icon="bell" size="sm" variant="secondary" fullWidth={false} loading={reminding} onPress={onRemind} /> : null}
+        </View>
+      ) : null}
+      <Untold names={untold} text={untoldText} onShare={onShare} />
+    </>
+  );
+}
+
 /** «Emma og Nora får ikke varsler, så send lenken …» */
-export function Untold({ names, text, onShare }: { names: string[]; text: string; onShare?: () => void }) {
+function Untold({ names, text, onShare }: { names: string[]; text: string; onShare?: () => void }) {
   if (!names.length || !onShare) return null;
   return (
     <View style={{ gap: spacing.sm }}>
