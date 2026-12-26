@@ -486,3 +486,86 @@ begin
 
   delete from auth.users where id = v_uid;   -- cascades to profile, own events, groups, tokens, notifications
 end $$;
+
+-- As in 20270103000001, but when both the guest and the account have signed up for the same day, the one with a seat stays,
+-- and then the one for the most people. Who comes along is taken from the guest when the account hasn't said.
+create or replace function public.merge_guest_into_user(p_guest_id uuid, p_user_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_events int;
+  v_groups int;
+  v_festivals uuid[] := '{}';
+  v_festival uuid;
+  r record;
+begin
+  update guest_profiles set claimed_by_user_id = p_user_id, claimed_at = now(), secret_hash = null
+  where id = p_guest_id and claimed_by_user_id is null;
+  if not found then return jsonb_build_object('events', 0, 'groups', 0); end if;
+
+  for r in
+    select g.id as guest_seat, u.id as seat from event_members g join event_members u on u.event_id = g.event_id and u.user_id = p_user_id
+    join event_trips t on t.event_id = g.event_id where g.guest_id = p_guest_id
+  loop
+    update event_trip_options set member_id = r.seat where member_id = r.guest_seat;
+    update event_trip_links set member_id = r.seat where member_id = r.guest_seat;
+    if not exists (select 1 from event_trip_votes where member_id = r.seat) then
+      update event_trip_votes set member_id = r.seat where member_id = r.guest_seat;
+    end if;
+    if exists (select 1 from event_trip_answers where member_id = r.guest_seat)
+       and not exists (select 1 from event_trip_answers where member_id = r.seat and answered_at is not null)
+       -- («responded» without an answer is the organizer, who is on the planning from the start.)
+       and exists (select 1 from event_members where id = r.seat and status::text in ('invited', 'opened', 'responded')) then
+      delete from event_trip_answers where member_id = r.seat;
+      update event_trip_answers set member_id = r.seat where member_id = r.guest_seat;
+      update event_members u set status = g.status, responded_at = g.responded_at, household_id = g.household_id, party_extra_adults = g.party_extra_adults,
+                                 party_children = g.party_children, party_set_at = g.party_set_at
+      from event_members g where g.id = r.guest_seat and u.id = r.seat;
+    end if;
+  end loop;
+
+  for r in
+    select g.id as guest_seat, u.id as seat, e.id as event_id, e.organizer_id = p_user_id as owner
+    from event_members g join event_members u on u.event_id = g.event_id and u.user_id = p_user_id
+    join events e on e.id = g.event_id and e.activity_type = 'festival' where g.guest_id = p_guest_id
+  loop
+    v_festivals := v_festivals || r.event_id;
+    -- A seat or a binding yes wins over an answer without one; otherwise the account's own answer stays.
+    if exists (select 1 from event_members where id = r.guest_seat and status::text = 'attending')
+       and (exists (select 1 from event_members where id = r.seat and status::text in ('invited', 'opened'))
+            or exists (select 1 from event_festival_answers where member_id = r.guest_seat and accepted_at is not null)) then
+      update event_members u set status = g.status, responded_at = g.responded_at from event_members g where g.id = r.guest_seat and u.id = r.seat and u.status <> g.status;
+    end if;
+    delete from event_festival_answers a using event_festival_answers g
+    where a.member_id = r.seat and g.member_id = r.guest_seat and g.day = a.day
+      and (a.accepted_at is not null, a.seat_ore is not null, case when a.accepted_at is null then 0 else cardinality(a.companions) end)
+        < (g.accepted_at is not null, g.seat_ore is not null, case when g.accepted_at is null then 0 else cardinality(g.companions) end);
+    update event_festival_answers g set member_id = r.seat
+    where g.member_id = r.guest_seat and not exists (select 1 from event_festival_answers a where a.member_id = r.seat and a.day = g.day);
+    update event_festival_members a set wants_table = coalesce(a.wants_table, g.wants_table), party = case when a.party = '{}' then g.party else a.party end, updated_at = now()
+    from event_festival_members g where a.member_id = r.seat and g.member_id = r.guest_seat;
+    update event_festival_members g set member_id = r.seat
+    where g.member_id = r.guest_seat and not exists (select 1 from event_festival_members a where a.member_id = r.seat);
+    -- The payments too, so that what is paid stays paid. (Never from somebody to themselves.)
+    if not r.owner then
+      update event_payments set from_member = r.seat where from_member = r.guest_seat and to_member <> r.seat;
+      update event_payments set to_member = r.seat where to_member = r.guest_seat and from_member <> r.seat;
+      insert into event_member_phones (member_id, phone) select r.seat, n.phone from event_member_phones n where n.member_id = r.guest_seat on conflict do nothing;
+    end if;
+  end loop;
+
+  -- Where the user already is a member, keep the user's row and drop the guest duplicate.
+  delete from event_members m where m.guest_id = p_guest_id
+    and exists (select 1 from event_members x where x.event_id = m.event_id and x.user_id = p_user_id);
+  update event_members set user_id = p_user_id, guest_id = null where guest_id = p_guest_id;
+  get diagnostics v_events = row_count;
+  foreach v_festival in array v_festivals loop
+    perform festival_charge(v_festival, null);
+  end loop;
+
+  delete from group_members m where m.guest_id = p_guest_id
+    and exists (select 1 from group_members x where x.group_id = m.group_id and x.user_id = p_user_id);
+  update group_members set user_id = p_user_id, guest_id = null where guest_id = p_guest_id;
+  get diagnostics v_groups = row_count;
+
+  return jsonb_build_object('events', v_events, 'groups', v_groups);
+end $$;

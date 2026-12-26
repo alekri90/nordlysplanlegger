@@ -6323,6 +6323,37 @@ console.log('\nFestival: den som kommer sammen med noen, svarer, melder på og b
     assert.equal((await q(`select adults n from event_tickets where member_id = $1`, [await seat(users[8])]))[0].n, 10);
   });
 
+  await check('a guest who signed up two and then makes a profile keeps both, also when already on the plan', async () => {
+    const [{ r: p2 }] = await asUser(host, `select create_festival($1, $2) r`, [{ title: 'Profilfestival', category: 'concert', time_hint: 'evening', member_user_ids: [], guest_names: ['Ny', 'Invitert', 'Dobbel'] }, { start_date: FRI, end_date: FRI, plan }]);
+    const pe = p2.event_id;
+    const view = async (u) => (await asUser(u, `select get_festival($1) r`, [pe]))[0].r;
+    const money = async (id) => [(await q(`select sum(amount_ore)::int n from event_payments where event_id = $1 and from_member = $2`, [pe, id]))[0].n, (await q(`select adults n from event_tickets where member_id = $1`, [id]))[0]?.n];
+    await asUser(host, `select festival_open($1, $2, 'Kategori 1', $3, 8, 10, $4)`, [pe, FRI, PRICE, deadline]);
+    const nyUser = await newUser('parny@example.com', { display_name: 'Ny Profil', username: 'parny' });
+    const invited = await newUser('parinv@example.com', { display_name: 'Invitert Profil', username: 'parinv' });
+    const both = await newUser('pardobbel@example.com', { display_name: 'Dobbel Profil', username: 'pardobbel' });
+    // Both of these were on the plan with an account before they opened the link: one had only answered about a table, one had signed up alone.
+    for (const u of [invited, both]) await q(`insert into event_members (event_id, user_id, role, status, responded_at) values ($1, $2, 'guest', 'attending', now())`, [pe, u]);
+    await asUser(invited, `select festival_answer($1, null, null, '{}', true)`, [pe]);
+    await asUser(both, `select festival_join(p_event_id => $1, p_day => $2, p_price_ore => $3, p_companions => '{}')`, [pe, FRI, PRICE]);
+    for (const g of p2.guests) {
+      await asAnon(`select respond_rsvp($1, true)`, [g.token]);
+      await asAnon(`select festival_answer(p_token => $1, p_days => $2, p_party => $3)`, [g.token, { [FRI]: 'want' }, ['Kjæreste']]);
+      await asAnon(`select festival_join(p_token => $1, p_day => $2, p_price_ore => $3, p_companions => $4)`, [g.token, FRI, PRICE, ['Kjæreste']]);
+    }
+    await asUser(host, `select festival_book($1, $2, 1, 8)`, [pe, FRI]);
+    assert.deepEqual(nums(await view(host), FRI), [7, 7]);
+    const claim = async (u, i) => { assert.ok((await asUser(u, `select claim_guest_invite($1) r`, [p2.guests[i].token]))[0].r); return view(u); };
+    for (const [u, i, people] of [[nyUser, 0, 7], [invited, 1, 7], [both, 2, 6]]) {
+      const r = await claim(u, i);
+      const m = day(r, FRI).mine;
+      assert.deepEqual([m.companions, m.seat_ore, r.party, r.wants_table], [['Kjæreste'], 2 * PRICE, ['Kjæreste'], true], `guest ${i}`);
+      assert.deepEqual(nums(r, FRI), [people, people], `guest ${i}`);
+      assert.deepEqual(await money(r.me), [2 * PRICE, 2], `guest ${i}`);
+    }
+    await q(`delete from events where id = $1`, [pe]);
+  });
+
   await check('a plan with a limit: those who come along take places too', async () => {
     const taken = async () => (await q(`select places_taken(e) n from events e where id = $1`, [ev]))[0].n;
     const { along, attending } = await get(host);
