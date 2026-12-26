@@ -18,6 +18,8 @@ export interface FestivalAct {
   /** "23:15", or empty until the festival has published it. */
   time: string;
   title: string;
+  /** Where there are several. The title says it too, after « – ». */
+  stage?: string;
 }
 export interface FestivalDay {
   date: string;
@@ -100,8 +102,8 @@ export function withDays(plan: FestivalPlan, from: string, to: string, program: 
 
 export const actsText = (acts: FestivalAct[]) => acts.map((a) => (a.time ? `${a.time} ${a.title}` : a.title)).join('\n');
 
-/** «23:15 Matoma», «21.30 Ravi», «CC Cowboys»: one per line, in that order. */
-export function parseActs(value: string): FestivalAct[] {
+/** «23:15 Matoma», «21.30 Ravi», «CC Cowboys»: one per line, in that order. `stages`: those a line may end with. */
+export function parseActs(value: string, stages: string[] = []): FestivalAct[] {
   return value
     .split('\n')
     .map((line) => {
@@ -109,7 +111,10 @@ export function parseActs(value: string): FestivalAct[] {
       return m && m[3].trim() ? { time: `${m[1].padStart(2, '0')}:${m[2]}`, title: m[3].trim() } : { time: '', title: line.trim() };
     })
     .filter((a) => a.title)
-    .map((a) => ({ ...a, title: a.title.slice(0, 80) }))
+    .map((a) => {
+      const stage = stages.find((s) => a.title.endsWith(` – ${s}`));
+      return { ...a, title: a.title.slice(0, 80), ...(stage && { stage }) };
+    })
     .slice(0, 40);
 }
 
@@ -131,7 +136,7 @@ export function readPlan(raw: unknown): FestivalPlan | null {
       date: text(d.date),
       acts: list(d.acts)
         .filter(isObject)
-        .map((a) => ({ time: /^\d{2}:\d{2}$/.test(text(a.time)) ? text(a.time) : '', title: text(a.title) }))
+        .map((a) => ({ time: /^\d{2}:\d{2}$/.test(text(a.time)) ? text(a.time) : '', title: text(a.title), ...(text(a.stage) && { stage: text(a.stage) }) }))
         .filter((a) => a.title),
     }))
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date))

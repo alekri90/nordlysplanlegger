@@ -3,6 +3,7 @@ import type { PlannerEvent } from '../data/types';
 import { activityType } from './activities.ts';
 import { thumb } from './categories.ts';
 import { addDays, daysBetween, formatLong, formatShort, formatTime, parseISODate, toISODate, WEEKDAYS_SHORT, weekday } from './dates.ts';
+import { dayByDay, festivalUntil, nowAndNext, showOn } from './festivalShow.ts';
 import { featuredCards, GATHER_PHOTO } from './tempting.ts';
 
 /**
@@ -11,7 +12,8 @@ import { featuredCards, GATHER_PHOTO } from './tempting.ts';
  * three ideas as «Hva frister?». The widget can't fetch or compute anything, so every text is written
  * here, as a timeline: an entry at each midnight (the countdown in days moves on), and around a plan's
  * start, every hour of the countdown (every quarter in the last hour), the start («Pågår nå») and three
- * hours after it, when the plan gives way to the next. The countdown's length is a setting
+ * hours after it, when the plan gives way to the next. A festival is one plan per day here, goes on until its last act is over,
+ * and changes with every act: who plays now and who is next. The countdown's length is a setting
  * (src/state/widgetCountdown.ts). Image fields hold remote URLs; the sync (src/widgets/useWidgetSync.ios.ts)
  * swaps them for local files.
  */
@@ -46,6 +48,9 @@ export type WidgetEvent = {
   detail: string | null;
   coming: number;
   image: string | null;
+  /** A festival that is on: «Nå: Ravi» and «22:45 CC Cowboys». Left out otherwise. */
+  playing?: string;
+  upNext?: string;
 };
 
 export type WidgetLater = { id: string; title: string; url: string; when: string; image: string | null };
@@ -65,8 +70,11 @@ export type WidgetProps = {
 /** From `at` (ms) until the next entry, the widget shows `props`. */
 export type WidgetEntry = { at: number; props: WidgetProps };
 
-/** The home screen's lists (splitEvents): dated plans, plans still finding a date, unanswered invitations. */
-export type WidgetLists = { planned: PlannerEvent[]; deciding: PlannerEvent[]; invitations: number };
+/**
+ * The home screen's lists (splitEvents): dated plans, plans still finding a date, unanswered invitations. `festivalDays`:
+ * the days I go to each festival, where that is known.
+ */
+export type WidgetLists = { planned: PlannerEvent[]; deciding: PlannerEvent[]; invitations: number; festivalDays?: Record<string, string[]> };
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -117,9 +125,11 @@ function startOf(e: PlannerEvent): number | null {
   return d.getTime();
 }
 
-/** Until when it's the one to show: three hours after the start, or the end of its day without a time. */
+/** Until when it's the one to show: three hours after the start (a festival: as long as it lasts), or the end of its day without a time. */
 function shownUntil(e: PlannerEvent): number {
   const start = startOf(e);
+  const festival = festivalUntil(e);
+  if (start !== null && festival !== null) return Math.max(start + SHOWS_AFTER_START, festival);
   return start !== null ? start + SHOWS_AFTER_START : midnight(addDays(e.selectedDate as string, 1));
 }
 
@@ -169,6 +179,8 @@ function nextEvent(e: PlannerEvent, at: number, countdownHours: number): WidgetE
     inline = `${e.title} pågår nå`;
     dial = { top: null, big: 'Nå', bottom: null };
   }
+  const { now: act, next: following } = phase === 'now' ? nowAndNext(showOn(e)?.acts ?? [], at) : { now: null, next: null };
+  if (act) inline = `Nå: ${act.title}${following ? ` · ${following.time} ${following.title}` : ''}`;
 
   return {
     id: e.id,
@@ -186,6 +198,8 @@ function nextEvent(e: PlannerEvent, at: number, countdownHours: number): WidgetE
     detail: e.activityTheme ? `${themeLabel}: ${e.activityTheme}` : (e.location?.name ?? null),
     coming: coming(e),
     image: e.coverImageUrl ? thumb(e.coverImageUrl, PICTURE_WIDTH) : null,
+    ...(act && { playing: `Nå: ${act.title}` }),
+    ...(following && { upNext: `${following.time} ${following.title}` }),
   };
 }
 
@@ -203,12 +217,14 @@ export function widgetIdeas(): WidgetIdea[] {
 /** The dated plans still to show at `at`, the earliest start first (without a time: as the day ends). */
 function ahead(lists: WidgetLists, at: number): PlannerEvent[] {
   const key = (e: PlannerEvent) => startOf(e) ?? shownUntil(e) - 1;
-  return lists.planned.filter((e) => e.selectedDate && shownUntil(e) > at).sort((a, b) => key(a) - key(b));
+  return dayByDay(lists.planned, lists.festivalDays).filter((e) => e.selectedDate && shownUntil(e) > at).sort((a, b) => key(a) - key(b));
 }
 
 /** What the widget shows at a moment (ms). */
 export function widgetProps(lists: WidgetLists, at: number, countdownHours: number): WidgetProps {
-  const [next, ...rest] = ahead(lists, at);
+  const [next, ...others] = ahead(lists, at);
+  // Each plan once: the festival's other days are not something else.
+  const rest = others.filter((e, i) => e.id !== next.id && others.findIndex((x) => x.id === e.id) === i);
   return {
     next: next ? nextEvent(next, at, countdownHours) : null,
     later: [...rest, ...lists.deciding].slice(0, LATER).map(laterEvent),
@@ -228,13 +244,15 @@ export function widgetTimeline(lists: WidgetLists, now: number, countdownHours: 
   const end = midnight(addDays(today, TIMELINE_DAYS + 1));
   const moments = new Set<number>([now]);
   for (let i = 1; i <= TIMELINE_DAYS; i++) moments.add(midnight(addDays(today, i)));
-  for (const e of lists.planned) {
+  for (const e of dayByDay(lists.planned, lists.festivalDays)) {
     const start = startOf(e);
     if (start === null) continue;
     for (let h = countdownHours; h >= 1; h--) moments.add(start - h * HOUR);
     if (countdownHours) for (const m of LAST_HOUR_STEPS) moments.add(start - m * MINUTE);
     moments.add(start);
     moments.add(start + SHOWS_AFTER_START);
+    for (const a of showOn(e)?.acts ?? []) moments.add(a.at);
+    moments.add(shownUntil(e));
   }
   const out: WidgetEntry[] = [];
   let last = '';

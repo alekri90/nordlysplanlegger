@@ -204,7 +204,7 @@ export const festivalArtists = (f: CatalogFestival) => [...new Set([...f.days.fl
 export function festivalProgram(f: CatalogFestival): FestivalDay[] {
   if (!f.start) return [];
   const several = new Set(f.days.flatMap((d) => d.acts.map((a) => a.stage)).filter(Boolean)).size > 1;
-  const act = (a: CatalogAct): FestivalAct => ({ time: a.time, title: several && a.stage ? `${a.title} – ${a.stage}` : a.title });
+  const act = (a: CatalogAct): FestivalAct => (several && a.stage ? { time: a.time, title: `${a.title} – ${a.stage}`, stage: a.stage } : { time: a.time, title: a.title });
   return dateRange(f.start, f.end!).map((date) => ({ date, acts: f.days.find((d) => d.date === date)?.acts.map(act) ?? [] }));
 }
 

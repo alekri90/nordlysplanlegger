@@ -976,8 +976,10 @@ export function useCinemaActions(ref: KitRef) {
 
 // --- Festival ----------------------------------------------------------------
 
+export const festivalQuery = (ref: KitRef) => ({ queryKey: ['festival', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getFestival(ref) });
+
 export function useFestival(ref: KitRef, enabled = true) {
-  return useQuery({ queryKey: ['festival', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getFestival(ref), enabled: enabled && !!(ref.eventId || ref.token) });
+  return useQuery({ ...festivalQuery(ref), enabled: enabled && !!(ref.eventId || ref.token) });
 }
 
 export function useCreateFestival() {
