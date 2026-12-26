@@ -312,6 +312,15 @@ export function fillText(people: number, table: FestivalPlan['table'], parties?:
   return { headline: `${tablesText(f.tables)} kan bestilles`, detail: f.free ? `Alle ${f.seated} får plass, og det er rom til ${f.free} til` : `Alle ${f.seated} får plass, og ${full}` };
 }
 
+// --- Vorspiel ----------------------------------------------------------------
+
+/** «Hos meg» as the others should read it: «Hos Kari». Anything else stays as it was typed. */
+export function placeFrom(typed: string, me: string | null): string {
+  const place = typed.replace(/\s+/g, ' ').trim().slice(0, 80).trim();
+  const own = /^(?:hjemme\s+)?hos\s+(?:meg|oss)(?=$|[\s,.])/i;
+  return me && own.test(place) ? place.replace(own, `Hos ${me}`) : place;
+}
+
 // --- Days --------------------------------------------------------------------
 
 /** «Fredag» for a festival within a week, where each weekday is there once. */

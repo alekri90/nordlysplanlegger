@@ -234,7 +234,7 @@ export default function CreateWho() {
           saveAsGroupName: !draft.groupId && draft.saveAsGroup && draft.groupName.trim() ? draft.groupName.trim() : null,
           description: draft.details.trim() || null,
         },
-        festival: { startDate: f.startDate, endDate: f.endDate, place: draft.placeName.trim() || null, plan: f.plan, guestsCanInvite: draft.guestsCanInvite },
+        festival: { startDate: f.startDate, endDate: f.endDate, place: draft.placeName.trim() || null, plan: f.plan, pre: (f.pre ?? []).filter((d) => f.plan.days.some((x) => x.date === d)), guestsCanInvite: draft.guestsCanInvite },
       });
       haptics.success();
       countPlanStep('sent');

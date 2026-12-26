@@ -113,6 +113,8 @@ export type FestivalDraft = {
   endDate: string | null;
   /** Its days follow the dates above. */
   plan: FestivalPlan;
+  /** The days there is a vorspiel. (Missing in a draft kept from before there was such a thing.) */
+  pre?: string[];
 };
 
 export const blankFestival = (): FestivalDraft => ({ presetId: null, startDate: null, endDate: null, plan: { ...blankPlan('2000-01-01', '2000-01-01'), days: [] } });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { actsText, blankPlan, categoryText, companionName, fillTables, fillText, leadingDay, parseActs, perTable, placedAt, planProblem, presetForText, readPlan, sameFirstName, seatOre, seatParties, seatsFit, SOMMERBRIS_2027, upcomingPresets, withCompanions, withDays } from '../festival.ts';
+import { actsText, blankPlan, categoryText, companionName, fillTables, fillText, leadingDay, parseActs, perTable, placedAt, placeFrom, planProblem, presetForText, readPlan, sameFirstName, seatOre, seatParties, seatsFit, SOMMERBRIS_2027, upcomingPresets, withCompanions, withDays } from '../festival.ts';
 
 const T = { min: 8, max: 10 };
 
@@ -154,5 +154,16 @@ describe('festival: the plan', () => {
     assert.equal(leadingDay([d('a', 1, 3), d('b', 3, 1)]), 'b');
     assert.equal(leadingDay([d('a', 1, 3), d('b', 1, 3)]), null);
     assert.equal(leadingDay([d('a', 0, 0)]), null);
+  });
+});
+
+describe('festival: vorspiel', () => {
+  it('reads «hos meg» as the others should see it, and leaves the rest as it was typed', () => {
+    assert.equal(placeFrom('hos meg', 'Kari'), 'Hos Kari');
+    assert.equal(placeFrom('  Hjemme  hos oss, fra kl. 13', 'Kari'), 'Hos Kari, fra kl. 13');
+    assert.equal(placeFrom('Hos megler Hansen', 'Kari'), 'Hos megler Hansen');
+    assert.equal(placeFrom('hos meg', null), 'hos meg');
+    assert.equal(placeFrom(' På  hotellet ', 'Kari'), 'På hotellet');
+    assert.equal(placeFrom('   ', 'Kari'), '');
   });
 });

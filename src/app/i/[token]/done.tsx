@@ -8,10 +8,11 @@ import { AppLogo } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { KitFestival } from '@/components/kit/KitFestival';
 import { KitParty } from '@/components/kit/KitParty';
+import { prePollIds } from '@/components/kit/FestivalPre';
 import { PollCard } from '@/components/poll/PollCard';
 import { WebPushCard } from '@/components/WebPushCard';
 import { BottomBar, Button, Card, Icon, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
-import { useCanGetPush, useEventKit, useInvite, usePolls } from '@/data/hooks';
+import { useCanGetPush, useEventKit, useFestival, useInvite, usePolls } from '@/data/hooks';
 import { kitActivity } from '@/lib/activities';
 import { APP_STORE_URL, PLAY_STORE_URL } from '@/lib/config';
 import { firstName } from '@/lib/eventText';
@@ -59,6 +60,7 @@ export default function Done() {
   const partyKit = !!kitActivity(invite.data?.activity?.activityType)?.kit.party;
   // A festival: which days they can, and a table or not.
   const festival = !!kitActivity(invite.data?.activity?.activityType)?.kit.festival;
+  const inPlan = prePollIds(useFestival({ token }, festival && attending === '1').data);
   const kit = useEventKit({ token: (partyKit || festival) && attending === '1' ? token : null });
   const [secret, setSecret] = useState<string | null>(null);
   useEffect(() => {
@@ -82,7 +84,7 @@ export default function Done() {
   const undecided = invite.data?.event.status === 'draft';
   // Said yes: what's still open to vote on (middag, aktiviteter) comes right here, while they're at it.
   // What to do is asked everyone who hasn't said no, also those who have only marked days.
-  const openPolls = waitlisted ? [] : (polls.data ?? []).filter((p) => !p.closed && (p.kind === 'idea' ? attending !== '0' : attending === '1' && p.options.length > 0));
+  const openPolls = waitlisted ? [] : (polls.data ?? []).filter((p) => !p.closed && !inPlan.has(p.id) && (p.kind === 'idea' ? attending !== '0' : attending === '1' && p.options.length > 0));
   const body = waitlisted
     ? told
       ? 'Du står på venteliste. Du får beskjed hvis det blir ledig plass.'

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Heading, Link, Note } from '@/components/festival/Bits';
 import { AddName } from '@/components/festival/PartyFields';
-import { PracticalList, ProgramList } from '@/components/festival/PlanViews';
+import { ActsLine, PracticalList, ProgramList } from '@/components/festival/PlanViews';
 import { usePayPhoneFirst } from '@/components/payments/PayPhone';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
 import { confirmDestructive } from '@/components/people/PersonSheet';
-import { Button, Card, Chip, Divider, Icon, ListRow, PressableScale, Sheet, Tag, Text, useToast, type IconName } from '@/components/ui';
+import { Button, Card, Chip, Divider, Icon, ListRow, Sheet, Tag, Text, useToast } from '@/components/ui';
 import { useFestival, useFestivalActions, useSetActivityDetails } from '@/data/hooks';
 import type { ActivityDetailsData, FestivalDayView, FestivalManage, FestivalPerson, FestivalView, KitRef, PlannerEvent } from '@/data/types';
 import { today } from '@/lib/dates';
@@ -16,6 +17,7 @@ import { formatDeadline, namesText } from '@/lib/planning';
 import { krInText } from '@/lib/price';
 import { spacing } from '@/theme';
 
+import { PreCard } from './FestivalPre';
 import { BookForm, JoinForm, OpenForm, PlanForm } from './FestivalSheets';
 
 type Props = {
@@ -61,7 +63,8 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
     return v ? (
       <View style={{ gap: spacing.md }}>
         <PartyCard v={v} actions={actions} run={run} compact />
-        <DaysCard v={v} actions={actions} run={run} compact />
+        <DaysCard v={v} plan={plan} actions={actions} run={run} compact />
+        {v.meAttending && v.days.some((d) => d.pre) ? <PreCard v={v} kitRef={kitRef} event={null} actions={actions} run={run} /> : null}
         {plan && v.days.some((d) => d.tables) ? <TablesCard v={v} plan={plan} kitRef={kitRef} eventId={null} actions={actions} run={run} /> : null}
       </View>
     ) : null;
@@ -70,8 +73,9 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
   return (
     <View style={{ gap: spacing.md }}>
       {v ? <PartyCard v={v} actions={actions} run={run} /> : null}
-      {v ? <DaysCard v={v} actions={actions} run={run} event={event} /> : null}
+      {v ? <DaysCard v={v} plan={plan} actions={actions} run={run} event={event} /> : null}
       {v && plan ? <TablesCard v={v} plan={plan} kitRef={kitRef} eventId={event?.id ?? null} actions={actions} run={run} /> : null}
+      {v ? <PreCard v={v} kitRef={kitRef} event={event} actions={actions} run={run} /> : null}
       {plan ? <ProgramCard plan={plan} start={mine ?? lead} event={event} details={details} run={run} /> : null}
       {plan ? (
         <Card style={{ gap: spacing.md }}>
@@ -82,34 +86,6 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
     </View>
   );
 }
-
-function Heading({ icon, title, action }: { icon: IconName; title: string; action?: { label: string; hint?: string; onPress: () => void } }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-      <Icon name={icon} size={16} color="primary" />
-      <Text variant="headline" style={{ flex: 1 }}>
-        {title}
-      </Text>
-      {action ? <Link label={action.label} hint={action.hint} onPress={action.onPress} /> : null}
-    </View>
-  );
-}
-
-function Link({ label, hint, onPress, danger }: { label: string; hint?: string; onPress: () => void; danger?: boolean }) {
-  return (
-    <PressableScale onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel={hint ?? label} style={{ paddingVertical: spacing.xs }}>
-      <Text variant="footnote" color={danger ? 'danger' : 'primary'}>
-        {label}
-      </Text>
-    </PressableScale>
-  );
-}
-
-const Note = ({ children }: { children: React.ReactNode }) => (
-  <Text variant="footnote" color="textSecondary">
-    {children}
-  </Text>
-);
 
 // ---------------------------------------------------------------------------
 // Who comes along with somebody, without answering themselves
@@ -178,7 +154,7 @@ function wishLine(d: FestivalDayView): string {
   return [able ? `${able} kan` : 'Ingen kan ennå', d.want ? `${d.want} vil helst denne` : null, d.no ? `${d.no} kan ikke` : null].filter(Boolean).join(' · ');
 }
 
-function DaysCard({ v, actions, run, event, compact }: { v: FestivalView; actions: Actions; run: Run; event?: PlannerEvent | null; compact?: boolean }) {
+function DaysCard({ v, plan, actions, run, event, compact }: { v: FestivalView; plan: FestivalPlan | null; actions: Actions; run: Run; event?: PlannerEvent | null; compact?: boolean }) {
   // Shown at once; gone when the answer is back from the server.
   const [wishes, setWishes] = useState<Record<string, FestivalWish>>({});
   const [table, setTable] = useState<boolean | null>(null);
@@ -215,6 +191,7 @@ function DaysCard({ v, actions, run, event, compact }: { v: FestivalView; action
               <Text variant="callout">{dayTitle(d.day)}</Text>
               {lead === d.day && !one ? <Tag label="Passer best" tone="success" /> : null}
             </View>
+            <ActsLine acts={plan?.days.find((x) => x.date === d.day)?.acts ?? []} />
             {v.meAttending ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
                 {FESTIVAL_WISHES.map((w) => (

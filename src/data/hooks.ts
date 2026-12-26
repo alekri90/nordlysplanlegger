@@ -11,7 +11,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { FestivalAnswerInput, FestivalManage, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export { queryClient };
 
@@ -880,6 +880,8 @@ export function usePollActions(ref: PollRef) {
   const qc = useQueryClient();
   const done = () => {
     qc.invalidateQueries({ queryKey: ['polls'] });
+    // «Hvor skal vi ha vorspiel?» decides that place.
+    qc.invalidateQueries({ queryKey: ['festival'] });
     // A place question sets the place, and «Hva skal vi gjøre?» the name, so the event changes too.
     if (ref.eventId) qc.invalidateQueries({ queryKey: keys.event(ref.eventId) });
     if (ref.token) qc.invalidateQueries({ queryKey: keys.invite(ref.token) });
@@ -967,6 +969,8 @@ export function useFestivalActions(ref: KitRef) {
     join: useMutation({ mutationFn: ({ day, priceOre, companions }: { day: string; priceOre: number; companions: string[] }) => repo.festivalJoin(ref, day, priceOre, companions), onSettled: all }),
     leave: useMutation({ mutationFn: (day: string) => repo.festivalLeave(ref, day), onSettled: all }),
     manage: useMutation({ mutationFn: ({ eventId, input }: { eventId: string; input: FestivalManage }) => repo.festivalManage(eventId, input), onSettled: all }),
+    preAnswer: useMutation({ mutationFn: ({ day, coming }: { day: string; coming: boolean }) => repo.festivalPreAnswer(ref, day, coming), onSettled: done }),
+    pre: useMutation({ mutationFn: ({ eventId, input }: { eventId: string; input: FestivalPreAction }) => repo.festivalPre(eventId, input), onSettled: () => Promise.all([done(), qc.invalidateQueries({ queryKey: ['polls'] })]) }),
   };
 }
 

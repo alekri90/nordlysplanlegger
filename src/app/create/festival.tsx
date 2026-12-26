@@ -8,7 +8,7 @@ import { ProgramList, TablePrices } from '@/components/festival/PlanViews';
 import { DaysPicker } from '@/components/trip/DaysPicker';
 import { BottomBar, Button, Card, Chip, Icon, Input, PageTitle, Screen, ScreenScroll, Text } from '@/components/ui';
 import { formatDayMonth, today } from '@/lib/dates';
-import { MAX_FESTIVAL_DAYS, planProblem, upcomingPresets, withDays, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
+import { dayName, dayTitle, MAX_FESTIVAL_DAYS, planProblem, upcomingPresets, withDays, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
 import { formatRange } from '@/lib/planning';
 import { blankFestival, fromPreset, useCreateDraft, type FestivalDraft } from '@/state/createDraft';
 import { spacing } from '@/theme';
@@ -35,6 +35,7 @@ export default function CreateFestival() {
   const own = !preset;
   const set = (patch: Partial<FestivalDraft>) => draft.set({ festival: { ...f, ...patch } });
   const setPlan = (patch: Partial<FestivalPlan>) => set({ plan: { ...f.plan, ...patch } });
+  const pre = f.pre ?? [];
   const dated = !!f.startDate && !!f.endDate;
   const missing = !dated ? 'Velg hvilke dager' : planProblem(f.plan) ? 'Se over bordene' : null;
 
@@ -107,6 +108,22 @@ export default function CreateFestival() {
               ) : null}
             </View>
           )}
+
+          {dated ? (
+            <Card style={{ gap: spacing.md }}>
+              <View style={{ gap: spacing.xs }}>
+                <Text variant="headline">Vorspiel?</Text>
+                <Text variant="footnote" color="textSecondary">
+                  {f.plan.days.length > 1 ? 'Velg dagene dere møtes først. ' : ''}Sted og klokkeslett kan dere bestemme senere.
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                {f.plan.days.map((d) => (
+                  <Chip key={d.date} icon="home" label={f.plan.days.length > 1 ? dayName(d.date) : 'Ja, vi møtes først'} selected={pre.includes(d.date)} onPress={() => set({ pre: pre.includes(d.date) ? pre.filter((x) => x !== d.date) : [...pre, d.date] })} accessibilityHint={`Vorspiel ${dayTitle(d.date)}`} />
+                ))}
+              </View>
+            </Card>
+          ) : null}
         </View>
       </ScreenScroll>
       <BottomBar>

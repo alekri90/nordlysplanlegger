@@ -3,9 +3,11 @@ import { Linking, View } from 'react-native';
 
 import { Button, Chip, Icon, PressableScale, Text } from '@/components/ui';
 import { formatDayMonth, today } from '@/lib/dates';
-import { categoryText, dayName, type FestivalDay, type FestivalPlan } from '@/lib/festival';
+import { categoryText, dayName, type FestivalAct, type FestivalDay, type FestivalPlan } from '@/lib/festival';
 import { formatKr } from '@/lib/price';
 import { spacing } from '@/theme';
+
+import { Link } from './Bits';
 
 /** «Kategori 3 · 3 000 kr per person», and what the whole table and the extra seats come to. */
 export function TablePrices({ plan }: { plan: FestivalPlan }) {
@@ -67,6 +69,27 @@ export function ProgramList({ days, start }: { days: FestivalDay[]; start?: stri
           {shown.acts.length ? (timed ? 'Resten av klokkeslettene er ikke klare ennå.' : 'Klokkeslettene er ikke klare ennå.') : 'Programmet er ikke lagt inn ennå.'}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/** Who plays that day, in a few lines, where the days are weighed against each other. */
+export function ActsLine({ acts, most = 6 }: { acts: FestivalAct[]; most?: number }) {
+  const [open, setOpen] = useState(false);
+  if (!acts.length) return null;
+  const shown = open || acts.length <= most + 1 ? acts : acts.slice(0, most);
+  const hidden = acts.length - shown.length;
+  return (
+    <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
+      <View style={{ paddingTop: 2 }}>
+        <Icon name="music" size={14} color="textSecondary" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text variant="footnote" color="textSecondary">
+          {shown.map((a) => (a.time ? `${a.title} (${a.time})` : a.title)).join(', ')}
+        </Text>
+        {hidden ? <Link label={`Vis ${hidden} til`} onPress={() => setOpen(true)} /> : null}
+      </View>
     </View>
   );
 }
