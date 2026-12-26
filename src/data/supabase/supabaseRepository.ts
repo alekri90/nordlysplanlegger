@@ -54,6 +54,8 @@ import type { ActivityDetailsData, BringCategory, EventKit,
   UsernameCheck,
   GroupJoinRequest,
   VisibleGroup,
+  CatalogInterest,
+  InterestStatus,
 } from '../types';
 import { getSupabase } from './client';
 
@@ -1723,6 +1725,20 @@ export const supabaseRepository: Repository = {
     const { data, error } = await getSupabase().rpc('list_friends');
     fail(error);
     return (data as (PersonRow & { since?: string | null })[]).map((r) => ({ ...fromPersonRow(r), since: r.since ?? null }));
+  },
+
+  async listInterest() {
+    const { data, error } = await getSupabase().rpc('list_interest');
+    fail(error);
+    const r = data as { mine: Record<string, InterestStatus>; friends: (PersonRow & { item: string; status: InterestStatus })[] };
+    const friends: CatalogInterest['friends'] = {};
+    for (const f of r.friends) (friends[f.item] ??= []).push({ person: fromPersonRow(f), status: f.status });
+    return { mine: r.mine, friends };
+  },
+
+  async setInterest(item, status) {
+    const { error } = await getSupabase().rpc('set_interest', { p_item: item, p_status: status });
+    fail(error);
   },
 
   async listFriendRequests() {

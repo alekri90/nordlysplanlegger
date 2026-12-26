@@ -44,6 +44,8 @@ type Props = {
   isBusy?: (date: string) => boolean;
   /** Days with a plan in the app already (when choosing days): a ring, like «planlagt» in Kalender. */
   hasPlan?: (date: string) => boolean;
+  /** Always as tall as the longest month: in a sheet the arrows would move with the number of weeks. */
+  steady?: boolean;
 };
 
 const Day = memo(function Day({ date, state, busy, plan, onPress, hint }: { date: string; state: DayState; busy?: boolean; plan?: boolean; onPress?: (d: string) => void; hint?: string }) {
@@ -131,8 +133,9 @@ const Day = memo(function Day({ date, state, busy, plan, onPress, hint }: { date
 });
 
 /** Monday-first month grid. Simple on purpose: tap a day, see its state change. */
-export function MonthCalendar({ month, getState, onPressDay, onPrev, onNext, dayHint, isBusy, hasPlan }: Props) {
-  const weeks = monthWeeks(month);
+export function MonthCalendar({ month, getState, onPressDay, onPrev, onNext, dayHint, isBusy, hasPlan, steady }: Props) {
+  const own = monthWeeks(month);
+  const weeks = steady ? [...own, ...Array.from({ length: 6 - own.length }, () => Array<null>(7).fill(null))] : own;
 
   return (
     <View>

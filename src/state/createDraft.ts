@@ -4,9 +4,11 @@ import type { CategoryId, DateMode, DeadlineAction, Group, PlannerEvent, Program
 import { activityType, defaultBlocks, defaultPolls, firstBring, kitActivity, nextHoliday, startFromText, type ActivityTypeId, type BlockId } from '@/lib/activities';
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
+import type { ConcertPlan } from '@/lib/concertCatalog';
 import { today, weekday } from '@/lib/dates';
 import { upcomingNow } from '@/data/festivals';
 import { blankPlan, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
+import type { FestivalPicks } from '@/lib/festivalChoices';
 import { festivalInText, festivalPreset } from '@/lib/festivalCatalog';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
@@ -115,9 +117,7 @@ export type FestivalDraft = {
   endDate: string | null;
   /** Its days follow the dates above. */
   plan: FestivalPlan;
-  /** The days there is a vorspiel. (Missing in a draft kept from before there was such a thing.) */
-  pre?: string[];
-};
+} & FestivalPicks;
 
 export const blankFestival = (): FestivalDraft => ({ presetId: null, startDate: null, endDate: null, plan: { ...blankPlan('2000-01-01', '2000-01-01'), days: [] } });
 
@@ -171,7 +171,9 @@ type Actions = {
   /** A festival from Oppdag, or the one that was named: its days, place, programme and prices. */
   chooseFestival: (festival: FestivalPreset) => void;
   /** A new plan for a festival, from its page: straight to its own step. */
-  startFromFestival: (festival: FestivalPreset, coverImageUrl: string) => void;
+  startFromFestival: (festival: FestivalPreset, coverImageUrl: string, /** Friends who want to go. */ memberIds?: string[]) => void;
+  /** A concert from Oppdag: the day, the place and the tickets are set, so only who is left (and the time, when it isn't known). */
+  startFromConcert: (concert: ConcertPlan, coverImageUrl: string, memberIds?: string[]) => void;
 };
 
 const initial = (): CreateDraft => ({
@@ -380,9 +382,11 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     if (get().activityType !== 'festival') get().chooseActivity('festival');
     set({ title: festival.title, ...fromPreset(festival) });
   },
-  startFromFestival: (festival, coverImageUrl) => {
+  startFromFestival: (festival, coverImageUrl, memberIds = []) => {
     get().reset();
     get().chooseFestival(festival);
-    set({ coverImageUrl, coverTouched: true });
+    set({ coverImageUrl, coverTouched: true, memberIds });
   },
+  startFromConcert: (c, coverImageUrl, memberIds = []) =>
+    set({ ...initial(), title: c.title, category: 'concert', coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: c.date, datePreset: true, timeHint: c.time ? 'exact' : 'any', startTime: c.time, placeName: c.place, details: c.details, price: c.price, memberIds }),
 }));

@@ -6,6 +6,7 @@ import { signedOutProps, widgetImages, widgetTimeline, withLocalImages, type Wid
 import { useWidgetCountdown } from '@/state/widgetCountdown';
 
 import NextEventWidget from './NextEventWidget';
+import { useFestivalDays } from './useFestivalDays';
 import { pictureFolder, pictureName, removeOthers, savePicture } from './pictures';
 
 /**
@@ -22,6 +23,8 @@ export function useWidgetSync(userId: string | null | undefined) {
   const settingRead = useWidgetCountdown((s) => s.ready);
   const ready = settingRead && userId !== undefined && (!userId || events.isSuccess);
 
+  const festivalDays = useFestivalDays(userId ? events.data : undefined);
+
   useEffect(() => {
     if (!ready) return;
     const now = Date.now();
@@ -30,12 +33,12 @@ export function useWidgetSync(userId: string | null | undefined) {
           const { invitations, upcoming, deciding } = splitEvents(events.data ?? [], userId);
           // As on the home screen: an unanswered invitation with a date is an invitation, not «Neste».
           const planned = upcoming.filter((e) => !invitations.includes(e));
-          return widgetTimeline({ planned, deciding, invitations: invitations.length }, now, hours);
+          return widgetTimeline({ planned, deciding, invitations: invitations.length, festivalDays }, now, hours);
         })()
       : [{ at: now, props: signedOutProps() }];
     queue = queue.then(() => publish(entries)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, userId, hours, events.dataUpdatedAt]);
+  }, [ready, userId, hours, events.dataUpdatedAt, festivalDays]);
 }
 
 let queue: Promise<void> = Promise.resolve();

@@ -45,6 +45,8 @@ export function friendlyError(message: string) {
   if (message.includes('festival_deadline')) return 'Fristen for bordet er ute. Spør arrangøren om det er plass.';
   if (message.includes('festival_not_open')) return 'Det er ikke åpent for påmelding til bord den dagen';
   if (message.includes('festival_booked')) return 'Bordet er bestilt. Angre bestillingen først.';
+  if (message.includes('interest_too_many')) return 'Du har merket så mange som det går an. Ta bort noen først.';
+  if (message.includes('festival_day_taken')) return 'Noen har meldt seg på bord en av dagene du tar bort. Ta bort bordene den dagen først.';
   if (message.includes('festival_bad_seats')) return 'Antall plasser stemmer ikke med antall bord';
   if (message.includes('festival_seats_taken')) return 'Flere har allerede fått plass. Meld av noen først.';
   if (message.includes('festival_bad_price')) return 'Skriv hva en plass koster';

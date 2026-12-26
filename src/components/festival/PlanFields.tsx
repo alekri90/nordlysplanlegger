@@ -84,6 +84,7 @@ export function CategoryFields({ categories, table, onChange }: { categories: Fe
 /** The programme, one act per line. What is typed stays as typed; it is read on every change. */
 export function ProgramFields({ days, onChange }: { days: FestivalDay[]; onChange: (days: FestivalDay[]) => void }) {
   const [text, setText] = useState<Record<string, string>>(() => Object.fromEntries(days.map((d) => [d.date, actsText(d.acts)])));
+  const [stages] = useState(() => [...new Set(days.flatMap((d) => d.acts.flatMap((a) => a.stage ?? [])))]);
   return (
     <View style={{ gap: spacing.md }}>
       {days.map((d) => (
@@ -93,7 +94,7 @@ export function ProgramFields({ days, onChange }: { days: FestivalDay[]; onChang
           value={text[d.date] ?? ''}
           onChangeText={(value) => {
             setText({ ...text, [d.date]: value });
-            onChange(days.map((x) => (x.date === d.date ? { ...x, acts: parseActs(value) } : x)));
+            onChange(days.map((x) => (x.date === d.date ? { ...x, acts: parseActs(value, stages) } : x)));
           }}
           placeholder={'21:30 Første artist\n23:15 Andre artist'}
           multiline

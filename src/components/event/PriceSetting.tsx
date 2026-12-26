@@ -44,7 +44,7 @@ export function PriceSetting({
       <ListRow
         icon="tag"
         title="Pris"
-        subtitle={on ? (to === 'organizer' ? 'Vises for alle · betales til deg' : 'Vises for alle · betales på stedet') : 'Gratis, eller ikke oppgitt'}
+        subtitle={on ? (to === 'organizer' ? 'Vises for alle · betales til deg' : 'Vises for alle · hver betaler selv') : 'Gratis, eller ikke oppgitt'}
         trailing={
           <Toggle
             value={on}
@@ -119,8 +119,8 @@ export function PriceSetting({
             </Text>
           ) : null}
           <ListRow
-            title="Betales på stedet"
-            subtitle="Hver betaler selv, f.eks. i resepsjonen"
+            title="Hver betaler selv"
+            subtitle="Kjøper sin egen billett, eller betaler på stedet"
             radio
             selected={to === 'venue'}
             onPress={() => {

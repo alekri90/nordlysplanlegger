@@ -170,13 +170,13 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
         />
       </HStack>
     ) : (
-      label(next.phase === 'now' ? 'Pågår nå' : next.whenNear, 13, 'semibold', WHITE)
+      label(next.playing ? next.playing : next.phase === 'now' ? 'Pågår nå' : next.whenNear, 13, 'semibold', WHITE)
     );
     return (
       <VStack alignment="leading" spacing={1} modifiers={[fill('topLeading'), widgetURL(next.url), containerBackground('rgba(0,0,0,0)', 'widget')]}>
         {label(next.title, 15, 'heavy', WHITE)}
         {status}
-        {label(next.coming ? `${next.coming} kommer${next.detail ? ` · ${next.detail}` : ''}` : (next.detail ?? ''), 12, 'medium', WHITE, 0.85)}
+        {label(next.upNext ? `Neste: ${next.upNext}` : next.coming ? `${next.coming} kommer${next.detail ? ` · ${next.detail}` : ''}` : (next.detail ?? ''), 12, 'medium', WHITE, 0.85)}
       </VStack>
     );
   }
@@ -256,9 +256,9 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
         <VStack alignment="leading" spacing={3} modifiers={[padding({ all: 13 }), fill('topLeading'), background(fade(shadeTopAndBottom))]}>
           {next.countdown ? chip(next.countdown) : null}
           <Spacer />
-          {label(next.whenShort, 11, 'medium', WHITE, 0.9)}
-          <Text modifiers={[font({ size: 20, weight: 'heavy' }), foregroundStyle(WHITE), lineLimit(2), minimumScaleFactor(0.8)]}>{next.title}</Text>
-          {next.coming ? people(next.coming, 10) : null}
+          {label(next.playing ? next.title : next.whenShort, 11, 'medium', WHITE, 0.9)}
+          <Text modifiers={[font({ size: 20, weight: 'heavy' }), foregroundStyle(WHITE), lineLimit(2), minimumScaleFactor(0.8)]}>{next.playing ? next.playing : next.title}</Text>
+          {next.upNext ? label(next.upNext, 11, 'semibold', WHITE, 0.9) : next.coming ? people(next.coming, 10) : null}
         </VStack>
       </ZStack>
     );
@@ -279,10 +279,10 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
         <VStack alignment="leading" spacing={2} modifiers={[padding({ horizontal: 16, vertical: 14 }), fill('topLeading'), background(fade(shadeTopAndBottom))]}>
           {header}
           <Spacer />
-          {label(next.whenLong, 12, 'medium', WHITE, 0.9)}
-          {label(next.title, 24, 'heavy', WHITE)}
+          {label(next.playing ? next.title : next.whenLong, 12, 'medium', WHITE, 0.9)}
+          {label(next.playing ? next.playing : next.title, 24, 'heavy', WHITE)}
           <HStack spacing={10}>
-            {next.detail ? label(next.detail, 13, 'medium', WHITE, 0.9) : null}
+            {next.upNext ? label(`Neste: ${next.upNext}`, 13, 'semibold', WHITE, 0.9) : next.detail ? label(next.detail, 13, 'medium', WHITE, 0.9) : null}
             <Spacer />
             {next.coming ? people(next.coming, 11) : null}
           </HStack>
@@ -299,10 +299,10 @@ const NextEventWidget = (p: WidgetProps, env: WidgetEnvironment) => {
         <VStack alignment="leading" spacing={2} modifiers={[padding({ horizontal: 16, top: 14, bottom: 6 }), fill('topLeading'), background(fade(['rgba(0,0,0,0.38)', 'rgba(0,0,0,0)', 'rgba(24,19,15,0.3)', 'rgba(24,19,15,0.75)', INK]))]}>
           {header}
           <Spacer />
-          {label(next.whenLong, 12, 'medium', WHITE, 0.9)}
-          {label(next.title, 26, 'heavy', WHITE)}
+          {label(next.playing ? next.title : next.whenLong, 12, 'medium', WHITE, 0.9)}
+          {label(next.playing ? next.playing : next.title, 26, 'heavy', WHITE)}
           <HStack spacing={10}>
-            {next.detail ? label(next.detail, 13, 'medium', WHITE, 0.9) : null}
+            {next.upNext ? label(`Neste: ${next.upNext}`, 13, 'semibold', WHITE, 0.9) : next.detail ? label(next.detail, 13, 'medium', WHITE, 0.9) : null}
             <Spacer />
             {next.coming ? people(next.coming, 11) : null}
           </HStack>

@@ -2,22 +2,23 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
-import { Heading, Link, Note } from '@/components/festival/Bits';
+import { Fact, Heading, host, Note } from '@/components/festival/Bits';
+import { ExistingPlans, invitedTo, useAskFriends } from '@/components/festival/ExistingPlans';
+import { InterestCard } from '@/components/festival/Interest';
 import { Bullet, PlanLinks, ProgramList, TablePrices } from '@/components/festival/PlanViews';
-import { BottomBar, Button, Card, EmptyState, Header, Icon, PageTitle, Screen, ScreenScroll, Tag, Text } from '@/components/ui';
+import { shareHappening } from '@/components/festival/shareHappening';
+import { BottomBar, Button, Card, EmptyState, Header, IconButton, PageTitle, Screen, ScreenScroll, Tag, Text, useToast } from '@/components/ui';
 import { festivalCover, useFestivalCatalog } from '@/data/festivals';
-import { formatDayMonth } from '@/lib/dates';
-import { festivalDateNote, festivalPreset, festivalWhen, festivalWhere } from '@/lib/festivalCatalog';
+import { useEvents } from '@/data/hooks';
+import { formatDayMonth, today } from '@/lib/dates';
+import { festivalDateNote, festivalPreset, festivalWhen, festivalWhere, type CatalogFestival } from '@/lib/festivalCatalog';
 import { openMaps } from '@/lib/maps';
 import { formatKr } from '@/lib/price';
 import { useCreateDraft } from '@/state/createDraft';
 import { radius, spacing, useColors } from '@/theme';
 
-const host = (url: string) => /^https:\/\/(?:www\.)?([^/]+)/.exec(url)?.[1] ?? url;
-
 /** One festival: when, where, who plays, what it costs, where it is from, and a plan with the gang. */
 export default function FestivalPage() {
-  const colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const f = useFestivalCatalog().festivals.find((x) => x.id === id);
   if (!f)
@@ -27,24 +28,35 @@ export default function FestivalPage() {
         <EmptyState icon="music" title="Fant ikke festivalen" body="Den kan være over, eller ha fått en ny side." action="Se alle festivaler" onAction={() => router.replace('/festivaler')} />
       </Screen>
     );
+  return <FestivalPageView festival={f} />;
+}
 
+function FestivalPageView({ festival: f }: { festival: CatalogFestival }) {
+  const colors = useColors();
+  const toast = useToast();
+  const events = useEvents();
   const preset = festivalPreset(f);
   const cover = festivalCover(f);
   const note = festivalDateNote(f);
   const withActs = preset.program.filter((d) => d.acts.length);
   // A long festival shows the days there is something on.
   const days = preset.program.length > 7 ? withActs : preset.program;
-  const plan = () => {
-    useCreateDraft.getState().startFromFestival(preset, cover);
+  const plan = (friends?: string[]) => {
+    useCreateDraft.getState().startFromFestival(preset, cover, friends);
     router.push('/create/festival');
   };
+  // There may be a plan already: no need for another.
+  const plans = (events.data ?? []).filter((e) => e.activityType === 'festival' && e.activityDetails?.festival?.festivalId === f.id && e.status !== 'cancelled' && (e.endDate ?? e.selectedDate ?? '9999') >= today());
+  const ask = useAskFriends(plans, plan);
   return (
     <Screen>
-      <Header />
+      <Header right={<IconButton icon="share" onPress={() => shareHappening(`/festivaler/${f.id}`, `${f.name}, ${festivalWhen(f).toLowerCase()} i ${f.town}`, toast)} accessibilityLabel={`Del ${f.name}`} />} />
       <ScreenScroll bottomInset={130}>
         <Image source={{ uri: cover }} style={{ width: '100%', aspectRatio: 1.9, borderRadius: radius.lg, backgroundColor: colors.surfaceMuted, marginBottom: spacing.lg }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
         <PageTitle title={`${f.name} ${f.year}`} subtitle={f.about || undefined} style={{ marginBottom: spacing.lg }} />
         <View style={{ gap: spacing.md }}>
+          <ExistingPlans plans={plans} />
+          <InterestCard item={f.id} name={f.name} planned={!!plans.length} invited={invitedTo(plans)} ask={ask} />
           <Card style={{ gap: spacing.md }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
               <Tag label="Foreløpig" />
@@ -59,7 +71,7 @@ export default function FestivalPage() {
 
           <Card style={{ gap: spacing.md }}>
             <Heading icon="music" title="Program og artister" />
-            {withActs.length ? <ProgramList days={days} start={withActs[0].date} /> : null}
+            {withActs.length ? <ProgramList days={days} start={withActs[0].date} dated={days.length < preset.program.length} /> : null}
             {f.lineup.length ? (
               <View style={{ gap: spacing.xs }}>
                 <Text variant="subhead" color="textSecondary">
@@ -123,20 +135,8 @@ export default function FestivalPage() {
         </View>
       </ScreenScroll>
       <BottomBar>
-        <Button variant="ink" title="Lag plan" onPress={plan} accessibilityHint={`Planlegg ${f.name} med gjengen`} />
+        <Button variant="ink" title="Lag plan" onPress={() => plan()} accessibilityHint={`Planlegg ${f.name} med gjengen`} />
       </BottomBar>
     </Screen>
-  );
-}
-
-function Fact({ icon, text, action }: { icon: 'calendar' | 'map-pin' | 'clock' | 'user-check'; text: string; action?: { label: string; onPress: () => void } }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <Icon name={icon} size={16} color="primary" />
-      <Text variant="callout" style={{ flex: 1 }}>
-        {text}
-      </Text>
-      {action ? <Link label={action.label} hint={`${action.label}: ${text}`} onPress={action.onPress} /> : null}
-    </View>
   );
 }

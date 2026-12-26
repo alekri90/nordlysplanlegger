@@ -1,10 +1,11 @@
-import type { FestivalWish } from '@/lib/festival';
-import { companionName, dayName, fillText, MAX_COMPANIONS, MAX_FESTIVAL_DAYS, sameFirstName, seatParties, seatsFit } from '@/lib/festival';
+import type { FestivalTableChoice, FestivalWish } from '@/lib/festival';
+import { companionName, dayName, daysText, fillTables, fillText, MAX_COMPANIONS, MAX_FESTIVAL_DAYS, sameFirstName, seatParties, seatsFit, SIGNUP_DAYS, tableDeadline, voteResult } from '@/lib/festival';
+import { followingDays } from '@/lib/festivalChoices';
 import { namesText } from '@/lib/planning';
-import { addDays, dateRange, daysBetween, formatDayMonth, toISODate } from '@/lib/dates';
+import { dateRange, daysBetween, formatDayMonth, toISODate } from '@/lib/dates';
 import type { Repository } from '../repository';
 import { friendlyError } from '../supabase/errors';
-import type { AppNotification, CreateEventInput, EventMember, FestivalManage, FestivalPreAction, FestivalSetup, FestivalView, GuestInvite, KitRef, PlannerEvent } from '../types';
+import type { AppNotification, CreateEventInput, EventMember, FestivalChoices, FestivalManage, FestivalPreAction, FestivalSetup, FestivalView, GuestInvite, KitRef, PlannerEvent } from '../types';
 
 /** What the festival needs from the demo repository (kept there to avoid a cycle). */
 export type DemoFestivalDeps = {
@@ -20,6 +21,8 @@ export type DemoFestivalDeps = {
   hasPhone: (userId: string) => boolean;
   /** Works out who owes what again, without a message (the seat's own says it). */
   collect: (e: PlannerEvent) => void;
+  /** Something else is shared in the plan: then the usual message says what it all comes to. */
+  shares: (e: PlannerEvent) => boolean;
   /** Places were taken or came free: count again, and let the first in line in. */
   partyChanged: (e: PlannerEvent) => void;
   /** «Hvor skal vi ha vorspiel?», an ordinary poll. */
@@ -49,13 +52,18 @@ const tidy = (names: string[]) => {
   return out.length > MAX_COMPANIONS ? fail('festival_too_many') : out;
 };
 
-/** Festival in the demo: the same rules as the database (20270103000001 to 20270103000003), kept in memory. */
+/** What was chosen, and how long the festival lasts. `asked`: the vote is over without an answer, and the owner knows. */
+type Setup = FestivalChoices & { first: string; last: string; asked?: boolean };
+
+/** Festival in the demo: the same rules as the database (20270103000001 to 20270103000004), kept in memory. */
 export function createDemoFestival(d: DemoFestivalDeps) {
   /** event id → day → the tables on offer. */
   const open = new Map<string, Map<string, Day>>();
   /** member id → day → the answer. */
   const answers = new Map<string, Map<string, Answer>>();
   const table = new Map<string, boolean>();
+  /** event id → what was chosen. */
+  const setups = new Map<string, Setup>();
   /** member id → who comes along with them. */
   const parties = new Map<string, string[]>();
   /** event id → day → the vorspiel, and member id → day → coming to it. */
@@ -94,18 +102,26 @@ export function createDemoFestival(d: DemoFestivalDeps) {
     if (m.userId && m.userId !== d.meId()) d.notify(m.userId, { type: 'event_updated', title, body, url: `/event/${e.id}` });
   };
 
+  const setupOf = (e: PlannerEvent): Setup =>
+    setups.get(e.id) ??
+    setups.set(e.id, { first: e.selectedDate!, last: e.endDate ?? e.selectedDate!, decided: null, voteUntil: null, table: null, signupDays: SIGNUP_DAYS, maxTables: null, collectEarly: false, pre: false }).get(e.id)!;
+  /** Is money collected as soon as a table is full? Only when there is a number to pay to. */
+  const collects = (e: PlannerEvent) => setupOf(e).collectEarly && d.hasPhone(e.organizer.id);
+
   function settle(e: PlannerEvent, day: string): number {
     const t = tablesOf(e).get(day);
     let n = 0;
-    if (t?.bookedAt) {
-      const waiting = signedUp(e, day).filter((x) => x.a.seatOre === null);
-      const got = seatParties(waiting.map((x) => heads(x.a)), (t.seats ?? 0) - seatedOf(e, day));
+    if (t && (t.bookedAt || collects(e))) {
+      const list = signedUp(e, day);
+      const waiting = list.filter((x) => x.a.seatOre === null);
+      const seats = t.bookedAt ? (t.seats ?? 0) : fillTables(headsOf(list), { min: t.seatsMin, max: t.seatsMax }, setupOf(e).maxTables).seated;
+      const got = seatParties(waiting.map((x) => heads(x.a)), seats - seatedOf(e, day));
       waiting.forEach(({ m, a }, i) => {
         if (!got[i]) return;
         const count = heads(a);
         a.seatOre = t.priceOre * count;
         n += count;
-        if (m.userId !== e.organizer.id) tell(m, e, `${count > 1 ? 'Dere' : 'Du'} har plass ved bordet ${dayName(day).toLowerCase()} 🎪`, `${e.title}. Du skylder ${owner(e)} ${kr(a.seatOre)} kr for ${count > 1 ? `${count} plasser` : 'plassen'}. Trykk for Vipps-nummeret.`);
+        if (m.userId !== e.organizer.id) tell(m, e, `${count > 1 ? 'Dere' : 'Du'} har plass ved bordet ${dayName(day).toLowerCase()} 🎪`, `${e.title}.${t.bookedAt ? '' : ' Bordet er fullt.'}${d.shares(e) ? '' : ` Du skylder ${owner(e)} ${kr(a.seatOre)} kr for ${count > 1 ? `${count} plasser` : 'plassen'}. Trykk for Vipps-nummeret.`}`);
       });
     }
     d.collect(e);
@@ -147,20 +163,118 @@ export function createDemoFestival(d: DemoFestivalDeps) {
   const presOf = (e: PlannerEvent) => pres.get(e.id) ?? pres.set(e.id, new Map()).get(e.id)!;
   const prePlace = (p: Pre) => p.place ?? (p.pollId ? (d.polls.state(p.pollId)?.winner ?? null) : null);
   const preAnswersOf = (memberId: string) => preAnswers.get(memberId) ?? preAnswers.set(memberId, new Map()).get(memberId)!;
-  const daysOf = (e: PlannerEvent) => dateRange(e.selectedDate!, e.endDate ?? e.selectedDate!);
+  const daysOf = (e: PlannerEvent) => dateRange(setupOf(e).first, setupOf(e).last);
+
+  /** The tables on the days the gang goes, of the kind that was chosen, where there are none yet. */
+  function putOut(e: PlannerEvent): string[] {
+    const s = setupOf(e);
+    if (!s.table || !s.decided || (e.activityDetails?.festival as { noTables?: boolean } | undefined)?.noTables) return [];
+    return s.decided.filter((day) => {
+      const deadline = tableDeadline(day, s.signupDays);
+      if (!deadline || tablesOf(e).has(day)) return false;
+      tablesOf(e).set(day, { ...s.table!, deadline, bookedAt: null, tables: null, seats: null });
+      return true;
+    });
+  }
+  /** Tables for a day, new or changed. With another price or kind, those who had signed up are asked again. */
+  function openDay(e: PlannerEvent, day: string, choice: FestivalTableChoice, deadline: string) {
+    const on = dayName(day).toLowerCase();
+    const t = tablesOf(e).get(day);
+    const until = formatDayMonth(toISODate(new Date(deadline)));
+    if (t && (t.priceOre !== choice.priceOre || t.category !== choice.category)) {
+      for (const { m, a } of signedUp(e, day)) {
+        Object.assign(a, { acceptedAt: null, seatOre: null });
+        tell(m, e, `Bordet ${on} er endret: ${kr(choice.priceOre)} kr per person`, `Du er ikke bindende påmeldt lenger. Meld deg på igjen innen ${until} om du vil ha plass.`);
+      }
+    } else if (!t) {
+      for (const m of coming(e)) if (answersOf(m.id).get(day)?.wish !== 'no' && table.get(m.id) !== false) tell(m, e, `Bord ${on}: ${kr(choice.priceOre)} kr per person`, `${e.title}. Meld deg på innen ${until} om du vil ha plass. Det er bindende.`);
+    }
+    tablesOf(e).set(day, { ...choice, deadline, bookedAt: null, tables: null, seats: null });
+    settle(e, day);
+  }
+  const addPre = (e: PlannerEvent, day: string) => {
+    if (day >= d.today() && !presOf(e).has(day)) presOf(e).set(day, { time: null, place: null, address: null, pollId: null });
+  };
+  function dropPre(e: PlannerEvent, day: string) {
+    const old = presOf(e).get(day);
+    if (!old) return;
+    const quiet = prePlace(old) === null && !old.time && !old.pollId;
+    for (const m of coming(e)) {
+      const yes = preAnswersOf(m.id).get(day);
+      if (quiet ? yes : (yes ?? answersOf(m.id).get(day)?.wish !== 'no')) tell(m, e, `Det blir ikke vorspiel ${dayName(day).toLowerCase()}`, `${e.title}. Festivalen er som før.`);
+    }
+    presOf(e).delete(day);
+    for (const m of e.members) preAnswersOf(m.id).delete(day);
+    if (old.pollId) d.polls.remove(old.pollId);
+  }
+  const goOn = (e: PlannerEvent, days: string[]) => {
+    setupOf(e).decided = days;
+    e.selectedDate = days[0];
+    e.endDate = days[days.length - 1];
+  };
+
+  /** These are the days: tables and vorspiel follow, and everyone is told once (festival_decide_core in the database). */
+  function decide(e: PlannerEvent, picked: string[]) {
+    const s = setupOf(e);
+    const all = daysOf(e);
+    const days = all.filter((day) => picked.includes(day));
+    if (!days.length || picked.some((day) => !all.includes(day)) || days.some((day) => day < d.today() && !s.decided?.includes(day))) fail('festival_bad_days');
+    if (days.join() === s.decided?.join()) return;
+    const gone = [...tablesOf(e).keys()].filter((day) => !days.includes(day));
+    if (gone.some((day) => tablesOf(e).get(day)!.bookedAt)) fail('festival_booked');
+    if (gone.some((day) => signedUp(e, day).length)) fail('festival_day_taken');
+    for (const day of gone) tablesOf(e).delete(day);
+    for (const day of [...presOf(e).keys()]) if (!days.includes(day) && day >= d.today()) dropPre(e, day);
+    const changed = !!s.decided;
+    goOn(e, days);
+    const opened = putOut(e);
+    if (s.pre) for (const day of days) addPre(e, day);
+    for (const m of e.members) {
+      if (m.status === 'declined') continue;
+      const cannot = days.every((day) => answersOf(m.id).get(day)?.wish === 'no');
+      const more =
+        m.status !== 'attending'
+          ? 'Blir du med?'
+          : cannot
+            ? 'Du har sagt at du ikke kan da. Si fra hvis det har endret seg.'
+            : opened.length && table.get(m.id) !== false
+              ? `Bord koster ${kr(s.table!.priceOre)} kr per person. Meld deg på innen ${formatDayMonth(toISODate(new Date(tablesOf(e).get(opened[0])!.deadline)))} om du vil ha plass. Det er bindende.`
+              : 'Se hvem som blir med.';
+      if (m.userId && m.userId !== d.meId()) d.notify(m.userId, { type: 'date_locked', title: `${changed ? 'Endret: Det blir' : 'Det blir'} ${daysText(days, all)} 🎪`, body: `${e.title}. ${more}`, url: `/event/${e.id}` });
+    }
+  }
+  const headsIn = (list: EventMember[]) => list.reduce((n, m) => n + 1 + partyOf(m.id).length, 0);
+  const votersOf = (e: PlannerEvent) => coming(e).filter((m) => [...answersOf(m.id).values()].some((a) => a.wish));
+  const resultOf = (e: PlannerEvent) => {
+    const wish = (day: string, w: FestivalWish) => headsIn(coming(e).filter((m) => answersOf(m.id).get(day)?.wish === w));
+    return voteResult(daysOf(e).map((date) => ({ date, counts: { want: wish(date, 'want'), can: wish(date, 'can'), no: wish(date, 'no') } })), headsIn(votersOf(e)), d.today());
+  };
+  /** The deadline of the vote has passed (the timer in the database). */
+  function voteOver(e: PlannerEvent) {
+    const s = setupOf(e);
+    if (s.decided || s.asked || !s.voteUntil || Date.parse(s.voteUntil) > Date.now()) return;
+    const days = resultOf(e);
+    if (days) return decide(e, [...new Set([...days, ...tablesOf(e).keys()])]);
+    s.asked = true;
+    d.notify(e.organizer.id, { type: 'all_can', title: `Du må velge dag: ${e.title}`, body: votersOf(e).length ? 'Avstemningen ble uavgjort. Se hvem som kan når, og velg dag.' : 'Ingen har stemt ennå. Minn dem på det, eller velg dag selv.', url: `/event/${e.id}` });
+  }
 
   const methods: Pick<Repository, 'createFestival' | 'getFestival' | 'festivalAnswer' | 'festivalJoin' | 'festivalLeave' | 'festivalManage' | 'festivalPreAnswer' | 'festivalPre'> = {
     async createFestival(input: CreateEventInput, f: FestivalSetup) {
       if (!d.signedIn()) fail('not_authenticated');
       if (f.endDate < f.startDate || daysBetween(f.startDate, f.endDate) >= MAX_FESTIVAL_DAYS) fail('festival_bad_days');
       if (f.endDate < d.today()) fail('festival_past');
-      const out = await d.createEvent({ ...input, dateMode: 'fixed', optionDates: [], fixedDate: f.startDate });
+      const decided = f.startDate === f.endDate ? [f.startDate] : f.choices.decided?.length ? [...f.choices.decided].sort() : null;
+      if (decided?.some((day) => day < f.startDate || day > f.endDate || day < d.today())) fail('festival_bad_days');
+      const out = await d.createEvent({ ...input, dateMode: 'fixed', optionDates: [], fixedDate: decided?.[0] ?? f.startDate });
       const e = d.findEvent(out.eventId);
       e.activityType = 'festival';
       e.activityDetails = { festival: JSON.parse(JSON.stringify(f.plan)) };
-      e.endDate = f.endDate;
+      e.endDate = decided?.[decided.length - 1] ?? f.endDate;
       e.guestsCanInvite = f.guestsCanInvite;
-      for (const day of f.pre) if (daysOf(e).includes(day)) presOf(e).set(day, { time: null, place: null, address: null, pollId: null });
+      setups.set(e.id, { ...f.choices, decided, voteUntil: decided ? null : f.choices.voteUntil, first: f.startDate, last: f.endDate });
+      putOut(e);
+      if (f.choices.pre) for (const day of decided ?? []) addPre(e, day);
       if (f.place?.trim()) e.location = { name: f.place.trim().slice(0, 80) };
       return out;
     },
@@ -177,6 +291,8 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       if (e.activityType !== 'festival' || !e.selectedDate) return null;
       if (!ref.token && !me && !org) return null;
       const isOwner = d.signedIn() && e.organizer.id === d.meId();
+      voteOver(e);
+      const s = setupOf(e);
       const people = coming(e);
       const out: FestivalView = {
         me: me?.id ?? null,
@@ -194,6 +310,18 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         along: people.reduce((n, m) => n + partyOf(m.id).length, 0),
         parties: me || org ? people.filter((m) => partyOf(m.id).length).map((m) => ({ memberId: m.id, name: first(m.person.name), names: partyOf(m.id) })) : [],
         onPlan: me || org ? e.members.filter((m) => m.id !== me?.id && m.status !== 'declined').map((m) => first(m.person.name)) : [],
+        setup: {
+          decided: s.decided,
+          voteUntil: s.voteUntil,
+          table: s.table,
+          signupDays: s.signupDays,
+          maxTables: s.maxTables,
+          collectEarly: isOwner ? s.collectEarly : collects(e),
+          pre: s.pre,
+          leading: s.decided ? null : resultOf(e),
+          voters: headsIn(votersOf(e)),
+          whole: headsIn(people.filter((m) => daysOf(e).every((day) => answersOf(m.id).get(day)?.wish === 'want'))),
+        },
         days: daysOf(e).map((day) => {
           // Somebody who has only answered about the vorspiel is on the list too, as in the database.
           for (const m of people) if (preAnswersOf(m.id).has(day)) answer(m.id, day);
@@ -279,17 +407,18 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         checkPlaces(e, party.length - partyOf(me.id).length);
         if (!a.acceptedAt) Object.assign(a, { acceptedAt: d.now(), order: ++order, wish: a.wish === 'can' ? 'can' : 'want', companions: names });
         else if (a.seatOre !== null) {
-          if (more > (t.seats ?? 0) - seatedOf(e, day)) fail('festival_no_room');
+          const seats = t.bookedAt ? (t.seats ?? 0) : fillTables(headsOf(signedUp(e, day)) + more, { min: t.seatsMin, max: t.seatsMax }, setupOf(e).maxTables).seated;
+          if (more > seats - seatedOf(e, day)) fail('festival_no_room');
           Object.assign(a, { companions: names, seatOre: t.priceOre * (1 + names.length) });
         } else Object.assign(a, { companions: names }, more > 0 ? { acceptedAt: d.now(), order: ++order } : null);
         table.set(me.id, true);
         parties.set(me.id, party);
         d.partyChanged(e);
-        if (t.bookedAt) settle(e, day);
+        if (t.bookedAt || collects(e)) settle(e, day);
         if (more > 0 && me.userId !== e.organizer.id) {
           const who = namesText([first(me.person.name), ...names]);
-          const fill = fillText(headsOf(signedUp(e, day)), { min: t.seatsMin, max: t.seatsMax });
-          d.notify(e.organizer.id, { type: 'response_received', title: `${who} er med på bord ${dayName(day).toLowerCase()}`, body: a.seatOre !== null ? `Fikk ${more === 1 ? 'en ledig plass' : `${more} ledige plasser`}. ${first(me.person.name)} skylder deg ${kr(a.seatOre)} kr.` : t.bookedAt ? `Det er ikke plass nå, så ${who} står på venteliste.` : `${fill.headline}.`, url: `/event/${e.id}` });
+          const fill = fillText(headsOf(signedUp(e, day)), { min: t.seatsMin, max: t.seatsMax }, undefined, setupOf(e).maxTables);
+          d.notify(e.organizer.id, { type: 'response_received', title: `${who} er med på bord ${dayName(day).toLowerCase()}`, body: t.bookedAt && a.seatOre !== null ? `Fikk ${more === 1 ? 'en ledig plass' : `${more} ledige plasser`}. ${first(me.person.name)} skylder deg ${kr(a.seatOre)} kr.` : t.bookedAt ? `Det er ikke plass nå, så ${who} står på venteliste.` : `${fill.headline}.${a.seatOre !== null ? ' Pengene kreves inn nå.' : ''}`, url: `/event/${e.id}` });
         }
       }
       return a.seatOre !== null ? 'seat' : t.bookedAt ? 'queue' : 'joined';
@@ -300,12 +429,37 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       const { e, me } = d.kitResolve(ref);
       if (!me) return fail('rsvp_first');
       if (bound(e, me.id, day)) fail('festival_bound');
-      answer(me.id, day).acceptedAt = null;
+      const had = answer(me.id, day).seatOre !== null;
+      Object.assign(answer(me.id, day), { acceptedAt: null, seatOre: null });
+      if (had) settle(e, day);
     },
 
     async festivalManage(eventId, input: FestivalManage) {
       await d.wait(260);
       const e = mine(eventId);
+      if (input.action === 'decide') {
+        decide(e, input.days);
+        return 0;
+      }
+      if (input.action === 'setup') {
+        const s = setupOf(e);
+        const c = input.choices;
+        if (c.voteUntil && (Date.parse(c.voteUntil) < Date.now() || toISODate(new Date(c.voteUntil)) > s.last)) fail('festival_bad_deadline');
+        const old = s.table;
+        Object.assign(s, c, { decided: s.decided, voteUntil: s.decided ? null : c.voteUntil !== undefined ? c.voteUntil : s.voteUntil }, c.voteUntil !== undefined && { asked: false });
+        // Out already: the days follow the kind of table, but for those that are booked or have got their own.
+        if (c.table) {
+          for (const { day } of followingDays((s.decided ?? []).map((day) => ({ day, tables: tablesOf(e).get(day) ?? null })), old, c.table)) {
+            const fresh = tableDeadline(day, s.signupDays);
+            const now = tablesOf(e).get(day)!.deadline;
+            if (fresh) openDay(e, day, c.table, Date.parse(now) > Date.now() ? now : fresh);
+          }
+          putOut(e);
+        }
+        if (c.pre && s.decided) for (const day of s.decided) addPre(e, day);
+        for (const [day, t] of tablesOf(e)) if (!t.bookedAt) settle(e, day);
+        return 0;
+      }
       const { day } = input;
       const on = dayName(day).toLowerCase();
       const t = tablesOf(e).get(day);
@@ -316,26 +470,23 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         if (input.seatsMin < 1 || input.seatsMax < input.seatsMin || input.seatsMax > 30) fail('festival_bad_seats');
         if (Date.parse(input.deadline) < Date.now() || toISODate(new Date(input.deadline)) > day) fail('festival_bad_deadline');
         if (t?.bookedAt) fail('festival_booked');
-        const until = formatDayMonth(toISODate(new Date(input.deadline)));
-        if (t && (t.priceOre !== input.priceOre || t.category !== input.category)) {
-          for (const { m, a } of list) {
-            a.acceptedAt = null;
-            tell(m, e, `Bordet ${on} er endret: ${kr(input.priceOre)} kr per person`, `Du er ikke bindende påmeldt lenger. Meld deg på igjen innen ${until} om du vil ha plass.`);
-          }
-        } else if (!t) {
-          for (const m of coming(e)) if (answersOf(m.id).get(day)?.wish !== 'no' && table.get(m.id) !== false) tell(m, e, `Bord ${on}: ${kr(input.priceOre)} kr per person`, `${e.title}. Meld deg på innen ${until} om du vil ha plass. Det er bindende.`);
+        const decided = setupOf(e).decided;
+        if (decided && !decided.includes(day)) {
+          goOn(e, [...decided, day].sort());
+          if (setupOf(e).pre) addPre(e, day);
         }
-        tablesOf(e).set(day, { category: input.category, priceOre: input.priceOre, seatsMin: input.seatsMin, seatsMax: input.seatsMax, deadline: input.deadline, bookedAt: null, tables: null, seats: null });
+        openDay(e, day, { category: input.category, priceOre: input.priceOre, seatsMin: input.seatsMin, seatsMax: input.seatsMax }, input.deadline);
         return 0;
       }
       if (!t) return input.action === 'close' ? 0 : fail('festival_not_open');
       if (input.action === 'close') {
         if (t.bookedAt) fail('festival_booked');
         for (const { m, a } of list) {
-          a.acceptedAt = null;
+          Object.assign(a, { acceptedAt: null, seatOre: null });
           tell(m, e, `Det blir ikke bord ${on}`, `${e.title}. Du er ikke bindende påmeldt lenger, og skylder ingenting for det.`);
         }
         tablesOf(e).delete(day);
+        d.collect(e);
         return 0;
       }
       if (input.action === 'book') {
@@ -343,9 +494,11 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         if (!seatsFit(input.seats, input.tables, { min: t.seatsMin, max: t.seatsMax })) fail('festival_bad_seats');
         if (input.seats < seatedOf(e, day)) fail('festival_seats_taken');
         const fresh = !t.bookedAt;
+        const had = new Set(list.filter(({ a }) => a.seatOre !== null).map(({ m }) => m.id));
         Object.assign(t, { bookedAt: t.bookedAt ?? d.now(), tables: input.tables, seats: input.seats });
         const n = settle(e, day);
         if (fresh) for (const { m, a } of list) {
+          if (had.has(m.id)) tell(m, e, `Bordet ${on} er bestilt 🎪`, `${e.title}. ${heads(a) > 1 ? 'Dere' : 'Du'} har plass.`);
           if (a.seatOre !== null) continue;
           if (heads(a) > 1) tell(m, e, `Dere står på venteliste til bordet ${on}`, `${e.title}. Det var ikke plass til alle ${heads(a)}. Dere skylder ingenting nå. Blir det plass til dere, får du beskjed.`);
           else tell(m, e, `Du står på venteliste til bordet ${on}`, `${e.title}. Du skylder ingenting nå. Blir en plass ledig, får du den og beskjed om det.`);
@@ -355,8 +508,8 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       if (input.action === 'unbook') {
         for (const { m, a } of list) {
           if (a.seatOre === null) continue;
-          a.seatOre = null;
-          tell(m, e, `Bordet ${on} er ikke bestilt likevel`, `${e.title}. Du skylder ikke noe for plassen nå, men er fortsatt påmeldt.`);
+          if (!collects(e)) a.seatOre = null;
+          tell(m, e, `Bordet ${on} er ikke bestilt likevel`, `${e.title}. ${collects(e) ? 'Plassen din står. Blir det ikke noe bord, får du beskjed.' : 'Du skylder ikke noe for plassen nå, men er fortsatt påmeldt.'}`);
         }
         Object.assign(t, { bookedAt: null, tables: null, seats: null });
         d.collect(e);
@@ -403,20 +556,10 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       if (e.activityType !== 'festival' || !daysOf(e).includes(day) || day < d.today()) fail('festival_bad_days');
       const old = presOf(e).get(day);
       const on = dayName(day).toLowerCase();
-      const tellThem = (title: string, body: string, onlyComing = false) => {
-        for (const m of coming(e)) {
-          const yes = preAnswersOf(m.id).get(day);
-          if (onlyComing ? yes : (yes ?? answersOf(m.id).get(day)?.wish !== 'no')) tell(m, e, title, body);
-        }
+      const tellThem = (title: string, body: string) => {
+        for (const m of coming(e)) if (preAnswersOf(m.id).get(day) ?? answersOf(m.id).get(day)?.wish !== 'no') tell(m, e, title, body);
       };
-      if (input.action === 'remove') {
-        if (!old) return;
-        tellThem(`Det blir ikke vorspiel ${on}`, `${e.title}. Festivalen er som før.`, prePlace(old) === null && !old.time && !old.pollId);
-        presOf(e).delete(day);
-        for (const m of e.members) preAnswersOf(m.id).delete(day);
-        if (old.pollId) d.polls.remove(old.pollId);
-        return;
-      }
+      if (input.action === 'remove') return dropPre(e, day);
       if (input.action === 'ask') {
         const p = old ?? { time: null, place: null, address: null, pollId: null };
         if (prePlace(p) !== null) fail('festival_pre_decided');
@@ -435,21 +578,13 @@ export function createDemoFestival(d: DemoFestivalDeps) {
     },
   };
 
-  /** A festival already under way, for the demo: who can when, a table on offer, and a vorspiel. */
-  function seed(e: PlannerEvent, s: { pre?: { day: string; time: string; place: string | null; coming: string[] }[]; wishes: Record<string, (FestivalWish | null)[]>; table: Record<string, boolean>; party?: Record<string, string[]>; open?: { day: string; category: string; priceOre: number; joined: string[] } }) {
+  /** A festival already under way, for the demo: what was chosen, and who can when. */
+  function seed(e: PlannerEvent, s: { choices: Partial<FestivalChoices>; wishes: Record<string, (FestivalWish | null)[]>; table: Record<string, boolean>; party: Record<string, string[]> }) {
     const days = daysOf(e);
+    Object.assign(setupOf(e), s.choices);
     for (const [id, list] of Object.entries(s.wishes)) list.forEach((wish, i) => wish && days[i] && (answer(id, days[i]).wish = wish));
     for (const [id, yes] of Object.entries(s.table)) table.set(id, yes);
-    for (const [id, names] of Object.entries(s.party ?? {})) parties.set(id, names);
-    for (const p of s.pre ?? []) {
-      presOf(e).set(p.day, { time: p.time, place: p.place, address: null, pollId: null });
-      for (const id of p.coming) preAnswersOf(id).set(p.day, true);
-    }
-    if (s.open) {
-      const deadline = new Date(`${addDays(d.today(), 14)}T20:00:00`).toISOString();
-      tablesOf(e).set(s.open.day, { category: s.open.category, priceOre: s.open.priceOre, seatsMin: 8, seatsMax: 10, deadline, bookedAt: null, tables: null, seats: null });
-      for (const id of s.open.joined) Object.assign(answer(id, s.open.day), { acceptedAt: d.now(), order: ++order, companions: [...partyOf(id)] });
-    }
+    for (const [id, names] of Object.entries(s.party)) parties.set(id, names);
   }
 
   return { methods, answering, left, ticketsOf, along, hasTables: (e: PlannerEvent) => !!open.get(e.id)?.size, seed };

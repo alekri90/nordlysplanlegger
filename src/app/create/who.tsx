@@ -26,6 +26,7 @@ import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { CHOOSE_QUESTION, deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { suggestDeadline } from '@/lib/trip';
+import { festivalChoices } from '@/lib/festivalChoices';
 import { useCreateDraft, type FestivalDraft, type TripDraft } from '@/state/createDraft';
 import { useDropSteps, useLeaveCreate } from '@/state/leaveCreate';
 import { countPlanStep } from '@/state/planSteps';
@@ -47,6 +48,9 @@ export default function CreateWho() {
   // A price paid to me: those who owe need somewhere to Vipps.
   const phone = usePhoneRequired();
   const draft = useCreateDraft();
+  // A festival where everyone pays as soon as a table is full. Nobody owes yet, so the number can wait: the plan asks again.
+  const picks = draft.festival ? festivalChoices(draft.festival) : null;
+  const collectsEarly = !!picks?.collectEarly && !!picks.table;
   const leave = useLeaveCreate();
   const dropSteps = useDropSteps();
   const groups = useGroups();
@@ -234,7 +238,7 @@ export default function CreateWho() {
           saveAsGroupName: !draft.groupId && draft.saveAsGroup && draft.groupName.trim() ? draft.groupName.trim() : null,
           description: draft.details.trim() || null,
         },
-        festival: { startDate: f.startDate, endDate: f.endDate, place: draft.placeName.trim() || null, plan: f.plan, pre: (f.pre ?? []).filter((d) => f.plan.days.some((x) => x.date === d)), guestsCanInvite: draft.guestsCanInvite },
+        festival: { startDate: f.startDate, endDate: f.endDate, place: draft.placeName.trim() || null, plan: f.plan, choices: festivalChoices(f), guestsCanInvite: draft.guestsCanInvite },
       });
       haptics.success();
       countPlanStep('sent');
@@ -564,7 +568,7 @@ export default function CreateWho() {
           icon={draft.clearance ? 'arrow-right' : 'send'}
           loading={createEvent.isPending || createTrip.isPending || createFestival.isPending || plan.isPending}
           disabled={!draft.title.trim()}
-          onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && priceToOrganizer(draft.price) ? phone.ensure(send, 'send') : send())}
+          onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && (priceToOrganizer(draft.price) || collectsEarly) ? phone.ensure(send, 'send', !priceToOrganizer(draft.price)) : send())}
         />
       </BottomBar>
       {phone.element}

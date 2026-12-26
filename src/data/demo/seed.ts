@@ -57,6 +57,14 @@ export const STRANGERS: (Person & { username: string; discoverability: Discovera
   { id: 'u-silje', name: 'Silje Moe', username: 'siljem', avatarUrl: portrait('women', 26), discoverability: 'nobody' },
 ];
 
+/** What Emma's friends have tapped in Oppdag. */
+export const DEMO_INTERESTS: [string, Record<string, 'interested' | 'going'>][] = [
+  [P.sofie.id, { 'sommerbris-2027': 'going', 'palmesus-2027': 'going' }],
+  [P.jonas.id, { 'sommerbris-2027': 'going' }],
+  [P.maja.id, { 'sommerbris-2027': 'interested', 'canal-street-2027': 'interested' }],
+  [P.marius.id, { 'palmesus-2027': 'interested' }],
+];
+
 export interface DemoFriendship {
   id: string;
   requesterId: string;
@@ -103,19 +111,18 @@ export const NEW_YEAR_ID = 'ev-nyttar';
 export const FERIE_ID = 'ev-ferie';
 /** «Kreta»: decided, the organizer's own. */
 export const KRETA_ID = 'ev-kreta';
-/** A festival Marius is planning, with a table on offer the first day. */
+/** A festival Marius is planning: they are voting over the days. */
 export const FESTIVAL_ID = 'ev-festival';
 
-/** Who can when, who wants a table, and the seven who have signed up (Jonas for two): one short of a table. */
+/** Who can when, and who wants a table. Jonas answers for two. */
 export function seedFestivalAnswers() {
   const id = (p: Person) => `${FESTIVAL_ID}-m-${p.id}`;
   const w = (...list: FestivalWish[]) => list;
-  const joined = [PEOPLE.marius, PEOPLE.jonas, PEOPLE.maja, PEOPLE.henrik, PEOPLE.sofie, PEOPLE.andreas];
+  const keen = [PEOPLE.marius, PEOPLE.jonas, PEOPLE.maja, PEOPLE.henrik, PEOPLE.sofie, PEOPLE.andreas];
   return {
-    wishes: Object.fromEntries([...joined.map((p, i) => [id(p), i % 3 ? w('want', 'can') : w('want', 'no')]), [id(PEOPLE.thea), w('want', 'can')], [id(PEOPLE.ida), w('can', 'want')], [id(PEOPLE.erik), w('no', 'can')]]) as Record<string, FestivalWish[]>,
-    table: Object.fromEntries([...joined.map((p) => [id(p), true]), [id(PEOPLE.thea), true], [id(PEOPLE.erik), false]]) as Record<string, boolean>,
+    wishes: Object.fromEntries([...keen.map((p, i) => [id(p), i % 3 ? w('want', 'can') : w('want', 'no')]), [id(PEOPLE.thea), w('want', 'can')], [id(PEOPLE.ida), w('can', 'want')], [id(PEOPLE.erik), w('no', 'can')]]) as Record<string, FestivalWish[]>,
+    table: Object.fromEntries([...keen.map((p) => [id(p), true]), [id(PEOPLE.thea), true], [id(PEOPLE.erik), false]]) as Record<string, boolean>,
     party: { [id(PEOPLE.jonas)]: ['Silje'] } as Record<string, string[]>,
-    joined: joined.map(id),
   };
 }
 

@@ -11,7 +11,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { CatalogInterest, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export { queryClient };
 
@@ -121,6 +121,31 @@ export function useFriends() {
   return useQuery({ queryKey: keys.friends, queryFn: () => repo.listFriends(), enabled: signedIn });
 }
 
+/** What friends are going to in Oppdag, and what you have tapped yourself. */
+export function useInterest() {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: ['interest'], queryFn: () => repo.listInterest(), enabled: signedIn });
+}
+
+/** Shown at once; put back if it wasn't saved. */
+export function useSetInterest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ item, status }: { item: string; status: InterestStatus | null }) => repo.setInterest(item, status),
+    onMutate: async ({ item, status }) => {
+      await qc.cancelQueries({ queryKey: ['interest'] });
+      const before = qc.getQueryData<CatalogInterest>(['interest']);
+      if (before) {
+        const { [item]: _was, ...mine } = before.mine;
+        qc.setQueryData<CatalogInterest>(['interest'], { ...before, mine: status ? { ...mine, [item]: status } : mine });
+      }
+      return { before };
+    },
+    onError: (_e, _input, context) => context?.before && qc.setQueryData(['interest'], context.before),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['interest'] }),
+  });
+}
+
 export function useFriendRequests() {
   const signedIn = useIsSignedIn();
   return useQuery({ queryKey: keys.friendRequests, queryFn: () => repo.listFriendRequests(), enabled: signedIn });
@@ -172,6 +197,7 @@ function invalidateSocial(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ['search'] });
   qc.invalidateQueries({ queryKey: ['pymk'] });
   qc.invalidateQueries({ queryKey: ['friendshipStates'] });
+  qc.invalidateQueries({ queryKey: ['interest'] });
 }
 
 export function useSendFriendRequest() {
@@ -950,8 +976,10 @@ export function useCinemaActions(ref: KitRef) {
 
 // --- Festival ----------------------------------------------------------------
 
+export const festivalQuery = (ref: KitRef) => ({ queryKey: ['festival', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getFestival(ref) });
+
 export function useFestival(ref: KitRef, enabled = true) {
-  return useQuery({ queryKey: ['festival', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getFestival(ref), enabled: enabled && !!(ref.eventId || ref.token) });
+  return useQuery({ ...festivalQuery(ref), enabled: enabled && !!(ref.eventId || ref.token) });
 }
 
 export function useCreateFestival() {

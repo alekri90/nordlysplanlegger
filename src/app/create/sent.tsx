@@ -10,7 +10,7 @@ import { namesLine } from '@/components/people/SelectedSummary';
 import { WebPushCard } from '@/components/WebPushCard';
 import { BottomBar, Button, Card, Confetti, Icon, Screen, ScreenScroll, Text } from '@/components/ui';
 import type { GuestInvite } from '@/data/types';
-import { useEvent } from '@/data/hooks';
+import { useEvent, useFestival } from '@/data/hooks';
 import { thumb } from '@/lib/categories';
 import { inviteUrl } from '@/lib/config';
 import { readPlan } from '@/lib/festival';
@@ -38,6 +38,7 @@ export default function CreateSent() {
   const check = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const e = event.data;
+  const festivalQ = useFestival({ eventId: id }, e?.activityType === 'festival');
   const isPoll = e?.status === 'polling';
   const notified = (e?.members ?? []).filter((m) => m.role === 'guest' && m.userId).map((m) => m.person.name);
 
@@ -81,7 +82,7 @@ export default function CreateSent() {
                 : e?.activityType === 'trip' && e.status === 'draft'
                   ? 'Del lenken med gjengen. De sier hvem de er, når de kan og hva de har lyst på, uten app eller konto.'
                 : e?.activityType === 'festival'
-                  ? `Del lenken med gjengen. De sier hvilke dager de kan${readPlan(e.activityDetails?.festival)?.noTables ? '' : ', og om de vil ha plass ved bord'}, uten app eller konto.`
+                  ? `Del lenken med gjengen. De svarer ${festivalQ.data?.setup.decided ? 'om de blir med' : 'hvilke dager de vil'}${readPlan(e.activityDetails?.festival)?.noTables ? '' : ', og om de vil ha plass ved bord'}, uten app eller konto.`
                 : 'Del lenken, så kan alle svare om de kommer.'}
           </Text>
         </Animated.View>

@@ -190,5 +190,5 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
       return plan.length;
   }
 
-  return { ...methods, /** Without a message: whoever asks for it says it in their own. */ collectQuietly: (e: PlannerEvent) => void collect(e, d.expensesOf(e.id).length > 0) };
+  return { ...methods, sharesExpenses: (e: PlannerEvent) => d.expensesOf(e.id).length > 0, /** Without a message: whoever asks for it says it in their own. */ collectQuietly: (e: PlannerEvent) => void collect(e, d.expensesOf(e.id).length > 0) };
 }

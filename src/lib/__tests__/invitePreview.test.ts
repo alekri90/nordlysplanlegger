@@ -75,9 +75,16 @@ describe('the invitation preview, before sending', () => {
     const p = invitePreview({ ...base, title: 'Sommerbris 2027', placeName: SOMMERBRIS_2027.place, startTime: '15:00', festival: { presetId: SOMMERBRIS_2027.id, startDate: from, endDate: to, plan: SOMMERBRIS_2027.plan } }, 'Kari');
     assert.equal(p.when, 'Fre 11.–lør 12. jun · fra kl. 15:00');
     assert.equal(p.place, 'Odderøya, Kristiansand');
-    assert.deepEqual(p.notes, ['De sier hvilke dager de kan, og om de vil ha plass ved bord', '20-årsgrense']);
+    assert.match(p.notes[0], /^De velger hvilke dager de vil, innen .* kl\. \d\d:00$/);
+    assert.deepEqual(p.notes.slice(1), ['De sier om de vil ha plass ved bord', '20-årsgrense']);
     assert.equal(p.ask, 'yesno');
     const without = invitePreview({ ...base, festival: { presetId: null, startDate: from, endDate: to, plan: { ...SOMMERBRIS_2027.plan, noTables: true, ageLimit: null } } }, 'Kari');
-    assert.deepEqual(without.notes, ['De sier hvilke dager de kan']);
+    assert.match(without.notes.join('|'), /^De velger hvilke dager de vil[^|]*$/);
+    // The day and the table are chosen before it is sent: that is what they see.
+    const kind = SOMMERBRIS_2027.plan.categories[0];
+    const set = invitePreview({ ...base, festival: { presetId: null, startDate: from, endDate: to, plan: SOMMERBRIS_2027.plan, decided: [to], kind, vorspiel: true } }, 'Kari');
+    assert.match(set.when, /^Lør 12\. jun · /);
+    assert.match(set.notes[0], new RegExp(`^Bord: ${kind.name} · .* per person$`));
+    assert.equal(set.notes[1], 'Vorspiel først');
   });
 });

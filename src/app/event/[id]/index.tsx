@@ -46,7 +46,7 @@ import { ShareSheet } from '@/components/event/ShareSheet';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
-import { Avatar, AvatarStack, BottomBar, Button, Card, EmptyState, Icon, IconButton, InlineActions, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
+import { Avatar, AvatarStack, BottomBar, Button, Card, EmptyState, Icon, IconButton, InlineActions, LinkedText, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useAddEventPhotos, useCancelEvent, useDeleteEvent, useEventPeopleStatus, useFestival, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
 import type { EventMember, EventSeriesInfo, PlannerEvent, RemindResult, SeriesPeople } from '@/data/types';
@@ -544,7 +544,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   ) : null;
   const holderPart = roleHolder ? (
     <View style={{ marginTop: spacing.xl, gap: spacing.lg }}>
-      {e.description ? <Text variant="body">{e.description}</Text> : null}
+      {e.description ? <LinkedText variant="body">{e.description}</LinkedText> : null}
       <Card style={{ paddingVertical: spacing.xs }}>
         <ListRow icon="calendar" title={when} subtitle={time ?? undefined} />
         {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
@@ -597,7 +597,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
     ) : null}
     {tab === 'details' ? (
       <View style={{ gap: spacing.lg }}>
-        {e.description ? <Text variant="body">{e.description}</Text> : <Text variant="body" color="textSecondary">Ingen detaljer ennå.</Text>}
+        {e.description ? <LinkedText variant="body">{e.description}</LinkedText> : <Text variant="body" color="textSecondary">Ingen detaljer ennå.</Text>}
         <Card style={{ paddingVertical: spacing.xs }}>
           <ListRow icon="calendar" title={when} subtitle={time ?? undefined} />
           {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
