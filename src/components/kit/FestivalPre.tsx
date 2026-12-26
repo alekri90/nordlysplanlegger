@@ -72,7 +72,7 @@ export function PreCard({ v, kitRef, event, actions, run }: Props) {
         {free.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {free.map((d) => (
-              <Chip key={d.day} icon="plus" label={v.days.length === 1 ? 'Legg til vorspiel' : dayName(d.day)} onPress={() => (actions.pre.isPending ? undefined : add(d.day))} accessibilityHint={`Legg til vorspiel ${dayTitle(d.day)}`} />
+              <Chip key={d.day} icon="plus" label={v.days.length === 1 ? 'Legg til vorspiel' : days.length ? `Vorspiel ${on(d.day)}` : dayName(d.day)} onPress={() => (actions.pre.isPending ? undefined : add(d.day))} accessibilityHint={`Legg til vorspiel ${dayTitle(d.day)}`} />
             ))}
           </View>
         ) : null}
