@@ -37,6 +37,10 @@ const technical = (m: string) =>
 export function friendlyError(message: string) {
   if (message in CODES) return CODES[message];
   if (message.includes('festival_bound')) return 'Du er påmeldt til bord. Kan du ikke likevel, snakk med arrangøren.';
+  if (message.includes('festival_full')) return 'Planen har en plassgrense, og det er ikke plass til flere. Spør arrangøren.';
+  if (message.includes('festival_no_room')) return 'Det er ikke nok ledige plasser. Spør arrangøren om bordet kan utvides.';
+  if (message.includes('festival_party_at_table')) return 'Du har meldt på den personen til bord. Ta vekk navnet der først, eller snakk med arrangøren.';
+  if (message.includes('festival_too_many')) return 'Du kan melde på opptil 9 andre';
   if (message.includes('festival_price_changed')) return 'Prisen er endret siden du åpnet siden. Se over, og meld deg på igjen.';
   if (message.includes('festival_deadline')) return 'Fristen for bordet er ute. Spør arrangøren om det er plass.';
   if (message.includes('festival_not_open')) return 'Det er ikke åpent for påmelding til bord den dagen';

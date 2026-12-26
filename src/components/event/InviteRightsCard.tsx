@@ -17,6 +17,8 @@ type Props = {
   isOwner: boolean;
   /** Member ids notifications don't reach. */
   noPush: Set<string>;
+  /** How many come with somebody, without an answer of their own (festival). */
+  along?: number;
   onInvite: () => void;
   onShareLink: () => void;
   style?: StyleProp<ViewStyle>;
@@ -26,9 +28,9 @@ type Props = {
  * Under the facts: who can invite and how. The organizer sees the seats, «Si fra om ledige plasser» and the switch; a
  * co-host or a guest who may invite sees the card with «Inviter» and «Del lenken».
  */
-export function InviteRightsCard({ event: e, meId, isOwner, noPush, onInvite, onShareLink, style }: Props) {
+export function InviteRightsCard({ event: e, meId, isOwner, noPush, along, onInvite, onShareLink, style }: Props) {
   if (e.status === 'completed' || e.status === 'cancelled' || datePassed(e)) return null;
-  if (isOwner) return <OwnerSeats event={e} meId={meId} noPush={noPush} style={style} />;
+  if (isOwner) return <OwnerSeats event={e} meId={meId} noPush={noPush} along={along} style={style} />;
   const view = inviteRightView(e, meId);
   if (!view) return null;
   return (
@@ -46,7 +48,7 @@ export function InviteRightsCard({ event: e, meId, isOwner, noPush, onInvite, on
 }
 
 /** The organizer: the seats, telling the others about free ones, and the switch for who may invite. Saved at once. */
-function OwnerSeats({ event: e, meId, noPush, style }: { event: PlannerEvent; meId?: string | null; noPush: Set<string>; style?: StyleProp<ViewStyle> }) {
+function OwnerSeats({ event: e, meId, noPush, along, style }: { event: PlannerEvent; meId?: string | null; noPush: Set<string>; along?: number; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const messages = useEventMessages(e.id);
   // Not before the messages are read: the last one decides whether a new one can go.
@@ -76,7 +78,7 @@ function OwnerSeats({ event: e, meId, noPush, style }: { event: PlannerEvent; me
     <Card padded={false} style={style}>
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.md }}>
         <Text variant="headline" accessibilityRole="header">
-          {isTrip(e) ? 'Hvem kan invitere' : seatsHeading(e)}
+          {isTrip(e) ? 'Hvem kan invitere' : seatsHeading(e, along)}
         </Text>
         {free !== null && e.maxParticipants && (e.status === 'confirmed' || e.status === 'date_selected') ? (
           <View style={{ height: 8, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted, overflow: 'hidden', marginTop: spacing.md }}>

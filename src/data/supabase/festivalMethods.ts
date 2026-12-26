@@ -7,6 +7,7 @@ import { fail } from './errors';
 
 type FestivalRow = {
   me: string | null;
+  my_name?: string | null;
   me_attending: boolean;
   owner: boolean;
   organizer: boolean;
@@ -16,6 +17,10 @@ type FestivalRow = {
   table_yes: number;
   table_no: number;
   attending: number;
+  party?: string[] | null;
+  along?: number | null;
+  parties?: { member: string; name: string; names: string[] }[] | null;
+  on_plan?: string[] | null;
   days:
     | {
         day: string;
@@ -24,9 +29,9 @@ type FestivalRow = {
         no: number;
         joined: number;
         seated: number;
-        mine: { wish: FestivalWish | null; accepted_at: string | null; seat_ore: number | null; bound: boolean; queue: number | null } | null;
+        mine: { wish: FestivalWish | null; accepted_at: string | null; seat_ore: number | null; bound: boolean; queue: number | null; companions?: string[] | null } | null;
         tables: { category: string | null; price_ore: number; seats_min: number; seats_max: number; deadline: string; booked_at: string | null; tables: number | null; seats: number | null } | null;
-        people: { member: string; name: string; wish: FestivalWish | null; accepted: boolean; seat: boolean }[] | null;
+        people: { member: string; name: string; wish: FestivalWish | null; accepted: boolean; seat: boolean; companions?: string[] | null; party?: string[] | null }[] | null;
       }[]
     | null;
 };
@@ -46,6 +51,7 @@ export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' 
     const x = data as FestivalRow;
     const out: FestivalView = {
       me: x.me,
+      myName: x.my_name ?? null,
       meAttending: x.me_attending,
       owner: x.owner,
       organizer: x.organizer,
@@ -55,6 +61,10 @@ export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' 
       tableYes: x.table_yes,
       tableNo: x.table_no,
       attending: x.attending,
+      party: x.party ?? [],
+      along: x.along ?? 0,
+      parties: (x.parties ?? []).map((p) => ({ memberId: p.member, name: p.name, names: p.names })),
+      onPlan: x.on_plan ?? [],
       days: (x.days ?? []).map((d) => ({
         day: d.day,
         want: d.want,
@@ -62,7 +72,7 @@ export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' 
         no: d.no,
         joined: d.joined,
         seated: d.seated,
-        mine: d.mine ? { wish: d.mine.wish, acceptedAt: d.mine.accepted_at, seatOre: d.mine.seat_ore, bound: d.mine.bound, queue: d.mine.queue } : null,
+        mine: d.mine ? { wish: d.mine.wish, acceptedAt: d.mine.accepted_at, seatOre: d.mine.seat_ore, bound: d.mine.bound, queue: d.mine.queue, companions: d.mine.companions ?? [] } : null,
         tables: d.tables
           ? {
               category: d.tables.category,
@@ -75,19 +85,19 @@ export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' 
               seats: d.tables.seats,
             }
           : null,
-        people: d.people ? d.people.map((p) => ({ memberId: p.member, name: p.name, wish: p.wish, accepted: p.accepted, seat: p.seat })) : null,
+        people: d.people ? d.people.map((p) => ({ memberId: p.member, name: p.name, wish: p.wish, accepted: p.accepted, seat: p.seat, companions: p.companions ?? [], party: p.party ?? [] })) : null,
       })),
     };
     return out;
   },
 
   async festivalAnswer(ref, input) {
-    const { error } = await getSupabase().rpc('festival_answer', { ...(await who(ref)), p_days: input.days, p_table: input.table });
+    const { error } = await getSupabase().rpc('festival_answer', { ...(await who(ref)), p_days: input.days, p_table: input.table, p_party: input.party ?? null });
     fail(error);
   },
 
-  async festivalJoin(ref, day, priceOre) {
-    const { data, error } = await getSupabase().rpc('festival_join', { ...(await who(ref)), p_day: day, p_price_ore: priceOre });
+  async festivalJoin(ref, day, priceOre, companions) {
+    const { data, error } = await getSupabase().rpc('festival_join', { ...(await who(ref)), p_day: day, p_price_ore: priceOre, p_companions: companions });
     fail(error);
     return data as FestivalJoined;
   },
@@ -106,7 +116,7 @@ export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' 
         : input.action === 'book'
           ? await sb.rpc('festival_book', { ...on, p_tables: input.tables, p_seats: input.seats })
           : input.action === 'release'
-            ? await sb.rpc('festival_release', { ...on, p_member_id: input.memberId })
+            ? await sb.rpc('festival_release', { ...on, p_member_id: input.memberId, p_companion: input.companion ?? null })
             : input.action === 'close'
               ? await sb.rpc('festival_close', on)
               : input.action === 'unbook'

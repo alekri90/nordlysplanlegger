@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { AddName } from '@/components/festival/PartyFields';
 import { PracticalList, ProgramList } from '@/components/festival/PlanViews';
 import { usePayPhoneFirst } from '@/components/payments/PayPhone';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { Button, Card, Chip, Divider, Icon, ListRow, PressableScale, Sheet, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { useFestival, useFestivalActions, useSetActivityDetails } from '@/data/hooks';
-import type { ActivityDetailsData, FestivalDayView, FestivalManage, FestivalView, KitRef, PlannerEvent } from '@/data/types';
+import type { ActivityDetailsData, FestivalDayView, FestivalManage, FestivalPerson, FestivalView, KitRef, PlannerEvent } from '@/data/types';
 import { today } from '@/lib/dates';
-import { ableCount, blankPlan, dayName, dayTitle, FESTIVAL_WISHES, fillText, leadingDay, readPlan, type FestivalPlan, type FestivalWish } from '@/lib/festival';
+import { ableCount, blankPlan, dayName, dayTitle, FESTIVAL_WISHES, fillText, leadingDay, MAX_COMPANIONS, readPlan, withCompanions, sameFirstName, type FestivalPlan, type FestivalWish } from '@/lib/festival';
 import { haptics } from '@/lib/haptics';
-import { formatDeadline } from '@/lib/planning';
+import { formatDeadline, namesText } from '@/lib/planning';
 import { krInText } from '@/lib/price';
 import { spacing } from '@/theme';
 
@@ -59,6 +60,7 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
   if (compact)
     return v ? (
       <View style={{ gap: spacing.md }}>
+        <PartyCard v={v} actions={actions} run={run} compact />
         <DaysCard v={v} actions={actions} run={run} compact />
         {plan && v.days.some((d) => d.tables) ? <TablesCard v={v} plan={plan} kitRef={kitRef} eventId={null} actions={actions} run={run} /> : null}
       </View>
@@ -67,6 +69,7 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
   const mine = v?.days.find((d) => d.mine?.acceptedAt)?.day ?? v?.days.find((d) => d.mine?.wish === 'want')?.day ?? null;
   return (
     <View style={{ gap: spacing.md }}>
+      {v ? <PartyCard v={v} actions={actions} run={run} /> : null}
       {v ? <DaysCard v={v} actions={actions} run={run} event={event} /> : null}
       {v && plan ? <TablesCard v={v} plan={plan} kitRef={kitRef} eventId={event?.id ?? null} actions={actions} run={run} /> : null}
       {plan ? <ProgramCard plan={plan} start={mine ?? lead} event={event} details={details} run={run} /> : null}
@@ -109,6 +112,62 @@ const Note = ({ children }: { children: React.ReactNode }) => (
 );
 
 // ---------------------------------------------------------------------------
+// Who comes along with somebody, without answering themselves
+// ---------------------------------------------------------------------------
+
+/** «Kommer du sammen med noen?»: names one answers, signs up and pays for. They count everywhere below. */
+function PartyCard({ v, actions, run, compact }: { v: FestivalView; actions: Actions; run: Run; compact?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const others = v.parties.filter((p) => p.memberId !== v.me);
+  if (!v.meAttending && !others.length) return null;
+  const save = async (party: string[], done: string) => {
+    setBusy(true);
+    const ok = await run(() => actions.answer.mutateAsync({ days: {}, table: null, party }), done);
+    setBusy(false);
+    return ok;
+  };
+  return (
+    <Card style={{ gap: spacing.md }}>
+      <View style={{ gap: spacing.xs }}>
+        <Heading icon="user-plus" title={v.meAttending ? 'Kommer du sammen med noen?' : 'Kommer sammen'} />
+        {v.meAttending ? (
+          <Note>
+            {v.party.length
+              ? `Du svarer for ${v.party.length + 1}: deg og ${namesText(v.party)}. Trykk på et navn for å ta det vekk.`
+              : 'Legg til kjæresten eller andre som ikke svarer selv. Da svarer du for alle, og kan melde dere på bord sammen. De trenger ikke appen.'}
+          </Note>
+        ) : null}
+      </View>
+      {v.meAttending && v.party.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {v.party.map((name, i) => (
+            <Chip key={`${name}·${i}`} label={name} icon="x" onPress={() => (busy ? undefined : void save(v.party.filter((_, j) => j !== i), `${name} er tatt vekk`))} accessibilityHint="Trykk for å ta vekk" />
+          ))}
+        </View>
+      ) : null}
+      {v.meAttending && v.party.length < MAX_COMPANIONS ? (
+        <AddName
+          more={v.party.length > 0}
+          taken={v.onPlan}
+          warning={(name) => `Det er en ${name} på planen allerede. Er det samme person, trenger du ikke legge til ${name} her, for da telles ${name} to ganger. Du kan likevel melde dere på bord sammen.`}
+          loading={busy}
+          onAdd={(name) => save([...v.party, name], `${name} er med`)}
+        />
+      ) : null}
+      {!compact && others.length ? (
+        <View style={{ gap: 2 }}>
+          {others.map((p) => (
+            <Note key={p.memberId}>
+              {p.name} kommer med {namesText(p.names)}
+            </Note>
+          ))}
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Which days, and a table or not. Not binding.
 // ---------------------------------------------------------------------------
 
@@ -126,6 +185,7 @@ function DaysCard({ v, actions, run, event, compact }: { v: FestivalView; action
   const [names, setNames] = useState(v.organizer);
   const lead = leadingDay(v.days.map((d) => ({ date: d.day, counts: d })));
   const one = v.days.length === 1;
+  const we = v.meAttending && v.party.length ? 'dere' : 'du';
   const wants = table ?? v.wantsTable;
   const known = v.days.some((d) => d.people?.some((p) => p.wish));
 
@@ -144,8 +204,8 @@ function DaysCard({ v, actions, run, event, compact }: { v: FestivalView; action
   return (
     <Card style={{ gap: spacing.lg }}>
       <View style={{ gap: spacing.xs }}>
-        <Heading icon="calendar" title={one ? 'Kan du?' : 'Hvilke dager kan du?'} />
-        <Note>{v.meAttending ? 'Svar på hver dag. Dette er ikke bindende.' : 'Svar «Kommer» først, så kan du si hvilke dager som passer.'}</Note>
+        <Heading icon="calendar" title={one ? `Kan ${we}?` : `Hvilke dager kan ${we}?`} />
+        <Note>{v.meAttending ? `Svar på hver dag. ${v.party.length ? `Svaret gjelder også for ${namesText(v.party)}. ` : ''}Dette er ikke bindende.` : 'Svar «Kommer» først, så kan du si hvilke dager som passer.'}</Note>
       </View>
       {v.days.map((d) => {
         const mine = wishes[d.day] ?? d.mine?.wish ?? null;
@@ -167,7 +227,7 @@ function DaysCard({ v, actions, run, event, compact }: { v: FestivalView; action
                 <Note>{wishLine(d)}</Note>
                 {names && d.people
                   ? FESTIVAL_WISHES.map((w) => {
-                      const who = d.people!.filter((p) => p.wish === w.id).map((p) => p.name);
+                      const who = d.people!.filter((p) => p.wish === w.id).map((p) => withCompanions(p.name, p.party));
                       return who.length ? (
                         <Note key={w.id}>
                           {w.label}: {who.join(', ')}
@@ -182,7 +242,7 @@ function DaysCard({ v, actions, run, event, compact }: { v: FestivalView; action
       })}
       <Divider />
       <View style={{ gap: spacing.sm }}>
-        <Text variant="callout">Vil du ha plass ved et bord?</Text>
+        <Text variant="callout">Vil {we} ha plass ved et bord?</Text>
         {v.meAttending ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             <Chip label="Ja" selected={wants === true} onPress={() => (wants === true ? undefined : void answerTable(true))} accessibilityHint="Plass ved bord" />
@@ -248,7 +308,10 @@ function TablesCard({ v, plan, kitRef, eventId, actions, run }: { v: FestivalVie
               d={d}
               owner={owner}
               onOpen={(kind) => (kind === 'join' ? void payPhone.first(() => setOpened({ kind, day: d.day })) : kind === 'book' ? ownPhone.ensure(() => setOpened({ kind, day: d.day }), 'book') : setOpened({ kind, day: d.day }))}
-              onLeave={() => confirmDestructive('Melde deg av bordet?', `Plassen ${on(d.day)} går til nestemann.`, 'Meld meg av', () => void run(() => actions.leave.mutateAsync(d.day), 'Du er meldt av bordet'))}
+              onLeave={() => {
+                const many = !!d.mine?.companions.length;
+                confirmDestructive(`Melde ${many ? 'dere' : 'deg'} av bordet?`, `Da står ${many ? 'dere' : 'du'} ikke i kø ${on(d.day)} lenger.`, `Meld ${many ? 'oss' : 'meg'} av`, () => void run(() => actions.leave.mutateAsync(d.day), `${many ? 'Dere' : 'Du'} er meldt av bordet`));
+              }}
               onRemind={() => void manage({ action: 'remind', day: d.day }, (n) => (n ? `${n === 1 ? 'Én' : n} har fått beskjed` : 'Ingen å minne på nå'))}
               onClose={() => confirmDestructive(`Ta bort bordene ${on(d.day)}?`, d.joined ? 'De som er påmeldt, får beskjed om at det ikke blir noe av.' : 'Du kan legge ut nye når du vil.', 'Ta bort', () => void manage({ action: 'close', day: d.day }, 'Bordene er tatt bort'))}
             />
@@ -260,20 +323,20 @@ function TablesCard({ v, plan, kitRef, eventId, actions, run }: { v: FestivalVie
         visible={!!opened}
         onClose={close}
         scroll
-        title={!shown ? '' : shown.kind === 'join' ? `Plass ved bord ${on(shown.day)}` : shown.kind === 'open' ? `Bord ${on(shown.day)}` : shown.kind === 'book' ? `Bestilling ${on(shown.day)}` : `Påmeldt ${on(shown.day)}`}
+        title={!shown ? '' : shown.kind === 'join' ? (day?.mine?.acceptedAt ? `Hvem er med ${on(shown.day)}?` : `Plass ved bord ${on(shown.day)}`) : shown.kind === 'open' ? `Bord ${on(shown.day)}` : shown.kind === 'book' ? `Bestilling ${on(shown.day)}` : `Påmeldt ${on(shown.day)}`}
       >
         {/* Starts fresh each time it opens, and when the price is a new one. */}
         {shown && day ? (
           <View key={`${shown.kind}·${shown.day}·${!!opened}·${shown.kind === 'join' ? day.tables?.priceOre : ''}`}>
             {shown.kind === 'join' && day.tables ? (
               <JoinForm
+                v={v}
                 d={day}
                 plan={plan}
-                organizerName={v.organizerName}
-                owner={v.owner}
                 loading={actions.join.isPending}
-                onJoin={async () => {
-                  if (await run(() => actions.join.mutateAsync({ day: day.day, priceOre: day.tables!.priceOre }), (r) => (r === 'seat' ? 'Du har plass ved bordet!' : r === 'queue' ? 'Du står på venteliste' : 'Du er påmeldt'))) close();
+                onJoin={async (companions) => {
+                  const we = companions.length ? 'Dere' : 'Du';
+                  if (await run(() => actions.join.mutateAsync({ day: day.day, priceOre: day.tables!.priceOre, companions }), (r) => (r === 'seat' ? `${we} har plass ved bordet!` : r === 'queue' ? `${we} står på venteliste` : `${we} er påmeldt`))) close();
                 }}
               />
             ) : shown.kind === 'open' ? (
@@ -289,9 +352,21 @@ function TablesCard({ v, plan, kitRef, eventId, actions, run }: { v: FestivalVie
                     ? () => confirmDestructive('Angre bestillingen?', 'Bare hvis bordet ikke er bestilt likevel. De som har plass, får beskjed, og skylder ikke noe for den lenger.', 'Angre', async () => void ((await manage({ action: 'unbook', day: day.day }, 'Bestillingen er angret')) && close()))
                     : undefined
                 }
-                onRelease={(memberId, name) =>
-                  confirmDestructive(`Melde av ${name}?`, day.tables?.bookedAt ? `Plassen går til nestemann på ventelisten. Er det ingen, legger du ut for den.` : `${name} får beskjed.`, 'Meld av', () => void manage({ action: 'release', day: day.day, memberId }, `${name} er meldt av`))
-                }
+                onRelease={(p, companion) => {
+                  const names = companion ? [companion] : [p.name, ...p.companions];
+                  const who = namesText(names);
+                  confirmDestructive(
+                    `Melde av ${who}?`,
+                    [
+                      names.length > 1 ? `${p.name} meldte på ${namesText(p.companions)}, så alle meldes av. Er det bare én, trykker du «Meld av» ved det navnet.` : null,
+                      day.tables?.bookedAt ? `${names.length > 1 ? 'Plassene' : 'Plassen'} går til neste på ventelisten. Er det ingen, legger du ut for ${names.length > 1 ? 'dem' : 'den'}.` : `${p.name} får beskjed.`,
+                    ]
+                      .filter(Boolean)
+                      .join(' '),
+                    'Meld av',
+                    () => void manage({ action: 'release', day: day.day, memberId: p.memberId, companion }, `${who} er meldt av`),
+                  );
+                }}
               />
             )}
           </View>
@@ -317,15 +392,24 @@ function DayTables({ v, d, owner, onOpen, onLeave, onRemind, onClose }: { v: Fes
   }
   const booked = !!t.bookedAt;
   const late = !booked && new Date(t.deadline) < new Date();
-  const fill = fillText(d.joined, { min: t.seatsMin, max: t.seatsMax });
+  const fill = fillText(d.joined, { min: t.seatsMin, max: t.seatsMax }, d.people?.filter((p) => p.accepted).map((p) => 1 + p.companions.length));
   const fullTable = d.joined >= t.seatsMin;
   const free = (t.seats ?? 0) - d.seated;
   const waiting = d.joined - d.seated;
   const mine = d.mine?.acceptedAt ? d.mine : null;
   const price = krInText(t.priceOre);
-  const seated = d.people?.filter((p) => p.accepted && (!booked || p.seat)).map((p) => p.name) ?? [];
-  const queue = booked ? (d.people?.filter((p) => p.accepted && !p.seat).map((p) => p.name) ?? []) : [];
+  const seated = d.people?.filter((p) => p.accepted && (!booked || p.seat)).map((p) => withCompanions(p.name, p.companions)) ?? [];
+  const queue = booked ? (d.people?.filter((p) => p.accepted && !p.seat).map((p) => withCompanions(p.name, p.companions)) ?? []) : [];
+  const heads = 1 + (mine?.companions.length ?? 0);
+  const we = heads > 1 ? 'Dere' : 'Du';
+  // Not signed up yet: me and those I come with.
+  const all = 1 + v.party.length;
+  const us = all > 1 ? 'oss' : 'meg';
+  // Somebody else has signed up a person with my name: perhaps me.
+  const byOther = mine || !v.myName ? undefined : d.people?.find((p) => p.accepted && p.memberId !== v.me && sameFirstName(v.myName!, p.companions));
   const canJoin = v.meAttending && !mine && !late && d.day >= today();
+  // More people while there is room, or another name.
+  const canChange = !!mine && v.meAttending && !late && d.day >= today() && (heads > 1 || mine.seatOre === null || free > 0);
   return (
     <View style={{ gap: spacing.md }}>
       <View style={{ gap: 2 }}>
@@ -353,21 +437,39 @@ function DayTables({ v, d, owner, onOpen, onLeave, onRemind, onClose }: { v: Fes
           <View style={{ flex: 1, gap: spacing.xs }}>
             <Text variant="callout">
               {mine.seatOre !== null
-                ? 'Du har plass ved bordet'
+                ? `${we} har plass ved bordet`
                 : booked
-                  ? `Du er nummer ${mine.queue ?? 1} på ventelisten`
-                  : 'Du er bindende påmeldt'}
+                  ? `${we} er nummer ${mine.queue ?? 1} på ventelisten`
+                  : `${we} er bindende påmeldt`}
             </Text>
-            {v.owner ? null : <Note>{mine.seatOre !== null ? `Prisen er ${krInText(mine.seatOre)}, som du betaler til ${v.organizerName}.` : booked ? 'Du skylder ingenting før du får plass.' : `Du skylder ${v.organizerName} ${price} når bordet er bestilt.`}</Note>}
+            {heads > 1 ? <Note>Deg og {namesText(mine.companions)}</Note> : null}
+            {v.owner ? null : (
+              <Note>
+                {mine.seatOre !== null
+                  ? `Prisen er ${krInText(mine.seatOre)}${heads > 1 ? ` for ${heads} plasser` : ''}, som du betaler til ${v.organizerName}.`
+                  : booked
+                    ? `Du skylder ingenting før ${we.toLowerCase()} får plass.`
+                    : `Du skylder ${v.organizerName} ${krInText(t.priceOre * heads)}${heads > 1 ? ` for ${heads} plasser` : ''} når bordet er bestilt.`}
+              </Note>
+            )}
+            {booked && mine.seatOre === null && heads > 1 && free > 0 ? <Note>{free === 1 ? 'Én plass er ledig' : `${free} plasser er ledige`}, men dere er {heads}. Blir dere færre, kan dere få plass nå.</Note> : null}
+            {canChange ? (
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Link label={heads > 1 ? 'Endre hvem som er med' : 'Meld på flere'} onPress={() => onOpen('join')} />
+              </View>
+            ) : null}
             {!mine.bound && mine.seatOre === null ? (
               <View style={{ alignSelf: 'flex-start' }}>
-                <Link label="Meld meg av bordet" onPress={onLeave} />
+                <Link label={`Meld ${heads > 1 ? 'oss' : 'meg'} av bordet`} onPress={onLeave} />
               </View>
             ) : null}
           </View>
         </View>
       ) : canJoin ? (
-        <Button title={booked && free < 1 ? 'Sett meg på venteliste' : booked ? 'Ta en ledig plass' : 'Meld meg på bindende'} icon={booked && free < 1 ? 'clock' : 'check'} variant={owner ? 'secondary' : 'primary'} size="md" onPress={() => onOpen('join')} />
+        <View style={{ gap: spacing.sm }}>
+          {byOther ? <Note>{`${byOther.name} har meldt på en ${v.myName}. Er det deg, trenger du ikke melde deg på selv.`}</Note> : null}
+          <Button title={booked && free < all ? `Sett ${us} på venteliste` : booked ? (all > 1 ? 'Ta ledige plasser' : 'Ta en ledig plass') : `Meld ${us} på bindende`} icon={booked && free < all ? 'clock' : 'check'} variant={owner ? 'secondary' : 'primary'} size="md" onPress={() => onOpen('join')} />
+        </View>
       ) : late && !mine && v.meAttending ? (
         <Note>Vil du være med likevel? Spør {v.organizerName}.</Note>
       ) : null}
@@ -389,7 +491,7 @@ function DayTables({ v, d, owner, onOpen, onLeave, onRemind, onClose }: { v: Fes
 }
 
 /** The owner's list, to let someone go who can't come after all. */
-function PeopleList({ d, me, onRelease, onUnbook }: { d: FestivalDayView; me: string | null; onRelease: (memberId: string, name: string) => void; onUnbook?: () => void }) {
+function PeopleList({ d, me, onRelease, onUnbook }: { d: FestivalDayView; me: string | null; onRelease: (p: FestivalPerson, companion?: string) => void; onUnbook?: () => void }) {
   const people = d.people?.filter((p) => p.accepted) ?? [];
   return (
     <View style={{ gap: spacing.lg }}>
@@ -402,8 +504,13 @@ function PeopleList({ d, me, onRelease, onUnbook }: { d: FestivalDayView; me: st
               <ListRow
                 title={p.memberId === me ? `${p.name} (deg)` : p.name}
                 subtitle={!d.tables?.bookedAt ? `Nummer ${i + 1}` : p.seat ? 'Har plass' : 'På venteliste'}
-                trailing={<Link label="Meld av" hint={`Meld av ${p.name}`} onPress={() => onRelease(p.memberId, p.name)} />}
+                trailing={<Link label="Meld av" hint={`Meld av ${namesText([p.name, ...p.companions])}`} onPress={() => onRelease(p)} />}
               />
+              {p.companions.map((name, j) => (
+                <View key={`${name}·${j}`} style={{ paddingLeft: spacing.xl }}>
+                  <ListRow title={name} subtitle={`Sammen med ${p.memberId === me ? 'deg' : p.name}`} trailing={<Link label="Meld av" hint={`Meld av ${name}`} onPress={() => onRelease(p, name)} />} />
+                </View>
+              ))}
             </View>
           ))}
         </Card>

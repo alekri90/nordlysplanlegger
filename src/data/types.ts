@@ -1075,8 +1075,13 @@ export interface FestivalPerson {
   /** Signed up for the table, which is binding. */
   accepted: boolean;
   seat: boolean;
+  /** Those signed up for the table together with them: names, without an answer of their own. */
+  companions: string[];
+  /** Those who come along to the festival with them. */
+  party: string[];
 }
 
+/** The numbers count heads: those who come along with somebody too. */
 export interface FestivalDayView {
   day: ISODate;
   want: number;
@@ -1087,7 +1092,10 @@ export interface FestivalDayView {
   mine: {
     wish: FestivalWish | null;
     acceptedAt: string | null;
+    /** What my seats cost, those who are with me included. Null: no seat. */
     seatOre: number | null;
+    /** Who I have signed up besides me. */
+    companions: string[];
     /** I can't take the yes back myself. */
     bound: boolean;
     /** My number on the waiting list, or among those signed up before there is a table. */
@@ -1100,6 +1108,7 @@ export interface FestivalDayView {
 
 export interface FestivalView {
   me: string | null;
+  myName: string | null;
   meAttending: boolean;
   /** Mine to open, book and be paid for. */
   owner: boolean;
@@ -1111,6 +1120,14 @@ export interface FestivalView {
   tableYes: number;
   tableNo: number;
   attending: number;
+  /** «Kommer du sammen med noen?»: those I answer for. */
+  party: string[];
+  /** How many come along with somebody, on top of `attending`. */
+  along: number;
+  /** Who they are with. Empty through a link, before you are on the plan. */
+  parties: { memberId: string; name: string; names: string[] }[];
+  /** First names of the others on the plan, who answer themselves. */
+  onPlan: string[];
   days: FestivalDayView[];
 }
 
@@ -1127,6 +1144,8 @@ export interface FestivalAnswerInput {
   days: Record<ISODate, FestivalWish>;
   /** «Vil du sitte ved bord?» Null leaves it as it is. */
   table: boolean | null;
+  /** «Kommer du sammen med noen?» Left out: as it is. */
+  party?: string[];
 }
 
 /** A seat at once, on the waiting list, or signed up before there is a table. */
@@ -1138,7 +1157,8 @@ export type FestivalManage =
   | { action: 'open'; day: ISODate; category: string | null; priceOre: number; seatsMin: number; seatsMax: number; deadline: string }
   | { action: 'close' | 'unbook' | 'remind'; day: ISODate }
   | { action: 'book'; day: ISODate; tables: number; seats: number }
-  | { action: 'release'; day: ISODate; memberId: string };
+  /** With `companion`: only that one of those they signed up. */
+  | { action: 'release'; day: ISODate; memberId: string; companion?: string };
 
 export interface EventExpenses {
   /** My member id; null for the organizer side looking without being a member. */

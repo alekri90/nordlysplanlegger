@@ -60,12 +60,13 @@ export function inviteRightView(e: PlannerEvent, meId?: string | null, now: stri
 /**
  * The organizer's seats heading on the event page. Before a date is set people answer about days, not
  * whether they come, so then it only says how many places there are (the photo above says who answered).
+ * `along`: those who come with somebody, without an answer of their own (festival).
  */
-export function seatsHeading(e: PlannerEvent): string {
+export function seatsHeading(e: PlannerEvent, along = 0): string {
   if (e.status !== 'confirmed' && e.status !== 'date_selected') {
     return e.maxParticipants ? `Plass til ${e.maxParticipants}` : 'Ingen plassgrense';
   }
-  const coming = comingCount(e);
+  const coming = comingCount(e) + along;
   if (e.maxParticipants) {
     const max = e.maxParticipants;
     const free = Math.max(0, max - (e.placesTaken ?? 0));

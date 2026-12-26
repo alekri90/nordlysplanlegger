@@ -960,11 +960,11 @@ export function useCreateFestival() {
 export function useFestivalActions(ref: KitRef) {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries({ queryKey: ['festival'] });
-  // A seat is money owed as well. Also when it failed: what is on the screen may be old (a new price, the last seat).
+  // A seat is money owed as well, and those who come along count on the plan. Also when it failed: what is on the screen may be old (a new price, the last seat).
   const all = () => invalidateAll(qc);
   return {
-    answer: useMutation({ mutationFn: (input: FestivalAnswerInput) => repo.festivalAnswer(ref, input), onSettled: done }),
-    join: useMutation({ mutationFn: ({ day, priceOre }: { day: string; priceOre: number }) => repo.festivalJoin(ref, day, priceOre), onSettled: all }),
+    answer: useMutation({ mutationFn: (input: FestivalAnswerInput) => repo.festivalAnswer(ref, input), onSettled: (_r, _e, input) => (input.party ? all() : done()) }),
+    join: useMutation({ mutationFn: ({ day, priceOre, companions }: { day: string; priceOre: number; companions: string[] }) => repo.festivalJoin(ref, day, priceOre, companions), onSettled: all }),
     leave: useMutation({ mutationFn: (day: string) => repo.festivalLeave(ref, day), onSettled: all }),
     manage: useMutation({ mutationFn: ({ eventId, input }: { eventId: string; input: FestivalManage }) => repo.festivalManage(eventId, input), onSettled: all }),
   };

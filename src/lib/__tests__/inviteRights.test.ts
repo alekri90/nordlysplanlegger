@@ -112,6 +112,7 @@ describe('the owner’s seats heading', () => {
     const nobody = { ...event({ maxParticipants: null }), members: [member('o', { userId: 'org', role: 'organizer', status: 'declined' })] } as PlannerEvent;
     assert.equal(seatsHeading(nobody), 'Ingen plassgrense');
     assert.equal(seatsHeading(event({ maxParticipants: null }, [member('g')])), 'Ingen plassgrense · 2 kommer');
+    assert.equal(seatsHeading(event({ maxParticipants: null }, [member('g')]), 1), 'Ingen plassgrense · 3 kommer');
   });
 });
 

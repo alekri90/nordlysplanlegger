@@ -315,9 +315,12 @@ const isMemberOf = (e: PlannerEvent) => e.organizer.id === meId() || e.members.s
 // ---------------------------------------------------------------------------
 
 /** Demo copy of the server's rule: people coming, plus the organizer side who always have a place. */
+/** Those who come along with somebody (festival). Set when the festival below is made. */
+let alongOf: (e: PlannerEvent) => number = () => 0;
+
 function demoPlacesTaken(e: PlannerEvent): number | null {
   if (!e.maxParticipants) return null;
-  return e.members.filter((m) => m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || m.isCohost)).length;
+  return e.members.filter((m) => m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || m.isCohost)).length + alongOf(e);
 }
 
 /** Accounts that only use the website: «Får ikke varsler». */
@@ -652,7 +655,9 @@ const festival = createDemoFestival({
   notify: (userId, n) => notify(userId, n),
   hasPhone: (userId) => userId !== meId() || !!demoPhone.phone,
   collect: (e) => payments.collectQuietly(e),
+  partyChanged: (e) => demoPromote(e),
 });
+alongOf = festival.along;
 
 {
   const seeded = state.events.find((e) => e.id === FESTIVAL_ID);

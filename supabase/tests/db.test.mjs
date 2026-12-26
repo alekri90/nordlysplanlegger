@@ -6158,5 +6158,202 @@ console.log('\nFestival: dager, bindende påmelding til bord, venteliste og beta
   });
 }
 
+console.log('\nFestival: den som kommer sammen med noen, svarer, melder på og betaler for alle');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const FRI = '2088-06-11', SAT = '2088-06-12', PRICE = 350000;
+  const host = await newUser('parhost@example.com', { display_name: 'Vert Par', username: 'vertpar' });
+  await q(`insert into profile_phones (user_id, phone, discoverable) values ($1, '+4798765432', false)`, [host]);
+  const users = [];
+  for (let i = 1; i <= 9; i++) users.push(await newUser(`par${i}@example.com`, { display_name: `Par${i} Test`, username: `partest${i}` }));
+  for (const u of users) { await as(host); await q('select send_friend_request($1)', [u]); await as(u); await q('select send_friend_request($1)', [host]); }
+  const plan = { days: [{ date: FRI, acts: [] }, { date: SAT, acts: [] }], table: { min: 8, max: 10 } };
+  const [{ r: made }] = await asUser(host, `select create_festival($1, $2) r`, [{ title: 'Parfestival', category: 'concert', time_hint: 'evening', member_user_ids: users, guest_names: ['Android Venn'] }, { start_date: FRI, end_date: SAT, plan }]);
+  const ev = made.event_id, guest = made.guests[0].token;
+  const deadline = (await q(`select (now() + interval '10 days')::text d`))[0].d;
+  const get = async (u) => (await asUser(u, `select get_festival($1) r`, [ev]))[0].r;
+  const day = (r, d) => r.days.find((x) => x.day === d);
+  const party = (u, names) => asUser(u, `select festival_answer(p_event_id => $1, p_party => $2)`, [ev, names]);
+  const answer = (u, days, table = null) => asUser(u, `select festival_answer($1, null, null, $2, $3)`, [ev, days, table]);
+  const join = async (u, d, names = [], price = PRICE) => (await asUser(u, `select festival_join(p_event_id => $1, p_day => $2, p_price_ore => $3, p_companions => $4) r`, [ev, d, price, names]))[0].r;
+  const open = (d, price = PRICE) => asUser(host, `select festival_open($1, $2, 'Kategori 1', $3, 8, 10, $4)`, [ev, d, price, deadline]);
+  const book = async (d, tables, seats) => (await asUser(host, `select festival_book($1, $2, $3, $4) r`, [ev, d, tables, seats]))[0].r;
+  const seat = async (u) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0].id;
+  const owes = async (id) => (await q(`select sum(amount_ore)::int n from event_payments where event_id = $1 and from_member = $2 and paid_at is null`, [ev, id]))[0].n;
+  const told = async (u, kind) => q(`select title, body from notifications where event_id = $1 and user_id = $2 and data ->> 'kind' = $3 order by created_at desc, id`, [ev, u, kind]);
+  const nums = (r, d) => [day(r, d).joined, day(r, d).seated];
+  for (const u of users) await asUser(u, `update event_members set status = 'attending', responded_at = now() where event_id = $1 and user_id = $2`, [ev, u]);
+
+  await check('names count everywhere, and are only shown to those on the plan', async () => {
+    await answer(users[0], { [FRI]: 'want', [SAT]: 'no' }, true);
+    await party(users[0], ['  Kari   Nordmann ', '', 'Per']);
+    await answer(users[1], { [FRI]: 'can' }, false);
+    const r = await get(users[1]);
+    assert.deepEqual([day(r, FRI).want, day(r, FRI).can, day(r, SAT).no, r.table_yes, r.table_no, r.along, r.attending], [3, 1, 3, 3, 1, 2, 10]);
+    assert.deepEqual(r.parties, [{ member: await seat(users[0]), name: 'Par1', names: ['Kari Nordmann', 'Per'] }]);
+    assert.deepEqual([r.party, r.my_name, r.on_plan.includes('Par1'), r.on_plan.includes('Par2'), r.on_plan.includes('Android')], [[], 'Par2', true, false, true]);
+    assert.deepEqual(Object.fromEntries(day(r, FRI).people.map((p) => [p.name, p.party.length])), { Par1: 2, Par2: 0 });
+    const [{ r: link }] = await asAnon(`select get_festival(null, $1) r`, [made.invite_token]);
+    assert.deepEqual([link.along, day(link, FRI).want, link.parties, link.on_plan, day(link, FRI).people], [2, 3, null, null, null]);
+    await assert.rejects(party(users[0], Array(10).fill('Navn')), /festival_too_many/);
+    await assert.rejects(party((await newUser('parute@example.com', { display_name: 'Ute', username: 'paruteute' })), ['Kari']), /rsvp_first/);
+  });
+
+  await check('said before the answer about a table, and the answer about a table leaves the names', async () => {
+    await party(users[2], ['Ida']);
+    assert.deepEqual([(await get(users[2])).wants_table, (await get(users[2])).table_yes], [null, 3]);
+    await answer(users[2], {}, true);
+    assert.deepEqual([(await get(users[2])).party, (await get(users[2])).table_yes], [['Ida'], 5]);
+  });
+
+  await check('the app from before: one function of each name, and its yes is for one', async () => {
+    const n = await q(`select proname, count(*)::int n from pg_proc where proname in ('festival_answer', 'festival_join', 'festival_release') group by 1 order by 1`);
+    assert.deepEqual(n.map((x) => x.n), [1, 1, 1]);
+    await open(FRI);
+    assert.equal((await asUser(users[2], `select festival_join(p_event_id => $1, p_token => null, p_secret => null, p_day => $2, p_price_ore => $3) r`, [ev, FRI, PRICE]))[0].r, 'joined');
+    const r = await get(users[2]);
+    assert.deepEqual([day(r, FRI).mine.companions, day(r, FRI).joined, r.party], [[], 1, ['Ida']]);
+    await asUser(users[2], `select festival_answer(p_event_id => $1, p_token => null, p_secret => null, p_days => $2, p_table => null)`, [ev, { [SAT]: 'can' }]);
+    assert.deepEqual((await get(users[2])).party, ['Ida']);
+    await asUser(host, `select festival_release(p_event_id => $1, p_day => $2, p_member_id => $3)`, [ev, FRI, await seat(users[2])]);
+    assert.deepEqual(nums(await get(host), FRI), [0, 0]);
+  });
+
+  await check('one yes for two: binding for both, fewer is refused, and another name is fine', async () => {
+    await assert.rejects(join(users[0], FRI, ['Kari Nordmann'], 100), /festival_price_changed/);
+    assert.equal(await join(users[0], FRI, ['Kari Nordmann']), 'joined');
+    assert.deepEqual(nums(await get(host), FRI), [2, 0]);
+    const [n] = await told(host, 'festival_joined');
+    assert.deepEqual([n.title, n.body], ['Par1 og Kari Nordmann er med på bord fredag', 'Mangler 6 til første bord.']);
+    await assert.rejects(join(users[0], FRI, []), /festival_bound/);
+    await assert.rejects(asUser(users[0], `select festival_leave($1, null, null, $2)`, [ev, FRI]), /festival_bound/);
+    await assert.rejects(party(users[0], ['Per']), /festival_party_at_table/);
+    await join(users[0], FRI, ['Per']);
+    assert.deepEqual(day(await get(users[0]), FRI).mine.companions, ['Per']);
+    await party(users[0], ['Per']);
+    assert.equal((await told(host, 'festival_joined')).length, 2, 'another name is not news');
+  });
+
+  await check('somebody who answers themselves can be signed up without being counted twice among those who can', async () => {
+    await join(users[1], FRI, ['Par9', 'Ny Venn']);
+    const r = await get(users[1]);
+    assert.deepEqual([day(r, FRI).mine.companions, r.party], [['Par9', 'Ny Venn'], ['Ny Venn']]);
+    await asUser(host, `select festival_release($1, $2, $3, 'Ny Venn')`, [ev, FRI, await seat(users[1])]);
+    assert.match((await told(users[1], 'festival_released'))[0].title, /^Ny Venn er meldt av bordet fredag$/);
+    assert.match((await told(users[1], 'festival_released'))[0].body, /Du er fortsatt påmeldt/);
+    assert.deepEqual(nums(await get(host), FRI), [4, 0]);
+  });
+
+  await check('more people after the yes: to the end of the line', async () => {
+    for (const u of users.slice(2, 5)) await join(u, FRI);
+    // Par1 (2), Par2 (2), Par3, Par4, Par5: seven. Par2 becomes three, and stands last.
+    await join(users[1], FRI, ['Par9', 'Ny Venn']);
+    await join(users[5], FRI);
+    const order = day(await get(host), FRI).people.filter((p) => p.accepted).map((p) => p.name);
+    assert.deepEqual(order, ['Par1', 'Par3', 'Par4', 'Par5', 'Par2', 'Par6']);
+    assert.deepEqual(nums(await get(host), FRI), [9, 0]);
+  });
+
+  await check('together or not at all: three don’t fit in two seats, those behind them do, and the rest is empty', async () => {
+    // Eight seats: Par1+1, Par3, Par4, Par5 = 5, Par2+2 = 8, then Par6 waits.
+    assert.equal(await book(FRI, 1, 8), 8);
+    assert.equal(await owes(await seat(users[0])), 2 * PRICE);
+    assert.equal(await owes(await seat(users[1])), 3 * PRICE);
+    assert.match((await told(users[1], 'festival_seat'))[0].title, /^Dere har plass ved bordet fredag/);
+    assert.match((await told(users[1], 'festival_seat'))[0].body, /Du skylder Vert 10500 kr for 3 plasser/);
+    assert.equal((await q(`select adults n from event_tickets where member_id = $1`, [await seat(users[1])]))[0].n, 3);
+    await asUser(host, `select festival_unbook($1, $2)`, [ev, FRI]);
+    // Par6 takes two along (three), and Par7 comes after: with ten seats, eight are taken, so the three wait and the one gets a seat.
+    await join(users[5], FRI, ['A', 'B']);
+    await join(users[6], FRI);
+    assert.equal(await book(FRI, 1, 10), 9);
+    const r = await get(host);
+    assert.deepEqual(nums(r, FRI), [12, 9]);
+    assert.deepEqual(day(r, FRI).people.filter((p) => p.accepted && !p.seat).map((p) => p.name), ['Par6']);
+    assert.match((await told(users[5], 'festival_queue'))[0].body, /Det var ikke plass til alle 3\. Dere skylder ingenting nå/);
+    assert.equal(await owes(await seat(users[5])), null);
+    await assert.rejects(book(FRI, 1, 8), /festival_seats_taken/);
+  });
+
+  await check('at the table: one more when there is a seat, not when there isn’t', async () => {
+    await assert.rejects(join(users[0], FRI, ['Per', 'X', 'Y']), /festival_no_room/);
+    assert.equal(await join(users[0], FRI, ['Per', 'X']), 'seat');
+    assert.deepEqual(nums(await get(host), FRI), [13, 10]);
+    assert.equal(await owes(await seat(users[0])), 3 * PRICE);
+    await assert.rejects(join(users[2], FRI, ['Z']), /festival_no_room/);
+    assert.match((await told(host, 'festival_joined'))[0].body, /Fikk en ledig plass\. Par1 skylder deg 10500 kr/);
+  });
+
+  await check('one of them is let go after it is paid: exactly one seat is owed back, and those who wait get what they fit in', async () => {
+    const id = await seat(users[0]);
+    const [{ id: pay }] = await q(`select id from event_payments where event_id = $1 and from_member = $2`, [ev, id]);
+    await asUser(users[0], `select event_payment($1, 'paid', $2)`, [ev, { payment_id: pay }]);
+    await asUser(host, `select festival_release($1, $2, $3, 'X')`, [ev, FRI, id]);
+    assert.deepEqual(await q(`select amount_ore::int n, from_member f from event_payments where event_id = $1 and to_member = $2`, [ev, id]), [{ n: PRICE, f: await seat(host) }]);
+    assert.deepEqual([nums(await get(host), FRI), day(await get(users[5]), FRI).mine.seat_ore], [[12, 9], null]);
+    // The three who wait become one, and get the seat.
+    assert.equal(await join(users[5], FRI, []), 'seat');
+    assert.equal(await owes(await seat(users[5])), PRICE);
+    assert.deepEqual(nums(await get(host), FRI), [10, 10]);
+  });
+
+  await check('a new price asks all of them again', async () => {
+    await open(SAT);
+    await join(users[7], SAT, ['En', 'To']);
+    await open(SAT, 325000);
+    const r = await get(users[7]);
+    assert.deepEqual([day(r, SAT).joined, day(r, SAT).mine.companions, day(r, SAT).mine.accepted_at], [0, [], null]);
+  });
+
+  await check('without the app: a guest signs up two through the link', async () => {
+    await asAnon(`select respond_rsvp($1, true)`, [guest]);
+    await asAnon(`select festival_answer(p_token => $1, p_days => $2, p_table => true, p_party => $3)`, [guest, { [SAT]: 'want' }, ['Kjæreste']]);
+    assert.equal((await asAnon(`select festival_join(p_token => $1, p_day => $2, p_price_ore => 325000, p_companions => $3) r`, [guest, SAT, ['Kjæreste']]))[0].r, 'joined');
+    const [{ r }] = await asAnon(`select get_festival(null, $1) r`, [guest]);
+    assert.deepEqual([day(r, SAT).joined, day(r, SAT).mine.companions, r.party], [2, ['Kjæreste'], ['Kjæreste']]);
+  });
+
+  await check('ten people both days at the highest price', async () => {
+    await open(SAT, 10000000);
+    const nine = Array.from({ length: 9 }, (_, i) => `Venn ${i + 1}`);
+    await join(users[8], SAT, nine, 10000000);
+    assert.equal(await book(SAT, 1, 10), 10);
+    assert.equal(await owes(await seat(users[8])), 100000000);
+    assert.equal((await q(`select adults n from event_tickets where member_id = $1`, [await seat(users[8])]))[0].n, 10);
+  });
+
+  await check('a plan with a limit: those who come along take places too', async () => {
+    const taken = async () => (await q(`select places_taken(e) n from events e where id = $1`, [ev]))[0].n;
+    const { along, attending } = await get(host);
+    await asUser(host, `update events set max_participants = $2 where id = $1`, [ev, along + attending + 1]);
+    assert.equal(await taken(), along + attending);
+    await assert.rejects(party(users[3], ['En', 'To']), /festival_full/);
+    await party(users[3], ['En']);
+    assert.equal(await taken(), along + attending + 1);
+    await assert.rejects(party(users[3], ['En', 'To']), /festival_full/);
+    await party(users[3], ['Ny En']);
+    // Full: the next one waits, and gets the place when somebody comes alone after all.
+    const [{ id: next }] = await q(`insert into event_members (event_id, user_id, role, status) values ($1, $2, 'guest', 'invited') returning id`, [ev, await newUser('parsist@example.com', { display_name: 'Sist Test', username: 'parsist' })]);
+    await q(`insert into push_tokens (user_id, token, platform) select user_id, 'ExponentPushToken[parsist]', 'ios' from event_members where id = $1`, [next]);
+    await q(`update event_members set status = 'attending', responded_at = now() where id = $1`, [next]);
+    const status = async () => (await q(`select status::text s from event_members where id = $1`, [next]))[0].s;
+    assert.equal(await status(), 'waitlisted');
+    await party(users[3], []);
+    assert.equal(await status(), 'attending');
+    await q(`delete from event_members where id = $1`, [next]);
+    await asUser(host, `update events set max_participants = null where id = $1`, [ev]);
+  });
+
+  await check('an account that is deleted: the names go, the seats stay counted', async () => {
+    const id = await seat(users[1]);
+    await asUser(users[1], `select delete_my_account()`);
+    assert.deepEqual((await q(`select companions c, seat_ore n from event_festival_answers where member_id = $1`, [id]))[0], { c: ['Gjest', 'Gjest'], n: 3 * PRICE });
+    assert.equal((await q(`select count(*)::int n from event_festival_members where member_id = $1`, [id]))[0].n, 0);
+    assert.deepEqual(nums(await get(host), FRI), [10, 10]);
+    for (const f of [`festival_seated('${ev}', '${FRI}')`, `festival_names('{A}')`, `festival_places('${ev}', 1)`]) await assert.rejects(asUser(host, `select ${f}`), /permission denied/, f);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

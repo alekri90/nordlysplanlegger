@@ -1,5 +1,6 @@
 import type { FestivalWish } from '@/lib/festival';
-import { dayName, fillText, MAX_FESTIVAL_DAYS, seatsFit } from '@/lib/festival';
+import { companionName, dayName, fillText, MAX_COMPANIONS, MAX_FESTIVAL_DAYS, sameFirstName, seatParties, seatsFit } from '@/lib/festival';
+import { namesText } from '@/lib/planning';
 import { addDays, dateRange, daysBetween, formatDayMonth, toISODate } from '@/lib/dates';
 import type { Repository } from '../repository';
 import { friendlyError } from '../supabase/errors';
@@ -19,10 +20,12 @@ export type DemoFestivalDeps = {
   hasPhone: (userId: string) => boolean;
   /** Works out who owes what again, without a message (the seat's own says it). */
   collect: (e: PlannerEvent) => void;
+  /** Places were taken or came free: count again, and let the first in line in. */
+  partyChanged: (e: PlannerEvent) => void;
 };
 
 type Day = { category: string | null; priceOre: number; seatsMin: number; seatsMax: number; deadline: string; bookedAt: string | null; tables: number | null; seats: number | null };
-type Answer = { wish: FestivalWish | null; acceptedAt: string | null; order: number; seatOre: number | null };
+type Answer = { wish: FestivalWish | null; acceptedAt: string | null; order: number; seatOre: number | null; /** Signed up together with them. */ companions: string[] };
 
 const first = (name: string) => name.split(' ')[0] || 'Gjest';
 const kr = (ore: number) => String(Math.round(ore / 100));
@@ -30,20 +33,28 @@ const fail = (code: string): never => {
   throw new Error(friendlyError(code));
 };
 
-/** Festival in the demo: the same rules as the database (20270103000001_festival.sql), kept in memory. */
+const heads = (a: Answer) => 1 + a.companions.length;
+const tidy = (names: string[]) => {
+  const out = names.map(companionName).filter(Boolean);
+  return out.length > MAX_COMPANIONS ? fail('festival_too_many') : out;
+};
+
+/** Festival in the demo: the same rules as the database (20270103000001 and 20270103000002), kept in memory. */
 export function createDemoFestival(d: DemoFestivalDeps) {
   /** event id → day → the tables on offer. */
   const open = new Map<string, Map<string, Day>>();
   /** member id → day → the answer. */
   const answers = new Map<string, Map<string, Answer>>();
   const table = new Map<string, boolean>();
+  /** member id → who comes along with them. */
+  const parties = new Map<string, string[]>();
   let order = 0;
 
   const tablesOf = (e: PlannerEvent) => open.get(e.id) ?? open.set(e.id, new Map()).get(e.id)!;
   const answersOf = (memberId: string) => answers.get(memberId) ?? answers.set(memberId, new Map()).get(memberId)!;
   const answer = (memberId: string, day: string): Answer => {
     const mine = answersOf(memberId);
-    return mine.get(day) ?? mine.set(day, { wish: null, acceptedAt: null, order: 0, seatOre: null }).get(day)!;
+    return mine.get(day) ?? mine.set(day, { wish: null, acceptedAt: null, order: 0, seatOre: null, companions: [] }).get(day)!;
   };
   const coming = (e: PlannerEvent) => e.members.filter((m) => m.status === 'attending');
   const signedUp = (e: PlannerEvent, day: string) =>
@@ -51,6 +62,15 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       .map((m) => ({ m, a: answersOf(m.id).get(day) }))
       .filter((x): x is { m: EventMember; a: Answer } => !!x.a?.acceptedAt)
       .sort((x, y) => x.a.order - y.a.order);
+  const headsOf = (list: { a: Answer }[]) => list.reduce((n, x) => n + heads(x.a), 0);
+  const seatedOf = (e: PlannerEvent, day: string) => headsOf(signedUp(e, day).filter((x) => x.a.seatOre !== null));
+  const partyOf = (memberId: string) => parties.get(memberId) ?? [];
+  const along = (e: PlannerEvent) => e.members.reduce((n, m) => n + (m.status === 'attending' ? partyOf(m.id).length : 0), 0);
+  /** Not past the limit of the plan (festival_places in the database). */
+  const checkPlaces = (e: PlannerEvent, more: number) => {
+    const taken = e.members.filter((m) => m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || m.isCohost)).length + along(e);
+    if (more > 0 && e.maxParticipants && taken + more > e.maxParticipants) fail('festival_full');
+  };
   const bound = (e: PlannerEvent, memberId: string, day?: string) =>
     [...answersOf(memberId)].some(([on, a]) => {
       const t = tablesOf(e).get(on);
@@ -65,15 +85,15 @@ export function createDemoFestival(d: DemoFestivalDeps) {
     const t = tablesOf(e).get(day);
     let n = 0;
     if (t?.bookedAt) {
-      const list = signedUp(e, day);
-      let free = (t.seats ?? 0) - list.filter((x) => x.a.seatOre !== null).length;
-      for (const { m, a } of list) {
-        if (a.seatOre !== null || free < 1) continue;
-        a.seatOre = t.priceOre;
-        free--;
-        n++;
-        if (m.userId !== e.organizer.id) tell(m, e, `Du har plass ved bordet ${dayName(day).toLowerCase()} 🎪`, `${e.title}. Du skylder ${owner(e)} ${kr(t.priceOre)} kr for plassen. Trykk for Vipps-nummeret.`);
-      }
+      const waiting = signedUp(e, day).filter((x) => x.a.seatOre === null);
+      const got = seatParties(waiting.map((x) => heads(x.a)), (t.seats ?? 0) - seatedOf(e, day));
+      waiting.forEach(({ m, a }, i) => {
+        if (!got[i]) return;
+        const count = heads(a);
+        a.seatOre = t.priceOre * count;
+        n += count;
+        if (m.userId !== e.organizer.id) tell(m, e, `${count > 1 ? 'Dere' : 'Du'} har plass ved bordet ${dayName(day).toLowerCase()} 🎪`, `${e.title}. Du skylder ${owner(e)} ${kr(a.seatOre)} kr for ${count > 1 ? `${count} plasser` : 'plassen'}. Trykk for Vipps-nummeret.`);
+      });
     }
     d.collect(e);
     return n;
@@ -101,7 +121,7 @@ export function createDemoFestival(d: DemoFestivalDeps) {
     e.members
       .map((m) => {
         const seats = [...answersOf(m.id).values()].filter((a) => a.seatOre !== null);
-        return { memberId: m.id, count: seats.length, amountOre: seats.reduce((s, a) => s + (a.seatOre ?? 0), 0) };
+        return { memberId: m.id, count: seats.reduce((s, a) => s + heads(a), 0), amountOre: seats.reduce((s, a) => s + (a.seatOre ?? 0), 0) };
       })
       .filter((t) => t.count);
 
@@ -143,18 +163,23 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       const people = coming(e);
       const out: FestivalView = {
         me: me?.id ?? null,
+        myName: me ? first(me.person.name) : null,
         meAttending: me?.status === 'attending',
         owner: isOwner,
         organizer: org,
         organizerName: owner(e),
         payPhone: isOwner ? d.hasPhone(d.meId()) : null,
         wantsTable: me ? (table.get(me.id) ?? null) : null,
-        tableYes: people.filter((m) => table.get(m.id) === true).length,
-        tableNo: people.filter((m) => table.get(m.id) === false).length,
+        tableYes: people.filter((m) => table.get(m.id) === true).reduce((n, m) => n + 1 + partyOf(m.id).length, 0),
+        tableNo: people.filter((m) => table.get(m.id) === false).reduce((n, m) => n + 1 + partyOf(m.id).length, 0),
         attending: people.length,
+        party: me ? partyOf(me.id) : [],
+        along: people.reduce((n, m) => n + partyOf(m.id).length, 0),
+        parties: me || org ? people.filter((m) => partyOf(m.id).length).map((m) => ({ memberId: m.id, name: first(m.person.name), names: partyOf(m.id) })) : [],
+        onPlan: me || org ? e.members.filter((m) => m.id !== me?.id && m.status !== 'declined').map((m) => first(m.person.name)) : [],
         days: daysOf(e).map((day) => {
           const all = people.map((m) => ({ m, a: answersOf(m.id).get(day) })).filter((x): x is { m: EventMember; a: Answer } => !!x.a);
-          const count = (w: FestivalWish) => all.filter((x) => x.a.wish === w).length;
+          const count = (w: FestivalWish) => all.filter((x) => x.a.wish === w).reduce((n, x) => n + 1 + partyOf(x.m.id).length, 0);
           const a = me ? answersOf(me.id).get(day) : undefined;
           const queue = signedUp(e, day).filter((x) => x.a.seatOre === null);
           const t = tablesOf(e).get(day);
@@ -163,15 +188,15 @@ export function createDemoFestival(d: DemoFestivalDeps) {
             want: count('want'),
             can: count('can'),
             no: count('no'),
-            joined: all.filter((x) => x.a.acceptedAt).length,
-            seated: all.filter((x) => x.a.seatOre !== null).length,
-            mine: a && me ? { wish: a.wish, acceptedAt: a.acceptedAt, seatOre: a.seatOre, bound: bound(e, me.id, day), queue: a.acceptedAt && a.seatOre === null ? queue.findIndex((x) => x.m.id === me.id) + 1 : null } : null,
+            joined: headsOf(all.filter((x) => x.a.acceptedAt)),
+            seated: seatedOf(e, day),
+            mine: a && me ? { wish: a.wish, acceptedAt: a.acceptedAt, seatOre: a.seatOre, companions: a.acceptedAt ? [...a.companions] : [], bound: bound(e, me.id, day), queue: a.acceptedAt && a.seatOre === null ? queue.findIndex((x) => x.m.id === me.id) + 1 : null } : null,
             tables: t ? { ...t } : null,
             people:
               me || org
                 ? all
                     .sort((x, y) => (x.a.acceptedAt ? x.a.order : Infinity) - (y.a.acceptedAt ? y.a.order : Infinity) || Number(y.m.role === 'organizer') - Number(x.m.role === 'organizer') || 0)
-                    .map(({ m, a: b }) => ({ memberId: m.id, name: first(m.person.name), wish: b.wish, accepted: !!b.acceptedAt, seat: b.seatOre !== null }))
+                    .map(({ m, a: b }) => ({ memberId: m.id, name: first(m.person.name), wish: b.wish, accepted: !!b.acceptedAt, seat: b.seatOre !== null, companions: b.acceptedAt ? [...b.companions] : [], party: partyOf(m.id) }))
                 : null,
           };
         }),
@@ -189,26 +214,47 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         if (wish === 'no' && answersOf(me.id).get(day)?.acceptedAt) fail('festival_bound');
       }
       if (input.table === false && days.some((day) => answersOf(me.id).get(day)?.acceptedAt)) fail('festival_bound');
+      const party = input.party ? tidy(input.party) : null;
+      if (party && days.some((day) => answersOf(me.id).get(day)?.acceptedAt && answer(me.id, day).companions.some((c) => partyOf(me.id).includes(c) && !party.includes(c)))) fail('festival_party_at_table');
+      if (party) checkPlaces(e, party.length - partyOf(me.id).length);
       for (const [day, wish] of Object.entries(input.days)) answer(me.id, day).wish = wish;
       if (input.table !== null) table.set(me.id, input.table);
+      if (party) {
+        parties.set(me.id, party);
+        d.partyChanged(e);
+      }
     },
 
-    async festivalJoin(ref, day, priceOre) {
+    async festivalJoin(ref, day, priceOre, companions) {
       await d.wait(220);
       const { e, me } = d.kitResolve(ref);
       if (!me || me.status !== 'attending') return fail('rsvp_first');
       const t = tablesOf(e).get(day);
       if (!t) return fail('festival_not_open');
       const a = answer(me.id, day);
-      if (!a.acceptedAt) {
-        if (!t.bookedAt && Date.parse(t.deadline) < Date.now()) fail('festival_deadline');
-        if (priceOre !== t.priceOre) fail('festival_price_changed');
-        Object.assign(a, { acceptedAt: d.now(), order: ++order, wish: a.wish === 'can' ? 'can' : 'want' });
+      const names = tidy(companions);
+      const more = names.length + 1 - (a.acceptedAt ? heads(a) : 0);
+      if (more || names.join('\n') !== a.companions.join('\n')) {
+        if (more > 0) {
+          if (!t.bookedAt && Date.parse(t.deadline) < Date.now()) fail('festival_deadline');
+          if (priceOre !== t.priceOre) fail('festival_price_changed');
+        } else if (more < 0 && bound(e, me.id, day)) fail('festival_bound');
+        const others = e.members.filter((m) => m.id !== me.id && m.status !== 'declined').map((m) => m.person.name);
+        const party = [...partyOf(me.id), ...names.filter((n) => !partyOf(me.id).includes(n) && !sameFirstName(n, others))].slice(0, MAX_COMPANIONS);
+        checkPlaces(e, party.length - partyOf(me.id).length);
+        if (!a.acceptedAt) Object.assign(a, { acceptedAt: d.now(), order: ++order, wish: a.wish === 'can' ? 'can' : 'want', companions: names });
+        else if (a.seatOre !== null) {
+          if (more > (t.seats ?? 0) - seatedOf(e, day)) fail('festival_no_room');
+          Object.assign(a, { companions: names, seatOre: t.priceOre * (1 + names.length) });
+        } else Object.assign(a, { companions: names }, more > 0 ? { acceptedAt: d.now(), order: ++order } : null);
         table.set(me.id, true);
+        parties.set(me.id, party);
+        d.partyChanged(e);
         if (t.bookedAt) settle(e, day);
-        if (me.userId !== e.organizer.id) {
-          const fill = fillText(signedUp(e, day).length, { min: t.seatsMin, max: t.seatsMax });
-          d.notify(e.organizer.id, { type: 'response_received', title: `${first(me.person.name)} er med på bord ${dayName(day).toLowerCase()}`, body: a.seatOre !== null ? `Fikk en ledig plass, og skylder deg ${kr(a.seatOre)} kr.` : t.bookedAt ? `Bordene er fulle, så ${first(me.person.name)} står på venteliste.` : `${fill.headline}.`, url: `/event/${e.id}` });
+        if (more > 0 && me.userId !== e.organizer.id) {
+          const who = namesText([first(me.person.name), ...names]);
+          const fill = fillText(headsOf(signedUp(e, day)), { min: t.seatsMin, max: t.seatsMax });
+          d.notify(e.organizer.id, { type: 'response_received', title: `${who} er med på bord ${dayName(day).toLowerCase()}`, body: a.seatOre !== null ? `Fikk ${more === 1 ? 'en ledig plass' : `${more} ledige plasser`}. ${first(me.person.name)} skylder deg ${kr(a.seatOre)} kr.` : t.bookedAt ? `Det er ikke plass nå, så ${who} står på venteliste.` : `${fill.headline}.`, url: `/event/${e.id}` });
         }
       }
       return a.seatOre !== null ? 'seat' : t.bookedAt ? 'queue' : 'joined';
@@ -260,11 +306,15 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       if (input.action === 'book') {
         if (!d.hasPhone(d.meId())) fail('phone_required');
         if (!seatsFit(input.seats, input.tables, { min: t.seatsMin, max: t.seatsMax })) fail('festival_bad_seats');
-        if (input.seats < list.filter((x) => x.a.seatOre !== null).length) fail('festival_seats_taken');
+        if (input.seats < seatedOf(e, day)) fail('festival_seats_taken');
         const fresh = !t.bookedAt;
         Object.assign(t, { bookedAt: t.bookedAt ?? d.now(), tables: input.tables, seats: input.seats });
         const n = settle(e, day);
-        if (fresh) for (const { m, a } of list) if (a.seatOre === null) tell(m, e, `Du står på venteliste til bordet ${on}`, `${e.title}. Du skylder ingenting nå. Blir en plass ledig, får du den og beskjed om det.`);
+        if (fresh) for (const { m, a } of list) {
+          if (a.seatOre !== null) continue;
+          if (heads(a) > 1) tell(m, e, `Dere står på venteliste til bordet ${on}`, `${e.title}. Det var ikke plass til alle ${heads(a)}. Dere skylder ingenting nå. Blir det plass til dere, får du beskjed.`);
+          else tell(m, e, `Du står på venteliste til bordet ${on}`, `${e.title}. Du skylder ingenting nå. Blir en plass ledig, får du den og beskjed om det.`);
+        }
         return n;
       }
       if (input.action === 'unbook') {
@@ -282,12 +332,19 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         const m = e.members.find((x) => x.id === input.memberId);
         if (!a?.acceptedAt || !m) return 0;
         const had = a.seatOre !== null;
-        Object.assign(a, { acceptedAt: null, seatOre: null });
-        tell(m, e, `Du er meldt av bordet ${on}`, `${e.title}${had ? '. Har du betalt for plassen, ser du i planen hva du har til gode.' : '. Du skylder ingenting.'}`);
-        if (had) settle(e, day);
+        const one = input.companion;
+        const who = one ?? (a.companions.length ? 'Dere' : 'Du');
+        if (one) {
+          const i = a.companions.indexOf(one);
+          if (i < 0) return 0;
+          a.companions = a.companions.filter((_, j) => j !== i);
+          if (had) a.seatOre = t.priceOre * heads(a);
+        } else Object.assign(a, { acceptedAt: null, seatOre: null, companions: [] });
+        tell(m, e, `${who} er meldt av bordet ${on}`, `${e.title}${had ? '. Har du betalt for plassen, ser du i planen hva du har til gode.' : one ? '. Du er fortsatt påmeldt.' : '. Du skylder ingenting.'}`);
+        if (had || one) settle(e, day);
         return 0;
       }
-      const free = (t.seats ?? 0) - list.filter((x) => x.a.seatOre !== null).length;
+      const free = (t.seats ?? 0) - seatedOf(e, day);
       if (day < d.today() || (t.bookedAt ? free < 1 : Date.parse(t.deadline) < Date.now())) fail('festival_not_open');
       const why = !t.bookedAt ? 'Meld deg på før fristen går ut.' : free === 1 ? 'Bordet er bestilt, og én plass er ledig.' : `Bordet er bestilt, og ${free} plasser er ledige.`;
       const missing = coming(e).filter((m) => m.userId && m.userId !== d.meId() && !answersOf(m.id).get(day)?.acceptedAt && answersOf(m.id).get(day)?.wish !== 'no' && table.get(m.id) !== false);
@@ -297,16 +354,17 @@ export function createDemoFestival(d: DemoFestivalDeps) {
   };
 
   /** A festival already under way, for the demo: who can when, and a table on offer. */
-  function seed(e: PlannerEvent, s: { wishes: Record<string, (FestivalWish | null)[]>; table: Record<string, boolean>; open?: { day: string; category: string; priceOre: number; joined: string[] } }) {
+  function seed(e: PlannerEvent, s: { wishes: Record<string, (FestivalWish | null)[]>; table: Record<string, boolean>; party?: Record<string, string[]>; open?: { day: string; category: string; priceOre: number; joined: string[] } }) {
     const days = daysOf(e);
     for (const [id, list] of Object.entries(s.wishes)) list.forEach((wish, i) => wish && days[i] && (answer(id, days[i]).wish = wish));
     for (const [id, yes] of Object.entries(s.table)) table.set(id, yes);
+    for (const [id, names] of Object.entries(s.party ?? {})) parties.set(id, names);
     if (s.open) {
       const deadline = new Date(`${addDays(d.today(), 14)}T20:00:00`).toISOString();
       tablesOf(e).set(s.open.day, { category: s.open.category, priceOre: s.open.priceOre, seatsMin: 8, seatsMax: 10, deadline, bookedAt: null, tables: null, seats: null });
-      for (const id of s.open.joined) Object.assign(answer(id, s.open.day), { acceptedAt: d.now(), order: ++order });
+      for (const id of s.open.joined) Object.assign(answer(id, s.open.day), { acceptedAt: d.now(), order: ++order, companions: [...partyOf(id)] });
     }
   }
 
-  return { methods, answering, left, ticketsOf, hasTables: (e: PlannerEvent) => !!open.get(e.id)?.size, seed };
+  return { methods, answering, left, ticketsOf, along, hasTables: (e: PlannerEvent) => !!open.get(e.id)?.size, seed };
 }
