@@ -61,7 +61,7 @@ import { activityType, blockOn, isNewerType, kitActivity, roleActivity } from '@
 import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
-import { formatRange, minimumNote } from '@/lib/planning';
+import { formatRange, minimumNote, namesText } from '@/lib/planning';
 import { lastsDays } from '@/lib/trip';
 import { useIsInCalendar } from '@/state/calendarSync';
 import { useCreateDraft } from '@/state/createDraft';
@@ -310,11 +310,14 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   // Who is coming: the organizer first, then the rest. Whole names in the list.
   const invitedBy = inviters(e, meId);
   const coming = e.members.filter((m) => m.status === 'attending').sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'));
+  // A festival: those who come with somebody, without an answer of their own, count too.
+  const along = festival ? (festivalQ.data?.along ?? 0) : 0;
+  const withThem = new Map(festivalQ.data?.parties.map((p) => [p.memberId, p.names]));
   const placesLabel = e.maxParticipants
     ? full
       ? `Fullt${waitlist.length ? ` · ${waitlist.length} venter` : ''}`
       : `${Math.max(0, e.maxParticipants - (e.placesTaken ?? 0))} av ${e.maxParticipants} plasser ledige`
-    : `${coming.length} kommer`;
+    : `${coming.length + along} kommer`;
   // «Tir 24. november · kl. 19:00»
   const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : e.selectedDate && !trip && e.activityType !== 'festival' ? timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase()) : null;
   const whenLine = [e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatMedium(e.selectedDate)) : (e.periodLabel ?? 'Dato kommer'), timePart].filter(Boolean).join(' · ');
@@ -335,7 +338,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
         ? `${going.length} er med${trip ? ' på planleggingen' : ''}`
         : 'Ingen har svart'
       : [
-          going.length ? `${going.length} ${isPast ? 'var med' : 'kommer'}` : 'Ingen ja ennå',
+          going.length ? `${going.length + along} ${isPast ? 'var med' : 'kommer'}` : 'Ingen ja ennå',
           isPast || e.status === 'cancelled' ? null : full ? `fullt${waitlist.length ? `, ${waitlist.length} venter` : ''}` : free !== null ? `${free} ${free === 1 ? 'ledig plass' : 'ledige plasser'}` : null,
         ]
           .filter(Boolean)
@@ -450,6 +453,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   ) : null;
   const rightsPart = roleHolder ? null : (
     <InviteRightsCard
+      along={along}
       event={e}
       meId={meId}
       isOwner={isOwner}
@@ -580,10 +584,11 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
           onPressNoPush={(m) => setTelling(m.id)}
           onLongPressMember={people.onLongPress}
           canHold={people.canHold}
+          along={withThem}
           onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined}
         />
       ) : (
-        <GuestList event={e} meId={meId} interest={e.status === 'draft'} onPressMember={people.onPress} onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined} />
+        <GuestList event={e} meId={meId} interest={e.status === 'draft'} along={withThem} onPressMember={people.onPress} onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined} />
       )
     ) : null}
     {tab === 'details' ? (
@@ -918,7 +923,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
         onClose={() => setWhoOpen(false)}
         subtitle={e.maxParticipants ? placesLabel : undefined}
         role={activity && e.activityRole?.status === 'confirmed' && e.activityRole.name ? { label: activity.role.label, name: e.activityRole.name } : null}
-        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined, note: invitedLine(invitedBy.get(m.id)), noPush: noPush.has(m.id) }))}
+        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : invitedLine(invitedBy.get(m.id)), noPush: noPush.has(m.id) }))}
+        along={along}
         waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, note: invitedLine(invitedBy.get(m.id)), noPush: noPush.has(m.id) }))}
         onPressPerson={(id, ev) => fromWho(id, ev, people.onPress)}
         onLongPressPerson={holdPerson ? (id, ev) => fromWho(id, ev, holdPerson) : undefined}

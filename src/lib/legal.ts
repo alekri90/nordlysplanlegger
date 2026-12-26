@@ -7,7 +7,7 @@ export const LEGAL = {
   /** Shown as the contact address on both pages. Empty → the line is hidden. */
   contactEmail: 'alekri90@gmail.com',
   owner: 'Alexander Kristensen',
-  updated: '23. desember 2026',
+  updated: '26. desember 2026',
 };
 
 export type LegalSection = { title: string; paragraphs: string[] };
@@ -33,6 +33,7 @@ export const PRIVACY: LegalSection[] = [
       'Varsler: en anonym push-nøkkel for telefonen din og hvilke varsler du vil ha. Slår du på varsler i nettleseren på Android, lagrer vi adressen og nøklene nettleseren gir oss for å sende dem. Innholdet låses, så bare nettleseren din kan lese det. Slår du dem av eller logger ut, slettes de.',
       'Mobilnummer: hvis du legger det inn på profilen, er det Vipps-nummeret ditt i appen. Skylder noen deg penger for et arrangement (pris, utlegg eller kinobilletter), ser de nummeret, så de kan betale deg. Ellers vises det ikke for andre. Kommer du på noe der arrangøren legger ut, og appen ikke kan varsle deg, ber vi om mobilnummeret når du svarer. Bare arrangøren ser det, og bruker det til å be deg om pengene. Du kan endre det på invitasjonen. Det slettes 30 dager etter at alt er gjort opp, og senest etter ett år. Slår du på «Finn meg via nummeret», kan folk som har nummeret i kontaktene sine finne deg. Du kan endre eller slette nummeret under Profil.',
       'Ferier: hvor mange dere er, uker som ikke passer, hva dere har lyst på, hva dere kan bruke per person, forslag og stemmer, og når den er bestemt, hvilke dager dere er med og om dere har bestilt. De som er med, ser navn, antall, forslag, stemmer og dager. Hvem som ikke kan en uke, ser bare arrangørene. Hva du svarer om budsjett, ser ingen andre: når dere stemmer, sier appen bare om et forslag er innenfor det alle kan bruke, og bare når minst tre familier har svart. Den som har lenken, ser forslagene med fornavn, hvor dere skal og når.',
+      'Festival: hvilke dager du kan, om du vil ha plass ved bord, og navnene du skriver på dem du svarer for eller melder på bord. De som er med på planen, ser det. Navnene brukes bare til å telle og fordele plassene, og kobles aldri til en profil. Spør gjerne dem det gjelder først.',
       'Mat og allergier: det du skriver når en arrangør spør hva du ikke tåler eller spiser. Bare arrangørene ser det. Det er frivillig, og du kan endre eller slette det på arrangementet.',
       'Penger: pris, utlegg og hvem som skylder hvem på et arrangement, og om det er markert som betalt. Selve betalingen skjer i Vipps, og den ser vi ikke.',
       'Kontaktlisten: hvis du trykker «Finn venner fra kontaktene», leser appen telefonnumrene i kontaktlisten din og sjekker dem mot mobilnumrene på profilene. Vi lagrer ikke kontaktlisten, navn eller numre fra den – du får bare se hvem som allerede bruker appen. Vi teller hvor mange numre du sjekker per dag, så ingen kan prøve seg fram til andres numre.',

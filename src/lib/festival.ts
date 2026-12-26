@@ -255,11 +255,52 @@ export function perTable(people: number, tables: number): number[] {
 /** Can so many seats be booked at so many tables? */
 export const seatsFit = (count: number, tables: number, { min, max }: FestivalPlan['table']) => tables >= 1 && count >= tables * min && count <= tables * max;
 
+// --- Those who come along ------------------------------------------------------
+
+/** So many can one person answer, sign up and pay for, besides themselves. */
+export const MAX_COMPANIONS = 9;
+
+/** A name as it is stored: tidied, and never empty. */
+export const companionName = (raw: string) => raw.replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+
+/** «Alex», «Alex + Kari», «Alex + Kari + Ida» */
+export const withCompanions = (name: string, companions: string[]) => [name, ...companions].join(' + ');
+
+/** Is somebody with this first name among them? «Kari Nordmann» and «kari» are taken for the same. */
+export const sameFirstName = (name: string, among: string[]) => {
+  const first = (n: string) => companionName(n).toLowerCase().split(' ')[0];
+  return !!first(name) && among.some((n) => first(n) === first(name));
+};
+
+/**
+ * Who gets the seats, in the order they signed up: those who signed up together sit together or wait together. When there
+ * isn't room for all of them, the next who fit get the seats. The same rule as festival_settle in the database.
+ */
+export function seatParties(heads: number[], seats: number): boolean[] {
+  let free = seats;
+  return heads.map((n) => {
+    if (n > free) return false;
+    free -= n;
+    return true;
+  });
+}
+const placedOf = (heads: number[], seats: number) => {
+  const got = seatParties(heads, seats);
+  return heads.reduce((sum, n, i) => sum + (got[i] ? n : 0), 0);
+};
+
+/** At a table being booked: how many of those signed up get a seat. Those who have one keep it. */
+export function placedAt(people: { heads: number; seat: boolean }[], seats: number): number {
+  const seated = people.reduce((sum, p) => sum + (p.seat ? p.heads : 0), 0);
+  return seated + placedOf(people.filter((p) => !p.seat).map((p) => p.heads), seats - seated);
+}
+
 const tablesText = (n: number) => (n === 1 ? '1 bord' : `${n} bord`);
 
-/** Where it stands for one day, in one or two short lines. */
-export function fillText(people: number, table: FestivalPlan['table']): { headline: string; detail: string | null } {
+/** Where it stands for one day, in one or two short lines. With `parties`, those who wait because they are several count too. */
+export function fillText(people: number, table: FestivalPlan['table'], parties?: number[]): { headline: string; detail: string | null } {
   const f = fillTables(people, table);
+  if (f.waiting && parties) f.waiting = people - placedOf(parties, f.seated);
   if (!f.tables) return { headline: `Mangler ${f.missing} til første bord`, detail: `${people} av ${table.min} er bindende påmeldt` };
   if (f.waiting) {
     return {

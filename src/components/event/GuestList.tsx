@@ -6,6 +6,7 @@ import type { EventMember, PlannerEvent } from '@/data/types';
 import { guestGroups } from '@/lib/guestGroups';
 import { inviters } from '@/lib/inviters';
 import { shortNames } from '@/lib/names';
+import { namesText } from '@/lib/planning';
 import { isTrip } from '@/lib/trip';
 import { spacing } from '@/theme';
 
@@ -16,19 +17,21 @@ type Props = {
   onPressMember?: (m: EventMember, e: GestureResponderEvent) => void;
   /** No date yet: the answers are «Er med» / «Ikke denne gangen». */
   interest?: boolean;
+  /** Member id → names of those who come with them, without an answer of their own. They count too. */
+  along?: Map<string, string[]>;
   /** Given when the viewer may invite: «Inviter flere» in the header of the first group. */
   onInvite?: () => void;
 };
 
 type Press = (m: EventMember, e: GestureResponderEvent) => void;
 
-function Group({ title, members, names, invitedBy, dim, onPress, action, keepEmpty }: { title: string; members: EventMember[]; names: Map<string, string>; invitedBy: Map<string, string>; dim?: boolean; onPress?: Press; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
+function Group({ title, members, names, invitedBy, along, dim, onPress, action, keepEmpty }: { title: string; members: EventMember[]; names: Map<string, string>; invitedBy: Map<string, string>; along?: Map<string, string[]>; dim?: boolean; onPress?: Press; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
   if (!members.length && !keepEmpty) return null;
   return (
     <View style={{ marginBottom: spacing.xl }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: members.length ? spacing.md : 0 }}>
         <Text variant="headline">
-          {title} ({members.length})
+          {title} ({members.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)})
         </Text>
         {action}
       </View>
@@ -38,7 +41,7 @@ function Group({ title, members, names, invitedBy, dim, onPress, action, keepEmp
             key={m.id}
             onPress={onPress ? (e) => onPress(m, e) : undefined}
             disabled={!onPress}
-            accessibilityLabel={`${m.person.name}${m.role === 'organizer' ? ', arrangør' : ''}${m.userId ? '' : ', uten konto'}${invitedBy.has(m.id) ? `, invitert av ${invitedBy.get(m.id)}` : ''}${m.answerSetBy ? `, svaret er satt av ${m.answerSetBy}` : ''}${m.paysShare === false ? ', betaler ikke andel' : ''}`}
+            accessibilityLabel={`${m.person.name}${m.role === 'organizer' ? ', arrangør' : ''}${m.userId ? '' : ', uten konto'}${along?.has(m.id) ? `, kommer med ${namesText(along.get(m.id)!)}` : ''}${invitedBy.has(m.id) ? `, invitert av ${invitedBy.get(m.id)}` : ''}${m.answerSetBy ? `, svaret er satt av ${m.answerSetBy}` : ''}${m.paysShare === false ? ', betaler ikke andel' : ''}`}
             style={{ alignItems: 'center', width: 58, gap: 4, opacity: dim ? 0.5 : 1 }}
           >
             <Avatar name={m.person.name} uri={m.person.avatarUrl} size={48} />
@@ -46,6 +49,11 @@ function Group({ title, members, names, invitedBy, dim, onPress, action, keepEmp
               {names.get(m.id)}
               {m.role === 'organizer' ? ' ★' : ''}
             </Text>
+            {along?.has(m.id) ? (
+              <Text variant="caption" color="textSecondary" numberOfLines={1} style={{ marginTop: -2 }}>
+                + {along.get(m.id)!.length === 1 ? along.get(m.id)![0] : `${along.get(m.id)!.length} til`}
+              </Text>
+            ) : null}
             {invitedBy.has(m.id) ? (
               <Text variant="caption" color="textTertiary" numberOfLines={1} style={{ fontSize: 10, lineHeight: 12, marginTop: -2 }}>
                 via {invitedBy.get(m.id)}
@@ -67,7 +75,7 @@ function Group({ title, members, names, invitedBy, dim, onPress, action, keepEmp
  * What the guests see: Kommer · Kan ikke · Har ikke svart — status is in the heading text, never only
  * colour. Tap someone for their profile. The organizer side has its own list (OrganizerGuestList).
  */
-export function GuestList({ event, meId, onPressMember, interest, onInvite }: Props) {
+export function GuestList({ event, meId, onPressMember, interest, along, onInvite }: Props) {
   const { members } = event;
   const invitedBy = inviters(event, meId);
   const { coming, notComing, waitlist, unseen } = guestGroups(members, false, isTrip(event) && event.status === 'draft');
@@ -79,6 +87,7 @@ export function GuestList({ event, meId, onPressMember, interest, onInvite }: Pr
         members={coming}
         names={names}
         invitedBy={invitedBy}
+        along={along}
         onPress={onPressMember}
         keepEmpty={!!onInvite}
         action={onInvite ? <InviteMore onPress={onInvite} /> : undefined}

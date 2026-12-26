@@ -14,6 +14,7 @@ export function AttendeesSheet({
   visible,
   onClose,
   coming,
+  along = 0,
   waitlist = [],
   role,
   subtitle,
@@ -25,6 +26,8 @@ export function AttendeesSheet({
   visible: boolean;
   onClose: () => void;
   coming: Attendee[];
+  /** People who come with somebody on the list, named in their note. */
+  along?: number;
   waitlist?: Attendee[];
   /** The sauna master: on top of the places. */
   role?: { label: string; name: string } | null;
@@ -37,7 +40,7 @@ export function AttendeesSheet({
 }) {
   const actions: Actions = { onPress: onPressPerson, onLongPress: onLongPressPerson, canHold };
   return (
-    <Sheet visible={visible} onClose={onClose} title={coming.length ? `${coming.length} kommer` : 'Ingen har sagt ja ennå'} subtitle={subtitle} scroll onClosed={onClosed}>
+    <Sheet visible={visible} onClose={onClose} title={coming.length ? `${coming.length + along} kommer` : 'Ingen har sagt ja ennå'} subtitle={subtitle} scroll onClosed={onClosed}>
       <View>
         {role ? (
           <>

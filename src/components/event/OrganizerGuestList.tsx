@@ -7,6 +7,7 @@ import type { EventMember, EventPersonStatus, PlannerEvent } from '@/data/types'
 import { firstName } from '@/lib/eventText';
 import { guestGroups } from '@/lib/guestGroups';
 import { invitedLine, inviters } from '@/lib/inviters';
+import { namesText } from '@/lib/planning';
 import { askState, NO_PUSH_LABEL } from '@/lib/reach';
 import { isTrip } from '@/lib/trip';
 import { spacing } from '@/theme';
@@ -32,6 +33,8 @@ type Props = {
   canHold?: (m: EventMember) => boolean;
   /** Beside «Har ikke svart»: «Minn på». */
   pendingAction?: ReactNode;
+  /** Member id → names of those who come with them, without an answer of their own. They count too. */
+  along?: Map<string, string[]>;
   onInvite?: () => void;
 };
 
@@ -39,7 +42,7 @@ type Props = {
  * The guest list for the organizer side: one row per person, so there is room for «Får ikke varsler» and
  * «Be om å invitere». Everyone else sees the pictures (GuestList).
  */
-export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, onInvite }: Props) {
+export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, along, onInvite }: Props) {
   const g = guestGroups(e.members, true, isTrip(e) && e.status === 'draft');
   const invitedBy = inviters(e, meId);
   const interest = e.status === 'draft';
@@ -60,6 +63,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
     const state = askState(e, m, { meId, status });
     const notes = [
       m.isCohost ? 'Medarrangør' : null,
+      along?.has(m.id) ? `Kommer med ${namesText(along.get(m.id)!)}` : null,
       invitedLine(invitedBy.get(m.id)),
       m.answerSetBy ? `Satt av ${m.answerSetBy}` : null,
       m.paysShare === false && e.price ? 'Betaler ikke andel' : null,
@@ -126,7 +130,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
 
   return (
     <View>
-      <Part title={interest ? 'Er med' : 'Kommer'} members={first(g.coming, noPush)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} />
+      <Part title={interest ? 'Er med' : 'Kommer'} members={first(g.coming, noPush)} count={g.coming.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} />
       <Part title="Venteliste" members={g.waitlist} row={row} />
       <Part title={interest ? 'Ikke denne gangen' : 'Kan ikke'} members={g.notComing} row={row} />
       <Part title="Har sett, ikke svart" members={first(g.seen, noPush)} row={row} action={pendingAction} />
@@ -149,7 +153,7 @@ function first(members: EventMember[], noPush: Set<string>): EventMember[] {
   return [...members].sort((a, b) => rank(a) - rank(b));
 }
 
-function Part({ title, members, row, action, keepEmpty }: { title: string; members: EventMember[]; row: (m: EventMember) => ReactNode; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
+function Part({ title, members, count = members.length, row, action, keepEmpty }: { title: string; members: EventMember[]; /** People, when that is more than the rows. */ count?: number; row: (m: EventMember) => ReactNode; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
   const [all, setAll] = useState(false);
   if (!members.length && !keepEmpty) return null;
   const folded = !all && members.length > FOLD_OVER;
@@ -158,7 +162,7 @@ function Part({ title, members, row, action, keepEmpty }: { title: string; membe
     <View style={{ marginBottom: spacing.xl }}>
       <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.xs }}>
         <Text variant="headline" accessibilityRole="header">
-          {title} ({members.length})
+          {title} ({count})
         </Text>
         <View>{action}</View>
       </View>

@@ -104,14 +104,15 @@ export const KRETA_ID = 'ev-kreta';
 /** A festival Marius is planning, with a table on offer the first day. */
 export const FESTIVAL_ID = 'ev-festival';
 
-/** Who can when, who wants a table, and the seven who have signed up: one short of a table. */
+/** Who can when, who wants a table, and the seven who have signed up (Jonas for two): one short of a table. */
 export function seedFestivalAnswers() {
   const id = (p: Person) => `${FESTIVAL_ID}-m-${p.id}`;
   const w = (...list: FestivalWish[]) => list;
-  const joined = [PEOPLE.marius, PEOPLE.jonas, PEOPLE.maja, PEOPLE.henrik, PEOPLE.sofie, PEOPLE.andreas, PEOPLE.thea];
+  const joined = [PEOPLE.marius, PEOPLE.jonas, PEOPLE.maja, PEOPLE.henrik, PEOPLE.sofie, PEOPLE.andreas];
   return {
-    wishes: Object.fromEntries([...joined.map((p, i) => [id(p), i % 3 ? w('want', 'can') : w('want', 'no')]), [id(PEOPLE.ida), w('can', 'want')], [id(PEOPLE.erik), w('no', 'can')]]) as Record<string, FestivalWish[]>,
-    table: Object.fromEntries([...joined.map((p) => [id(p), true]), [id(PEOPLE.erik), false]]) as Record<string, boolean>,
+    wishes: Object.fromEntries([...joined.map((p, i) => [id(p), i % 3 ? w('want', 'can') : w('want', 'no')]), [id(PEOPLE.thea), w('want', 'can')], [id(PEOPLE.ida), w('can', 'want')], [id(PEOPLE.erik), w('no', 'can')]]) as Record<string, FestivalWish[]>,
+    table: Object.fromEntries([...joined.map((p) => [id(p), true]), [id(PEOPLE.thea), true], [id(PEOPLE.erik), false]]) as Record<string, boolean>,
+    party: { [id(PEOPLE.jonas)]: ['Silje'] } as Record<string, string[]>,
     joined: joined.map(id),
   };
 }
