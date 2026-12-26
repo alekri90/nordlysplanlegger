@@ -61,7 +61,7 @@ export function PreCard({ v, kitRef, event, actions, run }: Props) {
               onRemove={() =>
                 confirmDestructive(
                   `Ta bort vorspielet ${on(d.day)}?`,
-                  [d.pre!.coming || d.pre!.decided || d.pre!.time || d.pre!.pollId ? 'De som ikke har sagt nei, får beskjed.' : null, d.pre!.pollId ? 'Avstemningen om stedet blir også borte.' : null].filter(Boolean).join(' ') || 'Du kan legge det til igjen når du vil.',
+                  [d.pre!.decided || d.pre!.time || d.pre!.pollId ? 'De som ikke har sagt nei, får beskjed.' : d.pre!.coming ? 'De som blir med, får beskjed.' : null, d.pre!.pollId ? 'Avstemningen om stedet blir også borte.' : null].filter(Boolean).join(' ') || 'Du kan legge det til igjen når du vil.',
                   'Ta bort',
                   () => void manage({ action: 'remove', day: d.day }, 'Vorspielet er tatt bort'),
                 )

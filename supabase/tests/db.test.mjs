@@ -6521,6 +6521,10 @@ console.log('\nFestival: vorspiel, med sted nå eller senere');
     assert.equal((await told(users[0])).length, 0, 'the same again is no news');
     await set(FRI, '14:30');
     assert.deepEqual([(await pre(host, FRI)).place, (await pre(host, FRI)).decided], [null, false], 'taken away: the old winner does not come back');
+    // And the old poll, now of no vorspiel, still isn't for those who only have the link.
+    assert.equal((await q(`select poll_id p from event_festival_pre where event_id = $1 and day = $2`, [ev, FRI]))[0].p, null);
+    const seen = async (token) => (await asAnon(`select list_polls(null, $1) r`, [token]))[0].r.map((p) => p.id);
+    assert.deepEqual([await seen(made.invite_token), await seen(guest)], [[], [poll]]);
   });
 
   await check('a poll that runs out by itself decides too', async () => {

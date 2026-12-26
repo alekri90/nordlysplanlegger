@@ -20,6 +20,8 @@ create table public.event_festival_pre (
 alter table public.event_festival_pre enable row level security;
 revoke all on public.event_festival_pre from anon, authenticated;
 alter table public.event_festival_answers add column pre boolean;
+-- A poll about where a vorspiel is stays one, also when the vorspiel has moved on from it: see list_polls.
+alter table public.polls add column festival_pre boolean not null default false;
 
 -- create_festival takes a plan of 30 000 characters, but the column stopped at 8 000: a long programme could not be saved.
 alter table public.events drop constraint events_activity_details_check;
@@ -119,6 +121,7 @@ begin
   if v_poll is not null then return v_poll; end if;
   v_poll := create_poll(jsonb_build_object('event_id', p_event_id, 'kind', 'general', 'question', 'Hvor skal vi ha vorspiel ' || festival_day_name(p_day) || '?',
                                            'subtitle', 'Foreslå et sted, eller si at dere kan være hos deg.', 'multiple', true, 'guests_can_add', true, 'options', to_jsonb(coalesce(p_options, '{}'))));
+  update polls set festival_pre = true where id = v_poll;
   update event_festival_pre set poll_id = v_poll where event_id = p_event_id and day = p_day;
   return v_poll;
 end $$;
@@ -414,6 +417,5 @@ begin
   v_me := kit_member(v_event, p_token, p_guest_secret);
   return coalesce((select jsonb_agg(poll_json(p, poll_voter(p, p_token, p_guest_secret)) order by p.created_at desc)
                    from polls p where p.event_id = v_event
-                     and (not exists (select 1 from event_festival_pre x where x.event_id = v_event and x.poll_id = p.id)
-                          or coalesce(v_me.status::text <> 'declined', false) or poll_manager(p))), '[]'::jsonb);
+                     and (not p.festival_pre or coalesce(v_me.status::text <> 'declined', false) or poll_manager(p))), '[]'::jsonb);
 end $$;
