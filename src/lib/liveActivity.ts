@@ -2,7 +2,7 @@ import type { PlannerEvent } from '../data/types';
 // Relative with .ts so the unit tests (plain Node) can load this file too.
 import { thumb } from './categories.ts';
 import { formatTime } from './dates.ts';
-import { dayByDay, festivalUntil, LAST_ACT, nowAndNext, showEnds, showOn, startOf } from './festivalShow.ts';
+import { dayByDay, festivalUntil, LAST_ACT, nowAndNext, showOn, startOf } from './festivalShow.ts';
 import { PICTURE_WIDTH } from './widget.ts';
 
 /**
@@ -99,7 +99,8 @@ function liveShow(e: PlannerEvent, start: number, at: number): { show: LiveShow;
   const p = nowAndNext(show, at);
   // Before the gates open, the first change is that they do. From then on, each new act is one, and with times missing also that
   // nobody knows any more who plays.
-  const next = p.next?.at ?? (showEnds(show.acts) as number);
+  // Nobody left: until the day is over.
+  const next = p.next?.at ?? (p.now && show.whole ? p.now.at + LAST_ACT : liveUntil(e, start));
   const changes = !on ? start : p.now && !show.whole ? Math.min(next, p.now.at + LAST_ACT) : next;
   const left = nowAndNext(show, changes);
   return {
@@ -140,6 +141,9 @@ export function liveProps(e: PlannerEvent, now: number): LiveProps {
 export function liveKey(p: LiveProps): string {
   return JSON.stringify({ ...p, from: 0 });
 }
+
+/** Gone before iOS takes it away because of its age: somebody swiped it away. Later than that, nobody knows. */
+export const liveSwiped = (upSince: number | undefined, up: boolean, now: number): boolean => !up && upSince !== undefined && now - upSince < LIVE_LASTS;
 
 /**
  * Is it time for a new one? One that is still up: when it has been for a while, so that it lasts the evening. One that is

@@ -41,6 +41,17 @@ export const kindChoice = (k: TableKind, table: FestivalPlan['table']): Festival
 export const sameTable = (a: FestivalTableChoice, b: FestivalTableChoice) => a.category === b.category && a.priceOre === b.priceOre && a.seatsMin === b.seatsMin && a.seatsMax === b.seatsMax;
 
 /**
+ * What the sheet comes to. One that isn't touched is exactly what it was, also when the festival's own kinds have changed since:
+ * a new name or price asks everyone who has signed up again.
+ */
+export function nextChoice(old: FestivalTableChoice | null, categories: FestivalCategory[], kind: TableKind | null | undefined, table: FestivalPlan['table']): FestivalTableChoice | null {
+  if (!kind) return null;
+  const next = kindChoice(kind, table);
+  const was = old && kindOf(old, categories);
+  return was && was.name === kind.name && was.tableOre === kind.tableOre ? { ...next, category: old.category } : next;
+}
+
+/**
  * With another kind of table chosen: the days that are out already and follow it. Not those that are booked, nor a day that has
  * got tables of its own. The same as festival_setup_set in the database.
  */

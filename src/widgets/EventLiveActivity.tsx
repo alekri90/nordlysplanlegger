@@ -54,7 +54,9 @@ const EventLiveActivity = (p: LiveProps, env: LiveActivityEnvironment) => {
     const DIM = 'rgba(255,255,255,0.6)';
     // An activity from before the app was updated has no `show`.
     const show = p.show ? p.show : null;
-    const stale = !!env.isStale;
+    // The last one is over: the same as when it goes stale.
+    const over = !!(show && show.on && show.whole && !show.now && !show.next);
+    const stale = !!env.isStale || over;
     const started = stale || p.from >= p.start || !!(show && show.on);
     const playing = started ? show : null;
     const range = { lower: new Date(p.from), upper: new Date(p.start) };
@@ -120,14 +122,14 @@ const EventLiveActivity = (p: LiveProps, env: LiveActivityEnvironment) => {
     );
     const programme = !playing ? null : stale ? (
       <VStack alignment="leading" spacing={4}>
-        {then[0] ? row(then[0]) : text('Programmet er ferdig for i dag', 15, 'bold', WHITE)}
+        {then[0] ? row(then[0]) : text(whole ? 'Programmet er ferdig for i dag' : 'Se dagsplanen i appen', 15, 'bold', WHITE)}
         {then[1] ? row(then[1]) : null}
         {then[2] ? row(then[2]) : null}
       </VStack>
     ) : (
       <HStack spacing={0}>
         <VStack alignment="leading" spacing={3}>
-          {overline(playing.now ? 'SPILLER NÅ' : whole ? 'FØRST UT' : 'SENERE', CORAL)}
+          {overline(playing.now ? 'SPILLER NÅ' : !upNext ? 'PÅGÅR NÅ' : whole ? 'FØRST UT' : 'SENERE', CORAL)}
           {text(playing.now ? playing.now : upNext ? at(upNext) : p.title, 21, 'heavy', WHITE)}
           {playing.now && (upNext || last) ? text(upNext ? `${next}: ${at(upNext)}` : `${last}`, 13, 'semibold', SOFT) : null}
         </VStack>

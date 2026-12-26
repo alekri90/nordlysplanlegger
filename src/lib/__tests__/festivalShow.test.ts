@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { FestivalView, PlannerEvent } from '../../data/types.ts';
 import { blankPlan, parseActs, readPlan, type FestivalAct, type FestivalPlan } from '../festival.ts';
 import { dayByDay, daysIGo, festivalUntil, mainStage, nowAndNext, showOf, startOf } from '../festivalShow.ts';
-import { LIVE_LASTS, liveCandidate, liveKey, liveProps, liveWorn } from '../liveActivity.ts';
+import { LIVE_LASTS, liveCandidate, liveKey, liveProps, liveSwiped, liveWorn } from '../liveActivity.ts';
 import { widgetProps, widgetTimeline, type WidgetLists } from '../widget.ts';
 
 /** A moment in local time, like on the phone. */
@@ -168,6 +168,7 @@ describe('The lock screen at a festival', () => {
     assert.equal(liveWorn(p, now - LIVE_LASTS, false, now), true, 'iOS took it');
     assert.equal(liveWorn(p, now - LIVE_LASTS, false, now, true), false, 'the app has seen that it was gone too early');
     assert.equal(liveWorn(p, now - 4 * hour, true, now, true), true, 'there after all');
+    assert.deepEqual([liveSwiped(now - hour, false, now), liveSwiped(now - hour, true, now), liveSwiped(now - LIVE_LASTS, false, now), liveSwiped(undefined, false, now)], [true, false, false, false], 'that old, iOS may have done it');
     assert.equal(liveWorn(p, undefined, false, now), false);
     assert.equal(liveWorn({ ...p, show: null }, now - LIVE_LASTS, false, now), false, 'an ordinary plan');
   });
@@ -189,6 +190,11 @@ describe('When only some of the times are out', () => {
     assert.deepEqual([p(14).show?.whole, p(14).show?.now, p(14).show?.next?.title], [false, null, 'Chris Holsten']);
     assert.deepEqual([p(19).show?.now, p(19).changes, p(19).show?.then], ['Chris Holsten', at(FRI, 20, 30), [{ time: '23:15', title: 'Matoma' }]]);
     assert.equal(p(20, 30).show?.now, null);
+    // Two in the afternoon and one at five, and the rest of the evening without times: it isn't over at half past six.
+    const early = festival({ startTime: '13:00:00', activityDetails: { festival: { ...plan, days: [{ date: FRI, acts: [act('14:00', 'Kor'), act('17:00', 'Ravi'), act('', 'Matoma')] }] } } } as Partial<PlannerEvent>);
+    assert.equal(festivalUntil(early), at(SAT, 1));
+    const eight = liveProps(liveCandidate([early], 'me', at(FRI, 20))!, at(FRI, 20));
+    assert.deepEqual([eight.show?.now, eight.show?.next, eight.changes], [null, null, at(SAT, 1)]);
     const entries = widgetTimeline({ planned: [opens], deciding: [], invitations: 0 }, at(FRI, 10), 6);
     const on = (h: number, m = 0) => entries.filter((e) => e.at <= at(FRI, h, m)).at(-1)!.props.next!;
     assert.deepEqual([on(19).playing, on(20, 29).playing, on(20, 30).playing, on(20, 30).upNext], ['Nå: Chris Holsten', 'Nå: Chris Holsten', undefined, '23:15 Matoma']);

@@ -118,8 +118,11 @@ export function showOn(e: PlannerEvent): Show | null {
   return show.acts.length ? show : null;
 }
 
-/** Until when a festival day goes on: when the last act is over, else one o'clock at night. Null for other plans. */
+/** Until when a festival day goes on: when the last act is over. With times missing at least until one at night. Null for other plans. */
 export function festivalUntil(e: PlannerEvent): number | null {
   if (!festivalOf(e) || !e.selectedDate) return null;
-  return showEnds(showOf(festivalOf(e), e.selectedDate).acts) ?? momentOf(e.selectedDate, '01:00');
+  const { acts, whole } = showOf(festivalOf(e), e.selectedDate);
+  const ends = showEnds(acts);
+  const late = momentOf(e.selectedDate, '01:00');
+  return ends === null ? late : whole ? ends : Math.max(ends, late);
 }

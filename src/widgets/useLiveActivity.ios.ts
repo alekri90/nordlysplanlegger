@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 
 import type { PlannerEvent } from '@/data/types';
 import { useEvents } from '@/data/hooks';
-import { liveCandidate, liveKey, liveProps, liveWorn, type LiveProps } from '@/lib/liveActivity';
+import { liveCandidate, liveKey, liveProps, liveSwiped, liveWorn, type LiveProps } from '@/lib/liveActivity';
 import { APP_URL } from '@/lib/widget';
 import { useWidgetCountdown } from '@/state/widgetCountdown';
 
@@ -105,7 +105,7 @@ async function sync(userId: string | null, events: PlannerEvent[], enabled: bool
   // Started for this plan before and gone now: swiped away (or turned off in iOS). Leave it, also when it would have been
   // time for a new one.
   if (same && !worn) {
-    if (saved && !saved.away) await writeSaved({ ...saved, away: true });
+    if (saved && !saved.away && liveSwiped(saved.upSince, !!up, now)) await writeSaved({ ...saved, away: true });
     return;
   }
   // iOS only lets the app start one while it's in front.

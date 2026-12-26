@@ -7,8 +7,8 @@ import { AddName } from '@/components/festival/PartyFields';
 import { Bullet, PlanLinks } from '@/components/festival/PlanViews';
 import { Button, Card, Chip, Text } from '@/components/ui';
 import type { FestivalChoices, FestivalDayView, FestivalManage, FestivalView, FestivalVote } from '@/data/types';
-import { dayName, dayTitle, fillTables, MAX_COMPANIONS, MAX_TABLE_SEATS, perTable, placedAt, sameFirstName, seatOre, seatsFit, SIGNUP_CHOICES, type FestivalPlan } from '@/lib/festival';
-import { followingDays, kindChoice, kindOf, type TableKind } from '@/lib/festivalChoices';
+import { dayName, dayTitle, fillTables, MAX_COMPANIONS, MAX_TABLE_SEATS, perTable, placedAt, sameFirstName, seatsFit, SIGNUP_CHOICES, type FestivalPlan } from '@/lib/festival';
+import { followingDays, kindOf, nextChoice, sameTable, type TableKind } from '@/lib/festivalChoices';
 import { deadlineFor, formatDeadline, namesText } from '@/lib/planning';
 import { krInText } from '@/lib/price';
 import { spacing } from '@/theme';
@@ -168,8 +168,8 @@ export function OpenForm({ d, plan, setup, loading, onSave }: { d: FestivalDayVi
   const [days, setDays] = useState<number | null>(now ? null : (choices.find((c) => c.days === setup.signupDays) ?? choices.at(-1))?.days ?? null);
   const deadline = days === null ? (now?.deadline ?? null) : (choices.find((c) => c.days === days)?.at ?? null);
 
-  const priceOre = kind ? seatOre(kind.tableOre, table.min) : null;
-  const asksAgain = !!now && d.joined > 0 && priceOre !== null && (priceOre !== now.priceOre || (kind?.name ?? null) !== now.category);
+  const choice = nextChoice(start, plan.categories, kind, table);
+  const asksAgain = !!now && d.joined > 0 && !!choice && (choice.priceOre !== now.priceOre || choice.category !== now.category);
   const late = !!deadline && new Date(deadline) < new Date();
   const missing = !kind ? (plan.categories.length ? 'Velg hva slags bord' : 'Skriv hva bordet koster') : !deadline || late ? 'Velg en frist' : null;
 
@@ -211,7 +211,7 @@ export function OpenForm({ d, plan, setup, loading, onSave }: { d: FestivalDayVi
         title={missing ?? (now ? 'Lagre' : `Legg ut bord ${on(d.day)}`)}
         disabled={!!missing}
         loading={loading}
-        onPress={() => priceOre && deadline && onSave({ action: 'open', day: d.day, category: kind?.name ?? null, priceOre, seatsMin: table.min, seatsMax: table.max, deadline })}
+        onPress={() => choice && deadline && onSave({ action: 'open', day: d.day, ...choice, deadline })}
       />
       {!now ? (
         <Text variant="footnote" color="textSecondary" align="center">
@@ -297,11 +297,13 @@ export function SetupForm({ v, plan, loading, onSave }: { v: FestivalView; plan:
   const [kind, setKind] = useState<TableKind | null | undefined>(() => (s.table ? kindOf(s.table, plan.categories) : plan.categories.length === 1 ? plan.categories[0] : null));
   const [table, setTable] = useState(s.table ? { min: s.table.seatsMin, max: s.table.seatsMax } : plan.table);
   const [rules, setRules] = useState({ maxTables: s.maxTables, signupDays: s.signupDays, collectEarly: s.collectEarly });
-  const choice = kind ? kindChoice(kind, table) : null;
+  const choice = nextChoice(s.table, plan.categories, kind, table);
+  const changed = !s.table || !choice || !sameTable(s.table, choice);
   // Days that are out already follow, except those that are booked or have got a table of their own.
   const moved = followingDays(v.days.filter((d) => s.decided?.includes(d.day)), s.table, choice);
   const kept = v.days.filter((d) => d.tables && !moved.includes(d));
   const asksAgain = !!choice && (choice.priceOre !== s.table?.priceOre || choice.category !== s.table.category) && moved.some((d) => d.joined > 0);
+  const keepsDeadline = rules.signupDays !== s.signupDays && v.days.some((d) => d.tables && !d.tables.bookedAt);
   return (
     <View style={{ gap: spacing.xl }}>
       <View style={{ gap: spacing.md }}>
@@ -315,12 +317,17 @@ export function SetupForm({ v, plan, loading, onSave }: { v: FestivalView; plan:
       </View>
       {kind ? <SeatsFields table={table} onChange={setTable} /> : null}
       <RulesFields value={rules} onChange={(patch) => setRules((r) => ({ ...r, ...patch }))} open />
+      {keepsDeadline ? (
+        <Card muted>
+          <Text variant="callout">Bord som er lagt ut, beholder fristen de har. Den endrer du ved dagen.</Text>
+        </Card>
+      ) : null}
       {asksAgain ? (
         <Card muted>
           <Text variant="callout">Noen er påmeldt til den gamle prisen. Lagrer du dette, må de si ja på nytt. De får beskjed.</Text>
         </Card>
       ) : null}
-      <Button variant="ink" title={kind === undefined ? 'Skriv hva bordet koster' : 'Lagre'} disabled={kind === undefined} loading={loading} onPress={() => onSave({ ...rules, table: choice })} />
+      <Button variant="ink" title={kind === undefined ? 'Skriv hva bordet koster' : 'Lagre'} disabled={kind === undefined} loading={loading} onPress={() => onSave({ ...rules, ...(changed && { table: choice }) })} />
     </View>
   );
 }

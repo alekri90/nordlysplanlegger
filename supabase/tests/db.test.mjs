@@ -6930,8 +6930,10 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     assert.deepEqual([await deadline(SAT), await owes(ev, users[0])], [before, PRICE]);
     assert.deepEqual((await told(ev, users[0])).map((x) => x.title), ['Bordet lørdag er endret: 3000 kr per person']);
     assert.equal((await told(ev, users[2])).length, 0, 'had not signed up');
-    // More seats at the same price: nobody is asked again. Past the deadline there is a new one.
+    // More seats at the same price, or only the rules: nobody is asked again. Past the deadline there is a new one.
     for (const u of users.slice(0, 3)) await join(ev, u, SAT, [], 300000);
+    await setup(ev, { max_tables: 2, signup_days: 3, collect_early: true });
+    assert.equal(day(await get(ev, host), SAT).joined, 3);
     await setup(ev, { table: { ...next, seats_max: 5 } });
     assert.deepEqual([day(await get(ev, host), SAT).tables.seats_max, day(await get(ev, host), SAT).joined], [5, 3]);
     await q(`update event_festival_days set deadline = now() - interval '1 hour' where event_id = $1 and day = $2`, [ev, SAT]);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { allDaysLabel, blankPlan, daysText, fillTables, fillText, tableDeadline, voteResult, type FestivalPlan } from '../festival.ts';
-import { festivalChoices, followingDays, kindChoice, kindOf, pickedDays, pickedKind, tableRules } from '../festivalChoices.ts';
+import { festivalChoices, followingDays, kindChoice, kindOf, nextChoice, pickedDays, pickedKind, tableRules } from '../festivalChoices.ts';
 
 // Friday to Saturday, and Thursday to Sunday.
 const FRI = '2027-06-11';
@@ -94,6 +94,20 @@ describe('what the organizer has chosen', () => {
     assert.deepEqual(kindOf(kindChoice(vip, { min: 8, max: 10 }), plan().categories), vip);
     assert.deepEqual(kindOf({ category: 'Gammel', priceOre: 100_000, seatsMin: 8 }, plan().categories), { name: null, tableOre: 800_000 });
   });
+  it('only the number of tables is changed: the table is what it was, also when the price list is another now', () => {
+    const old = { category: 'Kategori 3', priceOre: 300_000, seatsMin: 8, seatsMax: 10 };
+    const seats = { min: 8, max: 10 };
+    for (const categories of [[{ name: 'Kategori 3', tableOre: 2_400_000 }], [{ name: 'Kategori 3', tableOre: 2_600_000 }], [{ name: 'VIP', tableOre: 2_400_000 }], []]) {
+      const kind = kindOf(old, categories);
+      assert.deepEqual(nextChoice(old, categories, kind, seats), old);
+      assert.deepEqual(nextChoice(old, categories, kind, { min: 8, max: 12 }), { ...old, seatsMax: 12 });
+    }
+    const dearer = { name: 'Kategori 3', tableOre: 2_600_000 };
+    assert.deepEqual(nextChoice(old, [dearer], dearer, seats), { ...old, priceOre: 325_000 }, 'chosen again, at what it costs now');
+    assert.deepEqual(nextChoice(old, [], { name: null, tableOre: 1_600_000 }, seats), { ...old, category: null, priceOre: 200_000 });
+    assert.deepEqual([nextChoice(old, [], null, seats), nextChoice(null, [dearer], dearer, seats)?.priceOre], [null, 325_000]);
+  });
+
   it('another kind of table: the days that are out follow, but not one that is booked or has its own', () => {
     const old = { category: 'Kategori 1', priceOre: 350_000, seatsMin: 8, seatsMax: 10 };
     const next = { ...old, category: 'Kategori 2', priceOre: 300_000 };
