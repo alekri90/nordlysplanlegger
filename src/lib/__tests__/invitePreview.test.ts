@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { SOMMERBRIS_2027 } from '../festival.ts';
 import { invitePreview, type PreviewDraft } from '../invitePreview.ts';
 
 const base: PreviewDraft = {
@@ -64,5 +65,14 @@ describe('the invitation preview, before sending', () => {
     assert.equal(p.title, 'Uten navn ennå');
     assert.equal(p.place, null);
     assert.equal(p.details, null);
+  });
+
+  it('a festival says how long it lasts, and what a yes leads to', () => {
+    const [from, to] = SOMMERBRIS_2027.plan.days.map((d) => d.date);
+    const p = invitePreview({ ...base, title: 'Sommerbris 2027', placeName: SOMMERBRIS_2027.place, startTime: '15:00', festival: { presetId: SOMMERBRIS_2027.id, startDate: from, endDate: to, plan: SOMMERBRIS_2027.plan } }, 'Kari');
+    assert.equal(p.when, 'Fre 11.–lør 12. jun · fra kl. 15:00');
+    assert.equal(p.place, 'Odderøya, Kristiansand');
+    assert.deepEqual(p.notes, ['De sier hvilke dager de kan, og om de vil ha plass ved bord', '20-årsgrense']);
+    assert.equal(p.ask, 'yesno');
   });
 });

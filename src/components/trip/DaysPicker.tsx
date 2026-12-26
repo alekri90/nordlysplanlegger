@@ -34,10 +34,24 @@ export function DaysLine({ from, to }: Days) {
 }
 
 /** From and to in a calendar: for the one who decides the trip. */
-export function DaysPicker({ from, to, onChange, startMonth }: Days & { onChange: (d: Days) => void; startMonth?: string }) {
+export function DaysPicker({
+  from,
+  to,
+  onChange,
+  startMonth,
+  maxDays = MAX_DAYS,
+  festival,
+}: Days & {
+  onChange: (d: Days) => void;
+  startMonth?: string;
+  /** How long after the first day the last one can be. */
+  maxDays?: number;
+  /** The days it lasts, instead of there and back. */
+  festival?: boolean;
+}) {
   const t = today();
   const [month, setMonth] = useState(from ? monthKey(from) : (startMonth ?? monthKey(t)));
-  const state = (d: string): DayState => (d <= t || (from && !to && d > addDays(from, MAX_DAYS)) ? 'disabled' : d === from || d === to ? 'selected' : from && to && d > from && d < to ? 'candidate' : 'idle');
+  const state = (d: string): DayState => (d <= t || (from && !to && d > addDays(from, maxDays)) ? 'disabled' : d === from || d === to ? 'selected' : from && to && d > from && d < to ? 'candidate' : 'idle');
   return (
     <View style={{ gap: spacing.md }}>
       <MonthCalendar
@@ -46,9 +60,13 @@ export function DaysPicker({ from, to, onChange, startMonth }: Days & { onChange
         onPressDay={(d) => onChange(tapped({ from, to }, d))}
         onPrev={month > monthKey(t) ? () => setMonth(addMonths(month, -1)) : undefined}
         onNext={() => setMonth(addMonths(month, 1))}
-        dayHint={from && !to ? 'Trykk for å velge hjemreisen' : 'Trykk for å velge avreisen'}
+        dayHint={festival ? (from && !to ? 'Trykk for å velge siste dag' : 'Trykk for å velge første dag') : from && !to ? 'Trykk for å velge hjemreisen' : 'Trykk for å velge avreisen'}
       />
-      <DaysLine from={from} to={to} />
+      {festival ? (
+        <Text variant="headline">{!from ? 'Trykk på første og siste dag' : !to ? `Fra ${formatMedium(from).toLowerCase()}. Trykk på siste dag.` : to === from ? formatMedium(from) : `${formatMedium(from)} – ${formatMedium(to).toLowerCase()}`}</Text>
+      ) : (
+        <DaysLine from={from} to={to} />
+      )}
     </View>
   );
 }

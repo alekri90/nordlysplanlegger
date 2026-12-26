@@ -40,7 +40,7 @@ describe('phone popup: a week of quiet after «Senere»', () => {
 
 describe('payment gate: leaving without a number says what was not done', () => {
   it('has a text for every action that asks for the number', () => {
-    assert.deepEqual(Object.keys(PHONE_GATE_NOT_DONE).sort(), ['collect', 'expense', 'save', 'send']);
+    assert.deepEqual(Object.keys(PHONE_GATE_NOT_DONE).sort(), ['book', 'collect', 'expense', 'save', 'send']);
   });
 
   it('says plainly that nothing happened, and why the number is needed', () => {

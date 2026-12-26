@@ -10,7 +10,7 @@ import { thumb } from '@/lib/categories';
 import { formatShort, formatTime } from '@/lib/dates';
 import { firstName, optionsSummary, spontaneousWhen } from '@/lib/eventText';
 import { priceToOrganizer } from '@/lib/payments';
-import { daysText, isTrip } from '@/lib/trip';
+import { daysText, isTrip, lastsDays } from '@/lib/trip';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
@@ -43,7 +43,7 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
     ? `Velg dager · ${optionsSummary(e.options.map((o) => o.date))}`
     : interest
       ? 'Dato ikke satt ennå'
-      : (e.spontaneous && spontaneousWhen(e)) || [e.selectedDate ? formatShort(e.selectedDate) : null, time].filter(Boolean).join(' · ');
+      : (e.spontaneous && spontaneousWhen(e)) || [e.selectedDate ? (lastsDays(e) ? daysText(e.selectedDate, e.endDate) : formatShort(e.selectedDate)) : null, time].filter(Boolean).join(' · ');
   const yes = poll || (trip && !interest) ? 'Svar' : trip ? 'Bli med' : interest ? 'Jeg er med' : full ? (canWait ? 'Venteliste' : 'Se invitasjonen') : e.spontaneous ? 'Jeg blir med' : 'Bli med';
 
   const open = () => router.push(`/i/${token}`);

@@ -78,3 +78,26 @@ test('night: the extra adults and children go to the first one in the household 
   assert.equal(w.get('x'), 0);
   assert.equal(w.get('y'), 4);
 });
+
+test('seats at a festival table: everyone settles with the organizer, also when somebody is owed theirs back', () => {
+  const members = [m('h', 'Alexander'), m('b', 'Bo'), m('c', 'Cato'), m('d', 'Dina')];
+  const seat = (memberId: string) => ({ memberId, amountOre: 300000, count: 1 });
+  // Bo paid, and was taken off the table. Cato and Dina still owe: the organizer, not Bo.
+  const input = { ownerId: 'h', members, expenses: [], price: null, tickets: [seat('c'), seat('d')], paid: [{ from: 'b', to: 'h', amountOre: 300000 }] };
+  assert.deepEqual(paymentPlan({ ...input, throughOwner: true }).map((p) => [p.fromName, p.toName, p.amountOre]), [['Alexander', 'Bo', 300000], ['Cato', 'Alexander', 300000], ['Dina', 'Alexander', 300000]]);
+  assert.deepEqual(paymentPlan({ ...input, throughOwner: true })[1].breakdown, { ticketsOre: 300000, tickets: 1 });
+});
+
+test('seats at a festival table: half a krone from rounding is not a claim back', () => {
+  // Cato owes 3 033,50, was asked for 3 034 and paid it.
+  const plan = paymentPlan({
+    ownerId: 'h',
+    members: [m('h', 'Alexander'), m('c', 'Cato')],
+    expenses: [{ paidBy: 'h', amountOre: 6700 }],
+    price: null,
+    tickets: [{ memberId: 'c', amountOre: 300000, count: 1 }],
+    paid: [{ from: 'c', to: 'h', amountOre: 303400 }],
+    throughOwner: true,
+  });
+  assert.deepEqual(plan, []);
+});

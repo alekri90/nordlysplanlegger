@@ -42,6 +42,7 @@ export function eventInviteMessage(e: Pick<PlannerEvent, 'title' | 'status' | 's
       ? `${hi} ${org} inviterer deg til ${e.title}, ${daysText(e.selectedDate, e.endDate)} 🎉 Trykk på lenken og si om dere er med hele turen eller noen dager: ${url}`
       : `${hi} ${tripInviteTitle(e.title)} 🎉 Trykk på lenken og si hvem dere er, når dere kan og hva dere har lyst på. Det er ikke bindende: ${url}`;
   }
+  if (e.activityType === 'festival' && e.selectedDate) return `${hi} ${org} inviterer deg til ${e.title}, ${daysText(e.selectedDate, e.endDate)} 🎪 Trykk på lenken og si hvilke dager du kan, og om du vil ha plass ved bord. Det er ikke bindende: ${url}`;
   const what = e.activityTheme ? `${e.title} (tema: ${e.activityTheme})` : e.title;
   if (e.status === 'polling' || !e.selectedDate) return inviteMessage(what, url, org, toFirstName);
   const when = eventWhenLong(e);

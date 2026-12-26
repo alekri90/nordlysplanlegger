@@ -8,9 +8,10 @@
  */
 import type { BringCategory, CategoryId, ProgramItem } from '../data/types';
 import { dishItems, isFoodQuestion } from './dishes.ts';
+import type { FestivalPlan } from './festival.ts';
 import { tripTitle } from './trip.ts';
 
-export type ActivityTypeId = 'sauna' | 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year' | 'trip';
+export type ActivityTypeId = 'sauna' | 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year' | 'festival' | 'trip';
 
 export interface ActivityRoleSpec {
   key: string;
@@ -144,6 +145,11 @@ export interface KitSpec {
    * an answer and the parts above. (`holiday` above is something else: a fixed day, like julaften.)
    */
   trip?: boolean;
+  /**
+   * Several days and shared tables (src/lib/festival.ts): its own setup page, which days each one wants and can, and a
+   * binding yes to a seat at a table the organizer books.
+   */
+  festival?: boolean;
 }
 
 interface BaseActivityType {
@@ -153,6 +159,8 @@ interface BaseActivityType {
   description: string;
   /** Matched against what the user types (prefix, both ways). */
   keywords: string[];
+  /** Suggested only from this many letters: «fest» is not yet «festival». */
+  prefix?: number;
   category: CategoryId;
   theme?: ActivityThemeSpec;
   /** Participant places are required. */
@@ -627,6 +635,18 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       ],
     },
   },
+  festival: {
+    kind: 'kit',
+    id: 'festival',
+    name: 'Festival',
+    description: 'Finn dagen, fyll bordene og del prisen. Sommerbris 2027 er ferdig utfylt.',
+    keywords: ['festival', 'festivalbord', 'sommerbris'],
+    prefix: 7,
+    category: 'concert',
+    requiresPlaces: false,
+    defaultPlaces: 10,
+    kit: { placeLabel: 'Hvor', placePlaceholder: 'F.eks. Odderøya, Kristiansand', detailsTitle: 'Festivalen', detailsSubtitle: '', fields: [], free: true, festival: true },
+  },
   // Last: «ferie» also fits what others are called.
   trip: {
     kind: 'kit',
@@ -662,10 +682,10 @@ export const kitActivity = (id: string | null | undefined): KitActivityType | nu
 
 /**
  * «Endre aktivitet»: the types an existing event can be turned into, and from. Not those with a key
- * person (Aufguss), binding tickets (Kino), a day of their own (julaften) or a holiday: the same list as
- * change_activity() in the database.
+ * person (Aufguss), binding tickets (Kino), a day of their own (julaften), tables (festival) or a holiday: the same
+ * list as change_activity() in the database.
  */
-const isChangeable = (t: ActivityType): t is KitActivityType => t.kind === 'kit' && !t.kit.cinema && !t.kit.holiday && !t.kit.trip;
+const isChangeable = (t: ActivityType): t is KitActivityType => t.kind === 'kit' && !t.kit.cinema && !t.kit.holiday && !t.kit.festival && !t.kit.trip;
 export const CHANGEABLE_TYPES: KitActivityType[] = Object.values(ACTIVITY_TYPES).filter(isChangeable);
 
 /** Can an event of this type (null: none) be turned into something else? */
@@ -696,6 +716,7 @@ export interface ActivityDetails {
   splitBy?: 'person' | 'adult' | 'family' | 'night';
   teams?: { name: string; people: { id?: string; name: string }[] }[];
   kidsOffered?: boolean;
+  festival?: FestivalPlan;
 }
 
 /** The questions asked with the invitation unless the organizer changes it. */
@@ -826,7 +847,7 @@ const words = (text: string) =>
 export function matchActivities(text: string): ActivityType[] {
   const typed = words(text);
   if (!typed.length) return [];
-  return Object.values(ACTIVITY_TYPES).filter((t) => typed.some((w) => t.keywords.some((k) => k.startsWith(w) || w.startsWith(k))));
+  return Object.values(ACTIVITY_TYPES).filter((t) => typed.some((w) => t.keywords.some((k) => (w.length >= (t.prefix ?? 0) && k.startsWith(w)) || w.startsWith(k))));
 }
 
 /**

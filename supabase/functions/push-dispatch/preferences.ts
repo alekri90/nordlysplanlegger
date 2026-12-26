@@ -31,6 +31,10 @@ export const ALWAYS_SENT_KINDS: readonly string[] = [
   'payments_collected',
   'tickets_booked',
   'ticket_paid',
+  // A seat at the festival table: they owe for it from now on, or no longer do (migration 20270103000001).
+  'festival_seat',
+  'festival_unbooked',
+  'festival_released',
   'waitlist_promoted',
   // The organizer is asked to tell someone a push can't reach (migration 20261225000001).
   'place_without_push',

@@ -1,12 +1,13 @@
 import type { CreateDraft } from '../state/createDraft';
 import { formatLong } from './dates.ts';
 import { optionsSummary, timeHintLabel } from './eventText.ts';
+import { formatRange } from './planning.ts';
 import { daysText, kindLabel, tripInviteTitle } from './trip.ts';
 
 /** What the preview needs from the plan being made. */
 export type PreviewDraft = Pick<
   CreateDraft,
-  'title' | 'placeName' | 'details' | 'coverImageUrl' | 'dateMode' | 'optionDates' | 'fixedDate' | 'timeHint' | 'startTime' | 'maxParticipants' | 'minParticipants' | 'placeOptions' | 'memberIds' | 'guestIds' | 'guestNames' | 'trip'
+  'title' | 'placeName' | 'details' | 'coverImageUrl' | 'dateMode' | 'optionDates' | 'fixedDate' | 'timeHint' | 'startTime' | 'maxParticipants' | 'minParticipants' | 'placeOptions' | 'memberIds' | 'guestIds' | 'guestNames' | 'trip' | 'festival'
 >;
 
 export interface InvitePreviewData {
@@ -33,6 +34,7 @@ export function invitePreview(d: PreviewDraft, organizerName: string | null): In
   const title = d.title.trim() || 'Uten navn ennå';
   if (d.trip) return tripPreview(d, d.trip, title, organizerName);
   const time = d.startTime ? `kl. ${d.startTime.slice(0, 5)}` : timeHintLabel(d.timeHint).replace(/^./, (c) => c.toLowerCase());
+  if (d.festival?.startDate && d.festival.endDate) return festivalPreview(d, d.festival, title, organizerName);
   const dates = [...d.optionDates].sort();
   const day = d.dateMode === 'fixed' && d.fixedDate ? formatLong(d.fixedDate) : d.dateMode === 'poll' && dates.length ? optionsSummary(dates) : 'Dato kommer';
   const place = d.placeOptions?.some((p) => p.trim()) ? 'Sted bestemmes sammen' : d.placeName.trim() || null;
@@ -50,6 +52,21 @@ export function invitePreview(d: PreviewDraft, organizerName: string | null): In
     notes,
     ask,
     buttons: ask === 'poll' ? { decline: 'Kan ikke være med denne gangen', accept: 'Hvilke dager kan du ikke?' } : ask === 'undecided' ? { decline: 'Ikke denne gangen', accept: 'Jeg er med' } : { decline: 'Kan ikke', accept: 'Kommer' },
+    invited: d.memberIds.length + d.guestIds.length + d.guestNames.length,
+  };
+}
+
+/** «Festival»: the days, and what a yes leads to. */
+function festivalPreview(d: PreviewDraft, f: NonNullable<PreviewDraft['festival']>, title: string, organizerName: string | null): InvitePreviewData {
+  return {
+    title,
+    organizer: organizerName?.trim() ? `Arrangert av ${organizerName.trim().split(/\s+/)[0]}` : 'Arrangert av deg',
+    when: [formatRange(f.startDate!, f.endDate!), d.startTime ? `fra kl. ${d.startTime.slice(0, 5)}` : null].filter(Boolean).join(' · '),
+    place: d.placeName.trim() || null,
+    details: d.details.trim() || null,
+    notes: ['De sier hvilke dager de kan, og om de vil ha plass ved bord', f.plan.ageLimit ? `${f.plan.ageLimit}-årsgrense` : null].filter((n): n is string => !!n),
+    ask: 'yesno',
+    buttons: { decline: 'Kan ikke', accept: 'Kommer' },
     invited: d.memberIds.length + d.guestIds.length + d.guestNames.length,
   };
 }

@@ -71,6 +71,8 @@ export interface PlanInput {
   price: { mode: 'split' | 'per_person'; amountOre: number; paidTo?: PricePaidTo | null } | null;
   tickets?: { memberId: string; amountOre: number; count: number }[];
   paid?: { from: string; to: string; amountOre: number }[];
+  /** Seats at a festival table: each one said yes to paying the organizer, so nobody is asked to pay another guest. */
+  throughOwner?: boolean;
 }
 
 export interface PaymentBreakdown {
@@ -145,6 +147,16 @@ export function paymentPlan(input: PlanInput): PlannedPayment[] {
   }
 
   const name = (id: string) => members.find((m) => m.id === id)?.name ?? 'Noen';
+  if (input.throughOwner && ownerId && bal.has(ownerId)) {
+    return members.flatMap((m) => {
+      const left = bal.get(m.id)!;
+      // Half a krone or less is only rounding, as below.
+      if (m.id === ownerId || Math.round(Math.abs(left)) <= 50) return [];
+      const amountOre = Math.round(Math.abs(left) / 100) * 100;
+      const [from, to] = left < 0 ? [m.id, ownerId] : [ownerId, m.id];
+      return [{ from, fromName: name(from), to, toName: name(to), amountOre, breakdown: left < 0 ? (parts.get(m.id) ?? {}) : {} }];
+    });
+  }
   const order = new Map(members.map((m, i) => [m.id, i]));
   const up = members.filter((m) => Math.round(bal.get(m.id)!) > 0).map((m) => ({ id: m.id, left: Math.round(bal.get(m.id)!) }));
   const down = members

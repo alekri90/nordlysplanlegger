@@ -6,6 +6,7 @@ export const PHONE_GATE_NOT_DONE = {
   send: 'Invitasjonen er ikke sendt. Vi trenger mobilnummeret ditt for at de som skylder deg kan Vippse deg.',
   save: 'Endringen er ikke lagret. Vi trenger mobilnummeret ditt for at de som skylder deg kan Vippse deg.',
   expense: 'Utlegget er ikke lagt til. Vi trenger mobilnummeret ditt for at de som skylder deg kan Vippse deg.',
+  book: 'Bestillingen er ikke lagret. Vi trenger mobilnummeret ditt for at de som skylder deg kan Vippse deg.',
   collect: 'Ingen er bedt om å betale ennå. Vi trenger mobilnummeret ditt for at de kan Vippse deg.',
 } as const;
 

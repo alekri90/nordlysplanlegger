@@ -652,7 +652,7 @@ export const ACTIVITY_PHOTOS: PhotoSet[] = [
   },
   {
     id: 'festival',
-    keywords: ['festival'],
+    keywords: ['festival', 'festivalbord', 'sommerbris'],
     photos: [
       '1770732165497-ccd5066f0bdf', // on the way into the festival
       '1561577862-49a301dda61b', // dancing in the evening sun

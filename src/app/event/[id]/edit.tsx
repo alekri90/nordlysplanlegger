@@ -188,8 +188,13 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
                   <Divider />
                 </>
               ) : null}
-              <PlacesSetting value={maxParticipants} onChange={setMaxParticipants} defaultPlaces={kit?.defaultPlaces} max={limit?.max} maxNote={limit?.note} />
-              <Divider />
+              {/* A festival has room for everyone; the seats are at the tables. */}
+              {kit?.kit.festival ? null : (
+                <>
+                  <PlacesSetting value={maxParticipants} onChange={setMaxParticipants} defaultPlaces={kit?.defaultPlaces} max={limit?.max} maxNote={limit?.note} />
+                  <Divider />
+                </>
+              )}
               <GuestsCanInviteSetting value={guestsCanInvite} onChange={setGuestsCanInvite} />
               {showMinimum ? (
                 <>

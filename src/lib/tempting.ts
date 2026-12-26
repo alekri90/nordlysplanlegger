@@ -46,6 +46,7 @@ export const TEMPTING: Temptation[] = [
   { title: 'Matlagingskveld' },
   { title: 'Keramikkurs' },
   { title: 'Konsert' },
+  { title: 'Festival', kit: 'festival' },
   { title: 'Gokart' },
   { title: 'Yogakveld' },
 
@@ -77,7 +78,7 @@ export const FEATURED: Temptation[] = [{ title: 'Badstu og kaldkulp', kit: 'saun
 /** A few things most gangs could do, for someone without an idea: not a holiday or a big day, and not what is there already. */
 export function quickIdeas(taken: string[], count = 5): string[] {
   const have = new Set(taken.map((t) => t.toLowerCase()));
-  return TEMPTING.filter((t) => !t.seasonal && t.kit !== 'trip' && t.kit !== 'aufguss' && !have.has(t.title.toLowerCase()))
+  return TEMPTING.filter((t) => !t.seasonal && t.kit !== 'trip' && t.kit !== 'festival' && t.kit !== 'aufguss' && !have.has(t.title.toLowerCase()))
     .slice(0, count)
     .map((t) => t.title);
 }

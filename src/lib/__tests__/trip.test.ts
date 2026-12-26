@@ -125,6 +125,7 @@ describe('when a plan is over', () => {
     const days = { selectedDate: '2027-07-10', endDate: '2027-07-17' };
     assert.equal(lastDay({ ...days, activityType: 'trip' }), '2027-07-17');
     assert.equal(lastDay({ ...days, activityType: 'trip', endDate: null }), '2027-07-10');
+    assert.equal(lastDay({ ...days, activityType: 'festival' }), '2027-07-17');
     assert.equal(lastDay(days), '2027-07-10');
     assert.equal(lastDay({}), null);
   });

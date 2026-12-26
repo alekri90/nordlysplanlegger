@@ -81,9 +81,10 @@ export const paymentMethods: Pick<Repository, 'getEventPayments' | 'paymentActio
     const { data, error } = await getSupabase().rpc('event_pay_phone', { p_event_id: ref.eventId ?? null, p_token: ref.token ?? null, p_secret: await secretFor(ref) });
     fail(error);
     if (!data) return null;
-    const x = data as { needed: boolean; given_end: string | null; profile_phone: string | null; gets_numbers: boolean; contacts: { member: string; told: boolean; phone: string | null }[] };
+    const x = data as { needed: boolean; owes?: boolean; given_end: string | null; profile_phone: string | null; gets_numbers: boolean; contacts: { member: string; told: boolean; phone: string | null }[] };
     const out: PayPhone = {
       needed: !!x.needed,
+      owes: !!x.owes,
       givenEnd: x.given_end,
       profilePhone: x.profile_phone,
       getsNumbers: !!x.gets_numbers,

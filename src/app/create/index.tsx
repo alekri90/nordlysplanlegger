@@ -51,7 +51,7 @@ export default function CreateWhat() {
 
   return (
     <Screen>
-      <StepHeader step={0} total={draft.trip ? TRIP_CREATE_STEPS : undefined} />
+      <StepHeader step={0} total={draft.trip || draft.festival ? TRIP_CREATE_STEPS : undefined} />
       <ScreenScroll>
         {offer.saved && leftHalfway ? (
           <Animated.View entering={FadeIn.duration(250)} style={{ marginBottom: spacing.lg }}>
@@ -154,6 +154,8 @@ export default function CreateWhat() {
       <BottomBar>
         {draft.trip ? (
           <Button title="Neste" disabled={!valid} onPress={() => router.push('/create/trip')} />
+        ) : draft.festival ? (
+          <Button title="Neste" disabled={!valid} onPress={() => router.push('/create/festival')} />
         ) : draft.datePreset && draft.fixedDate ? (
           <Button title={`Velg klokkeslett · ${formatLong(draft.fixedDate)}`} disabled={!valid} onPress={() => router.push('/create/fixed')} />
         ) : (

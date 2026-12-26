@@ -47,7 +47,7 @@ import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
 import { Avatar, AvatarStack, BottomBar, Button, Card, EmptyState, Icon, IconButton, InlineActions, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
-import { queryClient, useAddEventPhotos, useCancelEvent, useDeleteEvent, useEventPeopleStatus, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
+import { queryClient, useAddEventPhotos, useCancelEvent, useDeleteEvent, useEventPeopleStatus, useFestival, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
 import type { EventMember, EventSeriesInfo, PlannerEvent, RemindResult, SeriesPeople } from '@/data/types';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
@@ -62,7 +62,7 @@ import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
 import { formatRange, minimumNote } from '@/lib/planning';
-import { isTrip } from '@/lib/trip';
+import { lastsDays } from '@/lib/trip';
 import { useIsInCalendar } from '@/state/calendarSync';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
@@ -178,8 +178,13 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const [joinOpen, setJoinOpen] = useState(false);
   // Without notifications, and someone lays out the money: a number first, so they can be asked for it.
   const payPhone = usePayPhoneFirst({ eventId: e.id }, firstName(e.organizer.name), !isOrganizer);
+  // A festival: coming costs nothing. The number is asked for when somebody signs up for a table.
+  const festival = !!kitActivity(e.activityType)?.kit.festival;
+  const festivalQ = useFestival({ eventId: e.id }, festival);
+  const atTable = !!festivalQ.data?.days.some((d) => d.mine?.acceptedAt);
+  const boundToTable = !!festivalQ.data?.days.some((d) => d.mine?.bound);
   /** «Kommer»: straight away, or for a cinema trip through the binding sheet. */
-  const sayYes = (send: () => void) => void payPhone.first(() => (cinemaType ? setJoinOpen(true) : send()));
+  const sayYes = (send: () => void) => (festival ? send() : void payPhone.first(() => (cinemaType ? setJoinOpen(true) : send())));
   const cancel = useCancelEvent(e.id);
   const remove = useDeleteEvent(e.id);
   const [themeOpen, setThemeOpen] = useState(false);
@@ -195,12 +200,13 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
     if (unseen) repo.markEventOpened(e.id).catch(() => {});
   }, [unseen, e.id]);
   const when = e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatLong(e.selectedDate)) : e.periodLabel ?? 'Dato ikke bestemt';
-  const time = e.startTime ? `Kl. ${formatTime(e.startTime)}` : e.selectedDate && e.activityType !== 'trip' ? timeHintLabel(e.timeHint) : null;
+  // A holiday or a festival without a time has none to show: «Når som helst» would be wrong.
+  const time = e.startTime ? `Kl. ${formatTime(e.startTime)}` : e.selectedDate && e.activityType !== 'trip' && e.activityType !== 'festival' ? timeHintLabel(e.timeHint) : null;
   const place = e.location ? `${e.location.name}${e.location.detailsPending ? ' (detaljer kommer)' : ''}` : null;
 
   const findDate = () => {
-    // A holiday again is planned as one, not as a poll about days.
-    if (isTrip(e)) {
+    // A holiday or a festival again is planned as one, not as a poll about days.
+    if (lastsDays(e)) {
       duplicateEvent(e, meId);
       return router.push('/create');
     }
@@ -310,7 +316,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       : `${Math.max(0, e.maxParticipants - (e.placesTaken ?? 0))} av ${e.maxParticipants} plasser ledige`
     : `${coming.length} kommer`;
   // «Tir 24. november · kl. 19:00»
-  const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : e.selectedDate && !trip ? timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase()) : null;
+  const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : e.selectedDate && !trip && e.activityType !== 'festival' ? timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase()) : null;
   const whenLine = [e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatMedium(e.selectedDate)) : (e.periodLabel ?? 'Dato kommer'), timePart].filter(Boolean).join(' · ');
   const minNote = isPast || e.status === 'cancelled' ? null : minimumNote(e);
   // A shared total (Aufguss): total, how many share it, and per person — an estimate until full.
@@ -513,7 +519,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       </View>
     </Card>
   ) : null;
-  const payPhonePart = !isOrganizer && (mine?.status === 'attending' || mine?.status === 'responded') ? <PayPhoneCard kitRef={{ eventId: e.id }} payee={firstName(e.organizer.name)} style={{ marginTop: spacing.xl }} /> : null;
+  const payPhonePart = !isOrganizer && (mine?.status === 'attending' || mine?.status === 'responded') ? <PayPhoneCard kitRef={{ eventId: e.id }} onlyOwing={festival && !atTable} payee={firstName(e.organizer.name)} style={{ marginTop: spacing.xl }} /> : null;
   const payPart = (
     <>
       {payPhonePart}
@@ -678,10 +684,15 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
     <BottomBar>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
         <Icon name="check-circle" size={22} color="success" />
-        <Text variant="headline" style={{ flex: 1 }}>
-          {ticketsBooked ? 'Billetten din er bestilt' : 'Du kommer'}
-        </Text>
-        {ticketsBooked ? null : <Button
+        <View style={{ flex: 1 }}>
+          <Text variant="headline">{ticketsBooked ? 'Billetten din er bestilt' : 'Du kommer'}</Text>
+          {boundToTable ? (
+            <Text variant="footnote" color="textSecondary">
+              Bindende påmeldt til bord. Snakk med {firstName(e.organizer.name)} hvis du ikke kan likevel.
+            </Text>
+          ) : null}
+        </View>
+        {ticketsBooked || boundToTable ? null : <Button
           title="Kan ikke likevel"
           variant="secondary"
           size="sm"

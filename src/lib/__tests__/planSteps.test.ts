@@ -8,7 +8,7 @@ describe('how far a plan gets', () => {
 
   it('every page on the way belongs to a step, and pages beside it to none', () => {
     assert.equal(planStepOf('/create'), 'what');
-    for (const p of ['when', 'dates', 'fixed', 'spontaneous', 'trip', 'role', 'places', 'details']) assert.equal(planStepOf(`/create/${p}`), 'when', p);
+    for (const p of ['when', 'dates', 'fixed', 'spontaneous', 'trip', 'festival', 'role', 'places', 'details']) assert.equal(planStepOf(`/create/${p}`), 'when', p);
     for (const p of ['who', 'clear']) assert.equal(planStepOf(`/create/${p}`), 'who', p);
     for (const p of ['/create/sent', '/create/preview', '/create/inspiration', '/auth', '/event/1']) assert.equal(planStepOf(p), null, p);
   });

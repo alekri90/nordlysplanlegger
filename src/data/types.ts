@@ -1,4 +1,5 @@
 import type { TicketCounts, TicketRow } from '@/lib/cinema';
+import type { FestivalPlan, FestivalWish } from '@/lib/festival';
 import type { PaymentBreakdown, SplitBy } from '@/lib/payments';
 import type { PlanStep } from '@/lib/planSteps';
 import type { Price } from '@/lib/price';
@@ -299,6 +300,8 @@ export interface ActivityDetailsData {
   teams?: QuizTeam[];
   /** The organizer has answered «Barnas nyttår?» (added it or said not now). */
   kidsOffered?: boolean;
+  /** «Festival»: the days, the tables and what they cost. Read with readPlan (lib/festival.ts). */
+  festival?: FestivalPlan;
 }
 
 /** One team: «Rakettene: Kari, Per og Lise». People without an id were typed in by the organizer. */
@@ -1051,6 +1054,92 @@ export type CinemaAction =
   | { action: 'paid' | 'unpaid' }
   | { action: 'confirm' | 'unconfirm'; memberId: string };
 
+/** Festival: the tables on offer one day. */
+export interface FestivalTables {
+  category: string | null;
+  /** One seat. */
+  priceOre: number;
+  seatsMin: number;
+  seatsMax: number;
+  deadline: string;
+  /** Null until the owner has booked; then how many tables and seats. */
+  bookedAt: string | null;
+  tables: number | null;
+  seats: number | null;
+}
+
+export interface FestivalPerson {
+  memberId: string;
+  name: string;
+  wish: FestivalWish | null;
+  /** Signed up for the table, which is binding. */
+  accepted: boolean;
+  seat: boolean;
+}
+
+export interface FestivalDayView {
+  day: ISODate;
+  want: number;
+  can: number;
+  no: number;
+  joined: number;
+  seated: number;
+  mine: {
+    wish: FestivalWish | null;
+    acceptedAt: string | null;
+    seatOre: number | null;
+    /** I can't take the yes back myself. */
+    bound: boolean;
+    /** My number on the waiting list, or among those signed up before there is a table. */
+    queue: number | null;
+  } | null;
+  tables: FestivalTables | null;
+  /** In the order they signed up. Null through a link, before you are on the plan. */
+  people: FestivalPerson[] | null;
+}
+
+export interface FestivalView {
+  me: string | null;
+  meAttending: boolean;
+  /** Mine to open, book and be paid for. */
+  owner: boolean;
+  organizer: boolean;
+  organizerName: string;
+  /** The owner only: there is a number to be paid on. */
+  payPhone: boolean | null;
+  wantsTable: boolean | null;
+  tableYes: number;
+  tableNo: number;
+  attending: number;
+  days: FestivalDayView[];
+}
+
+/** What the organizer sets when making one. */
+export interface FestivalSetup {
+  startDate: ISODate;
+  endDate: ISODate;
+  place: string | null;
+  plan: FestivalPlan;
+  guestsCanInvite: boolean;
+}
+
+export interface FestivalAnswerInput {
+  days: Record<ISODate, FestivalWish>;
+  /** «Vil du sitte ved bord?» Null leaves it as it is. */
+  table: boolean | null;
+}
+
+/** A seat at once, on the waiting list, or signed up before there is a table. */
+export type FestivalJoined = 'seat' | 'queue' | 'joined';
+
+/** The owner's side. */
+export type FestivalManage =
+  /** Again to change it: a new price or category asks everyone again. */
+  | { action: 'open'; day: ISODate; category: string | null; priceOre: number; seatsMin: number; seatsMax: number; deadline: string }
+  | { action: 'close' | 'unbook' | 'remind'; day: ISODate }
+  | { action: 'book'; day: ISODate; tables: number; seats: number }
+  | { action: 'release'; day: ISODate; memberId: string };
+
 export interface EventExpenses {
   /** My member id; null for the organizer side looking without being a member. */
   me: string | null;
@@ -1098,6 +1187,8 @@ export type PlannedDebt = { from: string; fromName: string; to: string; toName: 
 export interface PayPhone {
   /** I should leave mine before I say yes (or now, when I already owe somebody). */
   needed: boolean;
+  /** I owe the organizer something already. */
+  owes: boolean;
   /** How the number I gave ends. The whole of it is not sent back through a link. */
   givenEnd: string | null;
   /** My profile's number, to fill in. */

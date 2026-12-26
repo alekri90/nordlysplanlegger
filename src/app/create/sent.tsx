@@ -79,6 +79,8 @@ export default function CreateSent() {
                 ? 'Del lenken med gjengen. De trykker på dagene de ikke kan – uten app eller konto.'
                 : e?.activityType === 'trip' && e.status === 'draft'
                   ? 'Del lenken med gjengen. De sier hvem de er, når de kan og hva de har lyst på, uten app eller konto.'
+                : e?.activityType === 'festival'
+                  ? 'Del lenken med gjengen. De sier hvilke dager de kan, og om de vil ha plass ved bord, uten app eller konto.'
                 : 'Del lenken, så kan alle svare om de kommer.'}
           </Text>
         </Animated.View>

@@ -15,8 +15,11 @@ export type TripLinkKind = 'travel' | 'stay' | 'other';
 /** A plan of the type «Ferie». */
 export const isTrip = (e: { activityType?: string | null }) => e.activityType === 'trip';
 
-/** The day a plan is over: a holiday lasts until its last day, other plans count from the first, as they always have. */
-export const lastDay = (e: { activityType?: string | null; selectedDate?: string | null; endDate?: string | null }): string | null => (isTrip(e) ? e.endDate : null) ?? e.selectedDate ?? null;
+/** Lasts from the first day to the last: a holiday, a festival. */
+export const lastsDays = (e: { activityType?: string | null }) => isTrip(e) || e.activityType === 'festival';
+
+/** The day a plan is over: a holiday and a festival last until their last day, other plans count from the first, as they always have. */
+export const lastDay = (e: { activityType?: string | null; selectedDate?: string | null; endDate?: string | null }): string | null => (lastsDays(e) ? e.endDate : null) ?? e.selectedDate ?? null;
 
 export const TRIP_KINDS: { id: TripKind; label: string }[] = [
   { id: 'house', label: 'Leie hus' },

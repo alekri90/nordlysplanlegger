@@ -82,7 +82,7 @@ function PhoneInput({ value, onChange, onSubmit, autoFocus }: { value: string; o
  * What is missing before «Kommer» can be sent: a name, a number, or both, in one sheet.
  * The answer goes out from here, so leaving the sheet sends nothing.
  */
-export function AnswerSheet({ ask, payee, suggestion, loading, onSend, onClose, onClosed }: { ask: { name: boolean; phone: boolean } | null; payee: string; suggestion: string; loading: boolean; onSend: (given: { name?: string; phone?: string }) => void; onClose: () => void; /** After it has slid away: another sheet may open now. */ onClosed?: () => void }) {
+export function AnswerSheet({ ask, payee, suggestion, loading, submit, onSend, onClose, onClosed }: { ask: { name: boolean; phone: boolean } | null; payee: string; suggestion: string; loading: boolean; /** The button, when the answer isn't sent from here. */ submit?: string; onSend: (given: { name?: string; phone?: string }) => void; onClose: () => void; /** After it has slid away: another sheet may open now. */ onClosed?: () => void }) {
   // The content stays while the sheet slides away.
   const [shown, setShown] = useState(ask);
   if (ask && (ask.name !== shown?.name || ask.phone !== shown?.phone)) setShown(ask);
@@ -95,12 +95,12 @@ export function AnswerSheet({ ask, payee, suggestion, loading, onSend, onClose, 
       title={shown?.name ? 'Hva heter du?' : 'Legg inn mobilnummeret ditt'}
       subtitle={shown?.name ? 'Arrangøren ser navnet ditt, så de vet hvem som kommer. Du trenger ingen konto.' : undefined}
     >
-      {shown ? <AnswerForm key={`${!!ask}`} ask={shown} payee={payee} suggestion={suggestion} loading={loading} onSend={onSend} /> : null}
+      {shown ? <AnswerForm key={`${!!ask}`} ask={shown} payee={payee} suggestion={suggestion} loading={loading} submit={submit} onSend={onSend} /> : null}
     </Sheet>
   );
 }
 
-function AnswerForm({ ask, payee, suggestion, loading, onSend }: { ask: { name: boolean; phone: boolean }; payee: string; suggestion: string; loading: boolean; onSend: (given: { name?: string; phone?: string }) => void }) {
+function AnswerForm({ ask, payee, suggestion, loading, submit = 'Send svar', onSend }: { ask: { name: boolean; phone: boolean }; payee: string; suggestion: string; loading: boolean; submit?: string; onSend: (given: { name?: string; phone?: string }) => void }) {
   const [name, setName] = useState('');
   const [typed, setTyped] = useState<string | null>(null);
   // Not when we don't know who is answering: it may be somebody else's.
@@ -133,7 +133,7 @@ function AnswerForm({ ask, payee, suggestion, loading, onSend }: { ask: { name: 
           </Text>
         </View>
       ) : null}
-      <Button title="Send svar" variant="ink" disabled={!ready} loading={loading} onPress={send} />
+      <Button title={submit} variant="ink" disabled={!ready} loading={loading} onPress={send} />
     </View>
   );
 }
@@ -142,7 +142,7 @@ function AnswerForm({ ask, payee, suggestion, loading, onSend }: { ask: { name: 
  * On the plan's own page the person already has a seat to keep the number on: it is asked for and saved first,
  * then `next` goes on as usual. Closing the sheet does nothing.
  */
-export function usePayPhoneFirst(kitRef: KitRef, payee: string, enabled: boolean) {
+export function usePayPhoneFirst(kitRef: KitRef, payee: string, enabled: boolean, submit?: string) {
   const toast = useToast();
   const need = usePayPhoneNeed(kitRef, { enabled });
   const [open, setOpen] = useState(false);
@@ -162,6 +162,7 @@ export function usePayPhoneFirst(kitRef: KitRef, payee: string, enabled: boolean
       payee={payee}
       suggestion={need.suggestion}
       loading={saving}
+      submit={submit}
       onClose={() => setOpen(false)}
       // Goes on once the sheet is gone: what comes next may be a sheet of its own.
       onClosed={() => {
@@ -190,14 +191,14 @@ export function usePayPhoneFirst(kitRef: KitRef, payee: string, enabled: boolean
  * For someone who has answered already: the number is missing (the price came later, or an older app didn't ask),
  * or how the one they gave ends, with a way to change it.
  */
-export function PayPhoneCard({ kitRef, payee: who, guest, style }: { kitRef: KitRef; payee: string; guest?: string | null; style?: StyleProp<ViewStyle> }) {
+export function PayPhoneCard({ kitRef, payee: who, guest, onlyOwing, style }: { kitRef: KitRef; payee: string; guest?: string | null; /** Not until there is something to pay: coming to a festival costs nothing yet. */ onlyOwing?: boolean; style?: StyleProp<ViewStyle> }) {
   const toast = useToast();
   const need = usePayPhoneNeed(kitRef, { guest });
   const [editing, setEditing] = useState(false);
   const [typed, setTyped] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const d = need.data;
-  if (!d || (!d.needed && !d.givenEnd)) return null;
+  if (!d || (!d.needed && !d.givenEnd) || (onlyOwing && !d.owes)) return null;
 
   if (!d.needed && !editing) {
     return (

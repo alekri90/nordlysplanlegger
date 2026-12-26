@@ -6,6 +6,7 @@ import { HolidayStatus } from '@/components/kit/HolidayStatus';
 import { KitBring } from '@/components/kit/KitBring';
 import { KitCinema } from '@/components/kit/KitCinema';
 import { KitDiet } from '@/components/kit/KitDiet';
+import { KitFestival } from '@/components/kit/KitFestival';
 import { KitFieldsForm } from '@/components/kit/KitFieldsForm';
 import { KitParty, partyTotals } from '@/components/kit/KitParty';
 import { KitPoker } from '@/components/kit/KitPoker';
@@ -129,6 +130,7 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
           fields={shownDetails?.fields ?? {}}
         />
       ) : null}
+      {type.kit.festival ? <KitFestival kitRef={ref} event={isOrganizer ? event : null} details={shownDetails} /> : null}
       {k && holiday && isOrganizer && event && on('bring') ? <MenuFromPoll type={type} event={event} kit={k} /> : null}
       {k && (holiday ? on('bring') : type.kit.bring || k.bring.length) ? (
         <KitBring kit={k} kitRef={ref} rich={holiday} title={holiday ? 'Hvem tar med og ordner hva' : undefined} />

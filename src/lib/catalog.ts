@@ -222,7 +222,7 @@ export const CATALOG: Idea[] = [
   { title: 'Byferie', theme: 'weekend', hook: 'Tre dager, gode sko og ingen timeplan', where: ['trip'], cost: 2, people: [2, 8], also: 'storby weekendtur hotell' },
   { title: 'Roadtrip', theme: 'weekend', hook: 'Full tank, god musikk og ingen fast rute', where: ['trip'], cost: 2, people: [2, 5], also: 'biltur' },
   { title: 'Togtur', theme: 'weekend', hook: 'Vindusplass, niste og en by dere ikke kjenner', where: ['trip'], cost: 1, people: [2, 6] },
-  { title: 'Festival', theme: 'weekend', hook: 'Finn én alle vil på, og del telt', where: ['trip'], cost: 2, people: [2, 10], when: months(6, 8) },
+  { title: 'Festival', theme: 'weekend', hook: 'Finn dagen alle kan, og fyll et bord sammen', where: ['trip'], cost: 2, people: [2, null], when: months(6, 8), kit: 'festival', also: 'festivalbord sommerbris' },
 
   // Med kollegaene
   { title: 'Afterwork', theme: 'work', hook: 'Rett fra jobb, én time og ingen møteleder', where: ['town'], cost: 1, people: [3, null] },

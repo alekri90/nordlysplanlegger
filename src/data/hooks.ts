@@ -11,7 +11,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { FestivalAnswerInput, FestivalManage, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export { queryClient };
 
@@ -943,6 +943,30 @@ export function useCinemaActions(ref: KitRef) {
     ticket: useMutation({ mutationFn: (input: CinemaAction) => repo.cinemaTicket(ref, input), onSuccess: done }),
     book: useMutation({ mutationFn: ({ eventId, payPhone }: { eventId: string; payPhone: string }) => repo.cinemaBook(eventId, payPhone), onSuccess: () => invalidateAll(qc) }),
     unbook: useMutation({ mutationFn: (eventId: string) => repo.cinemaUnbook(eventId), onSuccess: () => invalidateAll(qc) }),
+  };
+}
+
+// --- Festival ----------------------------------------------------------------
+
+export function useFestival(ref: KitRef, enabled = true) {
+  return useQuery({ queryKey: ['festival', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getFestival(ref), enabled: enabled && !!(ref.eventId || ref.token) });
+}
+
+export function useCreateFestival() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ event, festival }: { event: CreateEventInput; festival: FestivalSetup }) => repo.createFestival(event, festival), onSuccess: () => invalidateAll(qc) });
+}
+
+export function useFestivalActions(ref: KitRef) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ['festival'] });
+  // A seat is money owed as well. Also when it failed: what is on the screen may be old (a new price, the last seat).
+  const all = () => invalidateAll(qc);
+  return {
+    answer: useMutation({ mutationFn: (input: FestivalAnswerInput) => repo.festivalAnswer(ref, input), onSettled: done }),
+    join: useMutation({ mutationFn: ({ day, priceOre }: { day: string; priceOre: number }) => repo.festivalJoin(ref, day, priceOre), onSettled: all }),
+    leave: useMutation({ mutationFn: (day: string) => repo.festivalLeave(ref, day), onSettled: all }),
+    manage: useMutation({ mutationFn: ({ eventId, input }: { eventId: string; input: FestivalManage }) => repo.festivalManage(eventId, input), onSettled: all }),
   };
 }
 
