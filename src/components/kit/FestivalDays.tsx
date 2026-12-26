@@ -111,8 +111,11 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
   const known = v.days.some((d) => d.people?.some((p) => p.wish));
   const answers = v.meAttending || !!sayYes;
   const wishOf = (d: FestivalDayView) => wishes[d.day] ?? d.mine?.wish ?? null;
-  const whole = v.days.every((d) => wishOf(d) === 'want');
-  const atTable = v.days.some((d) => d.mine?.acceptedAt);
+  // One tap for all of them: every day there is, or every day the gang goes.
+  const several = decided ?? all;
+  const whole = v.days.every((d) => !several.includes(d.day) || wishOf(d) === 'want' || (!!decided && wishOf(d) === 'can'));
+  // With tables put out, the answer is to sign up (or not) for those.
+  const asksTable = tables && !v.days.some((d) => d.tables);
   const voteOver = !decided && !!s.voteUntil && !voteOpen(v);
 
   const answer = async (days: Record<string, FestivalWish>) => {
@@ -162,9 +165,9 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
         ) : null}
       </View>
 
-      {!decided && !one && answers ? (
+      {several.length > 1 && answers ? (
         <Chips>
-          <Chip label={allDaysLabel(all)} icon="calendar" selected={whole} onPress={() => (whole ? undefined : void answer(Object.fromEntries(all.map((d) => [d, 'want' as const]))))} accessibilityHint="Svarer «Vil» på alle dagene" />
+          <Chip label={decided ? `${many ? 'Vi' : 'Jeg'} er med ${daysText(several, all)}` : allDaysLabel(all)} icon="calendar" selected={whole} onPress={() => (whole ? undefined : void answer(Object.fromEntries(several.map((d) => [d, 'want' as const]))))} accessibilityHint="Svarer ja på alle dagene" />
         </Chips>
       ) : null}
 
@@ -222,7 +225,7 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
       ) : null}
       {!compact && !decided && s.whole > 1 ? <Note>{`${s.whole} vil være med ${allDaysLabel(all).toLowerCase()}.`}</Note> : null}
 
-      {tables && !atTable ? (
+      {asksTable ? (
         <>
           {one ? null : <Divider />}
           <View style={{ gap: spacing.sm }}>
@@ -235,7 +238,7 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
               </Chips>
             ) : null}
             {!compact && (v.tableYes || v.tableNo) ? <Note>{[v.tableYes ? `${v.tableYes} vil ha bord` : null, v.tableNo ? `${v.tableNo} tar vanlig billett` : null].filter(Boolean).join(' · ')}</Note> : null}
-            {compact && !v.days.some((d) => d.tables) ? <Note>Dette er ikke bindende. Du melder deg på når {decided ? `${v.organizerName} har lagt ut bord` : 'dagen er bestemt'}.</Note> : null}
+            {compact ? <Note>Dette er ikke bindende. Du melder deg på når {decided ? `${v.organizerName} har lagt ut bord` : 'dagen er bestemt'}.</Note> : null}
           </View>
         </>
       ) : null}

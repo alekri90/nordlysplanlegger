@@ -48,7 +48,7 @@ export default function CreateWho() {
   // A price paid to me: those who owe need somewhere to Vipps.
   const phone = usePhoneRequired();
   const draft = useCreateDraft();
-  // A festival where everyone pays as soon as a table is full: there must be a number to pay to.
+  // A festival where everyone pays as soon as a table is full. Nobody owes yet, so the number can wait: the plan asks again.
   const picks = draft.festival ? festivalChoices(draft.festival) : null;
   const collectsEarly = !!picks?.collectEarly && !!picks.table;
   const leave = useLeaveCreate();
@@ -568,7 +568,7 @@ export default function CreateWho() {
           icon={draft.clearance ? 'arrow-right' : 'send'}
           loading={createEvent.isPending || createTrip.isPending || createFestival.isPending || plan.isPending}
           disabled={!draft.title.trim()}
-          onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && (priceToOrganizer(draft.price) || collectsEarly) ? phone.ensure(send, 'send') : send())}
+          onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && (priceToOrganizer(draft.price) || collectsEarly) ? phone.ensure(send, 'send', !priceToOrganizer(draft.price)) : send())}
         />
       </BottomBar>
       {phone.element}

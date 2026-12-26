@@ -91,14 +91,14 @@ returns text language sql immutable set search_path = public as $$
 $$;
 revoke all on function public.festival_days_text(date[], date, date) from public, anon, authenticated;
 
--- When people must have signed up: so many days from now, but no later than the evening before. Null: too late.
+-- When people must have signed up: at 20:00 so many days from now, but no later than the evening before. Null: too late.
 create or replace function public.festival_table_deadline(p_day date, p_timezone text, p_days int, p_now timestamptz default now())
 returns timestamptz language plpgsql stable set search_path = public as $$
 declare
   v_last timestamptz := ((p_day - 1) + time '20:00') at time zone p_timezone;
 begin
   if v_last < p_now + interval '2 hours' then v_last := (p_day + time '12:00') at time zone p_timezone; end if;
-  return case when v_last > p_now then least(v_last, p_now + make_interval(days => p_days)) end;
+  return case when v_last > p_now then least(v_last, (((p_now at time zone p_timezone)::date + p_days) + time '20:00') at time zone p_timezone) end;
 end $$;
 revoke all on function public.festival_table_deadline(date, text, int, timestamptz) from public, anon, authenticated;
 

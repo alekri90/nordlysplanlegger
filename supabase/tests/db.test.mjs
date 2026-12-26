@@ -6725,7 +6725,8 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     assert.deepEqual([r.setup.decided, r.setup.leading, await tables(ev), await pres(ev), await dates(ev)], [[SAT], null, [SAT], [SAT], [SAT, SAT]]);
     const t = day(r, SAT).tables;
     assert.deepEqual([t.category, t.price_ore, t.seats_min, t.seats_max, t.booked_at], ['Kategori 1', PRICE, 8, 10, null]);
-    assert.ok(Math.abs(new Date(t.deadline) - new Date(now) - 7 * 864e5) < 6e5, 'a week to sign up');
+    const [week] = await q(`select ((((now() at time zone 'Europe/Oslo')::date + 7) + time '20:00') at time zone 'Europe/Oslo') = $1::timestamptz ok`, [t.deadline]);
+    assert.ok(week.ok, 'a week to sign up');
     const [n, ...more] = await told(ev, users[0]);
     assert.deepEqual([n.title, n.type, more.length], ['Det blir lørdag 10. juni 🎪', 'date_locked', 0]);
     assert.match(n.body, /^Valgfestival\. Bord koster 3500 kr per person\. Meld deg på innen \d+\. [a-z]+ om du vil ha plass\. Det er bindende\.$/);
@@ -6831,7 +6832,7 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
 
   await check('so long there is to sign up: never past the evening before, and no tables when it is too late', async () => {
     const line = async (d, days, at) => (await q(`select (festival_table_deadline($1, 'Europe/Oslo', $2, $3) at time zone 'Europe/Oslo')::text t`, [d, days, at]))[0].t;
-    assert.equal(await line(SAT, 14, '2090-05-01T10:00:00Z'), '2090-05-15 12:00:00');
+    assert.equal(await line(SAT, 14, '2090-05-01T10:00:00Z'), '2090-05-15 20:00:00');
     assert.equal(await line(SAT, 14, '2090-06-05T10:00:00Z'), '2090-06-09 20:00:00');
     assert.equal(await line(SAT, 14, '2090-06-09T17:00:00Z'), '2090-06-10 12:00:00', 'the evening before: until noon');
     assert.equal(await line(SAT, 14, '2090-06-10T11:00:00Z'), null);

@@ -54,7 +54,7 @@ describe('how many tables', () => {
 
 describe('when they must have signed up', () => {
   it('so many days from now, no later than the evening before', () => {
-    assert.equal(tableDeadline(SAT, 14, now), new Date(2027, 0, 18, 12).toISOString());
+    assert.equal(tableDeadline(SAT, 14, now), new Date(2027, 0, 18, 20).toISOString());
     assert.equal(tableDeadline(SAT, 14, new Date(2027, 5, 8, 12)), new Date(2027, 5, 11, 20).toISOString());
     // Too close to the evening before: until noon the day itself. After that, too late.
     assert.equal(tableDeadline(SAT, 14, new Date(2027, 5, 11, 19)), new Date(2027, 5, 12, 12).toISOString());

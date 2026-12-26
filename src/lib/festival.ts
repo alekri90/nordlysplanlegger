@@ -344,8 +344,8 @@ export const SIGNUP_CHOICES = [
 ];
 
 /**
- * When people must have signed up once the tables are out: so many days from now, but no later than the evening before. Null when
- * it is too late. The same rule as festival_table_deadline in the database.
+ * When people must have signed up once the tables are out: at 20:00 so many days from now, but no later than the evening before.
+ * Null when it is too late. The same rule as festival_table_deadline in the database.
  */
 export function tableDeadline(day: string, days: number, now: Date = new Date()): string | null {
   const last = parseISODate(addDays(day, -1));
@@ -354,7 +354,10 @@ export function tableDeadline(day: string, days: number, now: Date = new Date())
     last.setDate(last.getDate() + 1);
     last.setHours(12, 0, 0, 0);
   }
-  return last > now ? new Date(Math.min(last.getTime(), now.getTime() + days * 86_400_000)).toISOString() : null;
+  const at = new Date(now);
+  at.setDate(at.getDate() + days);
+  at.setHours(20, 0, 0, 0);
+  return last > now ? (at < last ? at : last).toISOString() : null;
 }
 
 /** «Kategori 3 · 3 000 kr per person» */

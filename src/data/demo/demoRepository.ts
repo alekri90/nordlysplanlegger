@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { canChangeActivity } from '@/lib/activities';
+import { deadlineFor } from '@/lib/planning';
 import { addDays, daysBetween, periodLabelFor, today } from '@/lib/dates';
 import { expenseWeights } from '@/lib/payments';
 import { dateStatus } from '@/lib/roleRequest';
@@ -662,8 +663,12 @@ alongOf = festival.along;
 
 {
   const seeded = state.events.find((e) => e.id === FESTIVAL_ID);
-  const { joined, ...answers } = seedFestivalAnswers();
-  if (seeded) festival.seed(seeded, { ...answers, pre: [{ day: seeded.selectedDate!, time: '13:00', place: null, coming: joined.slice(0, 3) }], open: { day: seeded.selectedDate!, category: 'Kategori 3', priceOre: 300_000, joined } });
+  // In the middle of the vote: the kind of table is chosen, and the rest follows the days.
+  if (seeded)
+    festival.seed(seeded, {
+      ...seedFestivalAnswers(),
+      choices: { voteUntil: deadlineFor(6, seeded.selectedDate ?? null), table: { category: 'Kategori 3', priceOre: 300_000, seatsMin: 8, seatsMax: 10 }, collectEarly: true, pre: true },
+    });
 }
 
 const trip = createDemoTrip({

@@ -187,7 +187,6 @@ function TablesCard({ v, plan, kitRef, eventId, actions, run }: { v: FestivalVie
   const none = !v.days.some((d) => d.tables);
   // Money is to be collected early, but there is no number to pay to.
   const noNumber = owner && s.collectEarly && (!!s.table || !none) && !!myPhone.data && !myPhone.data.phone;
-  const sum = both.reduce((n, d) => n + d.tables!.priceOre, 0) * (1 + v.party.length);
 
   return (
     <Card style={{ gap: spacing.lg }}>
@@ -217,7 +216,7 @@ function TablesCard({ v, plan, kitRef, eventId, actions, run }: { v: FestivalVie
         <Button title="Velg hva slags bord" icon="plus" variant="secondary" size="md" onPress={() => setOpened({ kind: 'setup', day: null })} />
       ) : null}
       {both.length > 1 ? (
-        <Button title={`Meld ${v.party.length ? 'oss' : 'meg'} på ${both.length === 2 ? 'begge dagene' : `alle ${both.length} dagene`} · ${krInText(sum)}`} icon="check" size="md" variant={owner ? 'secondary' : 'primary'} onPress={() => void payPhone.first(() => setOpened({ kind: 'both', day: null }))} />
+        <Button title={`Meld ${v.party.length ? 'oss' : 'meg'} på ${both.length === 2 ? 'begge dagene' : `alle ${both.length} dagene`}`} icon="check" size="md" variant={owner ? 'secondary' : 'primary'} onPress={() => void payPhone.first(() => setOpened({ kind: 'both', day: null }))} />
       ) : null}
       {days.map((d, i) =>
         d.tables || owner ? (
@@ -238,6 +237,15 @@ function TablesCard({ v, plan, kitRef, eventId, actions, run }: { v: FestivalVie
           </View>
         ) : null,
       )}
+      {!none && v.meAttending && !v.days.some((d) => d.mine?.acceptedAt) ? (
+        v.wantsTable === false ? (
+          <Note>Du tar vanlig billett. Ombestemmer du deg, melder du deg på her.</Note>
+        ) : (
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Link label={v.party.length ? 'Nei takk, vi tar vanlig billett' : 'Nei takk, jeg tar vanlig billett'} onPress={() => void run(() => actions.answer.mutateAsync({ days: {}, table: false }), 'Du blir ikke minnet på bord')} />
+          </View>
+        )
+      ) : null}
       {noNumber ? (
         <View style={{ gap: spacing.sm }}>
           <Note>Legg inn mobilnummeret ditt, så krever appen inn pengene når et bord er fullt.</Note>
@@ -421,7 +429,7 @@ function DayTables({ v, d, owner, onOpen, onLeave, onRemind, onClose }: { v: Fes
       ) : joins ? (
         <View style={{ gap: spacing.sm }}>
           {byOther ? <Note>{`${byOther.name} har meldt på en ${v.myName}. Er det deg, trenger du ikke melde deg på selv.`}</Note> : null}
-          <Button title={booked && free < all ? `Sett ${us} på venteliste` : booked ? (all > 1 ? 'Ta ledige plasser' : 'Ta en ledig plass') : `Meld ${us} på bindende`} icon={booked && free < all ? 'clock' : 'check'} variant={owner ? 'secondary' : 'primary'} size="md" onPress={() => onOpen('join')} />
+          <Button title={booked && free < all ? `Sett ${us} på venteliste` : booked ? (all > 1 ? 'Ta ledige plasser' : 'Ta en ledig plass') : `Meld ${us} på ${on(d.day)}`} icon={booked && free < all ? 'clock' : 'check'} variant={owner ? 'secondary' : 'primary'} size="md" onPress={() => onOpen('join')} />
         </View>
       ) : over && !mine && v.meAttending ? (
         <Note>Vil du være med likevel? Spør {v.organizerName}.</Note>

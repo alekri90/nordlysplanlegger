@@ -1,7 +1,7 @@
 import type { FestivalWish } from '@/lib/festival';
 import { companionName, dayName, daysText, fillTables, fillText, MAX_COMPANIONS, MAX_FESTIVAL_DAYS, sameFirstName, seatParties, seatsFit, SIGNUP_DAYS, tableDeadline, voteResult } from '@/lib/festival';
 import { namesText } from '@/lib/planning';
-import { addDays, dateRange, daysBetween, formatDayMonth, toISODate } from '@/lib/dates';
+import { dateRange, daysBetween, formatDayMonth, toISODate } from '@/lib/dates';
 import type { Repository } from '../repository';
 import { friendlyError } from '../supabase/errors';
 import type { AppNotification, CreateEventInput, EventMember, FestivalChoices, FestivalManage, FestivalPreAction, FestivalSetup, FestivalView, GuestInvite, KitRef, PlannerEvent } from '../types';
@@ -561,22 +561,13 @@ export function createDemoFestival(d: DemoFestivalDeps) {
     },
   };
 
-  /** A festival already under way, for the demo: who can when, a table on offer, and a vorspiel. */
-  function seed(e: PlannerEvent, s: { choices?: Partial<FestivalChoices>; pre?: { day: string; time: string; place: string | null; coming: string[] }[]; wishes: Record<string, (FestivalWish | null)[]>; table: Record<string, boolean>; party?: Record<string, string[]>; open?: { day: string; category: string; priceOre: number; joined: string[] } }) {
+  /** A festival already under way, for the demo: what was chosen, and who can when. */
+  function seed(e: PlannerEvent, s: { choices: Partial<FestivalChoices>; wishes: Record<string, (FestivalWish | null)[]>; table: Record<string, boolean>; party: Record<string, string[]> }) {
     const days = daysOf(e);
     Object.assign(setupOf(e), s.choices);
     for (const [id, list] of Object.entries(s.wishes)) list.forEach((wish, i) => wish && days[i] && (answer(id, days[i]).wish = wish));
     for (const [id, yes] of Object.entries(s.table)) table.set(id, yes);
-    for (const [id, names] of Object.entries(s.party ?? {})) parties.set(id, names);
-    for (const p of s.pre ?? []) {
-      presOf(e).set(p.day, { time: p.time, place: p.place, address: null, pollId: null });
-      for (const id of p.coming) preAnswersOf(id).set(p.day, true);
-    }
-    if (s.open) {
-      const deadline = new Date(`${addDays(d.today(), 14)}T20:00:00`).toISOString();
-      tablesOf(e).set(s.open.day, { category: s.open.category, priceOre: s.open.priceOre, seatsMin: 8, seatsMax: 10, deadline, bookedAt: null, tables: null, seats: null });
-      for (const id of s.open.joined) Object.assign(answer(id, s.open.day), { acceptedAt: d.now(), order: ++order, companions: [...partyOf(id)] });
-    }
+    for (const [id, names] of Object.entries(s.party)) parties.set(id, names);
   }
 
   return { methods, answering, left, ticketsOf, along, hasTables: (e: PlannerEvent) => !!open.get(e.id)?.size, seed };
