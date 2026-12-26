@@ -97,7 +97,7 @@ export default function Done() {
       : `${organizer} vet at du ikke er med denne gangen.`
     : attending === '1'
       ? festival
-        ? `${organizer} vet at du blir med. Si hvilke dager du kan, så finner dere ut av bordene.`
+        ? `${organizer} vet at du blir med. Si hvilke dager du kan${kit.data?.details?.festival?.noTables ? '.' : ', så finner dere ut av bordene.'}`
         : `${organizer} vet at du kommer. Vi sees!`
       : attending === '0'
         ? `${organizer} vet at du ikke kan denne gangen.`

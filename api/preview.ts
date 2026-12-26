@@ -92,7 +92,7 @@ async function eventCard(token: string): Promise<Card | null> {
   if (activity?.activity_type === 'festival' && v.event.selected_date) {
     return {
       title: `${v.organizer?.name ?? 'Noen'} inviterer deg til ${v.event.title}`,
-      description: `${v.event.end_date && v.event.end_date > v.event.selected_date ? `${day(v.event.selected_date)} til ${sentence(day(v.event.end_date))}` : sentence(day(v.event.selected_date))} Trykk og si hvilke dager du kan, og om du vil ha plass ved bord. Du trenger ikke appen.`,
+      description: `${v.event.end_date && v.event.end_date > v.event.selected_date ? `${day(v.event.selected_date)} til ${sentence(day(v.event.end_date))}` : sentence(day(v.event.selected_date))} Trykk og si hvilke dager du kan. Du trenger ikke appen.`,
       image: moved(v.event.cover_image_url) || FALLBACK_IMAGE,
     };
   }
