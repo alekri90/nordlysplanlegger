@@ -1,0 +1,118 @@
+import { getGuestSecret } from '@/lib/guestIdentity';
+import type { FestivalWish } from '@/lib/festival';
+import type { Repository } from '../repository';
+import type { FestivalJoined, FestivalSetup, FestivalView } from '../types';
+import { getSupabase } from './client';
+import { fail } from './errors';
+
+type FestivalRow = {
+  me: string | null;
+  me_attending: boolean;
+  owner: boolean;
+  organizer: boolean;
+  organizer_name: string | null;
+  pay_phone: boolean | null;
+  wants_table: boolean | null;
+  table_yes: number;
+  table_no: number;
+  attending: number;
+  days:
+    | {
+        day: string;
+        want: number;
+        can: number;
+        no: number;
+        joined: number;
+        seated: number;
+        mine: { wish: FestivalWish | null; accepted_at: string | null; seat_ore: number | null; bound: boolean; queue: number | null } | null;
+        tables: { category: string | null; price_ore: number; seats_min: number; seats_max: number; deadline: string; booked_at: string | null; tables: number | null; seats: number | null } | null;
+        people: { member: string; name: string; wish: FestivalWish | null; accepted: boolean; seat: boolean }[] | null;
+      }[]
+    | null;
+};
+
+const secretFor = async (ref: { token?: string | null }) => (ref.token ? await getGuestSecret() : null);
+const who = async (ref: { eventId?: string | null; token?: string | null }) => ({ p_event_id: ref.eventId ?? null, p_token: ref.token ?? null, p_secret: await secretFor(ref) });
+
+/** What create_festival takes next to the event itself. */
+export const festivalRow = (f: FestivalSetup) => ({ start_date: f.startDate, end_date: f.endDate, place: f.place, plan: f.plan, guests_can_invite: f.guestsCanInvite });
+
+/** Festival: the days, the tables and who sits there — the Supabase side. */
+export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' | 'festivalJoin' | 'festivalLeave' | 'festivalManage'> = {
+  async getFestival(ref) {
+    const { data, error } = await getSupabase().rpc('get_festival', await who(ref));
+    fail(error);
+    if (!data) return null;
+    const x = data as FestivalRow;
+    const out: FestivalView = {
+      me: x.me,
+      meAttending: x.me_attending,
+      owner: x.owner,
+      organizer: x.organizer,
+      organizerName: x.organizer_name ?? 'Arrangøren',
+      payPhone: x.pay_phone,
+      wantsTable: x.wants_table,
+      tableYes: x.table_yes,
+      tableNo: x.table_no,
+      attending: x.attending,
+      days: (x.days ?? []).map((d) => ({
+        day: d.day,
+        want: d.want,
+        can: d.can,
+        no: d.no,
+        joined: d.joined,
+        seated: d.seated,
+        mine: d.mine ? { wish: d.mine.wish, acceptedAt: d.mine.accepted_at, seatOre: d.mine.seat_ore, bound: d.mine.bound, queue: d.mine.queue } : null,
+        tables: d.tables
+          ? {
+              category: d.tables.category,
+              priceOre: d.tables.price_ore,
+              seatsMin: d.tables.seats_min,
+              seatsMax: d.tables.seats_max,
+              deadline: d.tables.deadline,
+              bookedAt: d.tables.booked_at,
+              tables: d.tables.tables,
+              seats: d.tables.seats,
+            }
+          : null,
+        people: d.people ? d.people.map((p) => ({ memberId: p.member, name: p.name, wish: p.wish, accepted: p.accepted, seat: p.seat })) : null,
+      })),
+    };
+    return out;
+  },
+
+  async festivalAnswer(ref, input) {
+    const { error } = await getSupabase().rpc('festival_answer', { ...(await who(ref)), p_days: input.days, p_table: input.table });
+    fail(error);
+  },
+
+  async festivalJoin(ref, day, priceOre) {
+    const { data, error } = await getSupabase().rpc('festival_join', { ...(await who(ref)), p_day: day, p_price_ore: priceOre });
+    fail(error);
+    return data as FestivalJoined;
+  },
+
+  async festivalLeave(ref, day) {
+    const { error } = await getSupabase().rpc('festival_leave', { ...(await who(ref)), p_day: day });
+    fail(error);
+  },
+
+  async festivalManage(eventId, input) {
+    const sb = getSupabase();
+    const on = { p_event_id: eventId, p_day: input.day };
+    const { data, error } =
+      input.action === 'open'
+        ? await sb.rpc('festival_open', { ...on, p_category: input.category, p_price_ore: input.priceOre, p_seats_min: input.seatsMin, p_seats_max: input.seatsMax, p_deadline: input.deadline })
+        : input.action === 'book'
+          ? await sb.rpc('festival_book', { ...on, p_tables: input.tables, p_seats: input.seats })
+          : input.action === 'release'
+            ? await sb.rpc('festival_release', { ...on, p_member_id: input.memberId })
+            : input.action === 'close'
+              ? await sb.rpc('festival_close', on)
+              : input.action === 'unbook'
+                ? await sb.rpc('festival_unbook', on)
+                : await sb.rpc('festival_remind', on);
+    fail(error);
+    return typeof data === 'number' ? data : 0;
+  },
+};

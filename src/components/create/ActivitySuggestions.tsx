@@ -32,7 +32,7 @@ export function ActivitySuggestions({ text, chosen, onChoose }: { text: string; 
               <Tag label="Valgt" tone="primary" icon="check" />
             </View>
             <Text variant="footnote" color="textSecondary">
-              {selected.kind === 'role' ? `${selected.venue.label}, ${selected.role.lower}, plasser og pris kommer i de neste stegene.` : selected.kit.trip ? 'Neste steg: hva som er bestemt, og hva dere velger sammen.' : `${selected.kit.detailsTitle} og det praktiske kommer etter at du har valgt dato.`}
+              {selected.kind === 'role' ? `${selected.venue.label}, ${selected.role.lower}, plasser og pris kommer i de neste stegene.` : selected.kit.trip ? 'Neste steg: hva som er bestemt, og hva dere velger sammen.' : selected.kit.festival ? 'Neste steg: dagene, bordene og programmet.' : `${selected.kit.detailsTitle} og det praktiske kommer etter at du har valgt dato.`}
             </Text>
           </View>
           <Button

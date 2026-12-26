@@ -8,6 +8,7 @@ import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
 import { friendlyError } from '../supabase/errors';
 import { createDemoCinema } from './demoCinema';
+import { createDemoFestival } from './demoFestival';
 import { createDemoPayments } from './demoPayments';
 import { createDemoPlanning } from './demoPlanning';
 import { createDemoTrip } from './demoTrip';
@@ -33,7 +34,7 @@ import type {
   GroupJoinRequest,
   VisibleGroup,
 } from '../types';
-import { createSeed, ME, NEW_YEAR_ID, PEOPLE, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
+import { createSeed, FESTIVAL_ID, ME, NEW_YEAR_ID, PEOPLE, seedFestivalAnswers, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
 
 /**
  * In-memory implementation used when no backend is configured.
@@ -620,6 +621,8 @@ const payments = createDemoPayments({
   signedIn: () => state.signedIn,
   expensesOf: (eventId) => planning.expensesOf(eventId),
   weightsOf: (e) => weightsOf(e),
+  ticketsOf: (e) => festival.ticketsOf(e),
+  laysOut: (e) => festival.hasTables(e),
   // Me: what I typed in. The others: a made-up number, so the demo shows the Vipps part.
   phoneOf: (userId) => (userId === meId() ? demoPhone.phone : `+47 9${String(Math.abs([...userId].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)) % 10000000).padStart(7, '0')}`.replace(/\s/g, '')),
 });
@@ -634,6 +637,28 @@ const cinema = createDemoCinema({
   kitResolve: (ref) => kitResolve(ref),
   notify: (userId, n) => notify(userId, n),
 });
+
+const festival = createDemoFestival({
+  wait: async (ms) => {
+    await wait(ms);
+  },
+  now,
+  today,
+  meId: () => meId(),
+  signedIn: () => state.signedIn,
+  findEvent: (id) => findEvent(id),
+  kitResolve: (ref) => kitResolve(ref),
+  createEvent: (input) => demoRepository.createEvent(input),
+  notify: (userId, n) => notify(userId, n),
+  hasPhone: (userId) => userId !== meId() || !!demoPhone.phone,
+  collect: (e) => payments.collectQuietly(e),
+});
+
+{
+  const seeded = state.events.find((e) => e.id === FESTIVAL_ID);
+  const { joined, ...answers } = seedFestivalAnswers();
+  if (seeded) festival.seed(seeded, { ...answers, open: { day: seeded.selectedDate!, category: 'Kategori 3', priceOre: 300_000, joined } });
+}
 
 const trip = createDemoTrip({
   wait: async (ms) => {
@@ -749,8 +774,13 @@ export const demoRepository: Repository = {
   kind: 'demo',
   ...planning,
   ...cinema.methods,
+
+  ...festival.methods,
   ...trip.methods,
-  ...payments,
+  getEventPayments: payments.getEventPayments,
+  paymentAction: payments.paymentAction,
+  collectPayments: payments.collectPayments,
+  getPayPhone: payments.getPayPhone,
 
   async getMe() {
     await hydrated;
@@ -1027,6 +1057,7 @@ export const demoRepository: Repository = {
     const m = e.members.find((x) => x.userId === meId());
     if (m) {
       const after = cinema.answering(e, m, attending);
+      const afterFestival = festival.answering(e, m, attending);
       const wasComing = m.status === 'attending';
       m.status = attending ? demoYes(e, m) : 'declined';
       m.waitlistedAt = m.status === 'waitlisted' ? (m.waitlistedAt ?? now()) : null;
@@ -1036,6 +1067,7 @@ export const demoRepository: Repository = {
       demoRecount(e);
       demoCheckMinimum(e);
       after();
+      afterFestival();
     }
   },
 
@@ -1154,6 +1186,7 @@ export const demoRepository: Repository = {
       const was = e.members.find((m) => m.id === memberId);
       if (!was) continue;
       e.members = e.members.filter((m) => m.id !== memberId);
+      festival.left(e, memberId);
       if (was.status === 'attending') demoPromote(e);
       demoRecount(e);
     }
@@ -1170,6 +1203,7 @@ export const demoRepository: Repository = {
     m.respondedAt = status === 'invited' ? null : now();
     m.answerSetBy = status === 'invited' ? null : freshPerson(e.organizer).name.split(' ')[0];
     if (wasPlaced && m.status !== 'attending') demoPromote(e);
+    if (m.status !== 'attending') festival.left(e, m.id);
     demoRecount(e);
     return m.status;
   },
@@ -2050,6 +2084,7 @@ export const demoRepository: Repository = {
       if (!deviceGuestIds.includes(m.person.id)) deviceGuestIds.push(m.person.id);
     }
     const after = cinema.answering(e, m, attending);
+    const afterFestival = festival.answering(e, m, attending);
     const wasComing = m.status === 'attending';
     m.status = answer;
     m.waitlistedAt = answer === 'waitlisted' ? (m.waitlistedAt ?? now()) : null;
@@ -2058,6 +2093,7 @@ export const demoRepository: Repository = {
     demoRecount(e);
     demoCheckMinimum(e);
     after();
+    afterFestival();
   },
 
   // --- People & friends ------------------------------------------------------

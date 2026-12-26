@@ -9,7 +9,7 @@ import { radius, spacing, useColors } from '@/theme';
 type Options = ReturnType<typeof ticketOptions>;
 
 /** «Jeg forstår at påmeldingen er bindende …» — the box that has to be ticked before saying yes. */
-export function BindingCheck({ checked, onChange, organizerName }: { checked: boolean; onChange: (v: boolean) => void; organizerName: string }) {
+export function BindingCheck({ checked, onChange, organizerName, text }: { checked: boolean; onChange: (v: boolean) => void; organizerName: string; /** Instead of the words about cinema tickets. */ text?: string }) {
   const colors = useColors();
   return (
     <PressableScale
@@ -30,13 +30,13 @@ export function BindingCheck({ checked, onChange, organizerName }: { checked: bo
     >
       <Icon name={checked ? 'check-square' : 'square'} size={22} color={checked ? 'primary' : 'textSecondary'} />
       <Text variant="callout" style={{ flex: 1 }}>
-        Jeg forstår at påmeldingen er bindende. Når {organizerName} har bestilt billettene, kan jeg ikke melde meg av, og jeg betaler for billettene jeg har valgt.
+        {text ?? `Jeg forstår at påmeldingen er bindende. Når ${organizerName} har bestilt billettene, kan jeg ikke melde meg av, og jeg betaler for billettene jeg har valgt.`}
       </Text>
     </PressableScale>
   );
 }
 
-function StepButton({ icon, label, disabled, onPress }: { icon: 'plus' | 'minus'; label: string; disabled: boolean; onPress: () => void }) {
+export function StepButton({ icon, label, disabled, onPress }: { icon: 'plus' | 'minus'; label: string; disabled: boolean; onPress: () => void }) {
   const colors = useColors();
   return (
     <PressableScale

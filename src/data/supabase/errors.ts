@@ -36,6 +36,20 @@ const technical = (m: string) =>
 
 export function friendlyError(message: string) {
   if (message in CODES) return CODES[message];
+  if (message.includes('festival_bound')) return 'Du er påmeldt til bord. Kan du ikke likevel, snakk med arrangøren.';
+  if (message.includes('festival_price_changed')) return 'Prisen er endret siden du åpnet siden. Se over, og meld deg på igjen.';
+  if (message.includes('festival_deadline')) return 'Fristen for bordet er ute. Spør arrangøren om det er plass.';
+  if (message.includes('festival_not_open')) return 'Det er ikke åpent for påmelding til bord den dagen';
+  if (message.includes('festival_booked')) return 'Bordet er bestilt. Angre bestillingen først.';
+  if (message.includes('festival_bad_seats')) return 'Antall plasser stemmer ikke med antall bord';
+  if (message.includes('festival_seats_taken')) return 'Flere har allerede fått plass. Meld av noen først.';
+  if (message.includes('festival_bad_price')) return 'Skriv hva en plass koster';
+  if (message.includes('festival_bad_deadline')) return 'Velg en frist som er før festivaldagen';
+  if (message.includes('festival_bad_days')) return 'Sjekk dagene. En festival kan vare i opptil 7 dager.';
+  if (message.includes('festival_past')) return 'Velg dager som ikke har vært';
+  if (message.includes('festival_')) return 'Noe er endret i festivalen. Åpne den på nytt.';
+  if (message.includes('phone_required')) return 'Legg inn mobilnummeret ditt først, så de andre kan Vippse deg';
+  if (message.includes('rsvp_first')) return 'Si at du kommer først';
   if (message.includes('trip_decided')) return 'Ferien er allerede bestemt. Åpne den på nytt.';
   if (message.includes('trip_three_votes')) return 'Du kan velge opptil tre';
   if (message.includes('trip_vote_closed')) return 'Avstemningen er ikke åpen nå';

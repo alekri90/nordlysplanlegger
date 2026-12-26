@@ -5,6 +5,7 @@ import { activityType, defaultBlocks, defaultPolls, firstBring, kitActivity, nex
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import { today, weekday } from '@/lib/dates';
+import { blankPlan, presetForText, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
 import { suggestDatesForWeekdays, suggestedMonth, type Period } from '@/lib/period';
@@ -98,9 +99,29 @@ export type CreateDraft = {
   placeOptions: string[] | null;
   /** «Ferie»: what is decided and what the group chooses. Null for everything else. */
   trip: TripDraft | null;
+  /** «Festival»: the days, the tables and the programme. Null for everything else. */
+  festival: FestivalDraft | null;
   /** «La gjengen velge» what to do: the ideas to begin with. Null when the organizer knows. */
   choose: ChooseIdea[] | null;
 };
+
+/** The festival's setup page (create/festival.tsx). The place is `placeName`, the time `startTime`. */
+export type FestivalDraft = {
+  /** The ready-made one it was filled in from. */
+  presetId: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  /** Its days follow the dates above. */
+  plan: FestivalPlan;
+};
+
+export const blankFestival = (): FestivalDraft => ({ presetId: null, startDate: null, endDate: null, plan: { ...blankPlan('2000-01-01', '2000-01-01'), days: [] } });
+
+/** Everything a ready-made festival fills in. */
+export function fromPreset(p: FestivalPreset): Pick<CreateDraft, 'festival' | 'placeName' | 'startTime' | 'timeHint'> {
+  const days = p.plan.days.map((d) => d.date);
+  return { festival: { presetId: p.id, startDate: days[0], endDate: days[days.length - 1], plan: p.plan }, placeName: p.place, startTime: p.startTime, timeHint: p.startTime ? 'exact' : 'any' };
+}
 
 export type ChooseIdea = { label: string; url: string | null };
 
@@ -194,6 +215,7 @@ const initial = (): CreateDraft => ({
   minParticipants: null,
   placeOptions: null,
   trip: null,
+  festival: null,
   choose: null,
 });
 
@@ -214,7 +236,10 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     const type = activityType(id);
     // «bad» → Badstu: the name becomes «Badstu» (or «Badstu og kaldkulp»), not the search.
     const start = type ? startFromText(type, typed) : { title: null, fields: {} };
-    const title = start.title ?? typed;
+    // «sommerbris» → the ready-made one, under its own name unless they wrote one.
+    const preset = type?.kind === 'kit' && type.kit.festival ? presetForText(typed, today()) : null;
+    const named = preset?.title.toLowerCase().startsWith(typed.trim().toLowerCase()) ? preset.title : null;
+    const title = start.title ?? named ?? typed;
     const category = type ? type.category : suggestCategory(title);
     set({
       title,
@@ -234,6 +259,8 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       spontaneous: false,
       repeat: { ...get().repeat, enabled: false },
       trip: type?.kind === 'kit' && type.kit.trip ? (get().trip ?? blankTrip()) : null,
+      festival: type?.kind === 'kit' && type.kit.festival ? (get().festival ?? blankFestival()) : null,
+      ...(preset && fromPreset(preset)),
       choose: null,
     });
     // A holiday has its day: only the time is left to choose («Når på dagen?»).
@@ -289,6 +316,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       // Same rhythm as last time: the same weekday over the coming weeks.
       ...(last.selectedDate ? { optionDates: suggestDatesForWeekdays([weekday(last.selectedDate)]) } : {}),
       ...(isTrip(last) && { activityType: 'trip' as const, trip: blankTrip(), optionDates: [], source: 'new' as const }),
+      ...(last.activityType === 'festival' && { activityType: 'festival' as const, festival: blankFestival(), optionDates: [], source: 'new' as const }),
     });
   },
   prefillFromEvent: (event, me) => {
@@ -326,6 +354,8 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       source: 'new',
       // A holiday again is planned as one, from the beginning.
       ...(isTrip(event) && { activityType: 'trip' as const, trip: blankTrip() }),
+      // Next year's festival has other days and prices.
+      ...(event.activityType === 'festival' && { activityType: 'festival' as const, festival: blankFestival() }),
     });
   },
   startFromIdea: (idea, me) => {

@@ -66,6 +66,9 @@ export function formatKr(ore: number): string {
   return `${grouped}${dec ? `,${dec}` : ''} kr`;
 }
 
+/** The same inside a sentence: «3 000 kr» is never split over two lines. */
+export const krInText = (ore: number) => formatKr(ore).replace(/ /g, '\u00a0');
+
 /** What someone typed ("2500", "2 500", "249,50", "250 kr") in øre. Null when empty or invalid. */
 export function parseKr(text: string): number | null {
   const clean = text.replace(/\s|kr/gi, '').replace(',', '.');

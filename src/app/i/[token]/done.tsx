@@ -6,6 +6,7 @@ import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withDelay, with
 import { AppleIcon } from '@/components/brand/BrandIcons';
 import { AppLogo } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
+import { KitFestival } from '@/components/kit/KitFestival';
 import { KitParty } from '@/components/kit/KitParty';
 import { PollCard } from '@/components/poll/PollCard';
 import { WebPushCard } from '@/components/WebPushCard';
@@ -56,7 +57,9 @@ export default function Done() {
   const polls = usePolls({ token });
   // Julaften, nyttårsaften: how many adults and children they bring, asked while they're here.
   const partyKit = !!kitActivity(invite.data?.activity?.activityType)?.kit.party;
-  const kit = useEventKit({ token: partyKit && attending === '1' ? token : null });
+  // A festival: which days they can, and a table or not.
+  const festival = !!kitActivity(invite.data?.activity?.activityType)?.kit.festival;
+  const kit = useEventKit({ token: (partyKit || festival) && attending === '1' ? token : null });
   const [secret, setSecret] = useState<string | null>(null);
   useEffect(() => {
     getGuestSecret().then(setSecret);
@@ -91,7 +94,9 @@ export default function Done() {
         : `${organizer} vet at du er med. Når det er foreslått datoer, åpner du den samme lenken og svarer.`
       : `${organizer} vet at du ikke er med denne gangen.`
     : attending === '1'
-      ? `${organizer} vet at du kommer. Vi sees!`
+      ? festival
+        ? `${organizer} vet at du blir med. Si hvilke dager du kan, så finner dere ut av bordene.`
+        : `${organizer} vet at du kommer. Vi sees!`
       : attending === '0'
         ? `${organizer} vet at du ikke kan denne gangen.`
         : told
@@ -122,6 +127,12 @@ export default function Done() {
         {partyKit && kit.data && attending === '1' && !waitlisted ? (
           <Animated.View entering={FadeInDown.delay(220).duration(380)} style={{ marginTop: spacing.xxxl }}>
             <KitParty kit={kit.data} kitRef={{ token }} compact />
+          </Animated.View>
+        ) : null}
+
+        {festival && attending === '1' && !waitlisted ? (
+          <Animated.View entering={FadeInDown.delay(220).duration(380)} style={{ marginTop: spacing.xxl }}>
+            <KitFestival kitRef={{ token }} event={null} details={kit.data?.details ?? null} compact />
           </Animated.View>
         ) : null}
 

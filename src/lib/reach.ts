@@ -157,6 +157,8 @@ export function followUpMessage(e: PlannerEvent, m: EventMember, url: string, wh
   const what = `${e.title}${when ? ` ${when.charAt(0).toLowerCase()}${when.slice(1)}` : ''}`;
   if (e.activityType === 'trip' && m.status === 'attending') return `${hi} Her er planen for ${what}. Du ser hvem som er der når, og hva dere kan bestille: ${url}`;
   if (e.activityType === 'trip' && m.status === 'responded') return `${hi} Her er planen for ${what}. Se forslagene, og stem når avstemningen er i gang: ${url}`;
+  // «Du har plass» would be about a table here.
+  if (e.activityType === 'festival' && m.status === 'attending') return `${hi} Her er planen for ${what}. Si hvilke dager du kan, og se om det er lagt ut bord: ${url}`;
   if (m.status === 'attending' && e.selectedDate) return `${hi} Du har plass på ${what}. Her ser du planen: ${url}`;
   if (m.status === 'waitlisted') return `${hi} Det er fullt på ${what}, så du står på venteliste. Jeg sier fra hvis det blir plass. Her ser du planen: ${url}`;
   // Not answered, or no: the ordinary invitation fits.

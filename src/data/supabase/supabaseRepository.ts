@@ -15,6 +15,7 @@ import { isLocalUri, readImageBytes } from '@/lib/upload';
 import type { Repository } from '../repository';
 import { fail } from './errors';
 import { cinemaMethods } from './cinemaMethods';
+import { festivalMethods, festivalRow } from './festivalMethods';
 import { paymentMethods } from './paymentMethods';
 import { planningMethods } from './planningMethods';
 import { setupRow, tripMethods } from './tripMethods';
@@ -672,6 +673,8 @@ export const supabaseRepository: Repository = {
   kind: 'supabase',
   ...planningMethods,
   ...cinemaMethods,
+
+  ...festivalMethods,
   ...paymentMethods,
   ...tripMethods,
 
@@ -824,6 +827,14 @@ export const supabaseRepository: Repository = {
     const userId = await requireUserId();
     const cover = isLocalUri(input.coverImageUrl) ? await uploadImage('covers', userId, input.coverImageUrl) : input.coverImageUrl;
     const { data, error } = await getSupabase().rpc('create_trip', { payload: eventPayload(input, cover), p_trip: { ...setupRow(trip), description: input.description ?? null } });
+    fail(error);
+    return toCreated(data as CreatedRow);
+  },
+
+  async createFestival(input, festival) {
+    const userId = await requireUserId();
+    const cover = isLocalUri(input.coverImageUrl) ? await uploadImage('covers', userId, input.coverImageUrl) : input.coverImageUrl;
+    const { data, error } = await getSupabase().rpc('create_festival', { payload: eventPayload(input, cover), p_festival: { ...festivalRow(festival), description: input.description ?? null } });
     fail(error);
     return toCreated(data as CreatedRow);
   },

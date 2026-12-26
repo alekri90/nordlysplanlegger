@@ -3,10 +3,15 @@ import type { InviteChannel } from '@/lib/inviteChannel';
 import type { PlanStep } from '@/lib/planSteps';
 import type { RepeatConfig } from '@/lib/recurrence';
 
-import type { ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef, PartyInput,
+import type { ISODate, ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef, PartyInput,
   CreatePollInput,
   CinemaAction,
   CinemaView,
+  FestivalAnswerInput,
+  FestivalJoined,
+  FestivalManage,
+  FestivalSetup,
+  FestivalView,
   EventExpenses,
   ExpenseAction,
   EventPayments,
@@ -306,6 +311,19 @@ export interface Repository {
   /** «Jeg har bestilt billettene»: how many new tickets. */
   cinemaBook(eventId: string, payPhone: string): Promise<number>;
   cinemaUnbook(eventId: string): Promise<void>;
+
+  // --- Festival --------------------------------------------------------------
+  createFestival(input: CreateEventInput, festival: FestivalSetup): Promise<{ eventId: string; inviteToken: string; groupId?: string | null; guests: GuestInvite[] }>;
+  /** Null when the plan isn't a festival, or isn't yours to see. */
+  getFestival(ref: KitRef): Promise<FestivalView | null>;
+  /** Which days, and a table or not. After «Kommer», and not binding. */
+  festivalAnswer(ref: KitRef, input: FestivalAnswerInput): Promise<void>;
+  /** «Jeg vil ha plass»: binding, at the price that was shown. */
+  festivalJoin(ref: KitRef, day: ISODate, priceOre: number): Promise<FestivalJoined>;
+  /** Off the waiting list. */
+  festivalLeave(ref: KitRef, day: ISODate): Promise<void>;
+  /** The owner: open, close, book, let go, remind. How many got a seat ('book') or a reminder ('remind'), else 0. */
+  festivalManage(eventId: string, input: FestivalManage): Promise<number>;
 
   // --- Ferie -----------------------------------------------------------------
   /** A plan and its holiday in one go. The date mode follows from what is decided. */

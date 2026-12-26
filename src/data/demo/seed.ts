@@ -1,5 +1,6 @@
 import { defaultCoverFor, unsplash } from '@/lib/categories';
 import { addDays, monthKey, monthName, today, weekday } from '@/lib/dates';
+import { upcomingPresets, type FestivalWish } from '@/lib/festival';
 import { defaultWeeks, likelyDays, mondayOfWeek, suggestDeadline, tripYears } from '@/lib/trip';
 import type { AppNotification, Discoverability, EventMember, Group, GroupMember, Person, PlannerEvent, Profile, RoleRequest } from '../types';
 import type { DemoParty, DemoTrip, DemoTripAnswer } from './demoTrip';
@@ -100,6 +101,20 @@ export const NEW_YEAR_ID = 'ev-nyttar';
 export const FERIE_ID = 'ev-ferie';
 /** «Kreta»: decided, the organizer's own. */
 export const KRETA_ID = 'ev-kreta';
+/** A festival Marius is planning, with a table on offer the first day. */
+export const FESTIVAL_ID = 'ev-festival';
+
+/** Who can when, who wants a table, and the seven who have signed up: one short of a table. */
+export function seedFestivalAnswers() {
+  const id = (p: Person) => `${FESTIVAL_ID}-m-${p.id}`;
+  const w = (...list: FestivalWish[]) => list;
+  const joined = [PEOPLE.marius, PEOPLE.jonas, PEOPLE.maja, PEOPLE.henrik, PEOPLE.sofie, PEOPLE.andreas, PEOPLE.thea];
+  return {
+    wishes: Object.fromEntries([...joined.map((p, i) => [id(p), i % 3 ? w('want', 'can') : w('want', 'no')]), [id(PEOPLE.ida), w('can', 'want')], [id(PEOPLE.erik), w('no', 'can')]]) as Record<string, FestivalWish[]>,
+    table: Object.fromEntries([...joined.map((p) => [id(p), true]), [id(PEOPLE.erik), false]]) as Record<string, boolean>,
+    joined: joined.map(id),
+  };
+}
 
 /** The holiday year worth planning for, the weeks to choose between, and a Saturday-to-Saturday week 28 next summer. */
 function ferieDates(t: string) {
@@ -619,6 +634,42 @@ export function createSeed(): DemoState {
     activityDetails: { splitBy: 'night' },
   };
 
+  // --- Sommerbris: Marius asks, as long as it hasn't been ---------------------------------
+  const preset = upcomingPresets(t)[0];
+  const festival: PlannerEvent[] = preset
+    ? [
+        {
+          id: FESTIVAL_ID,
+          title: preset.title,
+          category: 'concert',
+          coverImageUrl: defaultCoverFor('Festival', 'concert', 'festival'),
+          status: 'confirmed',
+          dateMode: 'fixed',
+          organizer: P.marius,
+          groupId: null,
+          periodLabel: monthName(monthKey(preset.plan.days[0].date)),
+          timeHint: 'exact',
+          startTime: preset.startTime,
+          selectedDate: preset.plan.days[0].date,
+          endDate: preset.plan.days[preset.plan.days.length - 1].date,
+          location: { name: preset.place },
+          options: [],
+          members: [
+            member(FESTIVAL_ID, P.marius, 'attending', { organizer: true }),
+            ...[P.jonas, P.maja, P.henrik, P.sofie, P.andreas, P.thea, P.ida, P.erik].map((p) => member(FESTIVAL_ID, p, 'attending', { by: P.marius })),
+            member(FESTIVAL_ID, ME, 'invited', { by: P.marius }),
+          ],
+          inviteToken: 'festival-demo',
+          photos: [],
+          createdAt: iso(60 * 24 * 2),
+          lockedAt: iso(60 * 24 * 2),
+          activityType: 'festival',
+          activityDetails: { festival: preset.plan },
+          guestsCanInvite: true,
+        },
+      ]
+    : [];
+
   const ref = (e: PlannerEvent) => ({ id: e.id, title: e.title, date: e.selectedDate ?? null, status: e.status });
 
   const groups: Group[] = [
@@ -777,7 +828,7 @@ export function createSeed(): DemoState {
     signedIn: false,
     me: { ...ME },
     friendships: seedFriendships(),
-    events: [padel, aufguss, nyttar, badstu, poker, middag, pokerPast, familyPast, ferie, kreta],
+    events: [padel, aufguss, nyttar, badstu, poker, middag, pokerPast, familyPast, ferie, kreta, ...festival],
     groups,
     notifications,
     guestName: null,

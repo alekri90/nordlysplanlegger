@@ -17,7 +17,7 @@ import { PeoplePicker } from '@/components/people/PeoplePicker';
 import { PersonRow } from '@/components/people/PersonRow';
 import { SelectedSummary } from '@/components/people/SelectedSummary';
 import { AvatarStack, BottomBar, Button, Card, Divider, Icon, Input, ListRow, PageTitle, PressableScale, Screen, ScreenScroll, Text, Toggle, useToast } from '@/components/ui';
-import { useCreateActivityPlan, useSetActivityDetails, useCreateEvent, useCreateEventSeries, useCreateTrip, useGroups, useInviteSuggestions, useSaveVenue } from '@/data/hooks';
+import { useCreateActivityPlan, useSetActivityDetails, useCreateEvent, useCreateEventSeries, useCreateFestival, useCreateTrip, useGroups, useInviteSuggestions, useSaveVenue } from '@/data/hooks';
 import { holidayItems, kitActivity, pollClosesAt, roleActivity, sortProgram } from '@/lib/activities';
 import type { Group, Person } from '@/data/types';
 import { periodLabelFor } from '@/lib/dates';
@@ -26,7 +26,7 @@ import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { CHOOSE_QUESTION, deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { suggestDeadline } from '@/lib/trip';
-import { useCreateDraft, type TripDraft } from '@/state/createDraft';
+import { useCreateDraft, type FestivalDraft, type TripDraft } from '@/state/createDraft';
 import { useDropSteps, useLeaveCreate } from '@/state/leaveCreate';
 import { countPlanStep } from '@/state/planSteps';
 import { forgetSentDraft } from '@/state/savedDraft';
@@ -55,6 +55,7 @@ export default function CreateWho() {
   const createSeries = useCreateEventSeries();
   const plan = useCreateActivityPlan();
   const createTrip = useCreateTrip();
+  const createFestival = useCreateFestival();
   const saveVenue = useSaveVenue();
   const awaitingAuth = useRef(false);
   const type = roleActivity(draft.activityType);
@@ -212,6 +213,39 @@ export default function CreateWho() {
     }
   };
 
+  // «Festival»: the plan with its days, tables and programme, in one go.
+  const sendFestival = async (f: FestivalDraft) => {
+    if (!f.startDate || !f.endDate) return router.push('/create/festival');
+    try {
+      const result = await createFestival.mutateAsync({
+        event: {
+          title: draft.title.trim(),
+          category: draft.category,
+          coverImageUrl: draft.coverImageUrl,
+          dateMode: 'fixed',
+          optionDates: [],
+          fixedDate: f.startDate,
+          timeHint: draft.startTime ? 'exact' : 'any',
+          startTime: draft.startTime,
+          groupId: draft.groupId,
+          memberIds: draft.memberIds,
+          guestIds: draft.guestIds,
+          guestNames: draft.guestNames,
+          saveAsGroupName: !draft.groupId && draft.saveAsGroup && draft.groupName.trim() ? draft.groupName.trim() : null,
+          description: draft.details.trim() || null,
+        },
+        festival: { startDate: f.startDate, endDate: f.endDate, place: draft.placeName.trim() || null, plan: f.plan, guestsCanInvite: draft.guestsCanInvite },
+      });
+      haptics.success();
+      countPlanStep('sent');
+      forgetSentDraft(draft);
+      dropSteps();
+      router.replace({ pathname: '/create/sent', params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) } });
+    } catch (e) {
+      toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
+    }
+  };
+
   const send = async () => {
     if (!signedIn) {
       countPlanStep('sign_in');
@@ -221,6 +255,7 @@ export default function CreateWho() {
     }
     if (type) return sendActivity();
     if (draft.trip) return sendTrip(draft.trip);
+    if (draft.festival) return sendFestival(draft.festival);
     try {
       const result = await createEvent.mutateAsync({
         title: draft.title.trim(),
@@ -335,7 +370,7 @@ export default function CreateWho() {
 
   return (
     <Screen>
-      <StepHeader step={draft.trip ? 2 : type ? 5 : kit ? 4 : draft.source === 'event' ? 1 : 3} total={draft.trip ? TRIP_CREATE_STEPS : type ? ACTIVITY_STEPS : kit ? KIT_STEPS : draft.source === 'event' ? 2 : draft.clearance ? 5 : 4} />
+      <StepHeader step={draft.trip || draft.festival ? 2 : type ? 5 : kit ? 4 : draft.source === 'event' ? 1 : 3} total={draft.trip || draft.festival ? TRIP_CREATE_STEPS : type ? ACTIVITY_STEPS : kit ? KIT_STEPS : draft.source === 'event' ? 2 : draft.clearance ? 5 : 4} />
       <ScreenScroll bottomInset={220}>
         <PageTitle
           title={type ? 'Deltagere' : 'Hvem skal være med?'}
@@ -468,8 +503,8 @@ export default function CreateWho() {
             </PressableScale>
             {moreOpen ? (
               <Animated.View entering={FadeIn.duration(200)} style={{ gap: spacing.md, marginTop: spacing.sm }}>
-                {/* A holiday has no places or price here: what it costs is part of the suggestions. */}
-                {type || draft.trip ? (
+                {/* A holiday has no places or price here: what it costs is part of the suggestions. Nor a festival: it has tables. */}
+                {type || draft.trip || draft.festival ? (
                   <Card style={{ paddingVertical: spacing.xs }}>
                     <GuestsCanInviteSetting value={draft.guestsCanInvite} onChange={(guestsCanInvite) => draft.set({ guestsCanInvite })} />
                   </Card>
@@ -498,7 +533,7 @@ export default function CreateWho() {
                   </Card>
                 ) : null}
                 {/* No date step for «Ikke bestemt ennå», so the optional place lives here. */}
-                {draft.dateMode === 'undecided' && !draft.existingEventId && !draft.trip ? <PlaceDetails /> : null}
+                {draft.dateMode === 'undecided' && !draft.existingEventId && !draft.trip && !draft.festival ? <PlaceDetails /> : null}
               </Animated.View>
             ) : null}
           </View>
@@ -527,7 +562,7 @@ export default function CreateWho() {
             ? `Send forespørsel til ${draft.roleCandidates.map((c) => firstName(c.name)).slice(0, 2).join(' og ')}${nowDates.length ? (count ? ` · inviter ${count}` : ' · lag invitasjon') : ''}`
             : draft.clearance ? (count ? `Fortsett · ${count} valgt` : 'Velg senere') : draft.spontaneous ? (count ? `Spør hvem som er gira · ${count}` : 'Lag lenke – hvem er gira?') : count ? `Send invitasjon · ${count + 1} personer` : 'Lag invitasjonslenke'}
           icon={draft.clearance ? 'arrow-right' : 'send'}
-          loading={createEvent.isPending || createTrip.isPending || plan.isPending}
+          loading={createEvent.isPending || createTrip.isPending || createFestival.isPending || plan.isPending}
           disabled={!draft.title.trim()}
           onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && priceToOrganizer(draft.price) ? phone.ensure(send, 'send') : send())}
         />

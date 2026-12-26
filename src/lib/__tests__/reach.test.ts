@@ -166,6 +166,8 @@ describe('the message with the link fits the answer', () => {
     assert.equal(followUpMessage(event(), nora, url, 'Lørdag 9. januar · 19:00'), `Hei Nora! Du har plass på Pizzakveld lørdag 9. januar · 19:00. Her ser du planen: ${url}`);
     assert.match(followUpMessage(event(), { ...nora, status: 'waitlisted' }, url, null)!, /^Hei Nora! Det er fullt på Pizzakveld, så du står på venteliste\. Jeg sier fra/);
     assert.equal(followUpMessage(event(), { ...nora, status: 'invited' }, url, null), null);
+    // A festival: coming is not the same as having a seat at a table.
+    assert.doesNotMatch(followUpMessage(event({ activityType: 'festival' }), nora, url, null)!, /har plass/);
     assert.equal(followUpMessage(event({ status: 'draft', selectedDate: null }), nora, url, null), null);
   });
 });

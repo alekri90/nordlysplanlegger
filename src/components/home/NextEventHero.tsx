@@ -8,13 +8,13 @@ import { activityType } from '@/lib/activities';
 import { thumb } from '@/lib/categories';
 import { formatLong, formatTime } from '@/lib/dates';
 import { countdown } from '@/lib/eventText';
-import { daysText, isTrip } from '@/lib/trip';
+import { daysText, lastsDays } from '@/lib/trip';
 import { radius, shadows, spacing } from '@/theme';
 
 /** The next thing you're going to: the photo, when, what, the theme and who's coming. */
 export function NextEventHero({ event: e, onPress }: { event: PlannerEvent; onPress: () => void }) {
   const coming = e.members.filter((m) => m.status === 'attending').map((m) => m.person);
-  const when = [e.selectedDate ? (isTrip(e) ? daysText(e.selectedDate, e.endDate) : formatLong(e.selectedDate)) : null, e.startTime ? `kl. ${formatTime(e.startTime)}` : null].filter(Boolean).join(' · ');
+  const when = [e.selectedDate ? (lastsDays(e) ? daysText(e.selectedDate, e.endDate) : formatLong(e.selectedDate)) : null, e.startTime ? `kl. ${formatTime(e.startTime)}` : null].filter(Boolean).join(' · ');
   const themeLabel = activityType(e.activityType)?.theme?.label ?? 'Tema';
   const soon = countdown(e.selectedDate);
 

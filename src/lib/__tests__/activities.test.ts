@@ -18,6 +18,11 @@ describe('activity types', () => {
     }
   });
 
+  it('«festival» and «Sommerbris» suggest Festival; a party does not', () => {
+    for (const t of ['festival', 'Sommerbris', 'Bord på Sommerbris 2027', 'musikkfestival festival']) assert.deepEqual(matchActivities(t).map((a) => a.id), ['festival'], t);
+    for (const t of ['Fest', 'Sommerfest', 'fest hos meg']) assert.ok(!matchActivities(t).some((a) => a.id === 'festival'), t);
+  });
+
   it('«badstu» and «sauna» suggest Badstu first, then Aufguss', () => {
     for (const t of ['badstue', 'Badstu tirsdag', 'sauna', 'Saunakveld på hytta', 'bads']) {
       assert.deepEqual(matchActivities(t).map((a) => a.id), ['sauna', 'aufguss'], t);
@@ -32,7 +37,7 @@ describe('activity types', () => {
   it('«Endre aktivitet»: only the simple types, and a poll winner that points to one', () => {
     const ids = CHANGEABLE_TYPES.map((t) => t.id);
     assert.ok(ids.includes('sauna') && ids.includes('dinner') && ids.includes('poker'));
-    for (const no of ['aufguss', 'cinema', 'christmas_eve', 'new_year', 'trip']) {
+    for (const no of ['aufguss', 'cinema', 'christmas_eve', 'new_year', 'festival', 'trip']) {
       assert.ok(!ids.includes(no as never), no);
       assert.equal(canChangeActivity(no), false, no);
     }

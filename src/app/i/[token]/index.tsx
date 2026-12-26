@@ -26,7 +26,7 @@ import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { PollCard } from '@/components/poll/PollCard';
 import { TripInvitation } from '@/components/trip/TripInvitation';
 import { Avatar, AvatarStack, Button, Icon, IconButton, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
-import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
+import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
@@ -97,6 +97,12 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const joinNext = useRef(false);
   const ticketsBooked = cinema && !!cinemaQ.data?.booked;
 
+  // A festival: coming costs nothing. The number is asked for when somebody signs up for a table.
+  const festival = !!kitActivity(invite.activity?.activityType)?.kit.festival;
+  const festivalQ = useFestival({ token: invite.token }, festival);
+  const atTable = !!festivalQ.data?.days.some((d) => d.mine?.acceptedAt);
+  const boundToTable = !!festivalQ.data?.days.some((d) => d.mine?.bound);
+
   const [secret, setSecret] = useState<string | null>(null);
 
   useEffect(() => {
@@ -138,9 +144,9 @@ function InvitationView({ invite }: { invite: InviteView }) {
 
   // Who said yes, with whole names: tap the places to see them.
   const attendees = invite.attendees ?? [];
-  const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase());
+  const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : festival ? null : timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase());
   const days = isDated && e.endDate && e.endDate > e.selectedDate! ? formatRange(e.selectedDate!, e.endDate) : null;
-  const whenLine = [isDated ? (days ?? formatMedium(e.selectedDate!)) : e.options.length ? optionsSummary(e.options.map((o) => o.date)) : 'Dato kommer', timePart].join(' · ');
+  const whenLine = [isDated ? (days ?? formatMedium(e.selectedDate!)) : e.options.length ? optionsSummary(e.options.map((o) => o.date)) : 'Dato kommer', timePart].filter(Boolean).join(' · ');
   const free = pricing?.maxParticipants ? Math.max(0, pricing.maxParticipants - (pricing.placesTaken ?? 0)) : null;
   const peopleLine = [invite.respondents.length > 1 ? `${invite.respondents.length} har svart` : null, full ? (canWait ? 'fullt, venteliste' : 'fullt') : free !== null ? `${free} ${free === 1 ? 'ledig plass' : 'ledige plasser'}` : null]
     .filter(Boolean)
@@ -171,7 +177,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
     // Only «Kommer» needs a name: the organizer has to know who is coming. «Kan ikke» goes without one
     // (the organizer sees «Noen»), and without a number.
     if (attending && !given) {
-      const need = { name: !me && !knownName && !givenName(invite.myResponse), phone: await payPhone.check() };
+      const need = { name: !me && !knownName && !givenName(invite.myResponse), phone: !festival && (await payPhone.check()) };
       if (need.name || need.phone) return setAsk(need);
     }
     try {
@@ -312,9 +318,9 @@ function InvitationView({ invite }: { invite: InviteView }) {
                 <Text variant="headline" align="center" style={{ color: '#fff', marginBottom: spacing.sm }}>
                   {invite.myResponse?.status === 'attending' ? 'Du kommer 🎉' : invite.myResponse?.status === 'waitlisted' ? 'Du står på venteliste' : invite.myResponse?.status === 'declined' ? 'Du har sagt at du ikke kan' : 'Kommer du?'}
                 </Text>
-                {lockedIn ? (
+                {lockedIn || boundToTable ? (
                   <Text variant="footnote" align="center" style={{ color: 'rgba(255,255,255,0.75)' }}>
-                    Billetten din er bestilt, så påmeldingen er bindende.
+                    {boundToTable ? `Du er bindende påmeldt til bord. Snakk med ${firstName(invite.organizer.name)} hvis du ikke kan likevel.` : 'Billetten din er bestilt, så påmeldingen er bindende.'}
                   </Text>
                 ) : (
                   <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -371,7 +377,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
               ))}
             </View>
           ) : null}
-          {!isOrganizer && member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} style={{ marginTop: spacing.lg }} /> : null}
+          {!isOrganizer && member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} onlyOwing={festival && !atTable} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} style={{ marginTop: spacing.lg }} /> : null}
           {!isOrganizer && member && isDated && !cinema ? <PaymentCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
           {!isOrganizer && member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split')) ? <ExpenseCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
           {/* Someone who got a link from a friend: what this is, in one line. */}
@@ -386,7 +392,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
       <Sheet visible={detailsOpen} onClose={() => setDetailsOpen(false)} title={e.title}>
         <View style={{ gap: spacing.md }}>
           <Detail icon="calendar" text={isDated ? (days ?? formatLong(e.selectedDate!)) : e.periodLabel ?? 'Dato bestemmes'} />
-          <Detail icon="clock" text={e.startTime ? `Kl. ${formatTime(e.startTime)}` : timeHintLabel(e.timeHint)} />
+          {e.startTime || !festival ? <Detail icon="clock" text={e.startTime ? `Kl. ${formatTime(e.startTime)}` : timeHintLabel(e.timeHint)} /> : null}
           {e.location ? <Detail icon="map-pin" text={`${e.location.name}${e.location.detailsPending ? ' (detaljer kommer)' : ''}`} /> : null}
           {price ? <Detail icon="tag" text={[`${price.amount} ${price.unit}`, price.detail].filter(Boolean).join(' · ')} /> : null}
           {placesLabel ? <Detail icon="users" text={placesLabel} /> : null}
