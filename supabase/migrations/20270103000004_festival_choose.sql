@@ -468,7 +468,8 @@ end $$;
 
 -- The owner changes what was chosen. With the days decided, a kind of table puts out tables on those that have none, and the ones
 -- that are out follow it, as if they had been changed day by day (festival_open: with another price everyone is asked again).
--- Those that are booked, and a day that has got tables of its own, stay as they are. The same as followingDays in the app.
+-- Those that are booked, a day that has got tables of its own, and one it is too late to sign up for, stay as they are. The same as
+-- followingDays in the app.
 create or replace function public.festival_setup_set(p_event_id uuid, p_input jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -764,7 +765,8 @@ begin
 end $$;
 
 -- As in 20270103000001, for any day of the festival: tables on a day the gang hadn't chosen makes it one of theirs. When
--- everyone is asked again, those who had a seat don't owe for it any more.
+-- everyone is asked again, those who had a seat don't owe for it any more. Nobody had one: the money isn't touched, so shared
+-- expenses aren't asked for before the owner does it.
 create or replace function public.festival_open(p_event_id uuid, p_day date, p_category text, p_price_ore int, p_seats_min int, p_seats_max int, p_deadline timestamptz)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -774,6 +776,7 @@ declare
   v_category text := nullif(left(btrim(coalesce(p_category, '')), 60), '');
   v_days date[];
   v_until text;
+  v_seats boolean;
 begin
   if p_day is null or p_day not between v_s.first_day and v_s.last_day or p_day < (now() at time zone v_e.timezone)::date then
     raise exception 'festival_bad_days' using errcode = '22023';
@@ -801,6 +804,7 @@ begin
   v_until := festival_date_text((p_deadline at time zone v_e.timezone)::date);
 
   if v_old.event_id is not null and (v_old.price_ore <> p_price_ore or v_old.category is distinct from v_category) then
+    v_seats := festival_seated(p_event_id, p_day) > 0;
     insert into notifications (user_id, type, event_id, actor_id, title, body, data)
     select m.user_id, 'event_updated', p_event_id, auth.uid(), 'Bordet ' || festival_day_name(p_day) || ' er endret: ' || cinema_kr(p_price_ore) || ' kr per person',
            'Du er ikke bindende påmeldt lenger. Meld deg på igjen innen ' || v_until || ' om du vil ha plass.'
@@ -810,7 +814,7 @@ begin
     where a.event_id = p_event_id and a.day = p_day and a.accepted_at is not null and m.user_id is not null and m.user_id <> auth.uid();
     update event_festival_answers set accepted_at = null, accepted_ore = null, seat_ore = null, updated_at = now()
     where event_id = p_event_id and day = p_day and accepted_at is not null;
-    perform festival_charge(p_event_id, auth.uid());
+    if v_seats then perform festival_charge(p_event_id, auth.uid()); end if;
   elsif v_old.event_id is null then
     -- Everyone who is coming, except those who can't that day or don't want a table.
     insert into notifications (user_id, type, event_id, actor_id, title, body, data)

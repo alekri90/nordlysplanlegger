@@ -6960,6 +6960,27 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     await drop(ev);
   });
 
+  await check('a new price on a day where nobody has a seat: they hear it, and shared expenses are not asked for yet', async () => {
+    ({ event_id: ev } = await make({ decided: [FRI, SAT], table: { ...table, seats_min: 2, seats_max: 4 }, collect_early: true }));
+    await come(ev, users.slice(0, 3));
+    for (const u of users.slice(0, 2)) await join(ev, u, FRI);
+    await asUser(host, `select festival_book($1, $2, 1, 4)`, [ev, FRI]);
+    await join(ev, users[0], SAT);
+    await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Drikke', 40000)`, [ev, await seat(ev, host)]);
+    await forget(ev);
+    const money = () => q(`select from_member::text f, to_member::text t, amount_ore from event_payments where event_id = $1 order by 1, 2`, [ev]);
+    const before = await money();
+    await asUser(host, `select festival_open($1, $2, 'Kategori 2', 300000, 2, 4, $3)`, [ev, SAT, await at(10, '12:00')]);
+    assert.deepEqual((await told(ev, users[0])).map((x) => x.title), ['Bordet lørdag er endret: 3000 kr per person']);
+    assert.deepEqual([(await told(ev, users[1])).length, await money()], [0, before]);
+    // With seats to give back the money is worked out again.
+    for (const u of users.slice(0, 2)) await join(ev, u, SAT, [], 300000);
+    const both = await money();
+    await asUser(host, `select festival_open($1, $2, 'Kategori 3', 250000, 2, 4, $3)`, [ev, SAT, await at(10, '12:00')]);
+    assert.notDeepEqual(await money(), both);
+    await drop(ev);
+  });
+
   await check('at most one table: the rest wait, the owner hears it, and one more table lets them in', async () => {
     ({ event_id: ev } = await make({ decided: [SAT], table, collect_early: true, max_tables: 1 }));
     await come(ev, users);

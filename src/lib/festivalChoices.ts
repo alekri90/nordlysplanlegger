@@ -3,7 +3,7 @@
  * must have signed up, when the money is collected, and a vorspiel. Kept with the draft on the phone, so everything is optional.
  */
 import type { FestivalChoices } from '../data/types';
-import { SIGNUP_CHOICES, SIGNUP_DAYS, seatOre, type FestivalCategory, type FestivalPlan, type FestivalTableChoice } from './festival.ts';
+import { SIGNUP_CHOICES, SIGNUP_DAYS, seatOre, tableDeadline, type FestivalCategory, type FestivalPlan, type FestivalTableChoice } from './festival.ts';
 import { deadlineFor } from './planning.ts';
 
 /** One of the festival's own kinds of table, or (without a name) a price somebody has typed for the whole table. */
@@ -53,11 +53,11 @@ export function nextChoice(old: FestivalTableChoice | null, categories: Festival
 
 /**
  * With another kind of table chosen: the days that are out already and follow it. Not those that are booked, nor a day that has
- * got tables of its own. The same as festival_setup_set in the database.
+ * got tables of its own, nor one it is too late to sign up for. The same as festival_setup_set in the database.
  */
-export function followingDays<D extends { tables: (FestivalTableChoice & { bookedAt: string | null }) | null }>(days: D[], old: FestivalTableChoice | null, next: FestivalTableChoice | null): D[] {
+export function followingDays<D extends { day: string; tables: (FestivalTableChoice & { bookedAt: string | null }) | null }>(days: D[], old: FestivalTableChoice | null, next: FestivalTableChoice | null, now: Date = new Date()): D[] {
   if (!old || !next || sameTable(old, next)) return [];
-  return days.filter((d) => d.tables && !d.tables.bookedAt && sameTable(d.tables, old));
+  return days.filter((d) => d.tables && !d.tables.bookedAt && sameTable(d.tables, old) && tableDeadline(d.day, SIGNUP_DAYS, now) !== null);
 }
 
 /**

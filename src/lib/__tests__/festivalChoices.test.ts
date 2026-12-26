@@ -112,14 +112,17 @@ describe('what the organizer has chosen', () => {
     const old = { category: 'Kategori 1', priceOre: 350_000, seatsMin: 8, seatsMax: 10 };
     const next = { ...old, category: 'Kategori 2', priceOre: 300_000 };
     const days = [
-      { day: 'a', tables: { ...old, bookedAt: null } },
-      { day: 'b', tables: { ...old, bookedAt: '2027-05-01T10:00:00Z' } },
-      { day: 'c', tables: { ...old, priceOre: 400_000, bookedAt: null } },
-      { day: 'd', tables: null },
+      { day: '2027-06-11', tables: { ...old, bookedAt: null } },
+      { day: '2027-06-12', tables: { ...old, bookedAt: null } },
+      { day: '2027-06-13', tables: { ...old, bookedAt: '2027-05-01T10:00:00Z' } },
+      { day: '2027-06-14', tables: { ...old, priceOre: 400_000, bookedAt: null } },
+      { day: '2027-06-15', tables: null },
     ];
-    assert.deepEqual(followingDays(days, old, next).map((d) => d.day), ['a']);
-    assert.deepEqual(followingDays(days, old, { ...old, seatsMax: 12 }).map((d) => d.day), ['a']);
-    for (const [from, to] of [[old, { ...old }], [null, next], [old, null]] as const) assert.deepEqual(followingDays(days, from, to), []);
+    const follow = (from: typeof old | null, to: typeof old | null, now = new Date(2027, 5, 1, 12)) => followingDays(days, from, to, now).map((d) => d.day);
+    assert.deepEqual(follow(old, next), ['2027-06-11', '2027-06-12']);
+    assert.deepEqual(follow(old, { ...old, seatsMax: 12 }), ['2027-06-11', '2027-06-12']);
+    assert.deepEqual(follow(old, next, new Date(2027, 5, 11, 14)), ['2027-06-12'], 'the first day has begun: too late to sign up again');
+    for (const [from, to] of [[old, { ...old }], [null, next], [old, null]] as const) assert.deepEqual(follow(from, to), []);
   });
 
   it('the rest in a line', () => {
