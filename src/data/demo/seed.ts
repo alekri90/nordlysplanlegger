@@ -57,6 +57,14 @@ export const STRANGERS: (Person & { username: string; discoverability: Discovera
   { id: 'u-silje', name: 'Silje Moe', username: 'siljem', avatarUrl: portrait('women', 26), discoverability: 'nobody' },
 ];
 
+/** What Emma's friends have tapped in Oppdag. */
+export const DEMO_INTERESTS: [string, Record<string, 'interested' | 'going'>][] = [
+  [P.sofie.id, { 'sommerbris-2027': 'going', 'palmesus-2027': 'going' }],
+  [P.jonas.id, { 'sommerbris-2027': 'going' }],
+  [P.maja.id, { 'sommerbris-2027': 'interested', 'canal-street-2027': 'interested' }],
+  [P.marius.id, { 'palmesus-2027': 'interested' }],
+];
+
 export interface DemoFriendship {
   id: string;
   requesterId: string;

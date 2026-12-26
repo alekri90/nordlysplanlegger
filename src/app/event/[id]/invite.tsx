@@ -25,7 +25,8 @@ import { spacing, useColors } from '@/theme';
  */
 export default function InviteToEvent() {
   // events/dates: several events at once (the confirmed dates of an Aufguss request).
-  const { id, clearance, events, dates } = useLocalSearchParams<{ id: string; clearance?: string; events?: string; dates?: string }>();
+  // friends: those to begin with (from a festival in Oppdag).
+  const { id, clearance, events, dates, friends } = useLocalSearchParams<{ id: string; clearance?: string; events?: string; dates?: string; friends?: string }>();
   const many = events ? events.split(',').filter(Boolean) : [];
   const event = useEvent(id);
   const cl = useDateClearance(clearance);
@@ -36,7 +37,7 @@ export default function InviteToEvent() {
     <InviteForm
       e={event.data}
       eventIds={c?.eventIds.length ? c.eventIds : many.length ? many : [event.data.id]}
-      initialUserIds={c ? c.draft.memberIds.filter((u) => u !== c.keyUserId) : []}
+      initialUserIds={c ? c.draft.memberIds.filter((u) => u !== c.keyUserId) : (friends?.split(',').filter(Boolean) ?? [])}
       initialGuestNames={c?.draft.guestNames ?? []}
       dates={c ? okDates(c.days) : dates ? dates.split(',').filter(Boolean) : []}
     />

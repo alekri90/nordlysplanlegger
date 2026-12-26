@@ -34,8 +34,10 @@ import type {
   UsernameCheck,
   GroupJoinRequest,
   VisibleGroup,
+  CatalogInterest,
+  InterestStatus,
 } from '../types';
-import { createSeed, FESTIVAL_ID, ME, NEW_YEAR_ID, PEOPLE, seedFestivalAnswers, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
+import { createSeed, DEMO_INTERESTS, FESTIVAL_ID, ME, NEW_YEAR_ID, PEOPLE, seedFestivalAnswers, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
 
 /**
  * In-memory implementation used when no backend is configured.
@@ -136,6 +138,8 @@ function friendIds(id: string): string[] {
     .map((f) => (f.requesterId === id ? f.addresseeId : f.requesterId));
 }
 
+/** «Interessert» and «Jeg skal» in Oppdag, by person. */
+const interests = new Map<string, Record<string, InterestStatus>>(DEMO_INTERESTS);
 const isFriend = (a: string, b: string) => findFriendship(a, b)?.status === 'accepted';
 const mutualFriends = (a: string, b: string) => friendIds(a).filter((x) => friendIds(b).includes(x));
 const userMemberIds = (g: Group) => g.members.filter((m) => !m.isGuest).map((m) => m.id);
@@ -2134,6 +2138,20 @@ export const demoRepository: Repository = {
         .map(({ id, name, avatarUrl, username }, i) => ({ id, name, avatarUrl, username, since: new Date(now - (60 + ((i * 97) % 480)) * 86_400_000).toISOString() }))
         .sort((a, b) => a.name.localeCompare(b.name, 'nb')),
     );
+  },
+
+  async listInterest() {
+    await wait(120);
+    const friends: CatalogInterest['friends'] = {};
+    for (const id of friendIds(meId())) for (const [item, status] of Object.entries(interests.get(id) ?? {})) (friends[item] ??= []).push({ person: personById(id), status });
+    for (const list of Object.values(friends)) list.sort((a, b) => a.status.localeCompare(b.status) || a.person.name.localeCompare(b.person.name, 'nb'));
+    return clone({ mine: interests.get(meId()) ?? {}, friends });
+  },
+
+  async setInterest(item, status) {
+    await wait(120);
+    const { [item]: _was, ...rest } = interests.get(meId()) ?? {};
+    interests.set(meId(), status ? { ...rest, [item]: status } : rest);
   },
 
   async listFriendRequests() {

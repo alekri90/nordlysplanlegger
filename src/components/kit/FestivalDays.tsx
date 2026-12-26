@@ -86,10 +86,11 @@ type Props = {
   compact?: boolean;
   /** Says «Kommer» along with the first day, for one who hasn't answered yet. */
   sayYes?: () => Promise<unknown>;
+  children?: React.ReactNode;
 };
 
 /** Which days: the vote, what it came to, and (for the owner) the decision. */
-export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes }: Props) {
+export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes, children }: Props) {
   // Shown at once; gone when the answer is back from the server.
   const [wishes, setWishes] = useState<Record<string, FestivalWish>>({});
   const [table, setTable] = useState<boolean | null>(null);
@@ -251,6 +252,7 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
         </View>
       ) : null}
 
+      {children}
       {owner && !decided ? (
         <View style={{ gap: spacing.md }}>
           <Button title="Bestem dag" icon="check" variant={s.voters ? 'ink' : 'secondary'} size="md" onPress={() => setSheet('decide')} />

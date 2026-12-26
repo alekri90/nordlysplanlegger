@@ -14,7 +14,7 @@ import { ArtistRow, FestivalCard, FestivalRow, openFestival } from '@/components
 import { useFrame } from '@/components/shell/frame';
 import { Button, Card, Divider, Icon, Input, PressableScale, Screen, SectionHeader, Text } from '@/components/ui';
 import { useFestivalCatalog } from '@/data/festivals';
-import { useEvents } from '@/data/hooks';
+import { useEvents, useInterest } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import { CATALOG, findIdeas, ideaByTitle, ideaCover, ideasOfTheDay, rightNow, THEMES, tonight, type FilterId, type Idea } from '@/lib/catalog';
 import { thumb } from '@/lib/categories';
@@ -57,12 +57,19 @@ export default function Discover() {
 
   // Festivals and who plays there answer to a name or a place, not to «I kveld» or «Gratis».
   const { festivals } = useFestivalCatalog();
+  const interest = useInterest().data;
   const festivalHits = useMemo(() => {
     const q = query.trim();
     if (q.length < 3 || filters.length) return null;
     const hits = { festivals: searchFestivals(festivals, q), artists: searchArtists(artistsAt(festivals), q) };
     return hits.festivals.length || hits.artists.length ? hits : null;
   }, [query, filters, festivals]);
+
+  // Where friends are going comes first, then what is next.
+  const shelf = useMemo(() => {
+    const withFriends = festivals.filter((f) => interest?.friends[f.id]?.length);
+    return [...withFriends, ...festivals.filter((f) => f.start && festivalArtists(f).length && !withFriends.includes(f))].slice(0, 10);
+  }, [festivals, interest]);
 
   const card = (i: Idea) => <IdeaCard key={i.title} idea={i} onOpen={ideas.show} favorite={ideas.isFavorite(i)} onFavorite={ideas.toggleFavorite} />;
   const planOwn = () => {
@@ -107,7 +114,7 @@ export default function Discover() {
                   {festivalHits.festivals.slice(0, HITS).map((f, i) => (
                     <View key={f.id}>
                       {i ? <Divider /> : null}
-                      <FestivalRow festival={f} onPress={() => openFestival(f)} />
+                      <FestivalRow festival={f} onPress={() => openFestival(f)} friends={interest?.friends[f.id]} mine={interest?.mine[f.id]} />
                     </View>
                   ))}
                   {festivalHits.artists.slice(0, HITS).map((a, i) => (
@@ -158,12 +165,9 @@ export default function Discover() {
             <IdeaOfTheDay ideas={daily} onOpen={ideas.show} onStart={(i) => ideas.start(i)} isFavorite={ideas.isFavorite} onFavorite={ideas.toggleFavorite} />
 
             <Shelf title="Festivaler på Sørlandet" subtitle="Datoer, program og artister. Foreløpig oversikt." action="Se alle" onAction={() => router.push('/festivaler')}>
-              {festivals
-                .filter((f) => f.start && festivalArtists(f).length)
-                .slice(0, 10)
-                .map((f) => (
-                  <FestivalCard key={f.id} festival={f} onPress={() => openFestival(f)} />
-                ))}
+              {shelf.map((f) => (
+                <FestivalCard key={f.id} festival={f} onPress={() => openFestival(f)} friends={interest?.friends[f.id]} />
+              ))}
             </Shelf>
 
             <Shelf title="Passer nå" subtitle="Ting som hører til akkurat denne tiden av året.">

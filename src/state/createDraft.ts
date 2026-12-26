@@ -170,7 +170,7 @@ type Actions = {
   /** A festival from Oppdag, or the one that was named: its days, place, programme and prices. */
   chooseFestival: (festival: FestivalPreset) => void;
   /** A new plan for a festival, from its page: straight to its own step. */
-  startFromFestival: (festival: FestivalPreset, coverImageUrl: string) => void;
+  startFromFestival: (festival: FestivalPreset, coverImageUrl: string, /** Friends who want to go. */ memberIds?: string[]) => void;
 };
 
 const initial = (): CreateDraft => ({
@@ -379,9 +379,9 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     if (get().activityType !== 'festival') get().chooseActivity('festival');
     set({ title: festival.title, ...fromPreset(festival) });
   },
-  startFromFestival: (festival, coverImageUrl) => {
+  startFromFestival: (festival, coverImageUrl, memberIds = []) => {
     get().reset();
     get().chooseFestival(festival);
-    set({ coverImageUrl, coverTouched: true });
+    set({ coverImageUrl, coverTouched: true, memberIds });
   },
 }));

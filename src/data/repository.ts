@@ -80,6 +80,8 @@ import type { ISODate, ActivityDetailsData, BringItemInput, CategoryId, EventKit
   TripMoveAction,
   TripSetup,
   TripSuggestAction,
+  CatalogInterest,
+  InterestStatus,
 } from './types';
 
 /** What «Alle gangene fremover» on Endre changes for the coming rounds. */
@@ -386,6 +388,10 @@ export interface Repository {
   report(input: ReportInput): Promise<void>;
   /** For people you share a group or event with (others are left out). */
   getFriendshipStates(userIds: string[]): Promise<FriendshipInfo[]>;
+  /** What you and your friends are interested in, or are going to, of what is in Oppdag. */
+  listInterest(): Promise<CatalogInterest>;
+  /** «Interessert», «Jeg skal», or neither. */
+  setInterest(item: string, status: InterestStatus | null): Promise<void>;
   /** Realtime: incoming requests and accepted friendships. */
   subscribeToFriends(onChange: () => void): () => void;
 

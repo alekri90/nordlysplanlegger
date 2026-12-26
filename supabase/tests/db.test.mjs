@@ -6957,5 +6957,63 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
   });
 }
 
+// --- 20270103000005: «Interessert» and «Jeg skal», seen by friends ---
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const [anna, bo, cecilie] = [
+    await newUser('anna.int@example.com', { display_name: 'Anna Interesse', username: 'annaint' }),
+    await newUser('bo.int@example.com', { display_name: 'Bo Interesse', username: 'boint' }),
+    await newUser('cecilie.int@example.com', { display_name: 'Cecilie Interesse', username: 'cecilieint' }),
+  ];
+  const befriend = (a, b, s = 'accepted') => q('insert into friendships (requester_id, addressee_id, status) values ($1, $2, $3::friendship_status)', [a, b, s]);
+  const set = (u, item, status) => asUser(u, 'select set_interest($1, $2)', [item, status]);
+  const list = async (u) => (await asUser(u, 'select list_interest() r'))[0].r;
+  const seen = async (u) => (await list(u)).friends.map((f) => [f.item, f.status, f.display_name]);
+
+  await check('a tap is seen by friends, not by others, and never by someone who is only asked', async () => {
+    await befriend(anna, bo);
+    await befriend(cecilie, anna, 'pending');
+    await set(anna, 'sommerbris-2027', 'interested');
+    await set(anna, 'sommerbris-2027', 'going');
+    await set(bo, 'palmesus-2027', 'interested');
+    assert.deepEqual((await list(anna)).mine, { 'sommerbris-2027': 'going' });
+    assert.deepEqual(await seen(anna), [['palmesus-2027', 'interested', 'Bo Interesse']]);
+    assert.deepEqual(await seen(bo), [['sommerbris-2027', 'going', 'Anna Interesse']]);
+    assert.deepEqual(await list(cecilie), { mine: {}, friends: [] });
+    await set(anna, 'sommerbris-2027', null);
+    assert.deepEqual([(await list(anna)).mine, await seen(bo)], [{}, []]);
+  });
+
+  await check('blocked, unfriended or long ago: gone, and only an id and two words are taken', async () => {
+    await set(anna, 'sommerbris-2027', 'going');
+    await q("update catalog_interest set updated_at = now() - interval '19 months' where user_id = $1", [anna]);
+    await set(anna, 'palmesus-2027', 'going');
+    await q('select send_event_reminders_with_series(now())');
+    assert.deepEqual([await seen(bo), (await q("select count(*)::int n from cron_errors where step = 'forget_old_interest'"))[0].n], [[['palmesus-2027', 'going', 'Anna Interesse']], 0]);
+    assert.deepEqual((await q('select item_id from catalog_interest where user_id = $1', [anna])).map((r) => r.item_id), ['palmesus-2027']);
+    await asUser(bo, 'select block_user($1)', [anna]);
+    assert.deepEqual([await seen(bo), await seen(anna)], [[], []]);
+    // A block is enough by itself, also with the friendship still there.
+    await asUser(bo, 'select unblock_user($1)', [anna]);
+    await befriend(anna, bo);
+    await q('insert into user_blocks (blocker_id, blocked_id) values ($1, $2)', [bo, anna]);
+    assert.deepEqual([await seen(bo), await seen(anna)], [[], []]);
+    for (const [item, status] of [['Ikke en id', 'going'], ['x'.repeat(81), 'going'], [null, 'going'], ['palmesus-2027', 'kanskje']]) await assert.rejects(set(anna, item, status), /interest_invalid/);
+    await q("insert into catalog_interest select $1, 'x-' || n, 'interested' from generate_series(1, 299) n", [anna]);
+    await assert.rejects(set(anna, 'en-til', 'going'), /interest_too_many/);
+    await set(anna, 'x-1', 'going');
+  });
+
+  await check('the table is shut, a visitor gets nothing, and it goes with the account', async () => {
+    await assert.rejects(asUser(anna, 'select * from catalog_interest'), /permission denied/);
+    await assert.rejects(asAnon('select list_interest()'), /permission denied/);
+    await assert.rejects(asAnon("select set_interest('palmesus-2027', 'going')"), /permission denied/);
+    await assert.rejects(asUser(anna, 'select forget_old_interest()'), /permission denied/);
+    await q('delete from auth.users where id = any($1)', [[anna, bo, cecilie]]);
+    assert.equal((await q('select count(*)::int n from catalog_interest'))[0].n, 0);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

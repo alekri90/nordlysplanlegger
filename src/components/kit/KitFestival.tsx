@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Heading, Link, Note } from '@/components/festival/Bits';
+import { TellFriends } from '@/components/festival/Interest';
 import { AddName } from '@/components/festival/PartyFields';
 import { PracticalList, ProgramList } from '@/components/festival/PlanViews';
 import { usePayPhoneFirst } from '@/components/payments/PayPhone';
@@ -83,7 +84,7 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
   const mine = v?.days.find((d) => d.mine?.acceptedAt)?.day ?? v?.days.find((d) => d.mine?.wish === 'want')?.day ?? null;
   return (
     <View style={{ gap: spacing.md }}>
-      {v && !asked ? <DaysCard v={v} plan={plan} tables={hasTables} actions={actions} run={run} event={event} sayYes={open && kitRef.eventId && v.me && !v.meAttending ? () => rsvp.mutateAsync(true) : undefined} /> : null}
+      {v && !asked ? <DaysCard v={v} plan={plan} tables={hasTables} actions={actions} run={run} event={event} sayYes={open && kitRef.eventId && v.me && !v.meAttending ? () => rsvp.mutateAsync(true) : undefined}>{plan?.festivalId && v.meAttending && open ? <TellFriends item={plan.festivalId} /> : null}</DaysCard> : null}
       {v ? <PartyCard v={v} tables={hasTables} actions={actions} run={run} /> : null}
       {v && plan && hasTables ? <TablesCard v={v} plan={plan} kitRef={kitRef} eventId={event?.id ?? null} actions={actions} run={run} /> : null}
       {v ? <PreCard v={v} kitRef={kitRef} event={event} actions={actions} run={run} /> : null}

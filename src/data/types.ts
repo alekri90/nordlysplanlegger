@@ -59,6 +59,18 @@ export interface Person {
   isGuest?: boolean;
 }
 
+/** «Interessert» or «Jeg skal» on a festival or a concert in Oppdag. */
+export type InterestStatus = 'interested' | 'going';
+export interface FriendInterest {
+  person: Person;
+  status: InterestStatus;
+}
+/** By the id in the lists in Oppdag. Only friends see each other's. */
+export interface CatalogInterest {
+  mine: Record<string, InterestStatus>;
+  friends: Record<string, FriendInterest[]>;
+}
+
 /** A friend. `since` is when you became friends (from list_friends). */
 export type Friend = Person & { since?: string | null };
 
