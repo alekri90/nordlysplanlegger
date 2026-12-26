@@ -46,7 +46,7 @@ Play Console → appen → **Vekst → Butikkoppføring → Hovedoppføring**. S
 >
 > LAGET FOR GJENGEN
 > • Lagre faste gjenger, så inviterer du alle med ett trykk
-> • Gjenta arrangementet – hver uke, annenhver uke eller hver måned. Planleggeren lager neste gang selv og finner datoen sammen med gjengen
+> • Gjenta arrangementet – hver uke, annenhver uke eller hver måned. Appen lager neste gang selv og finner datoen sammen med gjengen
 > • Send beskjeder til alle som er invitert, og få påminnelser før det skjer
 > • Inviter nye inn i gjengen med en lenke
 > • Legg til venner med brukernavn eller QR-kode
@@ -71,7 +71,8 @@ Play Console → appen → **Vekst → Butikkoppføring → Hovedoppføring**. S
 **Apptilgang:** «Hele eller deler av appen er begrenset». Legg inn testbrukeren med passord (samme som for Apple, se `docs/APP_STORE.md` punkt 5):
 > Logg inn: trykk «Logg inn» → «Logg inn med passord» og bruk kontoen over. Vanlige brukere logger inn med en engangskode på e-post. Gjester kan svare på en invitasjon i nettleseren uten konto.
 
-**Innholdsvurdering (IARC-spørreskjema):** kategori *Sosial / kommunikasjon*. Svar **Nei** på vold, sex, banning, rusmidler, gambling og skremmende innhold. Svar **Ja** på:
+**Innholdsvurdering (IARC-spørreskjema):** kategori *Sosial / kommunikasjon*. Svar **Nei** på vold, sex, banning, gambling og skremmende innhold. Svar **Ja** på:
+- Omtale av alkohol (forslag på ta med-lista, som juleøl, akevitt og bobler). Ikke bruk, salg eller oppfordring
 - Brukere kan samhandle / utveksle innhold (bilder og tekst med venner og inviterte)
 - Brukere kan dele innhold med hverandre
 
@@ -119,14 +120,13 @@ For hver datatype: **Samlet inn** ja, **Delt** nei, **Behandles midlertidig** ne
 
 Versjonsnotat, høyst 500 tegn (lim inn i Publiseringsoversikt → utgivelsen i lukket test, «nb-NO»):
 
-> Hva er nytt:
-> - Planlegg ferie sammen: hvem, når, forslag med pris og avstemning. Bli med hele turen eller noen dager.
-> - Oppdag: finn på noe nytt å gjøre sammen.
-> - Ny profil og venneside. Marker flere venner og planlegg med alle.
-> - Ledige plasser? Be en som kommer invitere flere.
-> - Gjester svarer rett i nettleseren, uten app.
-> - Velg selv hva du vil få varsel om.
-> - Appen er for alle fra 13 år.
+> - Planlegg ferie sammen: uker, forslag med pris og avstemning.
+> - Vet dere ikke hva? La gjengen foreslå og stemme.
+> - Oppdag: ideer til noe nytt å gjøre sammen.
+> - Ny profil og venneside. Planlegg med flere venner på én gang.
+> - Minn på dem som ikke har svart, med ett trykk.
+> - Appen åpner også uten nett.
+> - For alle fra 13 år.
 > - Mange små forbedringer.
 
 ## Lukket test (krav for personlige kontoer)

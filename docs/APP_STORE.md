@@ -21,7 +21,7 @@ Sertifikater og App Store Connect-nøkkel ligger hos EAS, så det går uten spø
 
 ## 2. App Store-oppføring
 
-App Store Connect → appen → **App Store** → versjon 1.0.
+App Store Connect → appen → **App Store** → versjon 1.5.5.
 
 **Undertittel** (maks 30 tegn)
 > Finn en dag som passer alle
@@ -59,7 +59,7 @@ App Store Connect → appen → **App Store** → versjon 1.0.
 > • Du bestemmer selv hvem som kan finne deg, og kan blokkere og rapportere
 
 **Nøkkelord** (maks 100 tegn, kommaseparert)
-> planlegge,dato,avtale,venner,gjeng,middag,fest,kalender,doodle,avstemning,invitasjon,arrangement
+> planlegge,dato,avtale,venner,ferie,tur,middag,fest,kalender,avstemning,invitasjon,arrangement,utlegg
 
 **Kategori:** Sosiale nettverk (primær), Livsstil (sekundær)
 
@@ -71,15 +71,16 @@ App Store Connect → appen → **App Store** → versjon 1.0.
 
 ## 3. Aldersgrense
 
-App Store Connect → **App-informasjon** → Aldersgrense → Rediger. Svar **Nei/Ingen** på alle spørsmål om vold, sex, rus, gambling osv., men:
+App Store Connect → **App-informasjon** → Aldersgrense → Rediger. Svar **Nei/Ingen** på alle spørsmål om vold, sex, banning, skremmende innhold, dating, helse og gambling, men:
 
 | Spørsmål | Svar |
 |---|---|
 | Brukergenerert innhold / meldinger mellom brukere | **Ja** – brukere kan dele bilder og tekst med venner og inviterte |
 | Moderering: kan brukere rapportere og blokkere? | **Ja** |
+| Alkohol, tobakk eller rusmidler, bruk eller omtale | **Sjelden** – forslag på ta med-lista, som juleøl, akevitt og bobler |
 | Ubegrenset nettilgang | **Nei** |
 
-Aldersgrensen er **13+** overalt: vilkårene, personvernerklæringen, påloggingen i appen, nettsiden og butikkene sier det samme. Etter svarene over skal App Store Connect vise 13+. Viser den noe annet (for eksempel 12+ fra en eldre vurdering), åpne Aldersgrense igjen, svar på alle spørsmålene på nytt og lagre, så utgaven som sendes inn har 13+. Appen har ikke innkjøp eller åpne meldinger mellom fremmede.
+Aldersgrensen er **13+** overalt: vilkårene, personvernerklæringen, påloggingen i appen, nettsiden og butikkene sier det samme. «Sjelden» omtale av alkohol gir 13+ hos Apple. Viser App Store Connect noe lavere, velg **Overstyr til høyere aldersgrense** (Override to Higher Age Rating) → **13+**. Apple krever det når vilkårene har en høyere grense. Appen har ikke innkjøp eller åpne meldinger mellom fremmede.
 
 ## 4. Personvern i App Store («App Privacy»)
 
@@ -113,11 +114,11 @@ Apple kan ikke motta e-postkoder. Lag en egen testbruker **med passord**:
 2. Logg inn i appen med «Logg inn med passord». Sett visningsnavn «App Review», lag en gjeng og ett arrangement, så Apple ser noe innhold.
 3. App Store Connect → versjonen → **App Review Information**: kryss av for innlogging, fyll inn e-post og passord, kontaktinfo (navn, telefon, `alekri90@gmail.com`) og dette notatet:
 
-> Sign in: tap "Logg inn" → "Logg inn med passord" and use the account above. Regular users sign in with a one-time code sent by e-mail; guests can answer an invitation in the browser without an account.
+> Sign in: tap "Logg inn" → "Logg inn med passord" and use the account above. Regular users sign in with a one-time code sent by e-mail; guests can answer an invitation in the browser without an account. The app may ask for a mobile number; it is optional ("Senere").
 >
-> User-generated content (guideline 1.2): users can report a person (tap the person → "Rapporter"), an event or its photos (event → "Mer" → "Rapporter arrangementet") and a group (group → "…" → "Rapporter gjengen"), and block a person (tap the person → "Blokker"; blocked users are listed under Profil → Innstillinger → Personvern). Reports are reviewed by the developer within 24 hours. The terms (/vilkar) state zero tolerance for objectionable content.
+> User-generated content (guideline 1.2): users can report a person (tap the person → "Rapporter"), an event or its photos (event → "Mer" → "Rapporter arrangementet") and a group (group → "…" → "Rapporter gjengen"), and block a person (tap the person → "Blokker"; blocked users are listed under Meg → Innstillinger → Personvern). Reports are reviewed by the developer within 24 hours. The terms (/vilkar) state zero tolerance for objectionable content.
 >
-> Account deletion: Meg (the tab is called Profil until the first update has loaded) → Innstillinger → Personvern → "Slett kontoen".
+> Account deletion: Meg → Innstillinger → Personvern → "Slett kontoen".
 
 ## 6. Skjermbilder
 
@@ -127,25 +128,24 @@ De tre første er de som vises i søket: finn dagen, svar uten app og ferie.
 
 ## Versjon 1.5.5 (desember 2026)
 
-Lim inn i App Store Connect → versjon 1.5.5. Bruk siste bygg (34 eller nyere). Bygg 33 og eldre mangler ferie, Oppdag og den nye vennesiden når appen åpnes første gang:
+Lim inn i App Store Connect → versjon 1.5.5. Bruk bygg 36. Eldre bygg mangler noe av det nye når appen åpnes første gang:
 
 - **Undertittel:** Finn en dag som passer alle
 - **Hva er nytt i denne versjonen:**
 
-> Hva er nytt:
-> - Planlegg ferie sammen: hvem som blir med, hvilke uker som passer, forslag med pris, avstemning og hvem som er der når. Eller si hvor du skal, så kan andre bli med hele turen eller noen dager.
-> - Oppdag: finn på noe nytt å gjøre sammen, og planlegg det med en gang.
-> - Ny profil og venneside. Marker vennene du vil finne på noe med, og planlegg med alle på én gang.
-> - Utlegg på ferie deles per natt, også i andre valutaer.
-> - Ledige plasser? Si fra til dem som kommer, eller be en av dem invitere flere.
-> - Vet dere ikke hva dere skal gjøre? La gjengen foreslå og stemme mens dere finner en dag.
-> - Appen åpner som vanlig også uten nett, og sier fra når noe ikke gikk.
-> - Arrangøren ser hvem som ikke får varsler, og kan dele lenken med dem på nytt.
-> - Gjester svarer på invitasjonen rett i nettleseren. Henter de appen fra invitasjonen, kan de lime den inn når appen åpnes første gang.
-> - Velg selv hva du vil få varsel om, i innstillingene.
-> - Ingen kan svare på en plan som er avlyst.
-> - Appen er for alle fra 13 år.
-> - Mange små forbedringer og rettelser.
+> Planlegg ferien sammen, finn på noe nytt og få med alle:
+>
+> • Ferie: finn uker som passer, foreslå steder med pris og stem. Bli med hele turen eller noen dager.
+> • Vet dere ikke hva? La gjengen foreslå og stemme mens dere finner en dag.
+> • Oppdag: ideer til noe nytt, klare til å planlegges.
+> • Ny profil og venneside. Marker flere venner og planlegg med alle på én gang.
+> • Se hvem som ikke har svart, og minn dem på med ett trykk.
+> • Utlegg på ferie deles per natt, også i andre valutaer.
+> • Ledige plasser? Si fra til dem som kommer, eller be en av dem invitere flere.
+> • Velg selv hva du vil få varsel om.
+> • Appen åpner også uten nett, og sier tydelig fra når noe ikke gikk.
+> • Aldersgrensen er 13 år.
+> • Mange små forbedringer og rettelser.
 
 ## 7. Send til vurdering
 
