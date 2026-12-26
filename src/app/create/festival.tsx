@@ -9,10 +9,10 @@ import { ProgramList, TablePrices } from '@/components/festival/PlanViews';
 import { DaysPicker } from '@/components/trip/DaysPicker';
 import { BottomBar, Button, Card, Chip, Icon, Input, PageTitle, Screen, ScreenScroll, Text } from '@/components/ui';
 import { useFestivalCatalog } from '@/data/festivals';
-import { formatDayMonth, formatShort, today } from '@/lib/dates';
-import { dayName, dayTitle, MAX_FESTIVAL_DAYS, planProblem, withDays, type FestivalDay, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
-import { festivalDateNote, festivalPreset, festivalWhen } from '@/lib/festivalCatalog';
-import { formatRange, namesText } from '@/lib/planning';
+import { formatDayMonth, today } from '@/lib/dates';
+import { dayName, dayTitle, MAX_FESTIVAL_DAYS, planProblem, withDays, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
+import { festivalDaysNote, festivalPreset } from '@/lib/festivalCatalog';
+import { formatRange } from '@/lib/planning';
 import { blankFestival, fromPreset, useCreateDraft, type FestivalDraft } from '@/state/createDraft';
 import { spacing } from '@/theme';
 
@@ -20,12 +20,6 @@ import { spacing } from '@/theme';
 const plainName = (title: string, names: string[]) => {
   const t = title.trim().toLowerCase();
   return !t || 'festivalbord'.startsWith(t) || names.some((n) => n.toLowerCase().startsWith(t));
-};
-
-/** «Det skjer noe lør 26. jun, lør 3. jul og søn 4. jul. » */
-const playing = (program: FestivalDay[]) => {
-  const on = program.filter((d) => d.acts.length).map((d) => formatShort(d.date).toLowerCase());
-  return on.length ? `Det skjer noe ${namesText(on)}. ` : '';
 };
 
 /**
@@ -42,8 +36,7 @@ export default function CreateFestival() {
   const f = saved.endDate && saved.endDate < t ? blankFestival() : saved;
   const chosen = festivals.find((x) => x.id === f.presetId) ?? null;
   const preset = chosen && festivalPreset(chosen);
-  const long = !!preset?.program.length && !preset.plan.days.length;
-  const about = chosen && (long ? `${chosen.name} varer ${festivalWhen(chosen).toLowerCase()}. ${playing(preset.program)}Velg dagene som er aktuelle for dere, høyst ${MAX_FESTIVAL_DAYS} på rad.` : [festivalDateNote(chosen), !chosen.start ? 'Dagene kan ikke endres når planen er sendt, så vent gjerne til datoen er ute.' : chosen.unsure ? 'Sjekk datoen før du sender planen, for dagene kan ikke endres etterpå.' : null].filter(Boolean).join(' '));
+  const about = chosen && festivalDaysNote(chosen);
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
   const tables = !f.plan.noTables;

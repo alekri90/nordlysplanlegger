@@ -7,6 +7,7 @@ import { planProblem, readPlan, withDays } from '../festival.ts';
 import {
   artistsAt,
   festivalDateNote,
+  festivalDaysNote,
   festivalInText,
   festivalPreset,
   festivalsInText,
@@ -98,6 +99,16 @@ describe('festivals: what the pages say', () => {
     assert.equal(festivalDateNote(one('sommerbris-2027')), null);
     assert.equal(festivalDateNote(one('punkt-2027')), 'Datoen for 2027 er ikke lagt ut ennå. Festivalen pleier å være i september.');
     assert.ok(festivalDateNote(one('canal-street-2027')));
+  });
+
+  it('tell whoever makes a plan what is uncertain about the days, before it is sent', () => {
+    assert.equal(festivalDaysNote(one('sommerbris-2027')), null);
+    const fixed = /kan ikke endres/;
+    for (const f of all) assert.equal(fixed.test(festivalDaysNote(f) ?? ''), !f.start || f.unsure || !!f.dateNote, f.id);
+    // Longer than a plan can be, and not all of it published: both are said.
+    const long = { ...one('sommerbris-2027'), start: '2027-06-26', end: '2027-07-04', dateNote: 'Ikke alle dagene er ute.', days: [{ date: '2027-06-26', acts: [] }, { date: '2027-07-03', acts: [] }] };
+    assert.equal(festivalDaysNote(long), 'Ikke alle dagene er ute. Så langt skjer det noe lør 26. jun og lør 3. jul. Velg dagene som er aktuelle for dere, høyst 7 på rad. Sjekk datoen før du sender planen, for dagene kan ikke endres etterpå.');
+    assert.equal(festivalDaysNote({ ...long, dateNote: null, days: [] }), 'Velg dagene som er aktuelle for dere, høyst 7 på rad.');
   });
 
   it('are gone when they are over, or their month is', () => {

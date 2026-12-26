@@ -5934,6 +5934,18 @@ console.log('\nFestival: dager, bindende påmelding til bord, venteliste og beta
     assert.deepEqual((await get(host)).days.map((d) => d.day), [FRI, SAT]);
   });
 
+  await check('keeps all of the plan: which festival it is from and that it has no tables, also when it is changed and for a guest', async () => {
+    const kept = async () => (await asAnon(`select get_event_kit(null, $1) k`, [guest]))[0].k.details.festival;
+    const save = (festival) => asUser(host, `select set_activity_details($1, 'festival', $2)`, [ev, { festival }]);
+    const ticketsOnly = { ...plan, noTables: true, festivalId: 'palmesus-2087' };
+    await save(ticketsOnly);
+    assert.deepEqual(await kept(), ticketsOnly);
+    const [{ r }] = await asUser(host, `select create_festival($1, $2) r`, [{ ...payload, title: 'Uten bord', member_user_ids: [], guest_names: [] }, { start_date: FRI, end_date: SAT, plan: ticketsOnly }]);
+    assert.deepEqual((await q(`select activity_details -> 'festival' f from events where id = $1`, [r.event_id]))[0].f, ticketsOnly);
+    await save(plan);
+    assert.deepEqual(await kept(), plan);
+  });
+
   await check('which days, and a table or not: only after «Kommer», and changed as you like', async () => {
     await assert.rejects(answer(users[0], { [FRI]: 'want' }), /rsvp_first/);
     for (const u of users) await rsvp(u, 'attending');

@@ -1,4 +1,4 @@
-import { compareISO, dateRange, formatLong, monthKey, monthName } from './dates.ts';
+import { compareISO, dateRange, formatLong, formatShort, monthKey, monthName } from './dates.ts';
 import { MAX_FESTIVAL_DAYS, MAX_TABLE_SEATS, type FestivalAct, type FestivalDay, type FestivalPlan, type FestivalPreset } from './festival.ts';
 import { formatRange, namesText } from './planning.ts';
 
@@ -175,6 +175,19 @@ export const festivalWhen = (f: CatalogFestival) => (f.start ? formatRange(f.sta
 export function festivalDateNote(f: CatalogFestival): string | null {
   if (f.start) return f.dateNote;
   return `Datoen for ${f.year} er ikke lagt ut ennå. ${f.dateNote ?? `Festivalen pleier å være i ${monthName(f.month, false)}.`}`;
+}
+
+/** What whoever makes a plan has to know about its days, for those cannot be changed once it is sent. Null when they are set and all fit in a plan. */
+export function festivalDaysNote(f: CatalogFestival): string | null {
+  const long = !!f.start && dateRange(f.start, f.end!).length > MAX_FESTIVAL_DAYS;
+  const on = f.days.map((d) => formatShort(d.date).toLowerCase());
+  const parts = [
+    festivalDateNote(f),
+    long && on.length ? `Så langt skjer det noe ${namesText(on)}.` : null,
+    long ? `Velg dagene som er aktuelle for dere, høyst ${MAX_FESTIVAL_DAYS} på rad.` : null,
+    !f.start ? 'Dagene kan ikke endres når planen er sendt, så vent gjerne til datoen er ute.' : f.unsure || f.dateNote ? 'Sjekk datoen før du sender planen, for dagene kan ikke endres etterpå.' : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' ') : null;
 }
 
 /** «Odderøya, Kristiansand» */
