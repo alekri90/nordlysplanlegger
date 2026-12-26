@@ -3,7 +3,7 @@ import { Linking, View } from 'react-native';
 
 import { Button, Chip, Icon, PressableScale, Text } from '@/components/ui';
 import { formatDayMonth, today } from '@/lib/dates';
-import { categoryText, dayName, type FestivalAct, type FestivalDay, type FestivalPlan } from '@/lib/festival';
+import { categoryText, dayName, dayTitle, type FestivalAct, type FestivalDay, type FestivalPlan } from '@/lib/festival';
 import { nowAndNext, showOf } from '@/lib/festivalShow';
 import { formatKr } from '@/lib/price';
 import { spacing } from '@/theme';
@@ -33,8 +33,8 @@ export function TablePrices({ plan }: { plan: FestivalPlan }) {
   );
 }
 
-/** Who plays, one day at a time. Without times the order is what is known. */
-export function ProgramList({ days, start }: { days: FestivalDay[]; start?: string | null }) {
+/** Who plays, one day at a time. Without times the order is what is known. `dated`: some of the days are left out, so a single one says which it is. */
+export function ProgramList({ days, start, dated }: { days: FestivalDay[]; start?: string | null; dated?: boolean }) {
   const t = today();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -46,10 +46,11 @@ export function ProgramList({ days, start }: { days: FestivalDay[]; start?: stri
   if (!shown) return null;
   const timed = shown.acts.filter((a) => a.time).length;
   // While it lasts: who plays now and who is next (on the main stage, where there are several).
-  const on = nowAndNext(showOf({ days }, shown.date).acts, now);
+  const show = showOf({ days }, shown.date);
+  const on = nowAndNext(show, now);
   const tag = (a: FestivalAct) => {
     const is = (x: { time: string; title: string } | null) => !!x && a.time === x.time && a.title.startsWith(x.title);
-    return is(on.now) ? 'Nå' : is(on.next) && (on.now || shown.date === t) ? 'Neste' : null;
+    return is(on.now) ? 'Nå' : show.whole && is(on.next) && (on.now || shown.date === t) ? 'Neste' : null;
   };
   return (
     <View style={{ gap: spacing.md }}>
@@ -59,6 +60,10 @@ export function ProgramList({ days, start }: { days: FestivalDay[]; start?: stri
             <Chip key={d.date} label={`${dayName(d.date)} ${formatDayMonth(d.date)}`} selected={d.date === shown.date} onPress={() => setPicked(d.date)} />
           ))}
         </View>
+      ) : dated ? (
+        <Text variant="subhead" color="textSecondary">
+          {dayTitle(shown.date)}
+        </Text>
       ) : null}
       {shown.acts.length ? (
         <View style={{ gap: spacing.sm }}>

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { PlannerEvent } from '../../data/types.ts';
-import { LIVE_LEAD, liveCandidate, liveKey, liveProps, liveStart } from '../liveActivity.ts';
+import { startOf } from '../festivalShow.ts';
+import { LIVE_LEAD, liveCandidate, liveKey, liveProps } from '../liveActivity.ts';
 
 /** A moment in local time, like on the phone. */
 const at = (iso: string, h = 12, m = 0) => {
@@ -34,7 +35,7 @@ describe('Live Activity on the day', () => {
 
   it('comes up six hours before and stays three hours after the start', () => {
     const e = event('a', day);
-    assert.equal(liveStart(e), at(day, 18));
+    assert.equal(startOf(e), at(day, 18));
     assert.equal(liveCandidate([e], 'me', at(day, 11, 59)), null);
     assert.equal(liveCandidate([e], 'me', at(day, 12)), e);
     assert.equal(liveCandidate([e], 'me', at(day, 20, 59)), e);

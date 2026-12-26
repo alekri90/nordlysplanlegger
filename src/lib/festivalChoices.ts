@@ -38,6 +38,17 @@ export function kindOf(t: { category: string | null; priceOre: number; seatsMin:
 
 export const kindChoice = (k: TableKind, table: FestivalPlan['table']): FestivalTableChoice => ({ category: k.name, priceOre: seatOre(k.tableOre, table.min), seatsMin: table.min, seatsMax: table.max });
 
+export const sameTable = (a: FestivalTableChoice, b: FestivalTableChoice) => a.category === b.category && a.priceOre === b.priceOre && a.seatsMin === b.seatsMin && a.seatsMax === b.seatsMax;
+
+/**
+ * With another kind of table chosen: the days that are out already and follow it. Not those that are booked, nor a day that has
+ * got tables of its own. The same as festival_setup_set in the database.
+ */
+export function followingDays<D extends { tables: (FestivalTableChoice & { bookedAt: string | null }) | null }>(days: D[], old: FestivalTableChoice | null, next: FestivalTableChoice | null): D[] {
+  if (!old || !next || sameTable(old, next)) return [];
+  return days.filter((d) => d.tables && !d.tables.bookedAt && sameTable(d.tables, old));
+}
+
 /**
  * What stands as chosen now. The only kind there is, is chosen without asking. One that has been changed or taken away since must
  * be chosen again (undefined).

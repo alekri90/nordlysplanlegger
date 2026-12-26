@@ -85,11 +85,15 @@ const EventLiveActivity = (p: LiveProps, env: LiveActivityEnvironment) => {
     const at = (a: { time: string; title: string }) => `${a.time}  ${a.title}`;
     const then = playing ? playing.then : [];
     const upNext = playing && !stale ? playing.next : null;
+    // With times missing there may be somebody in between.
+    const whole = !!(playing && playing.whole);
+    const next = whole ? 'Neste' : 'Senere';
+    const last = whole ? 'Siste for i dag' : null;
     const first = !playing ? p.title : stale ? (then[0] ? at(then[0]) : p.title) : playing.now ? playing.now : upNext ? at(upNext) : p.title;
-    const second = !playing ? where : stale ? (then[1] ? at(then[1]) : null) : playing.now ? (upNext ? `Neste ${at(upNext)}` : 'Siste for i dag') : p.title;
+    const second = !playing ? where : stale ? (then[1] ? at(then[1]) : null) : playing.now ? (upNext ? `${next} ${at(upNext)}` : last) : p.title;
     // Fills up by itself, from when it appeared to the start. iOS puts the time gone by under a timer bar
     // («1:39»), which only confuses: hidden, and cut off in case iOS ignores that.
-    const towards = !started ? range : playing && !stale && playing.now && upNext ? { lower: new Date(playing.nowAt), upper: new Date(upNext.at) } : null;
+    const towards = !started ? range : playing && whole && !stale && playing.now && upNext ? { lower: new Date(playing.nowAt), upper: new Date(upNext.at) } : null;
     const bar = !towards ? null : (
       <ProgressView
         timerInterval={towards}
@@ -123,9 +127,9 @@ const EventLiveActivity = (p: LiveProps, env: LiveActivityEnvironment) => {
     ) : (
       <HStack spacing={0}>
         <VStack alignment="leading" spacing={3}>
-          {overline(playing.now ? 'SPILLER NÅ' : 'FØRST UT', CORAL)}
+          {overline(playing.now ? 'SPILLER NÅ' : whole ? 'FØRST UT' : 'SENERE', CORAL)}
           {text(playing.now ? playing.now : upNext ? at(upNext) : p.title, 21, 'heavy', WHITE)}
-          {playing.now ? text(upNext ? `Neste: ${at(upNext)}` : 'Siste for i dag', 13, 'semibold', SOFT) : null}
+          {playing.now && (upNext || last) ? text(upNext ? `${next}: ${at(upNext)}` : `${last}`, 13, 'semibold', SOFT) : null}
         </VStack>
         <Spacer />
       </HStack>

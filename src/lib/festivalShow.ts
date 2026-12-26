@@ -22,11 +22,19 @@ export interface ShowAct {
   title: string;
 }
 
-/** «18:30» on a day (local time), in ms. */
-function momentOf(date: string, time: string): number {
+export interface Show {
+  /** The main stage, where there are several. */
+  stage: string | null;
+  acts: ShowAct[];
+  /** Every time is known. Without that nobody can say who is first or next: there may be somebody in between. */
+  whole: boolean;
+}
+
+/** «18:30» on a day (local time), in ms. At a festival the hours after midnight belong to the night before. */
+function momentOf(date: string, time: string, festival = true): number {
   const [h, m] = time.split(':').map(Number);
   const d = parseISODate(date);
-  d.setHours(h < NIGHT_ENDS ? h + 24 : h, m || 0, 0, 0);
+  d.setHours(festival && h < NIGHT_ENDS ? h + 24 : h, m || 0, 0, 0);
   return d.getTime();
 }
 
@@ -47,23 +55,24 @@ export function mainStage(acts: FestivalAct[]): string | null {
 }
 
 /** What plays that day, as far as the times are known, by time. On the main stage when there are several. */
-export function showOf(plan: Pick<FestivalPlan, 'days'> | null | undefined, date: string): { stage: string | null; acts: ShowAct[] } {
-  const timed = plan?.days.find((d) => d.date === date)?.acts.filter((a) => a.time) ?? [];
+export function showOf(plan: Pick<FestivalPlan, 'days'> | null | undefined, date: string): Show {
+  const all = plan?.days.find((d) => d.date === date)?.acts ?? [];
+  const timed = all.filter((a) => a.time);
   const stage = mainStage(timed);
   const acts = timed
     .filter((a) => !stage || a.stage === stage)
     // The stage is said once, not after every name.
     .map((a) => ({ at: momentOf(date, a.time), time: a.time, title: stage && a.title.endsWith(` – ${stage}`) ? a.title.slice(0, -(stage.length + 3)) : a.title }))
     .sort((a, b) => a.at - b.at);
-  return { stage, acts };
+  return { stage, acts, whole: !all.some((a) => !a.time && (!stage || !a.stage || a.stage === stage)) };
 }
 
-/** Who plays at a moment, and what comes after. */
-export function nowAndNext(acts: ShowAct[], at: number): { now: ShowAct | null; next: ShowAct | null; later: ShowAct[] } {
+/** Who plays at a moment, and what comes after. One plays until the next begins, but when times are missing only for a while. */
+export function nowAndNext({ acts, whole }: Pick<Show, 'acts' | 'whole'>, at: number): { now: ShowAct | null; next: ShowAct | null; later: ShowAct[] } {
   const later = acts.filter((a) => a.at > at);
   const begun = acts.filter((a) => a.at <= at);
   const last = begun[begun.length - 1] ?? null;
-  return { now: last && (later.length || at < last.at + LAST_ACT) ? last : null, next: later[0] ?? null, later };
+  return { now: last && ((whole && later.length) || at < last.at + LAST_ACT) ? last : null, next: later[0] ?? null, later };
 }
 
 /** When the last act is over, if any time is known. */
@@ -71,33 +80,38 @@ export const showEnds = (acts: ShowAct[]): number | null => (acts.length ? acts[
 
 const festivalOf = (e: PlannerEvent) => (e.activityType === 'festival' ? (e.activityDetails?.festival ?? null) : null);
 
+/** When a plan starts (ms, local time), if it has a date and a time. */
+export const startOf = (e: PlannerEvent): number | null => (e.selectedDate && e.startTime ? momentOf(e.selectedDate, e.startTime, !!festivalOf(e)) : null);
+
 /** The days I go: those the gang goes and I haven't said no to. Before I have answered, all of them. */
 export function daysIGo(v: Pick<FestivalView, 'days' | 'setup'>): string[] {
   const on = v.setup.decided ?? v.days.map((d) => d.day);
-  const mine = v.days.filter((d) => on.includes(d.day) && (d.mine?.acceptedAt || d.mine?.wish === 'want' || d.mine?.wish === 'can')).map((d) => d.day);
-  return mine.length ? mine : on;
+  const said = v.days.filter((d) => on.includes(d.day));
+  const mine = said.filter((d) => d.mine?.acceptedAt || d.mine?.wish === 'want' || d.mine?.wish === 'can');
+  return (mine.length ? mine : said.filter((d) => d.mine?.wish !== 'no')).map((d) => d.day);
 }
 
 /**
  * A festival over several days as one plan per day, so that a countdown, «Pågår nå» and who plays are about today, not
- * about the first day. Everything else is left as it is. `go`: the days of each plan, where that is known.
+ * about the first day. Everything else is left as it is. `go`: the days of each plan, where that is known (none: it is left out).
  */
 export function dayByDay(events: PlannerEvent[], go: Record<string, string[]> = {}): PlannerEvent[] {
   return events.flatMap((e) => {
     const plan = festivalOf(e);
     if (!plan || !e.selectedDate) return [e];
     const all = eventDays(e);
+    if (go[e.id]?.length === 0) return [];
     const mine = all.filter((d) => !go[e.id] || go[e.id].includes(d));
     return (mine.length ? mine : all).map((day) => {
-      const first = showOf(plan, day).acts[0]?.time;
-      // Without a time of its own it begins with the first act.
-      return { ...e, selectedDate: day, endDate: null, startTime: e.startTime ?? first ?? null };
+      const show = showOf(plan, day);
+      // Without a time of its own it begins with the first act, when that is known.
+      return { ...e, selectedDate: day, endDate: null, startTime: e.startTime ?? (show.whole ? show.acts[0]?.time : null) ?? null };
     });
   });
 }
 
 /** What plays on the day of a plan (one of dayByDay). Null when it isn't a festival, or no time is known. */
-export function showOn(e: PlannerEvent): { stage: string | null; acts: ShowAct[] } | null {
+export function showOn(e: PlannerEvent): Show | null {
   const plan = festivalOf(e);
   if (!plan || !e.selectedDate) return null;
   const show = showOf(plan, e.selectedDate);

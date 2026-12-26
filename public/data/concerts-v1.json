@@ -12,42 +12,87 @@
    "venue": "Vaktbua",
    "town": "Kristiansand",
    "date": "2026-12-27",
+   "time": "21:00",
    "doors": "19:00",
    "genre": "other",
    "url": "https://www.vaktbua.no/events/trond-and-mando",
-   "source": "https://www.vaktbua.no/events",
+   "source": "https://www.vaktbua.no/events/trond-and-mando",
    "checked": "2026-12-26"
   },
   {
-   "id": "konsert-nicolas-kijowski-kristiansand-20270219",
-   "title": "Nicolas Kijowski",
+   "id": "konsert-onsdagskonsert-i-romjula-mandal-20261230",
+   "title": "Onsdagskonsert i romjula",
    "artists": [
-    "Nicolas Kijowski"
+    "Onsdagsbandet",
+    "Tom Erik & Co"
    ],
-   "venue": "Vaktbua",
-   "town": "Kristiansand",
-   "date": "2027-02-19",
-   "time": "21:00",
+   "venue": "Buen kulturhus, Storsalen",
+   "town": "Mandal",
+   "date": "2026-12-30",
+   "time": "20:00",
    "genre": "other",
-   "url": "https://www.vaktbua.no/events/nicolas-kijowski",
-   "source": "https://www.vaktbua.no/events",
+   "kr": 399,
+   "url": "https://www.buenkulturhus.no/forestilling/onsdagskonsert-i-romjula",
+   "source": "https://www.buenkulturhus.no/forestilling/onsdagskonsert-i-romjula",
    "checked": "2026-12-26"
   },
   {
-   "id": "konsert-amundsen-dragseth-edvardsen-brix-kristiansand-20270226",
-   "title": "Amundsen/Dragseth + Edvardsen/Brix",
+   "id": "konsert-nyttarskonserten-2027-kristiansand-20270107",
+   "title": "Nyttårskonserten 2027",
    "artists": [
-    "Ørjan Amundsen",
-    "Terje Dragseth",
-    "Edvardsen/Brix"
+    "Kristiansand Symfoniorkester",
+    "Gergely Madaras",
+    "Lajos Sárközy Jr.",
+    "Jenő Lisztes"
    ],
-   "venue": "Vaktbua",
+   "venue": "Kilden, Konsertsalen",
    "town": "Kristiansand",
-   "date": "2027-02-26",
-   "time": "20:30",
-   "genre": "other",
-   "url": "https://www.vaktbua.no/events/amundsen-dragseth-edvardsen-brix",
-   "source": "https://www.vaktbua.no/events",
+   "date": "2027-01-07",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 200,
+   "krTo": 600,
+   "url": "https://kilden.com/program/45962-nyttarskonserten-2027/",
+   "source": "https://kilden.com/program/45962-nyttarskonserten-2027/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-nyttarskonserten-2027-kristiansand-20270108",
+   "title": "Nyttårskonserten 2027",
+   "artists": [
+    "Kristiansand Symfoniorkester",
+    "Gergely Madaras",
+    "Lajos Sárközy Jr.",
+    "Jenő Lisztes"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-01-08",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 200,
+   "krTo": 600,
+   "url": "https://kilden.com/program/45962-nyttarskonserten-2027/",
+   "source": "https://kilden.com/program/45962-nyttarskonserten-2027/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-barnas-nyttarskonsert-2027-kristiansand-20270109",
+   "title": "Barnas nyttårskonsert 2027",
+   "artists": [
+    "Kristiansand Symfoniorkester",
+    "Gergely Madaras",
+    "Lajos Sárközy Jr.",
+    "Jenő Lisztes"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-01-09",
+   "time": "13:00",
+   "genre": "kids",
+   "kr": 160,
+   "url": "https://kilden.com/program/45963-barnas-nyttarskonsert-2027/",
+   "source": "https://kilden.com/program/45963-barnas-nyttarskonsert-2027/",
    "checked": "2026-12-26"
   },
   {
@@ -64,6 +109,43 @@
    "kr": 385,
    "url": "https://www.arendalkulturhus.no/program/elvis-92/",
    "source": "https://www.arendalkulturhus.no/program/elvis-92/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-tsjajkovskijs-fjerde-en-kamp-mot-skjebnen-kristiansand-20270114",
+   "title": "Tsjajkovskijs fjerde – en kamp mot skjebnen",
+   "artists": [
+    "Kristiansand Symfoniorkester",
+    "Kristian Sallinen",
+    "Clara Yuna Friedensburg"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-01-14",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45972-tsjajkovskijs-fjerde-en-kamp-mot-skjebnen/",
+   "source": "https://kilden.com/program/45972-tsjajkovskijs-fjerde-en-kamp-mot-skjebnen/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-leprous-melodies-of-atonement-tour-kristiansand-20270114",
+   "title": "Leprous – Melodies of Atonement Tour",
+   "artists": [
+    "Leprous",
+    "Sungoose"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-01-14",
+   "time": "19:00",
+   "genre": "rock",
+   "kr": 225,
+   "krTo": 585,
+   "url": "https://kilden.com/program/49737-leprous-melodies-of-atonement-tour/",
+   "source": "https://kilden.com/program/49737-leprous-melodies-of-atonement-tour/",
    "checked": "2026-12-26"
   },
   {
@@ -99,6 +181,23 @@
    "checked": "2026-12-26"
   },
   {
+   "id": "konsert-slomosa-kristiansand-20270116",
+   "title": "Slomosa",
+   "artists": [
+    "Slomosa"
+   ],
+   "venue": "Kick Kulturscene",
+   "town": "Kristiansand",
+   "date": "2027-01-16",
+   "time": "21:00",
+   "doors": "20:00",
+   "genre": "rock",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/dirty-old-town-pres-slomosa-billetter/944062146",
+   "source": "https://www.ticketmaster.no/event/dirty-old-town-pres-slomosa-billetter/944062146",
+   "checked": "2026-12-26"
+  },
+  {
    "id": "konsert-nyttarskonserten-2027-arendal-20270117",
    "title": "Nyttårskonserten 2027",
    "artists": [
@@ -115,8 +214,61 @@
    "checked": "2026-12-26"
   },
   {
+   "id": "konsert-country-cult-kristiansand-20270119",
+   "title": "Country Cult",
+   "artists": [
+    "Country Cult"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-01-19",
+   "time": "12:00",
+   "genre": "folk",
+   "kr": 125,
+   "url": "https://kilden.com/program/52080-country-cult/",
+   "source": "https://kilden.com/program/52080-country-cult/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-relaext-wigums-symfonisjov-kristiansand-20270120",
+   "title": "RELÆXT – Wigums symfonisjov",
+   "artists": [
+    "Torodd Wigum",
+    "Kristiansand Symfoniorkester"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-01-20",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 200,
+   "krTo": 250,
+   "url": "https://kilden.com/program/47223-relaext-wigums-symfonisjov/",
+   "source": "https://kilden.com/program/47223-relaext-wigums-symfonisjov/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-wigums-symfonisjov-kristiansand-20270121",
+   "title": "Wigums symfonisjov",
+   "artists": [
+    "Kristiansand Symfoniorkester",
+    "Torodd Wigum",
+    "Terje Formoe"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-01-21",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45973-wigums-symfonisjov/",
+   "source": "https://kilden.com/program/45973-wigums-symfonisjov/",
+   "checked": "2026-12-26"
+  },
+  {
    "id": "konsert-wolfgang-plagge-beethoven-det-dove-geniet-arendal-20270123",
-   "title": "Wolfgang Plagge // Beethoven – det døve geniet",
+   "title": "Wolfgang Plagge – Beethoven – det døve geniet",
    "artists": [
     "Wolfgang Plagge"
    ],
@@ -131,8 +283,22 @@
    "checked": "2026-12-26"
   },
   {
+   "id": "konsert-candlelight-ed-sheeran-meets-coldplay-kristiansand-20270123",
+   "title": "Candlelight: Ed Sheeran Meets Coldplay",
+   "artists": [],
+   "venue": "Teateret",
+   "town": "Kristiansand",
+   "date": "2027-01-23",
+   "time": "18:00",
+   "genre": "pop",
+   "kr": 270,
+   "url": "https://feverup.com/m/806592",
+   "source": "https://feverup.com/m/806592",
+   "checked": "2026-12-26"
+  },
+  {
    "id": "konsert-get-rhythm-the-best-of-johnny-cash-arendal-20270123",
-   "title": "Get Rhythm // The Best of Johnny Cash",
+   "title": "Get Rhythm – The Best of Johnny Cash",
    "artists": [
     "Get Rhythm"
    ],
@@ -144,6 +310,128 @@
    "kr": 595,
    "url": "https://www.arendalkulturhus.no/program/get-rhythm-the-best-of-johnny-cash/",
    "source": "https://www.arendalkulturhus.no/program/get-rhythm-the-best-of-johnny-cash/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-come-fly-with-me-kristiansand-20270123",
+   "title": "Come Fly With Me",
+   "artists": [
+    "Christianssand Storband",
+    "Dag Lothar Kanestrøm",
+    "Tore Bråthen"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-01-23",
+   "time": "19:30",
+   "genre": "jazz",
+   "kr": 175,
+   "krTo": 305,
+   "url": "https://kilden.com/program/49711-come-fly-with-me/",
+   "source": "https://kilden.com/program/49711-come-fly-with-me/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-candlelight-the-best-of-hans-zimmer-kristiansand-20270123",
+   "title": "Candlelight: The Best of Hans Zimmer",
+   "artists": [],
+   "venue": "Teateret",
+   "town": "Kristiansand",
+   "date": "2027-01-23",
+   "time": "20:30",
+   "genre": "classical",
+   "kr": 261,
+   "url": "https://feverup.com/m/806590",
+   "source": "https://feverup.com/m/806590",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-beatlesmania-kristiansand-20270126",
+   "title": "Beatlesmania",
+   "artists": [
+    "The Bjorvands"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-01-26",
+   "time": "12:00",
+   "more": [
+    "14:00"
+   ],
+   "genre": "rock",
+   "kr": 125,
+   "url": "https://kilden.com/program/51998-beatlesmania/",
+   "source": "https://kilden.com/program/51998-beatlesmania/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-lydhor-norbakken-eriksen-kristiansand-20270127",
+   "title": "Lydhør – norbakken/eriksen",
+   "artists": [
+    "Norbakken/Eriksen",
+    "Jarle Bernhoft"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-01-27",
+   "time": "19:00",
+   "genre": "other",
+   "kr": 275,
+   "soldOut": true,
+   "url": "https://kilden.com/program/47627-lydhor-norbakken-eriksen/",
+   "source": "https://kilden.com/program/47627-lydhor-norbakken-eriksen/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-synne-vo-her-vil-e-vaer-for-alle-aldre-kristiansand-20270128",
+   "title": "Synne Vo – Her vil e vær (for alle aldre)",
+   "artists": [
+    "Synne Vo"
+   ],
+   "venue": "KRS Live",
+   "town": "Kristiansand",
+   "date": "2027-01-28",
+   "time": "18:00",
+   "doors": "17:00",
+   "genre": "pop",
+   "url": "https://www.ticketmaster.no/event/synne-vo-her-vil-e-vaer-norgesturne-fri-alder-billetter/862654367",
+   "source": "https://www.ticketmaster.no/event/synne-vo-her-vil-e-vaer-norgesturne-fri-alder-billetter/862654367",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-1001-natt-og-tsjajkovskijs-fiolinkonsert-kristiansand-20270128",
+   "title": "1001 natt og Tsjajkovskijs fiolinkonsert",
+   "artists": [
+    "Kristiansand Symfoniorkester",
+    "Julian Rachlin",
+    "Benjamin Beilman"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-01-28",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45974-1001-natt-og-tsjajkovskijs-fiolinkonsert/",
+   "source": "https://kilden.com/program/45974-1001-natt-og-tsjajkovskijs-fiolinkonsert/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-synne-vo-her-vil-e-vaer-kristiansand-20270128",
+   "title": "Synne Vo – Her vil e vær",
+   "artists": [
+    "Synne Vo"
+   ],
+   "venue": "KRS Live",
+   "town": "Kristiansand",
+   "date": "2027-01-28",
+   "time": "21:00",
+   "doors": "20:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/synne-vo-her-vil-e-vaer-norgesturne-billetter/1676758047",
+   "source": "https://www.ticketmaster.no/event/synne-vo-her-vil-e-vaer-norgesturne-billetter/1676758047",
    "checked": "2026-12-26"
   },
   {
@@ -161,6 +449,78 @@
    "soldOut": true,
    "url": "https://www.arendalkulturhus.no/program/erlend-ropstad/",
    "source": "https://www.arendalkulturhus.no/program/erlend-ropstad/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-dolly-en-hyllestkonsert-kristiansand-20270129",
+   "title": "Dolly – en hyllestkonsert",
+   "artists": [
+    "Bjøro Håland",
+    "Arthur Stulien",
+    "Ann Kristin Eikeland",
+    "Kjetil Nordhus",
+    "Stein Roger Sordal",
+    "Sofie Fjellvang",
+    "Marte Vaaje Herwell"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-01-29",
+   "time": "19:30",
+   "genre": "folk",
+   "kr": 325,
+   "krTo": 425,
+   "soldOut": true,
+   "url": "https://kilden.com/program/51575-dolly-en-hyllestkonsert/",
+   "source": "https://kilden.com/program/51575-dolly-en-hyllestkonsert/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-vinterkonsert-mandal-byorkester-mandal-20270130",
+   "title": "Vinterkonsert: Mandal Byorkester",
+   "artists": [
+    "Mandal Byorkester"
+   ],
+   "venue": "Buen kulturhus, Storsalen",
+   "town": "Mandal",
+   "date": "2027-01-30",
+   "time": "18:00",
+   "genre": "classical",
+   "kr": 280,
+   "url": "https://www.buenkulturhus.no/forestilling/vinterkonsert-med-mandal-byorkester",
+   "source": "https://www.buenkulturhus.no/forestilling/vinterkonsert-med-mandal-byorkester",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-flekkefjord-sangforenings-sangshow-kristiansand-20270130",
+   "title": "Flekkefjord Sangforenings sangshow",
+   "artists": [
+    "Flekkefjord Sangforening"
+   ],
+   "venue": "Teateret, Biscenen",
+   "town": "Kristiansand",
+   "date": "2027-01-30",
+   "time": "19:00",
+   "genre": "classical",
+   "url": "https://www.teateret.no/event/flekkefjord-sangforenings-sangshow",
+   "source": "https://www.teateret.no/event/flekkefjord-sangforenings-sangshow",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-formoe-minikonsert-og-forpremiere-pa-albumet-kristiansand-20270130",
+   "title": "Formoe – minikonsert og førpremiere på albumet",
+   "artists": [
+    "Formoe"
+   ],
+   "venue": "Kafé Krank, Laboratoriet",
+   "town": "Kristiansand",
+   "date": "2027-01-30",
+   "time": "21:00",
+   "doors": "19:00",
+   "genre": "pop",
+   "age": 20,
+   "url": "https://www.ticketmaster.no/event/forpremiere-pa-formoes-debutalbum--med-minikonsert-billetter/963359257",
+   "source": "https://www.ticketmaster.no/event/forpremiere-pa-formoes-debutalbum--med-minikonsert-billetter/963359257",
    "checked": "2026-12-26"
   },
   {
@@ -197,6 +557,24 @@
    "checked": "2026-12-26"
   },
   {
+   "id": "konsert-en-kveld-med-mozart-kristiansand-20270204",
+   "title": "En kveld med Mozart",
+   "artists": [
+    "Kristiansand Symfoniorkester",
+    "Karl-Heinz Schütz"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-02-04",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45975-en-kveld-med-mozart/",
+   "source": "https://kilden.com/program/45975-en-kveld-med-mozart/",
+   "checked": "2026-12-26"
+  },
+  {
    "id": "konsert-john-pal-inderberg-trio-feat-ingrid-jensen-arendal-20270204",
    "title": "John Pål Inderberg Trio feat. Ingrid Jensen",
    "artists": [
@@ -214,26 +592,73 @@
    "checked": "2026-12-26"
   },
   {
-   "id": "konsert-vinterfestspill-2027-arendal-20270206",
-   "title": "Vinterfestspill 2027",
+   "id": "konsert-josefin-winther-arendal-20270205",
+   "title": "Josefin Winther",
    "artists": [
-    "Musikkens Venner Arendal",
-    "Klassisk i Sentrum",
-    "Baltic Sea Philharmonic"
+    "Josefin Winther"
    ],
-   "venue": "Arendal Kulturhus, Lille Torungen",
+   "venue": "Studio Spornes Tyholmen",
    "town": "Arendal",
-   "date": "2027-02-06",
-   "time": "13:00",
+   "date": "2027-02-05",
+   "time": "18:00",
+   "genre": "pop",
+   "url": "https://www.ticketmaster.no/event/josefin-winther-billetter/1088658496",
+   "source": "https://www.ticketmaster.no/event/josefin-winther-billetter/1088658496",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-best-of-the-beatles-kristiansand-20270205",
+   "title": "Best of The Beatles",
+   "artists": [
+    "Det Betales"
+   ],
+   "venue": "Teateret, Hovedscenen",
+   "town": "Kristiansand",
+   "date": "2027-02-05",
+   "time": "19:00",
+   "genre": "rock",
+   "url": "https://www.teateret.no/event/best-of-the-beatles",
+   "source": "https://www.teateret.no/event/best-of-the-beatles",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-lords-of-the-sound-the-music-of-hans-zimmer-kristiansand-20270205",
+   "title": "Lords of the Sound – The Music of Hans Zimmer",
+   "artists": [
+    "Lords of the Sound"
+   ],
+   "venue": "KRS Live",
+   "town": "Kristiansand",
+   "date": "2027-02-05",
+   "time": "19:00",
+   "doors": "18:00",
    "genre": "classical",
-   "kr": 150,
-   "url": "https://www.arendalkulturhus.no/program/vinterfestspill-2027/",
-   "source": "https://www.arendalkulturhus.no/program/vinterfestspill-2027/",
+   "age": 18,
+   "url": "https://www.krslive.no/arrangement/lords-of-the-sound",
+   "source": "https://www.krslive.no/arrangement/lords-of-the-sound",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kammerkonserter-i-agder-grimstad-kulturhus-pan-grimstad-20270206",
+   "title": "Kammerkonserter i Agder: Grimstad Kulturhus, Pan",
+   "artists": [
+    "Sigmund Eikeset",
+    "Maarten Jansen",
+    "Cordula Hacke"
+   ],
+   "venue": "Grimstad kulturhus, Pan",
+   "town": "Grimstad",
+   "date": "2027-02-06",
+   "time": "14:00",
+   "genre": "classical",
+   "kr": 200,
+   "url": "https://kilden.com/program/47281-kammerkonserter-i-agder-grimstad-kulturhus-pan/",
+   "source": "https://kilden.com/program/47281-kammerkonserter-i-agder-grimstad-kulturhus-pan/",
    "checked": "2026-12-26"
   },
   {
    "id": "konsert-det-betales-best-of-beatles-arendal-20270206",
-   "title": "Det Betales // Best of Beatles",
+   "title": "Det Betales – Best of Beatles",
    "artists": [
     "Det Betales"
    ],
@@ -245,6 +670,40 @@
    "kr": 690,
    "url": "https://www.arendalkulturhus.no/program/det-betales-best-of-beatles/",
    "source": "https://www.arendalkulturhus.no/program/det-betales-best-of-beatles/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-vamp-mandal-20270206",
+   "title": "Vamp",
+   "artists": [
+    "Vamp"
+   ],
+   "venue": "Buen kulturhus, Storsalen",
+   "town": "Mandal",
+   "date": "2027-02-06",
+   "time": "19:00",
+   "genre": "folk",
+   "kr": 650,
+   "url": "https://www.buenkulturhus.no/forestilling/vamp",
+   "source": "https://www.buenkulturhus.no/forestilling/vamp",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kammerkonserter-i-agder-grim-kirke-kristiansand-20270207",
+   "title": "Kammerkonserter i Agder: Grim Kirke",
+   "artists": [
+    "Sigmund Eikeset",
+    "Maarten Jansen",
+    "Cordula Hacke"
+   ],
+   "venue": "Grim kirke",
+   "town": "Kristiansand",
+   "date": "2027-02-07",
+   "time": "18:00",
+   "genre": "classical",
+   "kr": 200,
+   "url": "https://kilden.com/program/47282-kammerkonserter-i-agder-grim-kirke/",
+   "source": "https://kilden.com/program/47282-kammerkonserter-i-agder-grim-kirke/",
    "checked": "2026-12-26"
   },
   {
@@ -262,6 +721,42 @@
    "checked": "2026-12-26"
   },
   {
+   "id": "konsert-harry-potter-og-fangen-fra-azkaban-in-concert-kristiansand-20270211",
+   "title": "Harry Potter og fangen fra Azkaban In Concert",
+   "artists": [
+    "Kristiansand Symfoniorkester"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-02-11",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 400,
+   "krTo": 720,
+   "age": 9,
+   "url": "https://kilden.com/program/51168-harry-potter-og-fangen-fra-azkaban-in-concert/",
+   "source": "https://kilden.com/program/51168-harry-potter-og-fangen-fra-azkaban-in-concert/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-harry-potter-og-fangen-fra-azkaban-in-concert-kristiansand-20270212",
+   "title": "Harry Potter og fangen fra Azkaban In Concert",
+   "artists": [
+    "Kristiansand Symfoniorkester"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-02-12",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 400,
+   "krTo": 720,
+   "age": 9,
+   "url": "https://kilden.com/program/51168-harry-potter-og-fangen-fra-azkaban-in-concert/",
+   "source": "https://kilden.com/program/51168-harry-potter-og-fangen-fra-azkaban-in-concert/",
+   "checked": "2026-12-26"
+  },
+  {
    "id": "konsert-trond-aslaksen-sekstett-arendal-20270212",
    "title": "Trond Aslaksen sekstett",
    "artists": [
@@ -271,15 +766,144 @@
    "town": "Arendal",
    "date": "2027-02-12",
    "time": "19:00",
-   "genre": "pop",
+   "genre": "other",
    "kr": 385,
    "url": "https://www.arendalkulturhus.no/program/trond-aslaksen-sekstett/",
    "source": "https://www.arendalkulturhus.no/program/trond-aslaksen-sekstett/",
    "checked": "2026-12-26"
   },
   {
+   "id": "konsert-swing-it-disney-kristiansand-20270213",
+   "title": "Swing It Disney",
+   "artists": [
+    "Martin Jarl Velsin",
+    "Vebjørn Mamen"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-02-13",
+   "time": "12:00",
+   "genre": "jazz",
+   "kr": 50,
+   "url": "https://kilden.com/program/51899-swing-it-disney/",
+   "source": "https://kilden.com/program/51899-swing-it-disney/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-harry-potter-og-fangen-fra-azkaban-in-concert-kristiansand-20270213",
+   "title": "Harry Potter og fangen fra Azkaban In Concert",
+   "artists": [
+    "Kristiansand Symfoniorkester"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-02-13",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 400,
+   "krTo": 720,
+   "age": 9,
+   "url": "https://kilden.com/program/51168-harry-potter-og-fangen-fra-azkaban-in-concert/",
+   "source": "https://kilden.com/program/51168-harry-potter-og-fangen-fra-azkaban-in-concert/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-the-music-of-hans-zimmer-a-symphonic-experience-kristiansand-20270213",
+   "title": "The Music of Hans Zimmer – A Symphonic Experience",
+   "artists": [],
+   "venue": "Teateret, Hovedscenen",
+   "town": "Kristiansand",
+   "date": "2027-02-13",
+   "time": "21:00",
+   "genre": "classical",
+   "url": "https://www.teateret.no/event/the-music-of-hans-zimmer-others---live-konsert",
+   "source": "https://www.teateret.no/event/the-music-of-hans-zimmer-others---live-konsert",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-the-music-of-the-lion-king-a-symphonic-experience-kristiansand-20270214",
+   "title": "The Music of The Lion King – A Symphonic Experience",
+   "artists": [],
+   "venue": "Teateret, Hovedscenen",
+   "town": "Kristiansand",
+   "date": "2027-02-14",
+   "time": "13:00",
+   "genre": "classical",
+   "url": "https://www.teateret.no/event/the-lion-king---live-in-concert",
+   "source": "https://www.teateret.no/event/the-lion-king---live-in-concert",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-the-lord-of-the-rings-the-hobbit-a-symphonic-exper-kristiansand-20270214",
+   "title": "The Lord of the Rings & The Hobbit – A Symphonic Experience",
+   "artists": [],
+   "venue": "Teateret, Hovedscenen",
+   "town": "Kristiansand",
+   "date": "2027-02-14",
+   "time": "17:00",
+   "genre": "classical",
+   "url": "https://www.teateret.no/event/the-lord-of-the-ring-the-hobbit---in-concert",
+   "source": "https://www.teateret.no/event/the-lord-of-the-ring-the-hobbit---in-concert",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-the-music-of-harry-potter-a-symphonic-experience-kristiansand-20270214",
+   "title": "The Music of Harry Potter – A Symphonic Experience",
+   "artists": [],
+   "venue": "Teateret, Hovedscenen",
+   "town": "Kristiansand",
+   "date": "2027-02-14",
+   "time": "21:00",
+   "genre": "classical",
+   "url": "https://www.teateret.no/event/the-magical-music-of-harry-potter---live-in-concert",
+   "source": "https://www.teateret.no/event/the-magical-music-of-harry-potter---live-in-concert",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-candlelight-ed-sheeran-meets-coldplay-kristiansand-20270218",
+   "title": "Candlelight: Ed Sheeran Meets Coldplay",
+   "artists": [],
+   "venue": "Teateret",
+   "town": "Kristiansand",
+   "date": "2027-02-18",
+   "time": "18:00",
+   "genre": "pop",
+   "kr": 270,
+   "url": "https://feverup.com/m/806592",
+   "source": "https://feverup.com/m/806592",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-candlelight-the-best-of-hans-zimmer-kristiansand-20270218",
+   "title": "Candlelight: The Best of Hans Zimmer",
+   "artists": [],
+   "venue": "Teateret",
+   "town": "Kristiansand",
+   "date": "2027-02-18",
+   "time": "20:30",
+   "genre": "classical",
+   "kr": 261,
+   "url": "https://feverup.com/m/806590",
+   "source": "https://feverup.com/m/806590",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-candlelight-vivaldi-s-four-seasons-kristiansand-20270219",
+   "title": "Candlelight: Vivaldi’s Four Seasons",
+   "artists": [],
+   "venue": "Teateret",
+   "town": "Kristiansand",
+   "date": "2027-02-19",
+   "time": "18:00",
+   "genre": "classical",
+   "kr": 285,
+   "url": "https://feverup.com/m/806591",
+   "source": "https://feverup.com/m/806591",
+   "checked": "2026-12-26"
+  },
+  {
    "id": "konsert-lords-of-the-sound-the-music-of-hans-zimmer-arendal-20270219",
-   "title": "Lords of the Sound // The Music of Hans Zimmer",
+   "title": "Lords of the Sound – The Music of Hans Zimmer",
    "artists": [
     "Lords of the Sound"
    ],
@@ -291,6 +915,35 @@
    "kr": 760,
    "url": "https://www.arendalkulturhus.no/program/lords-of-the-sound-the-music-of-hans-zimmer/",
    "source": "https://www.arendalkulturhus.no/program/lords-of-the-sound-the-music-of-hans-zimmer/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-candlelight-queen-og-the-beatles-kristiansand-20270219",
+   "title": "Candlelight: Queen og The Beatles",
+   "artists": [],
+   "venue": "Teateret",
+   "town": "Kristiansand",
+   "date": "2027-02-19",
+   "time": "20:30",
+   "genre": "rock",
+   "kr": 260,
+   "url": "https://feverup.com/m/822778",
+   "source": "https://feverup.com/m/822778",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-nicolas-kijowski-kristiansand-20270219",
+   "title": "Nicolas Kijowski",
+   "artists": [
+    "Nicolas Kijowski"
+   ],
+   "venue": "Vaktbua",
+   "town": "Kristiansand",
+   "date": "2027-02-19",
+   "time": "21:00",
+   "genre": "pop",
+   "url": "https://www.vaktbua.no/events/nicolas-kijowski",
+   "source": "https://www.vaktbua.no/events/nicolas-kijowski",
    "checked": "2026-12-26"
   },
   {
@@ -310,19 +963,128 @@
    "checked": "2026-12-26"
   },
   {
-   "id": "konsert-pratagraf-arendal-20270225",
-   "title": "Pratagraf",
+   "id": "konsert-supertrouper-50-ar-med-abba-suksess-kristiansand-20270220",
+   "title": "SuperTrouper – 50 år med ABBA-suksess",
    "artists": [
-    "Pratagraf"
+    "Elise Orre",
+    "Jorun Rødland",
+    "Tom Moen",
+    "Constantin Bidileac",
+    "Tom Drummer Visland",
+    "Curt Tønnessen",
+    "Alf Fredriksen",
+    "Jeanne Omdal",
+    "Juliane Senland"
    ],
-   "venue": "Arendal Kulturhus, Lille Torungen",
-   "town": "Arendal",
-   "date": "2027-02-25",
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-02-20",
    "time": "20:00",
+   "genre": "pop",
+   "kr": 375,
+   "krTo": 445,
+   "url": "https://kilden.com/program/52217-supertrouper/",
+   "source": "https://kilden.com/program/52217-supertrouper/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-musikalske-perler-kristiansand-20270223",
+   "title": "Musikalske perler",
+   "artists": [
+    "Vilde Key Fredvik",
+    "Max Key Graarud",
+    "Runar Nørsett"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-02-23",
+   "time": "12:00",
    "genre": "other",
-   "kr": 150,
-   "url": "https://www.arendalkulturhus.no/program/pratagraf/",
-   "source": "https://www.arendalkulturhus.no/program/pratagraf/",
+   "kr": 125,
+   "url": "https://kilden.com/program/51997-musikalske-perler/",
+   "source": "https://kilden.com/program/51997-musikalske-perler/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-night-of-famous-musicals-2-0-kristiansand-20270226",
+   "title": "Night of Famous Musicals 2.0",
+   "artists": [],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-02-26",
+   "time": "19:30",
+   "genre": "other",
+   "kr": 760,
+   "krTo": 810,
+   "url": "https://kilden.com/program/47038-night-of-famous-musicals-2-0/",
+   "source": "https://kilden.com/program/47038-night-of-famous-musicals-2-0/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-amundsen-dragseth-edvardsen-brix-kristiansand-20270226",
+   "title": "Amundsen/Dragseth + Edvardsen/Brix",
+   "artists": [
+    "Ørjan Amundsen",
+    "Terje Dragseth",
+    "Edvardsen/Brix"
+   ],
+   "venue": "Vaktbua",
+   "town": "Kristiansand",
+   "date": "2027-02-26",
+   "time": "20:30",
+   "genre": "other",
+   "url": "https://www.vaktbua.no/events/amundsen-dragseth-edvardsen-brix",
+   "source": "https://www.vaktbua.no/events/amundsen-dragseth-edvardsen-brix",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-the-wall-performed-by-friends-of-floyd-kristiansand-20270227",
+   "title": "The Wall performed by Friends of Floyd",
+   "artists": [
+    "Friends of Floyd"
+   ],
+   "venue": "Teateret, Hovedscenen",
+   "town": "Kristiansand",
+   "date": "2027-02-27",
+   "time": "18:00",
+   "genre": "rock",
+   "url": "https://www.teateret.no/event/the-wall---in-concert",
+   "source": "https://www.teateret.no/event/the-wall---in-concert",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-the-dark-side-of-the-moon-performed-by-friends-of-kristiansand-20270227",
+   "title": "The Dark Side of the Moon performed by Friends of Floyd",
+   "artists": [
+    "Friends of Floyd"
+   ],
+   "venue": "Teateret, Hovedscenen",
+   "town": "Kristiansand",
+   "date": "2027-02-27",
+   "time": "21:00",
+   "genre": "rock",
+   "url": "https://www.teateret.no/event/pink-floyd-s-dark-side-of-the-moon",
+   "source": "https://www.teateret.no/event/pink-floyd-s-dark-side-of-the-moon",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-fra-folketone-til-symfoniens-kraft-kristiansand-20270304",
+   "title": "Fra folketone til symfoniens kraft",
+   "artists": [
+    "Kristiansand Symfoniorkester",
+    "Bjarni Frimann",
+    "Ola Kvernberg",
+    "Ragnhild Hemsing"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-03-04",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45976-fra-folketone-til-symfoniens-kraft/",
+   "source": "https://kilden.com/program/45976-fra-folketone-til-symfoniens-kraft/",
    "checked": "2026-12-26"
   },
   {
@@ -344,8 +1106,84 @@
    "checked": "2026-12-26"
   },
   {
+   "id": "konsert-the-nordic-floyd-show-animals-classics-kristiansand-20270305",
+   "title": "The Nordic Floyd Show – Animals + Classics",
+   "artists": [
+    "The Nordic Floyd Show"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-03-05",
+   "time": "19:30",
+   "genre": "rock",
+   "kr": 685,
+   "url": "https://kilden.com/program/49761-the-nordic-floyd-show-animals-classics/",
+   "source": "https://kilden.com/program/49761-the-nordic-floyd-show-animals-classics/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-vi-80-tallet-kristiansand-20270305",
+   "title": "Vi ♥ 80-tallet",
+   "artists": [
+    "Åge Sten Nilsen",
+    "Margaret Berger",
+    "Ben Adams",
+    "Anna-Lisa Kumoji"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-03-05",
+   "time": "20:00",
+   "genre": "pop",
+   "kr": 545,
+   "krTo": 595,
+   "url": "https://kilden.com/program/51646-vi-%e2%99%a5-80-tallet/",
+   "source": "https://kilden.com/program/51646-vi-%e2%99%a5-80-tallet/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-backstreet-girls-kristiansand-20270305",
+   "title": "Backstreet Girls",
+   "artists": [
+    "Backstreet Girls"
+   ],
+   "venue": "Kafé Krank, Laboratoriet",
+   "town": "Kristiansand",
+   "date": "2027-03-05",
+   "time": "21:00",
+   "doors": "19:00",
+   "genre": "rock",
+   "age": 20,
+   "url": "https://www.ticketmaster.no/event/dirty-old-town-pres-backstreet-girls-billetter/779616068",
+   "source": "https://www.ticketmaster.no/event/dirty-old-town-pres-backstreet-girls-billetter/779616068",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-vi-80-tallet-kristiansand-20270306",
+   "title": "Vi ♥ 80-tallet",
+   "artists": [
+    "Åge Sten Nilsen",
+    "Margaret Berger",
+    "Ben Adams",
+    "Anna-Lisa Kumoji"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-03-06",
+   "time": "18:30",
+   "more": [
+    "21:00"
+   ],
+   "genre": "pop",
+   "kr": 545,
+   "krTo": 595,
+   "url": "https://kilden.com/program/51646-vi-%e2%99%a5-80-tallet/",
+   "source": "https://kilden.com/program/51646-vi-%e2%99%a5-80-tallet/",
+   "checked": "2026-12-26"
+  },
+  {
    "id": "konsert-country-fra-a-til-b-arthur-stulien-bjoro-haland-arendal-20270306",
-   "title": "Country fra A til B // Arthur Stulien & Bjøro Håland",
+   "title": "Country fra A til B – Arthur Stulien & Bjøro Håland",
    "artists": [
     "Arthur Stulien",
     "Bjøro Håland"
@@ -358,6 +1196,107 @@
    "kr": 540,
    "url": "https://www.arendalkulturhus.no/program/country-fra-a-til-b-arthur-stulien-bjoro-haland/",
    "source": "https://www.arendalkulturhus.no/program/country-fra-a-til-b-arthur-stulien-bjoro-haland/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-ingebjorg-bratland-kristiansand-20270306",
+   "title": "Ingebjørg Bratland",
+   "artists": [
+    "Ingebjørg Bratland"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-03-06",
+   "time": "19:30",
+   "genre": "folk",
+   "kr": 635,
+   "url": "https://kilden.com/program/51169-ingebjorg-bratland/",
+   "source": "https://kilden.com/program/51169-ingebjorg-bratland/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-jorn-hoel-steinar-albrigtsen-kristiansand-20270306",
+   "title": "Jørn Hoel & Steinar Albrigtsen",
+   "artists": [
+    "Jørn Hoel",
+    "Steinar Albrigtsen"
+   ],
+   "venue": "Haubitz Hall",
+   "town": "Kristiansand",
+   "date": "2027-03-06",
+   "time": "20:00",
+   "genre": "folk",
+   "url": "https://www.ticketmaster.no/event/konsert-med-jorn-hoel--steinar-albrigtsen-pa-haubitz-hall-7070-billetter/1635670844",
+   "source": "https://www.ticketmaster.no/event/konsert-med-jorn-hoel--steinar-albrigtsen-pa-haubitz-hall-7070-billetter/1635670844",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-the-magic-of-michael-jackson-kristiansand-20270306",
+   "title": "The Magic of Michael Jackson",
+   "artists": [
+    "Michael Starring Ben"
+   ],
+   "venue": "KRS Live",
+   "town": "Kristiansand",
+   "date": "2027-03-06",
+   "time": "20:00",
+   "doors": "19:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.krslive.no/arrangement/magic-of-michael-jackson",
+   "source": "https://www.krslive.no/arrangement/magic-of-michael-jackson",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-ivan-drever-kristiansand-20270309",
+   "title": "Ivan Drever",
+   "artists": [
+    "Ivan Drever"
+   ],
+   "venue": "Kilden, Foajé Nord",
+   "town": "Kristiansand",
+   "date": "2027-03-09",
+   "time": "12:00",
+   "genre": "folk",
+   "kr": 0,
+   "soldOut": true,
+   "url": "https://kilden.com/program/51840-ivan-drever/",
+   "source": "https://kilden.com/program/51840-ivan-drever/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-martha-argerich-og-kso-kristiansand-20270310",
+   "title": "Martha Argerich og KSO",
+   "artists": [
+    "Martha Argerich",
+    "Kristiansand Symfoniorkester",
+    "Boian Videnoff"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-03-10",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45978-martha-argerich-og-kso/",
+   "source": "https://kilden.com/program/45978-martha-argerich-og-kso/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-manfred-mann-s-earth-band-kristiansand-20270311",
+   "title": "Manfred Mann's Earth Band",
+   "artists": [
+    "Manfred Mann's Earth Band"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-03-11",
+   "time": "19:00",
+   "genre": "rock",
+   "kr": 730,
+   "url": "https://kilden.com/program/49778-manfred-manns-earth-band/",
+   "source": "https://kilden.com/program/49778-manfred-manns-earth-band/",
    "checked": "2026-12-26"
   },
   {
@@ -377,6 +1316,23 @@
    "checked": "2026-12-26"
   },
   {
+   "id": "konsert-motorpsycho-kristiansand-20270311",
+   "title": "Motorpsycho",
+   "artists": [
+    "Motorpsycho"
+   ],
+   "venue": "Kafé Krank, Laboratoriet",
+   "town": "Kristiansand",
+   "date": "2027-03-11",
+   "time": "21:00",
+   "doors": "19:00",
+   "genre": "rock",
+   "age": 20,
+   "url": "https://www.ticketmaster.no/event/dirty-old-town-pres-motorpsycho-billetter/134008941",
+   "source": "https://www.ticketmaster.no/event/dirty-old-town-pres-motorpsycho-billetter/134008941",
+   "checked": "2026-12-26"
+  },
+  {
    "id": "konsert-ung-klassisk-vorspiel-arendal-20270312",
    "title": "Ung klassisk vorspiel",
    "artists": [],
@@ -388,6 +1344,26 @@
    "kr": 0,
    "url": "https://www.arendalkulturhus.no/program/ung-klassisk-vorspiel/",
    "source": "https://www.arendalkulturhus.no/program/ung-klassisk-vorspiel/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-vi-80-tallet-kristiansand-20270312",
+   "title": "Vi ♥ 80-tallet",
+   "artists": [
+    "Åge Sten Nilsen",
+    "Margaret Berger",
+    "Ben Adams",
+    "Anna-Lisa Kumoji"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-03-12",
+   "time": "20:00",
+   "genre": "pop",
+   "kr": 545,
+   "krTo": 595,
+   "url": "https://kilden.com/program/51646-vi-%e2%99%a5-80-tallet/",
+   "source": "https://kilden.com/program/51646-vi-%e2%99%a5-80-tallet/",
    "checked": "2026-12-26"
   },
   {
@@ -420,6 +1396,66 @@
    "checked": "2026-12-26"
   },
   {
+   "id": "konsert-vi-80-tallet-kristiansand-20270313",
+   "title": "Vi ♥ 80-tallet",
+   "artists": [
+    "Åge Sten Nilsen",
+    "Margaret Berger",
+    "Ben Adams",
+    "Anna-Lisa Kumoji"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-03-13",
+   "time": "18:30",
+   "more": [
+    "21:00"
+   ],
+   "genre": "pop",
+   "kr": 545,
+   "krTo": 595,
+   "url": "https://kilden.com/program/51646-vi-%e2%99%a5-80-tallet/",
+   "source": "https://kilden.com/program/51646-vi-%e2%99%a5-80-tallet/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-di-derre-anonyme-akustikere-kristiansand-20270313",
+   "title": "Di Derre – Anonyme Akustikere",
+   "artists": [
+    "Jo Nesbø",
+    "Magnus Larsen jr.",
+    "Espen Stenhammer",
+    "Halvor Holter",
+    "Unni Wilhelmsen",
+    "Lars Jones"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-03-13",
+   "time": "19:00",
+   "genre": "pop",
+   "kr": 660,
+   "url": "https://kilden.com/program/51079-di-derre/",
+   "source": "https://kilden.com/program/51079-di-derre/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-the-ultimate-blues-rock-experience-kristiansand-20270313",
+   "title": "The Ultimate Blues Rock Experience",
+   "artists": [
+    "Antti Kajander",
+    "The Spanish Castle"
+   ],
+   "venue": "Teateret, Biscenen",
+   "town": "Kristiansand",
+   "date": "2027-03-13",
+   "time": "20:00",
+   "genre": "rock",
+   "url": "https://www.teateret.no/event/the-ultimate-blues-rock-experience",
+   "source": "https://www.teateret.no/event/the-ultimate-blues-rock-experience",
+   "checked": "2026-12-26"
+  },
+  {
    "id": "konsert-sornorsk-ungdomsstorband-arendal-20270314",
    "title": "Sørnorsk ungdomsstorband",
    "artists": [
@@ -433,6 +1469,67 @@
    "kr": 50,
    "url": "https://www.arendalkulturhus.no/program/sornorsk-ungdomsstorband/",
    "source": "https://www.arendalkulturhus.no/program/sornorsk-ungdomsstorband/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kammerkonserter-i-agder-sogne-hovedkirke-kristiansand-20270314",
+   "title": "Kammerkonserter i Agder: Søgne hovedkirke",
+   "artists": [
+    "Loussine Azizian Idsøe",
+    "Sigmund Eikeset",
+    "Ivan Zečević",
+    "Krisztina Eikeset"
+   ],
+   "venue": "Søgne hovedkirke",
+   "town": "Kristiansand",
+   "date": "2027-03-14",
+   "time": "19:00",
+   "genre": "classical",
+   "kr": 200,
+   "url": "https://kilden.com/program/47274-kammerkonserter-i-agder-sogne-hovedkirke/",
+   "source": "https://kilden.com/program/47274-kammerkonserter-i-agder-sogne-hovedkirke/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-spire-vol-10-kristiansand-20270316",
+   "title": "Spire vol. 10",
+   "artists": [
+    "Adrian Aamo Wolden",
+    "Kristine Klefstad Kragseth",
+    "Antonina Elisabeth Zerbst",
+    "Lorentz Fridén-Kjekstad",
+    "Elena Eriksen Radulov"
+   ],
+   "venue": "Kilden, Multisalen",
+   "town": "Kristiansand",
+   "date": "2027-03-16",
+   "time": "12:00",
+   "more": [
+    "19:00"
+   ],
+   "genre": "pop",
+   "kr": 125,
+   "url": "https://kilden.com/program/52183-spire-vol-10/",
+   "source": "https://kilden.com/program/52183-spire-vol-10/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kammerkonserter-i-agder-oddernes-kirke-kristiansand-20270316",
+   "title": "Kammerkonserter i Agder: Oddernes kirke",
+   "artists": [
+    "Loussine Azizian Idsøe",
+    "Sigmund Eikeset",
+    "Ivan Zečević",
+    "Krisztina Eikeset"
+   ],
+   "venue": "Oddernes kirke",
+   "town": "Kristiansand",
+   "date": "2027-03-16",
+   "time": "19:00",
+   "genre": "classical",
+   "kr": 200,
+   "url": "https://kilden.com/program/47275-kammerkonserter-i-agder-oddernes-kirke/",
+   "source": "https://kilden.com/program/47275-kammerkonserter-i-agder-oddernes-kirke/",
    "checked": "2026-12-26"
   },
   {
@@ -454,6 +1551,76 @@
    "checked": "2026-12-26"
   },
   {
+   "id": "konsert-barokkens-storverk-bachs-messe-i-h-moll-kristiansand-20270318",
+   "title": "Barokkens storverk – Bachs messe i h-moll",
+   "artists": [
+    "Kristiansand Symfoniorkester",
+    "Camille Delaforge",
+    "Kilden Vokalensemble"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-03-18",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45980-barokkens-storverk-bachs-messe-i-h-moll/",
+   "source": "https://kilden.com/program/45980-barokkens-storverk-bachs-messe-i-h-moll/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-delillos-tett-pa-for-enda-flere-kristiansand-20270318",
+   "title": "deLillos – Tett på for enda flere!",
+   "artists": [
+    "deLillos"
+   ],
+   "venue": "Kafé Krank, Laboratoriet",
+   "town": "Kristiansand",
+   "date": "2027-03-18",
+   "time": "21:00",
+   "doors": "19:00",
+   "genre": "pop",
+   "age": 20,
+   "url": "https://www.ticketmaster.no/event/delillos-tett-pa-for-enda-flere-billetter/1509246295",
+   "source": "https://www.ticketmaster.no/event/delillos-tett-pa-for-enda-flere-billetter/1509246295",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-ane-brun-kristiansand-20270319",
+   "title": "Ane Brun",
+   "artists": [
+    "Ane Brun",
+    "Riley O'Flynn"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-03-19",
+   "time": "19:30",
+   "genre": "pop",
+   "kr": 630,
+   "url": "https://kilden.com/program/51067-ane-brun/",
+   "source": "https://kilden.com/program/51067-ane-brun/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-queen-golden-years-kristiansand-20270320",
+   "title": "Queen – Golden Years",
+   "artists": [
+    "Åge Sten Nilsen & The Show Must Go On"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-03-20",
+   "time": "19:30",
+   "genre": "rock",
+   "kr": 520,
+   "krTo": 595,
+   "url": "https://kilden.com/program/51664-queen-golden-years/",
+   "source": "https://kilden.com/program/51664-queen-golden-years/",
+   "checked": "2026-12-26"
+  },
+  {
    "id": "konsert-the-rock-orchestra-by-candlelight-arendal-20270321",
    "title": "The Rock Orchestra by Candlelight",
    "artists": [
@@ -467,6 +1634,64 @@
    "kr": 710,
    "url": "https://www.arendalkulturhus.no/program/the-rock-orchestra-by-candlelight/",
    "source": "https://www.arendalkulturhus.no/program/the-rock-orchestra-by-candlelight/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-alt-i-mellom-vol-6-kristiansand-20270330",
+   "title": "Alt i Mellom vol. 6",
+   "artists": [
+    "Erika Reiersen",
+    "Eirik Jordtveit Olberg",
+    "Eirinn Helene Rugaas Flatland",
+    "Herman Lie",
+    "Isak Kimo",
+    "Mari Liknes",
+    "Sigmund Ruset Sletten"
+   ],
+   "venue": "Kilden, Multisalen",
+   "town": "Kristiansand",
+   "date": "2027-03-30",
+   "time": "14:00",
+   "more": [
+    "18:00"
+   ],
+   "genre": "other",
+   "kr": 125,
+   "url": "https://kilden.com/program/51992-alt-i-mellom-vol-6/",
+   "source": "https://kilden.com/program/51992-alt-i-mellom-vol-6/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-charlie-chaplin-diktatoren-filmkonsert-med-kso-kristiansand-20270401",
+   "title": "Charlie Chaplin: Diktatoren – filmkonsert med KSO",
+   "artists": [
+    "Kristiansand Symfoniorkester"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-04-01",
+   "time": "18:30",
+   "genre": "classical",
+   "kr": 290,
+   "krTo": 490,
+   "url": "https://kilden.com/program/45981-charlie-chaplin-diktatoren-filmkonsert-med-kso/",
+   "source": "https://kilden.com/program/45981-charlie-chaplin-diktatoren-filmkonsert-med-kso/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-bjella-pa-solotur-kristiansand-20270401",
+   "title": "Bjella på solotur",
+   "artists": [
+    "Stein Torleif Bjella"
+   ],
+   "venue": "Kilden, Multisalen",
+   "town": "Kristiansand",
+   "date": "2027-04-01",
+   "time": "19:00",
+   "genre": "folk",
+   "kr": 530,
+   "url": "https://kilden.com/program/52093-bjella-pa-solotur/",
+   "source": "https://kilden.com/program/52093-bjella-pa-solotur/",
    "checked": "2026-12-26"
   },
   {
@@ -487,165 +1712,44 @@
    "checked": "2026-12-26"
   },
   {
-   "id": "konsert-the-sound-of-yesterday-arendal-20270403",
-   "title": "The Sound of Yesterday",
+   "id": "konsert-musikalkonsert-med-hanna-og-samuel-balsnes-kristiansand-20270402",
+   "title": "Musikalkonsert med Hanna og Samuel Balsnes",
    "artists": [
-    "Arendal Big Band",
-    "Koralis"
+    "Hanna Balsnes",
+    "Samuel Balsnes",
+    "Jon Harald Balsnes"
    ],
-   "venue": "Arendal Kulturhus, Store Torungen",
-   "town": "Arendal",
-   "date": "2027-04-03",
-   "time": "19:30",
-   "genre": "pop",
-   "kr": 390,
-   "url": "https://www.arendalkulturhus.no/program/the-sound-of-yesterday/",
-   "source": "https://www.arendalkulturhus.no/program/the-sound-of-yesterday/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-sanger-om-a-hore-til-belonging-arendal-20270408",
-   "title": "Sanger om å høre til – Belonging",
-   "artists": [],
-   "venue": "Arendal Kulturhus, Lille Torungen",
-   "town": "Arendal",
-   "date": "2027-04-08",
-   "time": "20:00",
-   "genre": "jazz",
-   "kr": 130,
-   "url": "https://www.arendalkulturhus.no/program/sanger-om-a-hore-til-belonging/",
-   "source": "https://www.arendalkulturhus.no/program/sanger-om-a-hore-til-belonging/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-jorn-oien-cosmopolitan-arendal-20270429",
-   "title": "Jørn Øien Cosmopolitan",
-   "artists": [
-    "Jørn Øien"
+   "venue": "Kilden, Multisalen",
+   "town": "Kristiansand",
+   "date": "2027-04-02",
+   "time": "11:00",
+   "more": [
+    "13:00"
    ],
-   "venue": "Arendal Kulturhus, Lille Torungen",
-   "town": "Arendal",
-   "date": "2027-04-29",
-   "time": "20:00",
-   "genre": "jazz",
-   "kr": 130,
-   "url": "https://www.arendalkulturhus.no/program/jorn-oien-cosmopolitan/",
-   "source": "https://www.arendalkulturhus.no/program/jorn-oien-cosmopolitan/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-pulse-of-floyd-arendal-20270904",
-   "title": "Pulse of Floyd",
-   "artists": [
-    "Pulse of Floyd"
-   ],
-   "venue": "Arendal Kulturhus, Store Torungen",
-   "town": "Arendal",
-   "date": "2027-09-04",
-   "time": "20:00",
-   "genre": "rock",
-   "kr": 590,
-   "url": "https://www.arendalkulturhus.no/program/pulse-of-floyd/",
-   "source": "https://www.arendalkulturhus.no/program/pulse-of-floyd/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-nils-petter-molvaer-arendal-20270910",
-   "title": "Nils Petter Molvær",
-   "artists": [
-    "Nils Petter Molvær"
-   ],
-   "venue": "Arendal Kulturhus, Store Torungen",
-   "town": "Arendal",
-   "date": "2027-09-10",
-   "time": "20:00",
-   "genre": "jazz",
-   "kr": 200,
-   "url": "https://www.arendalkulturhus.no/program/nils-petter-molvaer/",
-   "source": "https://www.arendalkulturhus.no/program/nils-petter-molvaer/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-en-kveld-med-karoline-og-sigvart-arendal-20270916",
-   "title": "En kveld med Karoline og Sigvart",
-   "artists": [
-    "Karoline Krüger",
-    "Sigvart Dagsland"
-   ],
-   "venue": "Arendal Kulturhus, Store Torungen",
-   "town": "Arendal",
-   "date": "2027-09-16",
-   "time": "19:00",
-   "genre": "pop",
-   "kr": 605,
-   "url": "https://www.arendalkulturhus.no/program/en-kveld-med-karoline-og-sigvart/",
-   "source": "https://www.arendalkulturhus.no/program/en-kveld-med-karoline-og-sigvart/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-christmas-with-nordic-tenors-2027-arendal-20271129",
-   "title": "Christmas with Nordic Tenors 2027",
-   "artists": [
-    "Nordic Tenors",
-    "Torgeir Koppang"
-   ],
-   "venue": "Arendal Kulturhus, Store Torungen",
-   "town": "Arendal",
-   "date": "2027-11-29",
-   "time": "19:00",
-   "genre": "classical",
-   "kr": 695,
-   "url": "https://www.arendalkulturhus.no/program/christmas-with-nordic-tenors-2027/",
-   "source": "https://www.arendalkulturhus.no/program/christmas-with-nordic-tenors-2027/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-christel-alsos-arendal-20271201",
-   "title": "Christel Alsos",
-   "artists": [
-    "Christel Alsos"
-   ],
-   "venue": "Arendal Kulturhus, Store Torungen",
-   "town": "Arendal",
-   "date": "2027-12-01",
-   "time": "19:00",
-   "genre": "folk",
-   "kr": 560,
-   "url": "https://www.arendalkulturhus.no/program/christel-alsos/",
-   "source": "https://www.arendalkulturhus.no/program/christel-alsos/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-onsdagskonsert-i-romjula-mandal-20261230",
-   "title": "Onsdagskonsert i romjula",
-   "artists": [
-    "Onsdagsbandet",
-    "Tom Erik & Co"
-   ],
-   "venue": "Buen kulturhus, Storsalen",
-   "town": "Mandal",
-   "date": "2026-12-30",
-   "time": "20:00",
    "genre": "other",
-   "kr": 199,
-   "url": "https://www.buenkulturhus.no/forestilling/onsdagskonsert-i-romjula",
-   "source": "https://www.buenkulturhus.no/forestilling/onsdagskonsert-i-romjula",
+   "kr": 125,
+   "url": "https://kilden.com/program/51842-musikalkonsert-med-hanna-og-samuel-balsnes/",
+   "source": "https://kilden.com/program/51842-musikalkonsert-med-hanna-og-samuel-balsnes/",
    "checked": "2026-12-26"
   },
   {
-   "id": "konsert-vinterkonsert-mandal-byorkester-mandal-20270130",
-   "title": "Vinterkonsert: Mandal Byorkester",
+   "id": "konsert-den-store-musikalfesten-kristiansand-20270402",
+   "title": "Den store musikalfesten",
    "artists": [
-    "Mandal Byorkester"
+    "Espen Grjotheim",
+    "Heidi Ruud Ellingsen",
+    "Mimmi Tamba",
+    "Max Key Graarud"
    ],
-   "venue": "Buen kulturhus, Storsalen",
-   "town": "Mandal",
-   "date": "2027-01-30",
-   "time": "18:00",
-   "genre": "classical",
-   "kr": 280,
-   "url": "https://www.buenkulturhus.no/forestilling/vinterkonsert-med-mandal-byorkester",
-   "source": "https://www.buenkulturhus.no/forestilling/vinterkonsert-med-mandal-byorkester",
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-04-02",
+   "time": "19:30",
+   "genre": "other",
+   "kr": 445,
+   "krTo": 595,
+   "url": "https://kilden.com/program/52693-den-store-musikalfesten/",
+   "source": "https://kilden.com/program/52693-den-store-musikalfesten/",
    "checked": "2026-12-26"
   },
   {
@@ -666,231 +1770,254 @@
    "checked": "2026-12-26"
   },
   {
-   "id": "konsert-barnebuen-showkonsert-med-matias-og-pj-mandal-20270919",
-   "title": "Barnebuen: Showkonsert med Matias og PJ",
+   "id": "konsert-bokassa-kristiansand-20270402",
+   "title": "Bokassa",
    "artists": [
-    "Matias Alegria",
-    "PJ Omollo"
+    "Bokassa"
    ],
-   "venue": "Buen kulturhus, Storsalen",
-   "town": "Mandal",
-   "date": "2027-09-19",
-   "time": "15:00",
-   "genre": "kids",
-   "kr": 50,
-   "url": "https://www.buenkulturhus.no/forestilling/barnebuen-showkonsert-med-matias-og-pj",
-   "source": "https://www.buenkulturhus.no/forestilling/barnebuen-showkonsert-med-matias-og-pj",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-nyttarskonserten-2027-kristiansand-20270107",
-   "title": "Nyttårskonserten 2027",
-   "artists": [
-    "Kristiansand Symfoniorkester"
-   ],
-   "venue": "Kilden, Konsertsalen",
+   "venue": "Kafé Krank, Laboratoriet",
    "town": "Kristiansand",
-   "date": "2027-01-07",
-   "genre": "classical",
-   "url": "https://kilden.com/en/program/45962-nyttarskonserten-2027/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
+   "date": "2027-04-02",
+   "time": "21:00",
+   "genre": "rock",
+   "url": "https://www.ticketmaster.no/event/dirty-old-town-pres-bokassa-billetter/868847358",
+   "source": "https://www.ticketmaster.no/event/dirty-old-town-pres-bokassa-billetter/868847358",
    "checked": "2026-12-26"
   },
   {
-   "id": "konsert-nyttarskonserten-2027-kristiansand-20270108",
-   "title": "Nyttårskonserten 2027",
+   "id": "konsert-den-store-musikalfesten-kristiansand-20270403",
+   "title": "Den store musikalfesten",
    "artists": [
-    "Kristiansand Symfoniorkester"
-   ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-01-08",
-   "genre": "classical",
-   "url": "https://kilden.com/en/program/45962-nyttarskonserten-2027/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-barnas-nyttarskonsert-2027-kristiansand-20270109",
-   "title": "Barnas nyttårskonsert 2027",
-   "artists": [
-    "Kristiansand Symfoniorkester"
-   ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-01-09",
-   "time": "13:00",
-   "genre": "kids",
-   "url": "https://kilden.com/en/program/45963-barnas-nyttarskonsert-2027/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-tsjajkovskijs-fjerde-en-kamp-mot-skjebnen-kristiansand-20270114",
-   "title": "Tsjajkovskijs fjerde – en kamp mot skjebnen",
-   "artists": [
-    "Kristiansand Symfoniorkester"
-   ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-01-14",
-   "time": "18:30",
-   "genre": "classical",
-   "url": "https://kilden.com/en/program/45972-tsjajkovskijs-fjerde-en-kamp-mot-skjebnen/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-leprous-melodies-of-atonement-tour-kristiansand-20270114",
-   "title": "Leprous – Melodies of Atonement Tour",
-   "artists": [
-    "Leprous",
-    "Sungoose"
+    "Espen Grjotheim",
+    "Heidi Ruud Ellingsen",
+    "Mimmi Tamba",
+    "Max Key Graarud"
    ],
    "venue": "Kilden, Teater- og Operasalen",
    "town": "Kristiansand",
-   "date": "2027-01-14",
-   "time": "19:00",
-   "genre": "rock",
-   "kr": 225,
-   "url": "https://kilden.com/en/program/49737-leprous-melodies-of-atonement-tour/",
-   "source": "https://kilden.com/en/program/49737-leprous-melodies-of-atonement-tour/",
+   "date": "2027-04-03",
+   "time": "17:00",
+   "more": [
+    "20:00"
+   ],
+   "genre": "other",
+   "kr": 445,
+   "krTo": 595,
+   "url": "https://kilden.com/program/52693-den-store-musikalfesten/",
+   "source": "https://kilden.com/program/52693-den-store-musikalfesten/",
    "checked": "2026-12-26"
   },
   {
-   "id": "konsert-relaext-wigums-symfonisjov-kristiansand-20270120",
-   "title": "RELÆXT – Wigums symfonisjov",
+   "id": "konsert-the-sound-of-yesterday-arendal-20270403",
+   "title": "The Sound of Yesterday",
    "artists": [
-    "Kristiansand Symfoniorkester"
+    "Arendal Big Band",
+    "Koralis"
    ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-01-20",
-   "time": "18:30",
-   "genre": "classical",
-   "url": "https://kilden.com/en/program/47223-relaext-wigums-symfonisjov/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-wigums-symfonisjov-kristiansand-20270121",
-   "title": "Wigums symfonisjov",
-   "artists": [
-    "Kristiansand Symfoniorkester"
-   ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-01-21",
-   "time": "18:30",
-   "genre": "classical",
-   "url": "https://kilden.com/en/program/45973-wigums-symfonisjov/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-1001-natt-og-tsjajkovskijs-fiolinkonsert-kristiansand-20270128",
-   "title": "1001 natt og Tsjajkovskijs fiolinkonsert",
-   "artists": [
-    "Kristiansand Symfoniorkester"
-   ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-01-28",
-   "time": "18:30",
-   "genre": "classical",
-   "url": "https://kilden.com/en/program/45974-1001-natt-og-tsjajkovskijs-fiolinkonsert/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-en-kveld-med-mozart-kristiansand-20270204",
-   "title": "En kveld med Mozart",
-   "artists": [
-    "Kristiansand Symfoniorkester"
-   ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-02-04",
-   "time": "18:30",
-   "genre": "classical",
-   "url": "https://kilden.com/en/program/45975-en-kveld-med-mozart/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-fra-folketone-til-symfoniens-kraft-kristiansand-20270304",
-   "title": "Fra folketone til symfoniens kraft",
-   "artists": [
-    "Kristiansand Symfoniorkester"
-   ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-03-04",
-   "time": "18:30",
-   "genre": "classical",
-   "url": "https://kilden.com/en/program/45976-fra-folketone-til-symfoniens-kraft/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-martha-argerich-og-kso-kristiansand-20270310",
-   "title": "Martha Argerich og KSO",
-   "artists": [
-    "Martha Argerich",
-    "Kristiansand Symfoniorkester"
-   ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-03-10",
-   "time": "18:30",
-   "genre": "classical",
-   "url": "https://kilden.com/en/program/45978-martha-argerich-og-kso/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-barokkens-storverk-bachs-messe-i-h-moll-kristiansand-20270318",
-   "title": "Barokkens storverk – Bachs messe i h-moll",
-   "artists": [
-    "Kristiansand Symfoniorkester"
-   ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-03-18",
-   "time": "18:30",
-   "genre": "classical",
-   "url": "https://kilden.com/en/program/45980-barokkens-storverk-bachs-messe-i-h-moll/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
+   "venue": "Arendal Kulturhus, Store Torungen",
+   "town": "Arendal",
+   "date": "2027-04-03",
+   "time": "19:30",
+   "genre": "pop",
+   "kr": 390,
+   "url": "https://www.arendalkulturhus.no/program/the-sound-of-yesterday/",
+   "source": "https://www.arendalkulturhus.no/program/the-sound-of-yesterday/",
    "checked": "2026-12-26"
   },
   {
    "id": "konsert-klang-puls-og-kraft-kristiansand-20270408",
    "title": "Klang, puls og kraft",
    "artists": [
-    "Kristiansand Symfoniorkester"
+    "Kristiansand Symfoniorkester",
+    "Henri Christofer Aavik",
+    "Hans-Kristian Kjos Sørensen"
    ],
    "venue": "Kilden, Konsertsalen",
    "town": "Kristiansand",
    "date": "2027-04-08",
    "time": "18:30",
    "genre": "classical",
-   "url": "https://kilden.com/en/program/45982-klang-puls-og-kraft/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45982-klang-puls-og-kraft/",
+   "source": "https://kilden.com/program/45982-klang-puls-og-kraft/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-sanger-om-a-hore-til-belonging-arendal-20270408",
+   "title": "Sanger om å høre til – Belonging",
+   "artists": [],
+   "venue": "Arendal Kulturhus, Lille Torungen",
+   "town": "Arendal",
+   "date": "2027-04-08",
+   "time": "20:00",
+   "genre": "jazz",
+   "kr": 130,
+   "url": "https://www.arendalkulturhus.no/program/sanger-om-a-hore-til-belonging/",
+   "source": "https://www.arendalkulturhus.no/program/sanger-om-a-hore-til-belonging/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-den-store-musikalfesten-kristiansand-20270409",
+   "title": "Den store musikalfesten",
+   "artists": [
+    "Espen Grjotheim",
+    "Heidi Ruud Ellingsen",
+    "Mimmi Tamba",
+    "Max Key Graarud"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-04-09",
+   "time": "19:30",
+   "genre": "other",
+   "kr": 445,
+   "krTo": 595,
+   "url": "https://kilden.com/program/52693-den-store-musikalfesten/",
+   "source": "https://kilden.com/program/52693-den-store-musikalfesten/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kammerkonserter-i-agder-trefoldighetskirken-arenda-arendal-20270410",
+   "title": "Kammerkonserter i Agder: Trefoldighetskirken, Arendal",
+   "artists": [
+    "Daniel Perek",
+    "Svetlana Jelic-Topic",
+    "Jane Kärner",
+    "Wolfram Kärner"
+   ],
+   "venue": "Trefoldighetskirken",
+   "town": "Arendal",
+   "date": "2027-04-10",
+   "time": "13:00",
+   "genre": "classical",
+   "kr": 200,
+   "url": "https://kilden.com/program/47276-kammerkonserter-i-agder-trefoldighetskirken-arendal/",
+   "source": "https://kilden.com/program/47276-kammerkonserter-i-agder-trefoldighetskirken-arendal/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-den-store-musikalfesten-kristiansand-20270410",
+   "title": "Den store musikalfesten",
+   "artists": [
+    "Espen Grjotheim",
+    "Heidi Ruud Ellingsen",
+    "Mimmi Tamba",
+    "Max Key Graarud"
+   ],
+   "venue": "Kilden, Teater- og Operasalen",
+   "town": "Kristiansand",
+   "date": "2027-04-10",
+   "time": "17:00",
+   "more": [
+    "20:00"
+   ],
+   "genre": "other",
+   "kr": 445,
+   "krTo": 595,
+   "url": "https://kilden.com/program/52693-den-store-musikalfesten/",
+   "source": "https://kilden.com/program/52693-den-store-musikalfesten/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-joachim-cooder-kristiansand-20270410",
+   "title": "Joachim Cooder",
+   "artists": [
+    "Joachim Cooder"
+   ],
+   "venue": "Kafé Krank, Laboratoriet",
+   "town": "Kristiansand",
+   "date": "2027-04-10",
+   "time": "21:00",
+   "genre": "folk",
+   "url": "https://www.ticketmaster.no/event/dirty-old-town-pres-joachim-cooder-us--billetter/957586415",
+   "source": "https://www.ticketmaster.no/event/dirty-old-town-pres-joachim-cooder-us--billetter/957586415",
    "checked": "2026-12-26"
   },
   {
    "id": "konsert-sibelius-fiolinkonsert-kristiansand-20270415",
    "title": "Sibelius' fiolinkonsert",
    "artists": [
-    "Kristiansand Symfoniorkester"
+    "Kristiansand Symfoniorkester",
+    "Ana María Patiño-Osorio",
+    "Karen Gomyo"
    ],
    "venue": "Kilden, Konsertsalen",
    "town": "Kristiansand",
    "date": "2027-04-15",
    "time": "18:30",
    "genre": "classical",
-   "url": "https://kilden.com/en/program/45983-sibelius-fiolinkonsert/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45983-sibelius-fiolinkonsert/",
+   "source": "https://kilden.com/program/45983-sibelius-fiolinkonsert/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-the-high-kings-the-power-of-the-people-kristiansand-20270416",
+   "title": "The High Kings – The Power of the People",
+   "artists": [
+    "The High Kings"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-04-16",
+   "time": "20:00",
+   "genre": "folk",
+   "kr": 395,
+   "url": "https://kilden.com/program/52923-the-high-kings-the-power-of-the-people/",
+   "source": "https://kilden.com/program/52923-the-high-kings-the-power-of-the-people/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-oslo-fagottkor-we-will-cock-you-kristiansand-20270417",
+   "title": "Oslo Fagottkor – We Will Cock You",
+   "artists": [
+    "Oslo Fagottkor",
+    "Therese Kinzler Eriksen"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-04-17",
+   "time": "19:30",
+   "genre": "classical",
+   "kr": 625,
+   "url": "https://kilden.com/program/51991-oslo-fagottkor-we-will-cock-you/",
+   "source": "https://kilden.com/program/51991-oslo-fagottkor-we-will-cock-you/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-beat-the-drum-the-runrig-experience-kristiansand-20270417",
+   "title": "Beat the Drum – The Runrig Experience",
+   "artists": [
+    "Beat the Drum"
+   ],
+   "venue": "Teateret, Hovedscenen",
+   "town": "Kristiansand",
+   "date": "2027-04-17",
+   "time": "20:00",
+   "genre": "rock",
+   "url": "https://www.teateret.no/event/beat-the-drum---the-runrig-experience-uk",
+   "source": "https://www.teateret.no/event/beat-the-drum---the-runrig-experience-uk",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kammerkonserter-i-agder-kristiansand-domkirke-kristiansand-20270418",
+   "title": "Kammerkonserter i Agder: Kristiansand Domkirke",
+   "artists": [
+    "Daniel Perek",
+    "Svetlana Jelic-Topic",
+    "Jane Kärner",
+    "Wolfram Kärner"
+   ],
+   "venue": "Kristiansand domkirke",
+   "town": "Kristiansand",
+   "date": "2027-04-18",
+   "time": "19:00",
+   "genre": "classical",
+   "kr": 200,
+   "url": "https://kilden.com/program/47277-kammerkonserter-i-agder-kristiansand-domkirke/",
+   "source": "https://kilden.com/program/47277-kammerkonserter-i-agder-kristiansand-domkirke/",
    "checked": "2026-12-26"
   },
   {
@@ -905,8 +2032,42 @@
    "time": "18:30",
    "genre": "classical",
    "kr": 160,
-   "url": "https://kilden.com/en/program/45984-faedrelandsvennens-onskekonsert-2027/",
-   "source": "https://kilden.com/en/program/45984-faedrelandsvennens-onskekonsert-2027/",
+   "krTo": 465,
+   "url": "https://kilden.com/program/45984-faedrelandsvennens-onskekonsert-2027/",
+   "source": "https://kilden.com/program/45984-faedrelandsvennens-onskekonsert-2027/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-herzfeuer-rammstein-symphonic-tribute-kristiansand-20270422",
+   "title": "Herzfeuer – Rammstein Symphonic Tribute",
+   "artists": [
+    "Herzfeuer"
+   ],
+   "venue": "KRS Live",
+   "town": "Kristiansand",
+   "date": "2027-04-22",
+   "time": "19:00",
+   "doors": "18:00",
+   "genre": "rock",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/rammstein-symphonic-tribute-herzfeuer-billetter/467337646",
+   "source": "https://www.ticketmaster.no/event/rammstein-symphonic-tribute-herzfeuer-billetter/467337646",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-arja-in-concert-kristiansand-20270423",
+   "title": "ARJA – In Concert",
+   "artists": [
+    "Arja Saijonmaa"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-04-23",
+   "time": "19:00",
+   "genre": "pop",
+   "kr": 680,
+   "url": "https://kilden.com/program/51715-arja-in-concert/",
+   "source": "https://kilden.com/program/51715-arja-in-concert/",
    "checked": "2026-12-26"
   },
   {
@@ -925,23 +2086,133 @@
    "genre": "kids",
    "kr": 50,
    "age": 2,
-   "url": "https://kilden.com/en/program/46987-superbandet-en-hyllest-til-knutsen-og-ludvigsen/",
-   "source": "https://kilden.com/en/program/46987-superbandet-en-hyllest-til-knutsen-og-ludvigsen/",
+   "url": "https://kilden.com/program/46987-superbandet-en-hyllest-til-knutsen-og-ludvigsen/",
+   "source": "https://kilden.com/program/46987-superbandet-en-hyllest-til-knutsen-og-ludvigsen/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kammerkonserter-i-agder-vennesla-kulturhus-vennesla-20270424",
+   "title": "Kammerkonserter i Agder: Vennesla Kulturhus",
+   "artists": [
+    "Adam Grüchot",
+    "Dorota Grüchot",
+    "Ivan Zečević",
+    "Maarten Jansen"
+   ],
+   "venue": "Vennesla kulturhus",
+   "town": "Vennesla",
+   "date": "2027-04-24",
+   "time": "13:00",
+   "genre": "classical",
+   "kr": 200,
+   "url": "https://kilden.com/program/47278-kammerkonserter-i-agder-vennesla-kulturhus/",
+   "source": "https://kilden.com/program/47278-kammerkonserter-i-agder-vennesla-kulturhus/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kammerkonserter-i-agder-kunstsilo-sjolystsalen-kristiansand-20270425",
+   "title": "Kammerkonserter i Agder: Kunstsilo, Sjølystsalen",
+   "artists": [
+    "Adam Grüchot",
+    "Dorota Grüchot",
+    "Ivan Zečević",
+    "Maarten Jansen"
+   ],
+   "venue": "Kunstsilo, Sjølystsalen",
+   "town": "Kristiansand",
+   "date": "2027-04-25",
+   "time": "14:00",
+   "genre": "classical",
+   "kr": 200,
+   "url": "https://kilden.com/program/47280-kammerkonserter-i-agder-kunstsilo-sjolystsalen/",
+   "source": "https://kilden.com/program/47280-kammerkonserter-i-agder-kunstsilo-sjolystsalen/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-norske-menn-i-hus-og-hytte-kristiansand-20270427",
+   "title": "Norske menn i hus og hytte",
+   "artists": [
+    "Øystein Lien",
+    "Bjørn Borgen",
+    "Runar Boyesen"
+   ],
+   "venue": "Kilden, Foajé Nord",
+   "town": "Kristiansand",
+   "date": "2027-04-27",
+   "time": "12:00",
+   "genre": "folk",
+   "kr": 0,
+   "soldOut": true,
+   "url": "https://kilden.com/program/51835-norske-menn-i-hus-og-hytte/",
+   "source": "https://kilden.com/program/51835-norske-menn-i-hus-og-hytte/",
    "checked": "2026-12-26"
   },
   {
    "id": "konsert-helaften-med-rachlin-og-venner-kristiansand-20270429",
    "title": "Helaften med Rachlin og venner",
    "artists": [
-    "Rachlin"
+    "Julian Rachlin",
+    "Christian Ihle Hadland",
+    "Armando Toledo Aribú",
+    "Elias Goldstein",
+    "Ariel Alexis de Wolf"
    ],
-   "venue": "Kilden, Konsertsalen",
+   "venue": "Kilden",
    "town": "Kristiansand",
    "date": "2027-04-29",
    "time": "18:30",
    "genre": "classical",
-   "url": "https://kilden.com/en/program/46820-helaften-med-rachlin-og-venner/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
+   "kr": 1080,
+   "url": "https://kilden.com/program/46820-helaften-med-rachlin-og-venner/",
+   "source": "https://kilden.com/program/46820-helaften-med-rachlin-og-venner/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-jorn-oien-cosmopolitan-arendal-20270429",
+   "title": "Jørn Øien Cosmopolitan",
+   "artists": [
+    "Jørn Øien"
+   ],
+   "venue": "Arendal Kulturhus, Lille Torungen",
+   "town": "Arendal",
+   "date": "2027-04-29",
+   "time": "20:00",
+   "genre": "jazz",
+   "kr": 130,
+   "url": "https://www.arendalkulturhus.no/program/jorn-oien-cosmopolitan/",
+   "source": "https://www.arendalkulturhus.no/program/jorn-oien-cosmopolitan/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-harakiri-for-the-sky-kristiansand-20270501",
+   "title": "Harakiri for the Sky",
+   "artists": [
+    "Harakiri for the Sky"
+   ],
+   "venue": "Teateret, Biscenen",
+   "town": "Kristiansand",
+   "date": "2027-05-01",
+   "time": "20:00",
+   "genre": "rock",
+   "url": "https://www.teateret.no/event/grusom-booking---harakiri-for-the-sky-at",
+   "source": "https://www.teateret.no/event/grusom-booking---harakiri-for-the-sky-at",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-solvstrupene-og-elisabeth-andreassen-danse-mot-var-kristiansand-20270504",
+   "title": "Sølvstrupene og Elisabeth Andreassen – Danse mot vår",
+   "artists": [
+    "Elisabeth Andreassen",
+    "Sølvstrupene"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-05-04",
+   "time": "12:00",
+   "genre": "classical",
+   "kr": 225,
+   "url": "https://kilden.com/program/51833-solvstrupene-og-elisabeth-andreassen-danse-mot-var/",
+   "source": "https://kilden.com/program/51833-solvstrupene-og-elisabeth-andreassen-danse-mot-var/",
    "checked": "2026-12-26"
   },
   {
@@ -949,15 +2220,51 @@
    "title": "Tveitt i ny drakt med Håvard Gimse",
    "artists": [
     "Håvard Gimse",
-    "Kristiansand Symfoniorkester"
+    "Kristiansand Symfoniorkester",
+    "Eivind Aadland"
    ],
    "venue": "Kilden, Konsertsalen",
    "town": "Kristiansand",
    "date": "2027-05-13",
    "time": "18:30",
    "genre": "classical",
-   "url": "https://kilden.com/en/program/45986-tveitt-i-ny-drakt-med-havard-gimse/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45986-tveitt-i-ny-drakt-med-havard-gimse/",
+   "source": "https://kilden.com/program/45986-tveitt-i-ny-drakt-med-havard-gimse/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-george-michael-xperience-amazing-tour-kristiansand-20270515",
+   "title": "George Michael Xperience – Amazing Tour",
+   "artists": [
+    "George Michael Xperience"
+   ],
+   "venue": "Teateret, Hovedscenen",
+   "town": "Kristiansand",
+   "date": "2027-05-15",
+   "time": "20:00",
+   "genre": "pop",
+   "url": "https://www.teateret.no/event/george-michael-xperience---amazing-tour",
+   "source": "https://www.teateret.no/event/george-michael-xperience---amazing-tour",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-gouldian-finch-kristiansand-20270515",
+   "title": "Gouldian Finch",
+   "artists": [
+    "Gouldian Finch",
+    "Martin Horntveth"
+   ],
+   "venue": "Kafé Krank, Laboratoriet",
+   "town": "Kristiansand",
+   "date": "2027-05-15",
+   "time": "21:00",
+   "doors": "19:30",
+   "genre": "jazz",
+   "age": 20,
+   "url": "https://www.ticketmaster.no/event/dirty-old-town-pres-martin-horntveth-gouldian-finch-ny-dato-billetter/374349586",
+   "source": "https://www.ticketmaster.no/event/dirty-old-town-pres-martin-horntveth-gouldian-finch-ny-dato-billetter/374349586",
    "checked": "2026-12-26"
   },
   {
@@ -965,7 +2272,8 @@
    "title": "Festkonsert på nasjonaldagen",
    "artists": [
     "Kristiansand Symfoniorkester",
-    "Håvard Gimse"
+    "Håvard Gimse",
+    "Eivind Aadland"
    ],
    "venue": "Kilden, Konsertsalen",
    "town": "Kristiansand",
@@ -973,31 +2281,145 @@
    "time": "14:00",
    "genre": "classical",
    "kr": 200,
-   "url": "https://kilden.com/en/program/45987-festkonsert-pa-nasjonaldagen-2027/",
-   "source": "https://kilden.com/en/program/45987-festkonsert-pa-nasjonaldagen-2027/",
+   "krTo": 305,
+   "url": "https://kilden.com/program/45987-festkonsert-pa-nasjonaldagen-2027/",
+   "source": "https://kilden.com/program/45987-festkonsert-pa-nasjonaldagen-2027/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-keep-it-country-kristiansand-20270522",
+   "title": "Keep It Country",
+   "artists": [
+    "Elisabeth Andreassen",
+    "Dag Erik Oksvold",
+    "Arthur Stulien",
+    "Ann Kristin Eikeland",
+    "The Stage Men"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-05-22",
+   "time": "19:30",
+   "genre": "folk",
+   "kr": 550,
+   "url": "https://kilden.com/program/49607-keep-it-country/",
+   "source": "https://kilden.com/program/49607-keep-it-country/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-sordal-kristiansand-20270603",
+   "title": "Sordal",
+   "artists": [
+    "Sordal"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-06-03",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "rock",
+   "kr": 455,
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/2093577381",
+   "source": "https://www.ticketmaster.no/event/2093577381",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kammerkonserter-i-agder-frydendal-kirke-risor-20270604",
+   "title": "Kammerkonserter i Agder: Frydendal kirke",
+   "artists": [
+    "Josine van den Akker",
+    "Edda Stix",
+    "Jasper Havelaar",
+    "Tianwei Yuan"
+   ],
+   "venue": "Frydendal kirke",
+   "town": "Risør",
+   "date": "2027-06-04",
+   "time": "19:00",
+   "genre": "classical",
+   "kr": 200,
+   "url": "https://kilden.com/program/47271-kammerkonserter-i-agder-frydendal-kirke/",
+   "source": "https://kilden.com/program/47271-kammerkonserter-i-agder-frydendal-kirke/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-showkoret-the-final-countdown-mandal-20270604",
+   "title": "Showkoret: The final countdown",
+   "artists": [
+    "Showkoret"
+   ],
+   "venue": "Buen kulturhus, Klubbscene",
+   "town": "Mandal",
+   "date": "2027-06-04",
+   "time": "19:00",
+   "more": [
+    "21:30"
+   ],
+   "genre": "classical",
+   "url": "https://www.buenkulturhus.no/forestilling/showkoret.the.final.countdown",
+   "source": "https://www.buenkulturhus.no/forestilling/showkoret.the.final.countdown",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-showkoret-the-final-countdown-mandal-20270605",
+   "title": "Showkoret: The final countdown",
+   "artists": [
+    "Showkoret"
+   ],
+   "venue": "Buen kulturhus, Klubbscene",
+   "town": "Mandal",
+   "date": "2027-06-05",
+   "time": "19:00",
+   "more": [
+    "21:30"
+   ],
+   "genre": "classical",
+   "url": "https://www.buenkulturhus.no/forestilling/showkoret.the.final.countdown",
+   "source": "https://www.buenkulturhus.no/forestilling/showkoret.the.final.countdown",
    "checked": "2026-12-26"
   },
   {
    "id": "konsert-kort-og-klassisk-skjebnesymfonien-kristiansand-20270609",
    "title": "Kort og klassisk: Skjebnesymfonien",
    "artists": [
-    "Kristiansand Symfoniorkester"
+    "Kristiansand Symfoniorkester",
+    "Julian Rachlin"
    ],
    "venue": "Kilden, Konsertsalen",
    "town": "Kristiansand",
    "date": "2027-06-09",
    "time": "18:30",
    "genre": "classical",
-   "url": "https://kilden.com/en/program/47216-kort-og-klassisk-skjebnesymfonien/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
+   "kr": 200,
+   "krTo": 350,
+   "url": "https://kilden.com/program/47216-kort-og-klassisk-skjebnesymfonien/",
+   "source": "https://kilden.com/program/47216-kort-og-klassisk-skjebnesymfonien/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-beharie-kristiansand-20270609",
+   "title": "Beharie",
+   "artists": [
+    "Beharie"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-06-09",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/703910297",
+   "source": "https://www.ticketmaster.no/event/703910297",
    "checked": "2026-12-26"
   },
   {
    "id": "konsert-sesongfinale-med-rachlin-og-ioudenitch-kristiansand-20270610",
    "title": "Sesongfinale med Rachlin og Ioudenitch",
    "artists": [
-    "Rachlin",
-    "Ioudenitch",
+    "Julian Rachlin",
+    "Maria Ioudenitch",
     "Kristiansand Symfoniorkester"
    ],
    "venue": "Kilden, Konsertsalen",
@@ -1005,8 +2427,504 @@
    "date": "2027-06-10",
    "time": "18:30",
    "genre": "classical",
-   "url": "https://kilden.com/en/program/45989-sesongfinale-med-rachlin-og-ioudenitch/",
-   "source": "https://kilden.com/en/kristiansand-symfoniorkester/program/",
+   "kr": 160,
+   "krTo": 465,
+   "url": "https://kilden.com/program/45989-sesongfinale-med-rachlin-og-ioudenitch/",
+   "source": "https://kilden.com/program/45989-sesongfinale-med-rachlin-og-ioudenitch/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-tora-trio-kristiansand-20270610",
+   "title": "Tora Trio",
+   "artists": [
+    "Tora Dahle Aagård",
+    "Martin Stapnes",
+    "Torstein Lofthus"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-06-10",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "rock",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/255399190",
+   "source": "https://www.ticketmaster.no/event/255399190",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-daniel-kvammen-kristiansand-20270611",
+   "title": "Daniel Kvammen",
+   "artists": [
+    "Daniel Kvammen"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-06-11",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/1288263875",
+   "source": "https://www.ticketmaster.no/event/1288263875",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-frida-annevik-kristiansand-20270616",
+   "title": "Frida Ånnevik",
+   "artists": [
+    "Frida Ånnevik"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-06-16",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "folk",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-frida-annevik-i-posebyhaven-billetter/572723328",
+   "source": "https://www.ticketmaster.no/event/konsert-med-frida-annevik-i-posebyhaven-billetter/572723328",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-bjorn-tomren-kristiansand-20270617",
+   "title": "Bjørn Tomren",
+   "artists": [
+    "Bjørn Tomren"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-06-17",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "folk",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-bjorn-tomren-i-posebyhaven-billetter/1477121867",
+   "source": "https://www.ticketmaster.no/event/konsert-med-bjorn-tomren-i-posebyhaven-billetter/1477121867",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-erik-faber-kristiansand-20270623",
+   "title": "Erik Faber",
+   "artists": [
+    "Erik Faber"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-06-23",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/1420817773",
+   "source": "https://www.ticketmaster.no/event/1420817773",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-oystein-greni-kristiansand-20270624",
+   "title": "Øystein Greni",
+   "artists": [
+    "Øystein Greni"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-06-24",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "rock",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/1305236514",
+   "source": "https://www.ticketmaster.no/event/1305236514",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-aadal-kristiansand-20270629",
+   "title": "Aadal",
+   "artists": [
+    "Aadal"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-06-29",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "jazz",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/968795362",
+   "source": "https://www.ticketmaster.no/event/968795362",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-helene-boksle-kristiansand-20270630",
+   "title": "Helene Bøksle",
+   "artists": [
+    "Helene Bøksle"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-06-30",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "folk",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-helene-boksle-i-posebyhaven-billetter/304695598",
+   "source": "https://www.ticketmaster.no/event/konsert-med-helene-boksle-i-posebyhaven-billetter/304695598",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-sol-heilo-kristiansand-20270701",
+   "title": "Sol Heilo",
+   "artists": [
+    "Sol Heilo"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-07-01",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/730669869",
+   "source": "https://www.ticketmaster.no/event/730669869",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-magnus-gronneberg-kristiansand-20270706",
+   "title": "Magnus Grønneberg",
+   "artists": [
+    "Magnus Grønneberg"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-07-06",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "rock",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/639262614",
+   "source": "https://www.ticketmaster.no/event/639262614",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-jo-nesbo-kristiansand-20270707",
+   "title": "Jo Nesbø",
+   "artists": [
+    "Jo Nesbø"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-07-07",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/1002303527",
+   "source": "https://www.ticketmaster.no/event/1002303527",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-minor-majority-kristiansand-20270708",
+   "title": "Minor Majority",
+   "artists": [
+    "Minor Majority"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-07-08",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/993729858",
+   "source": "https://www.ticketmaster.no/event/993729858",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-vidar-johnsen-og-rita-eriksen-kristiansand-20270715",
+   "title": "Vidar Johnsen og Rita Eriksen",
+   "artists": [
+    "Vidar Johnsen",
+    "Rita Eriksen"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-07-15",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/1959738776",
+   "source": "https://www.ticketmaster.no/event/1959738776",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-lars-lillo-stenberg-kristiansand-20270720",
+   "title": "Lars Lillo-Stenberg",
+   "artists": [
+    "Lars Lillo-Stenberg"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-07-20",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-lars-lillo-stenberg-i-posebyhaven-billetter/1100468988",
+   "source": "https://www.ticketmaster.no/event/konsert-med-lars-lillo-stenberg-i-posebyhaven-billetter/1100468988",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-valkyrien-allstars-grimstad-20270721",
+   "title": "Valkyrien Allstars",
+   "artists": [
+    "Valkyrien Allstars"
+   ],
+   "venue": "Bruddet, Fjæreheia",
+   "town": "Grimstad",
+   "date": "2027-07-21",
+   "time": "22:00",
+   "genre": "folk",
+   "url": "https://www.ticketmaster.no/event/valkyrien-allstars-billetter/87578914",
+   "source": "https://www.ticketmaster.no/event/valkyrien-allstars-billetter/87578914",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-tom-mathisen-kristiansand-20270722",
+   "title": "Tom Mathisen",
+   "artists": [
+    "Tom Mathisen"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-07-22",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "folk",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-tom-mathisen-i-posebyhaven-billetter/521504368",
+   "source": "https://www.ticketmaster.no/event/konsert-med-tom-mathisen-i-posebyhaven-billetter/521504368",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-jonas-fjeld-kristiansand-20270727",
+   "title": "Jonas Fjeld",
+   "artists": [
+    "Jonas Fjeld"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-07-27",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "folk",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-jonas-fjeld-i-posebyhaven-billetter/922305577",
+   "source": "https://www.ticketmaster.no/event/konsert-med-jonas-fjeld-i-posebyhaven-billetter/922305577",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-unni-wilhelmsen-kristiansand-20270728",
+   "title": "Unni Wilhelmsen",
+   "artists": [
+    "Unni Wilhelmsen"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-07-28",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-unni-wilhelmsen-i-posebyhaven-billetter/947014846",
+   "source": "https://www.ticketmaster.no/event/konsert-med-unni-wilhelmsen-i-posebyhaven-billetter/947014846",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-eva-weel-skram-kristiansand-20270729",
+   "title": "Eva Weel Skram",
+   "artists": [
+    "Eva Weel Skram"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-07-29",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-eva-weel-skram-i-posebyhaven-billetter/874337352",
+   "source": "https://www.ticketmaster.no/event/konsert-med-eva-weel-skram-i-posebyhaven-billetter/874337352",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-the-european-highwaymen-kristiansand-20270804",
+   "title": "The European Highwaymen",
+   "artists": [
+    "Arly Karlsen",
+    "G.Thomas",
+    "Hawk Christensen"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-08-04",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "folk",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-the-european-highwaymen-i-posebyhaven-billetter/539276889",
+   "source": "https://www.ticketmaster.no/event/konsert-med-the-european-highwaymen-i-posebyhaven-billetter/539276889",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-d-sound-kristiansand-20270805",
+   "title": "D’Sound",
+   "artists": [
+    "D’Sound"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-08-05",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-dsound-i-posebyhaven-billetter/71372454",
+   "source": "https://www.ticketmaster.no/event/konsert-med-dsound-i-posebyhaven-billetter/71372454",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-de-stundeslose-kristiansand-20270812",
+   "title": "De Stundesløse!",
+   "artists": [
+    "De Stundesløse"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-08-12",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "rock",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-de-stundeslose-i-posebyhaven-billetter/835031666",
+   "source": "https://www.ticketmaster.no/event/konsert-med-de-stundeslose-i-posebyhaven-billetter/835031666",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-fire-gode-venner-med-gitar-kristiansand-20270813",
+   "title": "Fire gode venner med gitar",
+   "artists": [
+    "Espen Lind",
+    "Kurt Nilsen",
+    "Alejandro Fuentes",
+    "Askil Holm"
+   ],
+   "venue": "Torvet",
+   "town": "Kristiansand",
+   "date": "2027-08-13",
+   "time": "21:00",
+   "doors": "19:00",
+   "genre": "pop",
+   "url": "https://www.teateret.no/event/fire-gode-venner-med-gitar-lind-nilsen-fuentes-holm",
+   "source": "https://www.teateret.no/event/fire-gode-venner-med-gitar-lind-nilsen-fuentes-holm",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-bjorn-berge-kristiansand-20270819",
+   "title": "Bjørn Berge",
+   "artists": [
+    "Bjørn Berge"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-08-19",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "rock",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-bjorn-berge-i-posebyhaven-billetter/495958919",
+   "source": "https://www.ticketmaster.no/event/konsert-med-bjorn-berge-i-posebyhaven-billetter/495958919",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-hilde-hefte-kristiansand-20270820",
+   "title": "Hilde Hefte",
+   "artists": [
+    "Hilde Hefte"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-08-20",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "jazz",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-hilde-hefte-i-posebyhaven-billetter/1861041035",
+   "source": "https://www.ticketmaster.no/event/konsert-med-hilde-hefte-i-posebyhaven-billetter/1861041035",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-green-carnation-akustisk-kristiansand-20270827",
+   "title": "Green Carnation akustisk",
+   "artists": [
+    "Green Carnation"
+   ],
+   "venue": "Posebyhaven Scene",
+   "town": "Kristiansand",
+   "date": "2027-08-27",
+   "time": "20:00",
+   "doors": "18:00",
+   "genre": "rock",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/konsert-med-green-carnation-akustisk-i-posebyhaven-billetter/1423978636",
+   "source": "https://www.ticketmaster.no/event/konsert-med-green-carnation-akustisk-i-posebyhaven-billetter/1423978636",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-pulse-of-floyd-arendal-20270904",
+   "title": "Pulse of Floyd",
+   "artists": [
+    "Pulse of Floyd"
+   ],
+   "venue": "Arendal Kulturhus, Store Torungen",
+   "town": "Arendal",
+   "date": "2027-09-04",
+   "time": "20:00",
+   "genre": "rock",
+   "kr": 590,
+   "url": "https://www.arendalkulturhus.no/program/pulse-of-floyd/",
+   "source": "https://www.arendalkulturhus.no/program/pulse-of-floyd/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-inger-lise-hope-at-the-music-kristiansand-20270910",
+   "title": "Inger Lise Hope – At the Music",
+   "artists": [
+    "Inger Lise Hope"
+   ],
+   "venue": "Teateret, Hovedscenen",
+   "town": "Kristiansand",
+   "date": "2027-09-10",
+   "time": "19:00",
+   "genre": "pop",
+   "url": "https://www.teateret.no/event/lise-hope---at-the-music---historien-bak-stemmen",
+   "source": "https://www.teateret.no/event/lise-hope---at-the-music---historien-bak-stemmen",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-nils-petter-molvaer-arendal-20270910",
+   "title": "Nils Petter Molvær",
+   "artists": [
+    "Nils Petter Molvær"
+   ],
+   "venue": "Arendal Kulturhus, Store Torungen",
+   "town": "Arendal",
+   "date": "2027-09-10",
+   "time": "20:00",
+   "genre": "jazz",
+   "kr": 200,
+   "url": "https://www.arendalkulturhus.no/program/nils-petter-molvaer/",
+   "source": "https://www.arendalkulturhus.no/program/nils-petter-molvaer/",
    "checked": "2026-12-26"
   },
   {
@@ -1021,8 +2939,25 @@
    "time": "21:00",
    "genre": "rock",
    "kr": 685,
-   "url": "https://kilden.com/en/program/52680-janove-tour-2027/",
-   "source": "https://kilden.com/en/program/52680-janove-tour-2027/",
+   "url": "https://kilden.com/program/52680-janove-tour-2027/",
+   "source": "https://kilden.com/program/52680-janove-tour-2027/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-en-kveld-med-karoline-og-sigvart-arendal-20270916",
+   "title": "En kveld med Karoline og Sigvart",
+   "artists": [
+    "Karoline Krüger",
+    "Sigvart Dagsland"
+   ],
+   "venue": "Arendal Kulturhus, Store Torungen",
+   "town": "Arendal",
+   "date": "2027-09-16",
+   "time": "19:00",
+   "genre": "pop",
+   "kr": 605,
+   "url": "https://www.arendalkulturhus.no/program/en-kveld-med-karoline-og-sigvart/",
+   "source": "https://www.arendalkulturhus.no/program/en-kveld-med-karoline-og-sigvart/",
    "checked": "2026-12-26"
   },
   {
@@ -1038,8 +2973,340 @@
    "time": "19:30",
    "genre": "pop",
    "kr": 595,
-   "url": "https://kilden.com/en/program/51900-en-kveld-med-karoline-og-sigvart/",
-   "source": "https://kilden.com/en/program/51900-en-kveld-med-karoline-og-sigvart/",
+   "url": "https://kilden.com/program/51900-en-kveld-med-karoline-og-sigvart/",
+   "source": "https://kilden.com/program/51900-en-kveld-med-karoline-og-sigvart/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-barnebuen-showkonsert-med-matias-og-pj-mandal-20270919",
+   "title": "Barnebuen: Showkonsert med Matias og PJ",
+   "artists": [
+    "Matias Alegria",
+    "PJ Omollo"
+   ],
+   "venue": "Buen kulturhus, Storsalen",
+   "town": "Mandal",
+   "date": "2027-09-19",
+   "time": "15:00",
+   "genre": "kids",
+   "kr": 75,
+   "url": "https://www.buenkulturhus.no/forestilling/barnebuen-showkonsert-med-matias-og-pj",
+   "source": "https://www.buenkulturhus.no/forestilling/barnebuen-showkonsert-med-matias-og-pj",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-brit-floyd-animals-50-kristiansand-20271001",
+   "title": "Brit Floyd – Animals 50",
+   "artists": [
+    "Brit Floyd"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-10-01",
+   "time": "19:30",
+   "genre": "rock",
+   "kr": 730,
+   "url": "https://kilden.com/program/49555-brit-floyd-animals-50/",
+   "source": "https://kilden.com/program/49555-brit-floyd-animals-50/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-gimme-a-tribute-to-abba-kristiansand-20271007",
+   "title": "GIMME – A Tribute to ABBA",
+   "artists": [
+    "GIMME"
+   ],
+   "venue": "KRS Live",
+   "town": "Kristiansand",
+   "date": "2027-10-07",
+   "time": "20:00",
+   "doors": "19:00",
+   "genre": "pop",
+   "age": 18,
+   "url": "https://www.ticketmaster.no/event/gimme-a-tribute-to-abba-billetter/884618580",
+   "source": "https://www.ticketmaster.no/event/gimme-a-tribute-to-abba-billetter/884618580",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-ronnie-jacobsen-nar-alt-star-pa-spill-kristiansand-20271023",
+   "title": "Ronnie Jacobsen – Når alt står på spill",
+   "artists": [
+    "Ronnie Jacobsen"
+   ],
+   "venue": "Kilden, Multisalen",
+   "town": "Kristiansand",
+   "date": "2027-10-23",
+   "time": "20:00",
+   "genre": "pop",
+   "kr": 450,
+   "url": "https://kilden.com/program/52103-ronnie-jacobsen-nar-alt-star-pa-spill/",
+   "source": "https://kilden.com/program/52103-ronnie-jacobsen-nar-alt-star-pa-spill/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-in-memory-of-elvis-gospel-med-paal-flaata-band-og-kristiansand-20271112",
+   "title": "In Memory of Elvis Gospel med Paal Flaata, band og kor",
+   "artists": [
+    "Paal Flaata"
+   ],
+   "venue": "Kristiansand domkirke",
+   "town": "Kristiansand",
+   "date": "2027-11-12",
+   "time": "19:00",
+   "doors": "18:30",
+   "genre": "classical",
+   "url": "https://www.ticketmaster.no/event/in-memory-of-elvis-gospel-med-paal-flaata-band-og-kor-billetter/1443187608",
+   "source": "https://www.ticketmaster.no/event/in-memory-of-elvis-gospel-med-paal-flaata-band-og-kor-billetter/1443187608",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-songbok-vol-4-norske-latskrivere-kristiansand-20271116",
+   "title": "Songbok – Vol. 4: Norske låtskrivere",
+   "artists": [
+    "Askil Holm"
+   ],
+   "venue": "Kilden, Multisalen",
+   "town": "Kristiansand",
+   "date": "2027-11-16",
+   "time": "12:00",
+   "genre": "pop",
+   "kr": 125,
+   "url": "https://kilden.com/program/52667-songbok-vol-4-norske-latskrivere/",
+   "source": "https://kilden.com/program/52667-songbok-vol-4-norske-latskrivere/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-superbandets-jul-julesangskatten-vol-8-kristiansand-20271127",
+   "title": "Superbandets Jul – Julesangskatten – Vol. 8",
+   "artists": [
+    "Askil Holm",
+    "Stein Roger Sordal",
+    "Bjarne Severinsen",
+    "Tommy Jacksonville"
+   ],
+   "venue": "Kilden, Multisalen",
+   "town": "Kristiansand",
+   "date": "2027-11-27",
+   "time": "13:00",
+   "genre": "kids",
+   "kr": 50,
+   "age": 2,
+   "url": "https://kilden.com/program/52137-superbandets-jul-julesangskatten-vol-8/",
+   "source": "https://kilden.com/program/52137-superbandets-jul-julesangskatten-vol-8/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-christmas-with-nordic-tenors-2027-arendal-20271129",
+   "title": "Christmas with Nordic Tenors 2027",
+   "artists": [
+    "Nordic Tenors",
+    "Torgeir Koppang"
+   ],
+   "venue": "Arendal Kulturhus, Store Torungen",
+   "town": "Arendal",
+   "date": "2027-11-29",
+   "time": "19:00",
+   "genre": "classical",
+   "kr": 695,
+   "url": "https://www.arendalkulturhus.no/program/christmas-with-nordic-tenors-2027/",
+   "source": "https://www.arendalkulturhus.no/program/christmas-with-nordic-tenors-2027/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-falle-til-ro-ein-julekonsert-med-eva-weel-skram-kristiansand-20271130",
+   "title": "Falle til ro – ein julekonsert med Eva Weel Skram",
+   "artists": [
+    "Eva Weel Skram"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-11-30",
+   "time": "19:00",
+   "genre": "pop",
+   "kr": 710,
+   "url": "https://kilden.com/program/52792-falle-til-ro-ein-julekonsert-med-eva-weel-skram/",
+   "source": "https://kilden.com/program/52792-falle-til-ro-ein-julekonsert-med-eva-weel-skram/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-christel-alsos-arendal-20271201",
+   "title": "Christel Alsos",
+   "artists": [
+    "Christel Alsos"
+   ],
+   "venue": "Arendal Kulturhus, Store Torungen",
+   "town": "Arendal",
+   "date": "2027-12-01",
+   "time": "19:00",
+   "genre": "folk",
+   "kr": 560,
+   "url": "https://www.arendalkulturhus.no/program/christel-alsos/",
+   "source": "https://www.arendalkulturhus.no/program/christel-alsos/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-oslo-gospel-choir-kristiansand-20271202",
+   "title": "Oslo Gospel Choir",
+   "artists": [
+    "Oslo Gospel Choir",
+    "Tore W. Aas"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-12-02",
+   "time": "18:00",
+   "genre": "classical",
+   "kr": 620,
+   "url": "https://kilden.com/program/52259-oslo-gospel-choir/",
+   "source": "https://kilden.com/program/52259-oslo-gospel-choir/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kurt-nilsen-kristiansand-20271203",
+   "title": "Kurt Nilsen",
+   "artists": [
+    "Kurt Nilsen"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-12-03",
+   "time": "18:00",
+   "more": [
+    "20:30"
+   ],
+   "genre": "pop",
+   "kr": 745,
+   "url": "https://kilden.com/program/52685-kurt-nilsen/",
+   "source": "https://kilden.com/program/52685-kurt-nilsen/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-kurt-nilsen-kristiansand-20271204",
+   "title": "Kurt Nilsen",
+   "artists": [
+    "Kurt Nilsen"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-12-04",
+   "time": "17:00",
+   "more": [
+    "19:30"
+   ],
+   "genre": "pop",
+   "kr": 745,
+   "url": "https://kilden.com/program/52685-kurt-nilsen/",
+   "source": "https://kilden.com/program/52685-kurt-nilsen/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-sissels-jul-kristiansand-20271205",
+   "title": "Sissels jul",
+   "artists": [
+    "Sissel Kyrkjebø"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-12-05",
+   "time": "19:00",
+   "genre": "pop",
+   "kr": 590,
+   "krTo": 990,
+   "url": "https://kilden.com/program/52598-sissels-jul/",
+   "source": "https://kilden.com/program/52598-sissels-jul/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-julekonsert-med-helene-boksle-kristiansand-20271209",
+   "title": "Julekonsert med Helene Bøksle",
+   "artists": [
+    "Helene Bøksle"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-12-09",
+   "time": "18:00",
+   "genre": "pop",
+   "kr": 640,
+   "url": "https://kilden.com/program/52793-julekonsert-med-helene-boksle/",
+   "source": "https://kilden.com/program/52793-julekonsert-med-helene-boksle/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-erik-faber-en-hedning-synger-julen-inn-kristiansand-20271209",
+   "title": "Erik Faber – En hedning synger julen inn",
+   "artists": [
+    "Erik Faber"
+   ],
+   "venue": "Kristiansand domkirke",
+   "town": "Kristiansand",
+   "date": "2027-12-09",
+   "time": "19:00",
+   "genre": "pop",
+   "url": "https://www.ticketmaster.no/event/erik-faber-en-hedning-synger-julen-inn-billetter/181375254",
+   "source": "https://www.ticketmaster.no/event/erik-faber-en-hedning-synger-julen-inn-billetter/181375254",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-symfonica-kristiansand-20271211",
+   "title": "Symfonica",
+   "artists": [
+    "Symfonica"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-12-11",
+   "time": "18:00",
+   "more": [
+    "20:30"
+   ],
+   "genre": "other",
+   "kr": 690,
+   "krTo": 760,
+   "url": "https://kilden.com/program/52578-symfonica/",
+   "source": "https://kilden.com/program/52578-symfonica/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-var-jul-kristiansand-20271212",
+   "title": "Vår jul",
+   "artists": [
+    "Christian Ingebrigtsen",
+    "Maria Arredondo",
+    "Alexander Rybak",
+    "Torstein Sødal",
+    "Ebba Lejonclou",
+    "Gaute Ormåsen",
+    "Frøydis Grorud"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-12-12",
+   "time": "16:00",
+   "more": [
+    "18:30"
+   ],
+   "genre": "pop",
+   "kr": 720,
+   "url": "https://kilden.com/program/52689-var-jul/",
+   "source": "https://kilden.com/program/52689-var-jul/",
+   "checked": "2026-12-26"
+  },
+  {
+   "id": "konsert-adam-douglas-an-american-holiday-kristiansand-20271221",
+   "title": "Adam Douglas – An American Holiday",
+   "artists": [
+    "Adam Douglas"
+   ],
+   "venue": "Kilden, Konsertsalen",
+   "town": "Kristiansand",
+   "date": "2027-12-21",
+   "time": "19:00",
+   "genre": "pop",
+   "kr": 560,
+   "krTo": 650,
+   "url": "https://kilden.com/program/52372-adam-douglas-an-american-holiday/",
+   "source": "https://kilden.com/program/52372-adam-douglas-an-american-holiday/",
    "checked": "2026-12-26"
   },
   {
@@ -1054,24 +3321,9 @@
    "time": "19:00",
    "genre": "folk",
    "kr": 585,
+   "krTo": 685,
    "url": "https://kilden.com/program/51961-christel-alsos-i-den-kalde-vinter/",
    "source": "https://kilden.com/program/51961-christel-alsos-i-den-kalde-vinter/",
-   "checked": "2026-12-26"
-  },
-  {
-   "id": "konsert-sissel-s-christmas-kristiansand-20271205",
-   "title": "Sissel's Christmas",
-   "artists": [
-    "Sissel Kyrkjebø"
-   ],
-   "venue": "Kilden, Konsertsalen",
-   "town": "Kristiansand",
-   "date": "2027-12-05",
-   "time": "19:00",
-   "genre": "pop",
-   "kr": 590,
-   "url": "https://kilden.com/en/program/52598-sissels-jul/",
-   "source": "https://kilden.com/en/program/52598-sissels-jul/",
    "checked": "2026-12-26"
   }
  ]

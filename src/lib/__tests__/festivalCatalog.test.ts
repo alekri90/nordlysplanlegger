@@ -77,7 +77,7 @@ describe('the festival file', () => {
       assert.notEqual(!!raw.start, !!raw.month, `${raw.id}: both or neither`);
       assert.equal(f.year, raw.year, raw.id);
       assert.ok(raw.id.endsWith(`-${raw.year}`), raw.id);
-      if (f.start) assert.ok(f.end! <= `${raw.year}-12-31` && Date.parse(f.end!) - Date.parse(f.start) <= 14 * 86_400_000, `${raw.id}: too long`);
+      if (f.start) assert.ok(f.end! <= `${raw.year}-12-31` && Date.parse(f.end!) - Date.parse(f.start) <= 31 * 86_400_000, `${raw.id}: too long`);
     }
   });
 

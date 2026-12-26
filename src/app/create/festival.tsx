@@ -13,7 +13,7 @@ import { useFestivalCatalog } from '@/data/festivals';
 import { formatDayMonth, today } from '@/lib/dates';
 import { allDaysLabel, MAX_FESTIVAL_DAYS, planProblem, withDays, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
 import { festivalDaysNote, festivalPreset } from '@/lib/festivalCatalog';
-import { festivalChoices, pickedKind, VOTE_CHOICES, VOTE_DAYS } from '@/lib/festivalChoices';
+import { festivalChoices, pickedKind, VOTE_CHOICES } from '@/lib/festivalChoices';
 import { deadlineFor, formatDeadline, formatRange } from '@/lib/planning';
 import { blankFestival, fromPreset, useCreateDraft, type FestivalDraft } from '@/state/createDraft';
 import { spacing } from '@/theme';
@@ -51,7 +51,6 @@ export default function CreateFestival() {
   const kind = pickedKind(f);
   const choices = festivalChoices(f);
   const decided = choices.decided;
-  const voteDays = f.voteDays === undefined ? VOTE_DAYS : f.voteDays;
   const voteBy = VOTE_CHOICES.map((x) => ({ ...x, at: deadlineFor(x.days, f.startDate) })).filter((x, i, all) => x.at && all.findIndex((y) => y.at === x.at) === i);
   const missing = !dated ? 'Velg hvilke dager festivalen er' : tables && planProblem(f.plan) ? 'Se over bordene' : tables && kind === undefined ? 'Velg hva slags bord' : null;
 
@@ -142,9 +141,9 @@ export default function CreateFestival() {
                   <Text variant="callout">Når må de ha stemt?</Text>
                   <Chips>
                     {voteBy.map((x) => (
-                      <Chip key={x.days} label={x.label} selected={voteDays === x.days} onPress={() => set({ voteDays: x.days })} accessibilityHint="Frist for å stemme på dager" />
+                      <Chip key={x.days} label={x.label} selected={x.at === choices.voteUntil} onPress={() => set({ voteDays: x.days })} accessibilityHint="Frist for å stemme på dager" />
                     ))}
-                    <Chip label="Ingen frist" selected={voteDays === null} onPress={() => set({ voteDays: null })} accessibilityHint="Du velger dag når du vil" />
+                    <Chip label="Ingen frist" selected={!choices.voteUntil} onPress={() => set({ voteDays: null })} accessibilityHint="Du velger dag når du vil" />
                   </Chips>
                   <Text variant="footnote" color="textSecondary">
                     {choices.voteUntil ? `${formatDeadline(choices.voteUntil).replace(/^./, (x) => x.toUpperCase())} velges dagene de fleste vil, og alle får beskjed. Du kan også velge før.` : 'Du velger dag når du ser hva de har svart.'}

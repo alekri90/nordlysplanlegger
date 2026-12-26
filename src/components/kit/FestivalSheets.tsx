@@ -8,7 +8,7 @@ import { Bullet, PlanLinks } from '@/components/festival/PlanViews';
 import { Button, Card, Chip, Text } from '@/components/ui';
 import type { FestivalChoices, FestivalDayView, FestivalManage, FestivalView, FestivalVote } from '@/data/types';
 import { dayName, dayTitle, fillTables, MAX_COMPANIONS, MAX_TABLE_SEATS, perTable, placedAt, sameFirstName, seatOre, seatsFit, SIGNUP_CHOICES, type FestivalPlan } from '@/lib/festival';
-import { kindChoice, kindOf, type TableKind } from '@/lib/festivalChoices';
+import { followingDays, kindChoice, kindOf, type TableKind } from '@/lib/festivalChoices';
 import { deadlineFor, formatDeadline, namesText } from '@/lib/planning';
 import { krInText } from '@/lib/price';
 import { spacing } from '@/theme';
@@ -297,21 +297,30 @@ export function SetupForm({ v, plan, loading, onSave }: { v: FestivalView; plan:
   const [kind, setKind] = useState<TableKind | null | undefined>(() => (s.table ? kindOf(s.table, plan.categories) : plan.categories.length === 1 ? plan.categories[0] : null));
   const [table, setTable] = useState(s.table ? { min: s.table.seatsMin, max: s.table.seatsMax } : plan.table);
   const [rules, setRules] = useState({ maxTables: s.maxTables, signupDays: s.signupDays, collectEarly: s.collectEarly });
-  const out = v.days.some((d) => d.tables);
+  const choice = kind ? kindChoice(kind, table) : null;
+  // Days that are out already follow, except those that are booked or have got a table of their own.
+  const moved = followingDays(v.days.filter((d) => s.decided?.includes(d.day)), s.table, choice);
+  const kept = v.days.filter((d) => d.tables && !moved.includes(d));
+  const asksAgain = !!choice && (choice.priceOre !== s.table?.priceOre || choice.category !== s.table.category) && moved.some((d) => d.joined > 0);
   return (
     <View style={{ gap: spacing.xl }}>
       <View style={{ gap: spacing.md }}>
         <View>
           <Text variant="headline">Hva slags bord?</Text>
           <Text variant="footnote" color="textSecondary">
-            Prisen er per person.{out ? ' Bord som er lagt ut, beholder pris og frist. Dem endrer du ved dagen.' : ''}
+            Prisen er per person.{kept.length && (moved.length || !s.table) ? ` Bordet ${namesText(kept.map((d) => on(d.day)))} blir som det er.` : ''}
           </Text>
         </View>
         <KindFields categories={plan.categories} table={table} value={kind} onChange={setKind} later />
       </View>
       {kind ? <SeatsFields table={table} onChange={setTable} /> : null}
       <RulesFields value={rules} onChange={(patch) => setRules((r) => ({ ...r, ...patch }))} open />
-      <Button variant="ink" title={kind === undefined ? 'Skriv hva bordet koster' : 'Lagre'} disabled={kind === undefined} loading={loading} onPress={() => onSave({ ...rules, table: kind ? kindChoice(kind, table) : null })} />
+      {asksAgain ? (
+        <Card muted>
+          <Text variant="callout">Noen er påmeldt til den gamle prisen. Lagrer du dette, må de si ja på nytt. De får beskjed.</Text>
+        </Card>
+      ) : null}
+      <Button variant="ink" title={kind === undefined ? 'Skriv hva bordet koster' : 'Lagre'} disabled={kind === undefined} loading={loading} onPress={() => onSave({ ...rules, table: choice })} />
     </View>
   );
 }

@@ -1,5 +1,6 @@
-import type { FestivalWish } from '@/lib/festival';
+import type { FestivalTableChoice, FestivalWish } from '@/lib/festival';
 import { companionName, dayName, daysText, fillTables, fillText, MAX_COMPANIONS, MAX_FESTIVAL_DAYS, sameFirstName, seatParties, seatsFit, SIGNUP_DAYS, tableDeadline, voteResult } from '@/lib/festival';
+import { followingDays } from '@/lib/festivalChoices';
 import { namesText } from '@/lib/planning';
 import { dateRange, daysBetween, formatDayMonth, toISODate } from '@/lib/dates';
 import type { Repository } from '../repository';
@@ -20,6 +21,8 @@ export type DemoFestivalDeps = {
   hasPhone: (userId: string) => boolean;
   /** Works out who owes what again, without a message (the seat's own says it). */
   collect: (e: PlannerEvent) => void;
+  /** Something else is shared in the plan: then the usual message says what it all comes to. */
+  shares: (e: PlannerEvent) => boolean;
   /** Places were taken or came free: count again, and let the first in line in. */
   partyChanged: (e: PlannerEvent) => void;
   /** «Hvor skal vi ha vorspiel?», an ordinary poll. */
@@ -118,7 +121,7 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         const count = heads(a);
         a.seatOre = t.priceOre * count;
         n += count;
-        if (m.userId !== e.organizer.id) tell(m, e, `${count > 1 ? 'Dere' : 'Du'} har plass ved bordet ${dayName(day).toLowerCase()} 🎪`, `${e.title}.${t.bookedAt ? '' : ' Bordet er fullt.'} Du skylder ${owner(e)} ${kr(a.seatOre)} kr for ${count > 1 ? `${count} plasser` : 'plassen'}. Trykk for Vipps-nummeret.`);
+        if (m.userId !== e.organizer.id) tell(m, e, `${count > 1 ? 'Dere' : 'Du'} har plass ved bordet ${dayName(day).toLowerCase()} 🎪`, `${e.title}.${t.bookedAt ? '' : ' Bordet er fullt.'}${d.shares(e) ? '' : ` Du skylder ${owner(e)} ${kr(a.seatOre)} kr for ${count > 1 ? `${count} plasser` : 'plassen'}. Trykk for Vipps-nummeret.`}`);
       });
     }
     d.collect(e);
@@ -172,6 +175,22 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       tablesOf(e).set(day, { ...s.table!, deadline, bookedAt: null, tables: null, seats: null });
       return true;
     });
+  }
+  /** Tables for a day, new or changed. With another price or kind, those who had signed up are asked again. */
+  function openDay(e: PlannerEvent, day: string, choice: FestivalTableChoice, deadline: string) {
+    const on = dayName(day).toLowerCase();
+    const t = tablesOf(e).get(day);
+    const until = formatDayMonth(toISODate(new Date(deadline)));
+    if (t && (t.priceOre !== choice.priceOre || t.category !== choice.category)) {
+      for (const { m, a } of signedUp(e, day)) {
+        Object.assign(a, { acceptedAt: null, seatOre: null });
+        tell(m, e, `Bordet ${on} er endret: ${kr(choice.priceOre)} kr per person`, `Du er ikke bindende påmeldt lenger. Meld deg på igjen innen ${until} om du vil ha plass.`);
+      }
+    } else if (!t) {
+      for (const m of coming(e)) if (answersOf(m.id).get(day)?.wish !== 'no' && table.get(m.id) !== false) tell(m, e, `Bord ${on}: ${kr(choice.priceOre)} kr per person`, `${e.title}. Meld deg på innen ${until} om du vil ha plass. Det er bindende.`);
+    }
+    tablesOf(e).set(day, { ...choice, deadline, bookedAt: null, tables: null, seats: null });
+    settle(e, day);
   }
   const addPre = (e: PlannerEvent, day: string) => {
     if (day >= d.today() && !presOf(e).has(day)) presOf(e).set(day, { time: null, place: null, address: null, pollId: null });
@@ -426,9 +445,17 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         const s = setupOf(e);
         const c = input.choices;
         if (c.voteUntil && (Date.parse(c.voteUntil) < Date.now() || toISODate(new Date(c.voteUntil)) > s.last)) fail('festival_bad_deadline');
-        const table = c.table !== undefined;
+        const old = s.table;
         Object.assign(s, c, { decided: s.decided, voteUntil: s.decided ? null : c.voteUntil !== undefined ? c.voteUntil : s.voteUntil }, c.voteUntil !== undefined && { asked: false });
-        if (table) putOut(e);
+        // Out already: the days follow the kind of table, but for those that are booked or have got their own.
+        if (c.table) {
+          for (const { day } of followingDays((s.decided ?? []).map((day) => ({ day, tables: tablesOf(e).get(day) ?? null })), old, c.table)) {
+            const fresh = tableDeadline(day, s.signupDays);
+            const now = tablesOf(e).get(day)!.deadline;
+            if (fresh) openDay(e, day, c.table, Date.parse(now) > Date.now() ? now : fresh);
+          }
+          putOut(e);
+        }
         if (c.pre && s.decided) for (const day of s.decided) addPre(e, day);
         for (const [day, t] of tablesOf(e)) if (!t.bookedAt) settle(e, day);
         return 0;
@@ -443,22 +470,12 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         if (input.seatsMin < 1 || input.seatsMax < input.seatsMin || input.seatsMax > 30) fail('festival_bad_seats');
         if (Date.parse(input.deadline) < Date.now() || toISODate(new Date(input.deadline)) > day) fail('festival_bad_deadline');
         if (t?.bookedAt) fail('festival_booked');
-        const until = formatDayMonth(toISODate(new Date(input.deadline)));
         const decided = setupOf(e).decided;
         if (decided && !decided.includes(day)) {
           goOn(e, [...decided, day].sort());
           if (setupOf(e).pre) addPre(e, day);
         }
-        if (t && (t.priceOre !== input.priceOre || t.category !== input.category)) {
-          for (const { m, a } of list) {
-            Object.assign(a, { acceptedAt: null, seatOre: null });
-            tell(m, e, `Bordet ${on} er endret: ${kr(input.priceOre)} kr per person`, `Du er ikke bindende påmeldt lenger. Meld deg på igjen innen ${until} om du vil ha plass.`);
-          }
-        } else if (!t) {
-          for (const m of coming(e)) if (answersOf(m.id).get(day)?.wish !== 'no' && table.get(m.id) !== false) tell(m, e, `Bord ${on}: ${kr(input.priceOre)} kr per person`, `${e.title}. Meld deg på innen ${until} om du vil ha plass. Det er bindende.`);
-        }
-        tablesOf(e).set(day, { category: input.category, priceOre: input.priceOre, seatsMin: input.seatsMin, seatsMax: input.seatsMax, deadline: input.deadline, bookedAt: null, tables: null, seats: null });
-        settle(e, day);
+        openDay(e, day, { category: input.category, priceOre: input.priceOre, seatsMin: input.seatsMin, seatsMax: input.seatsMax }, input.deadline);
         return 0;
       }
       if (!t) return input.action === 'close' ? 0 : fail('festival_not_open');

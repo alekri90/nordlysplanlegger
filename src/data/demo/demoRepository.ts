@@ -660,6 +660,7 @@ const festival = createDemoFestival({
   notify: (userId, n) => notify(userId, n),
   hasPhone: (userId) => userId !== meId() || !!demoPhone.phone,
   collect: (e) => payments.collectQuietly(e),
+  shares: (e) => payments.sharesExpenses(e),
   partyChanged: (e) => demoPromote(e),
   polls: planning.festivalPolls,
 });

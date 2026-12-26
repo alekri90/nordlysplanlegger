@@ -50,7 +50,7 @@ export function useLiveActivity(userId: string | null | undefined) {
 let queue: Promise<void> = Promise.resolve();
 
 /** The one this app started: for which plan and start, and what it shows. */
-type Saved = { eventId: string; start: number; activityId: string; key: string; from?: number; upSince?: number };
+type Saved = { eventId: string; start: number; activityId: string; key: string; from?: number; upSince?: number; /** Seen gone before iOS would take it: swiped away. */ away?: boolean };
 const SAVED_KEY = 'nordlys.liveActivity.current';
 
 async function readSaved(): Promise<Saved | null> {
@@ -81,7 +81,7 @@ async function sync(userId: string | null, events: PlannerEvent[], enabled: bool
   const props = fresh && same && saved?.from ? { ...fresh, from: saved.from } : fresh;
   const up = same ? running.find((a) => a.getId() === saved.activityId) : undefined;
   const front = AppState.currentState !== 'background';
-  const worn = !!props && same && front && liveWorn(props, saved?.upSince, !!up, now);
+  const worn = !!props && same && front && liveWorn(props, saved?.upSince, !!up, now, saved?.away);
   const current = worn ? undefined : up;
 
   // Anything else goes: a plan that's over, moved, cancelled or no longer yours, or the setting is off.
@@ -96,12 +96,18 @@ async function sync(userId: string | null, events: PlannerEvent[], enabled: bool
   if (current) {
     if (key !== saved?.key) {
       await current.update({ ...props, image: await localImage(props.image) }, staleAt);
-      await writeSaved({ ...(saved as Saved), key, from: props.from });
+      await writeSaved({ ...(saved as Saved), key, from: props.from, away: undefined });
+    } else if (saved?.away) {
+      await writeSaved({ ...saved, away: undefined });
     }
     return;
   }
-  // Started for this plan before and gone now: swiped away (or turned off in iOS). Leave it.
-  if (same && !worn) return;
+  // Started for this plan before and gone now: swiped away (or turned off in iOS). Leave it, also when it would have been
+  // time for a new one.
+  if (same && !worn) {
+    if (saved && !saved.away) await writeSaved({ ...saved, away: true });
+    return;
+  }
   // iOS only lets the app start one while it's in front.
   if (!front) return;
   try {

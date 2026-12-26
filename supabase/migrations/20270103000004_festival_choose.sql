@@ -466,7 +466,9 @@ begin
   return v_out;
 end $$;
 
--- The owner changes what was chosen. With the days decided, a kind of table puts out tables on those that have none.
+-- The owner changes what was chosen. With the days decided, a kind of table puts out tables on those that have none, and the ones
+-- that are out follow it, as if they had been changed day by day (festival_open: with another price everyone is asked again).
+-- Those that are booked, and a day that has got tables of its own, stay as they are. The same as followingDays in the app.
 create or replace function public.festival_setup_set(p_event_id uuid, p_input jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -474,6 +476,7 @@ declare
   v_s event_festival_setup := festival_setup_lock(p_event_id);
   v_new event_festival_setup;
   v_day date;
+  v_d event_festival_days;
   v_deadline timestamptz;
 begin
   if jsonb_typeof(p_input) is distinct from 'object' then raise exception 'festival_bad_plan' using errcode = '22023'; end if;
@@ -490,8 +493,14 @@ begin
   if v_s.decided is not null and v_new.price_ore is not null and p_input ? 'table' then
     foreach v_day in array v_s.decided loop
       v_deadline := festival_table_deadline(v_day, v_e.timezone, v_new.signup_days);
-      if v_deadline is not null and not exists (select 1 from event_festival_days where event_id = p_event_id and day = v_day) then
-        perform festival_open(p_event_id, v_day, v_new.category, v_new.price_ore, v_new.seats_min, v_new.seats_max, v_deadline);
+      continue when v_deadline is null;
+      select * into v_d from event_festival_days where event_id = p_event_id and day = v_day;
+      if v_d.event_id is null
+        or (v_d.booked_at is null and v_d.category is not distinct from v_s.category
+          and (v_d.price_ore, v_d.seats_min, v_d.seats_max) = (v_s.price_ore, v_s.seats_min, v_s.seats_max)
+          and (v_new.category, v_new.price_ore, v_new.seats_min, v_new.seats_max) is distinct from (v_s.category, v_s.price_ore, v_s.seats_min, v_s.seats_max)) then
+        perform festival_open(p_event_id, v_day, v_new.category, v_new.price_ore, v_new.seats_min, v_new.seats_max,
+          case when v_d.deadline > now() then v_d.deadline else v_deadline end);
       end if;
     end loop;
   end if;
@@ -533,6 +542,8 @@ declare
   v_owner_name text;
   v_free int := 0;
   v_n int := 0;
+  -- With shared expenses in the sum, the usual message says what it comes to (festival_charge), and this one no amount.
+  v_shared boolean := exists (select 1 from event_expenses where event_id = p_event_id);
   r record;
 begin
   select * into v_d from event_festival_days where event_id = p_event_id and day = p_day for update;
@@ -560,8 +571,10 @@ begin
       if r.user_id is not null and r.user_id <> v_e.organizer_id and r.user_id is distinct from p_actor then
         insert into notifications (user_id, type, event_id, actor_id, title, body, data)
         values (r.user_id, 'event_updated', p_event_id, p_actor, case when r.heads > 1 then 'Dere' else 'Du' end || ' har plass ved bordet ' || festival_day_name(p_day) || ' 🎪',
-                v_e.title || case when v_d.booked_at is null then '. Bordet er fullt.' else '.' end || ' Du skylder ' || coalesce(v_owner_name, 'arrangøren') || ' ' || cinema_kr(r.accepted_ore * r.heads)
-                  || ' kr for ' || case when r.heads > 1 then r.heads || ' plasser' else 'plassen' end || '. Trykk for Vipps-nummeret.',
+                v_e.title || case when v_d.booked_at is null then '. Bordet er fullt.' else '.' end
+                  || case when v_shared then ''
+                          else ' Du skylder ' || coalesce(v_owner_name, 'arrangøren') || ' ' || cinema_kr(r.accepted_ore * r.heads)
+                            || ' kr for ' || case when r.heads > 1 then r.heads || ' plasser' else 'plassen' end || '. Trykk for Vipps-nummeret.' end,
                 jsonb_build_object('kind', 'festival_seat', 'url', '/event/' || p_event_id));
       end if;
     end loop;

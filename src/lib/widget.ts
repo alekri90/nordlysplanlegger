@@ -3,7 +3,7 @@ import type { PlannerEvent } from '../data/types';
 import { activityType } from './activities.ts';
 import { thumb } from './categories.ts';
 import { addDays, daysBetween, formatLong, formatShort, formatTime, parseISODate, toISODate, WEEKDAYS_SHORT, weekday } from './dates.ts';
-import { dayByDay, festivalUntil, nowAndNext, showOn } from './festivalShow.ts';
+import { dayByDay, festivalUntil, LAST_ACT, nowAndNext, showOn, startOf } from './festivalShow.ts';
 import { featuredCards, GATHER_PHOTO } from './tempting.ts';
 
 /**
@@ -116,15 +116,6 @@ function midnight(day: string): number {
   return d.getTime();
 }
 
-/** When the plan starts (local time), if it has a time. */
-function startOf(e: PlannerEvent): number | null {
-  if (!e.selectedDate || !e.startTime) return null;
-  const [h, m] = e.startTime.split(':').map(Number);
-  const d = parseISODate(e.selectedDate);
-  d.setHours(h, m || 0, 0, 0);
-  return d.getTime();
-}
-
 /** Until when it's the one to show: three hours after the start (a festival: as long as it lasts), or the end of its day without a time. */
 function shownUntil(e: PlannerEvent): number {
   const start = startOf(e);
@@ -179,7 +170,7 @@ function nextEvent(e: PlannerEvent, at: number, countdownHours: number): WidgetE
     inline = `${e.title} pågår nå`;
     dial = { top: null, big: 'Nå', bottom: null };
   }
-  const { now: act, next: following } = phase === 'now' ? nowAndNext(showOn(e)?.acts ?? [], at) : { now: null, next: null };
+  const { now: act, next: following } = phase === 'now' ? nowAndNext(showOn(e) ?? { acts: [], whole: true }, at) : { now: null, next: null };
   if (act) inline = `Nå: ${act.title}${following ? ` · ${following.time} ${following.title}` : ''}`;
 
   return {
@@ -251,7 +242,9 @@ export function widgetTimeline(lists: WidgetLists, now: number, countdownHours: 
     if (countdownHours) for (const m of LAST_HOUR_STEPS) moments.add(start - m * MINUTE);
     moments.add(start);
     moments.add(start + SHOWS_AFTER_START);
-    for (const a of showOn(e)?.acts ?? []) moments.add(a.at);
+    const show = showOn(e);
+    // With times missing, one that plays isn't said to go on for long.
+    for (const a of show?.acts ?? []) for (const at of show?.whole ? [a.at] : [a.at, a.at + LAST_ACT]) moments.add(at);
     moments.add(shownUntil(e));
   }
   const out: WidgetEntry[] = [];

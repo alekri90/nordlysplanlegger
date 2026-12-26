@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { allDaysLabel, blankPlan, daysText, fillTables, fillText, tableDeadline, voteResult, type FestivalPlan } from '../festival.ts';
-import { festivalChoices, kindChoice, kindOf, pickedDays, pickedKind, tableRules } from '../festivalChoices.ts';
+import { festivalChoices, followingDays, kindChoice, kindOf, pickedDays, pickedKind, tableRules } from '../festivalChoices.ts';
 
 // Friday to Saturday, and Thursday to Sunday.
 const FRI = '2027-06-11';
@@ -94,6 +94,20 @@ describe('what the organizer has chosen', () => {
     assert.deepEqual(kindOf(kindChoice(vip, { min: 8, max: 10 }), plan().categories), vip);
     assert.deepEqual(kindOf({ category: 'Gammel', priceOre: 100_000, seatsMin: 8 }, plan().categories), { name: null, tableOre: 800_000 });
   });
+  it('another kind of table: the days that are out follow, but not one that is booked or has its own', () => {
+    const old = { category: 'Kategori 1', priceOre: 350_000, seatsMin: 8, seatsMax: 10 };
+    const next = { ...old, category: 'Kategori 2', priceOre: 300_000 };
+    const days = [
+      { day: 'a', tables: { ...old, bookedAt: null } },
+      { day: 'b', tables: { ...old, bookedAt: '2027-05-01T10:00:00Z' } },
+      { day: 'c', tables: { ...old, priceOre: 400_000, bookedAt: null } },
+      { day: 'd', tables: null },
+    ];
+    assert.deepEqual(followingDays(days, old, next).map((d) => d.day), ['a']);
+    assert.deepEqual(followingDays(days, old, { ...old, seatsMax: 12 }).map((d) => d.day), ['a']);
+    for (const [from, to] of [[old, { ...old }], [null, next], [old, null]] as const) assert.deepEqual(followingDays(days, from, to), []);
+  });
+
   it('the rest in a line', () => {
     assert.equal(tableRules({ maxTables: null, signupDays: 14, collectEarly: true }), 'Dere tar så mange bord dere fyller. To uker på å melde seg på. Pengene kreves inn når et bord er fullt.');
     assert.equal(tableRules({ maxTables: 1, signupDays: 7, collectEarly: false }), 'Høyst ett bord. En uke på å melde seg på. Pengene kreves inn når du har bestilt.');

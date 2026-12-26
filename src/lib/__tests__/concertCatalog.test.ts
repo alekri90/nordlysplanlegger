@@ -39,13 +39,14 @@ describe('the concert file', () => {
       assert.deepEqual(c.artists, raw.artists ?? [], `${raw.id}: artists`);
       assert.equal(c.genre, raw.genre, `${raw.id}: genre`);
       assert.equal(c.ore, raw.kr === undefined ? null : (raw.kr as number) * 100, `${raw.id}: kr`);
+      assert.equal(c.oreTo, raw.krTo === undefined ? null : (raw.krTo as number) * 100, `${raw.id}: krTo`);
       assert.equal(c.age, raw.age ?? null, `${raw.id}: age`);
       assert.equal(c.source, raw.source, `${raw.id}: source`);
     }
   });
 
   it('only has the keys the app knows', () => {
-    const known = ['id', 'title', 'artists', 'venue', 'town', 'date', 'time', 'more', 'doors', 'genre', 'kr', 'soldOut', 'age', 'url', 'source', 'checked'];
+    const known = ['id', 'title', 'artists', 'venue', 'town', 'date', 'time', 'more', 'doors', 'genre', 'kr', 'krTo', 'soldOut', 'age', 'url', 'source', 'checked'];
     for (const c of file.concerts) assert.deepEqual(Object.keys(c).filter((k) => !known.includes(k)), [], c.id);
   });
 
@@ -74,7 +75,8 @@ describe('the concert file', () => {
     for (const c of all) {
       assert.ok(c.title.length <= 80, c.title);
       assert.ok(c.title.length < 9 || c.title !== c.title.toUpperCase(), `${c.title}: capitals`);
-      assert.doesNotMatch(c.venue, /standing|seated|only|hall\b/i, c.venue);
+      assert.doesNotMatch(c.venue, /standing|seated|only|\/\//i, c.venue);
+      assert.doesNotMatch(c.title, /\/\/|™|\bpres:/, c.title);
       assert.ok(!/\s{2}|\n/.test(c.title + c.venue), c.id);
       assert.ok(c.ore === null || c.ore <= 500000, `${c.id}: ${c.ore}`);
     }
@@ -137,6 +139,9 @@ describe('what it says', () => {
     assert.equal(concertHouse(elvis), 'Kilden, Kristiansand');
     assert.equal(concertHouse(read1({ venue: 'Kristiansand domkirke' })!), 'Kristiansand domkirke');
     assert.equal(concertPrice(elvis), 'Fra 385 kr');
+    assert.equal(concertPrice(read1({ krTo: 465 })!), '385–465 kr');
+    assert.equal(concertPrice(read1({ krTo: 385 })!), 'Fra 385 kr');
+    assert.equal(concertPrice(read1({ kr: 0, krTo: 100 })!), '0–100 kr');
     assert.equal(concertPrice(read1({ kr: 0 })!), 'Gratis');
     assert.equal(concertPrice(read1({ kr: undefined })!), null);
     assert.equal(concertPrice(read1({ soldOut: true })!), 'Utsolgt');
@@ -152,7 +157,7 @@ describe('what it says', () => {
   });
 
   it('lists the artists at concerts with those at festivals, in the order they play', () => {
-    const f = festivals.find((x) => x.start && x.days.some((d) => d.acts.length))!;
+    const f = festivals.find((x) => x.start && x.days.length && artistsAt([x]).length)!;
     const name = artistsAt([f])[0].name;
     const early = { ...elvis, artists: [name], date: '2020-01-01' };
     const [found] = searchArtists(artistsAt([f], [early]), name);
@@ -164,6 +169,13 @@ describe('what it says', () => {
 });
 
 describe('a plan from a concert', () => {
+  it('with a range: what it says, and no price that has to be corrected', () => {
+    const p = concertPlan(read1({ kr: 160, krTo: 465 })!);
+    assert.equal(p.price, null);
+    assert.match(p.details!, /Billetter \(160–465 kr\): https:/);
+    assert.match(concertPlan(read1({ kr: 0, krTo: 100 })!).details!, /Billetter \(0–100 kr\): https:/);
+  });
+
   it('has the day, the time, the place, the price to the venue and where to buy', () => {
     assert.deepEqual(concertPlan(elvis), {
       title: 'Elvis 92',

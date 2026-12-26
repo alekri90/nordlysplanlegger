@@ -6910,6 +6910,54 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     await drop(ev);
   });
 
+  await check('another kind of table: the days that are out follow and ask again, but not one that is booked or has its own', async () => {
+    ({ event_id: ev } = await make({ decided: [FRI, SAT, SUN], table: { ...table, seats_min: 2, seats_max: 4 }, collect_early: true }));
+    await come(ev, users.slice(0, 3));
+    for (const u of users.slice(0, 2)) for (const d of [FRI, SAT]) await join(ev, u, d);
+    await asUser(host, `select festival_book($1, $2, 1, 4)`, [ev, FRI]);
+    await asUser(host, `select festival_open($1, $2, 'Ståbord', 100000, 2, 4, $3)`, [ev, SUN, await at(10, '12:00')]);
+    assert.equal(await owes(ev, users[0]), 2 * PRICE);
+    const deadline = async (d) => (await q(`select deadline::text t from event_festival_days where event_id = $1 and day = $2`, [ev, d]))[0].t;
+    const before = await deadline(SAT);
+    await forget(ev);
+    const next = { category: 'Kategori 2', price_ore: 300000, seats_min: 2, seats_max: 4 };
+    // The same again, as the sheet sends it, is no change.
+    await setup(ev, { table: { ...table, seats_min: 2, seats_max: 4 }, max_tables: null });
+    assert.deepEqual([(await told(ev, users[0])).length, day(await get(ev, host), SAT).joined], [0, 2]);
+    await setup(ev, { table: next });
+    const r = await get(ev, users[0]);
+    assert.deepEqual([FRI, SAT, SUN].map((d) => [day(r, d).tables.price_ore, day(r, d).joined]), [[PRICE, 2], [300000, 0], [100000, 0]]);
+    assert.deepEqual([await deadline(SAT), await owes(ev, users[0])], [before, PRICE]);
+    assert.deepEqual((await told(ev, users[0])).map((x) => x.title), ['Bordet lørdag er endret: 3000 kr per person']);
+    assert.equal((await told(ev, users[2])).length, 0, 'had not signed up');
+    // More seats at the same price: nobody is asked again. Past the deadline there is a new one.
+    for (const u of users.slice(0, 3)) await join(ev, u, SAT, [], 300000);
+    await setup(ev, { table: { ...next, seats_max: 5 } });
+    assert.deepEqual([day(await get(ev, host), SAT).tables.seats_max, day(await get(ev, host), SAT).joined], [5, 3]);
+    await q(`update event_festival_days set deadline = now() - interval '1 hour' where event_id = $1 and day = $2`, [ev, SAT]);
+    await setup(ev, { table: { ...next, price_ore: 310000, seats_max: 5 } });
+    assert.ok((await q(`select deadline > now() ok from event_festival_days where event_id = $1 and day = $2`, [ev, SAT]))[0].ok);
+    // «Vi velger senere»: what is out stays.
+    await setup(ev, { table: null });
+    assert.equal(day(await get(ev, host), SAT).tables.price_ore, 310000);
+    await drop(ev);
+  });
+
+  await check('with shared expenses the seat and the sum are two messages, and only one says what is owed', async () => {
+    ({ event_id: ev } = await make({ decided: [SAT], table: { ...table, seats_min: 2, seats_max: 4 }, collect_early: true }));
+    await come(ev, users.slice(0, 2));
+    await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Drikke', 40000)`, [ev, await seat(ev, host)]);
+    await join(ev, users[0], SAT);
+    await forget(ev);
+    await join(ev, users[1], SAT);
+    const got = (await told(ev, users[0])).map((x) => [x.title, x.body]).sort();
+    assert.equal(got.length, 2);
+    assert.match(got[0][0], /^Du har plass ved bordet lørdag/);
+    assert.equal(got[0][1], 'Valgfestival. Bordet er fullt.');
+    assert.match(got[1][0], /[Dd]u skylder Vert \d+/);
+    await drop(ev);
+  });
+
   await check('at most one table: the rest wait, the owner hears it, and one more table lets them in', async () => {
     ({ event_id: ev } = await make({ decided: [SAT], table, collect_early: true, max_tables: 1 }));
     await come(ev, users);

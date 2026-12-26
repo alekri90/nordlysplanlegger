@@ -31,13 +31,22 @@ slått sammen til `main`, uten ny appversjon. Derfor må alt i dem stemme.
 1. Les programmet til hvert konsertsted på nytt, og legg inn det som er nytt. Sjekk særlig utsolgt, pris og nytt tidspunkt på
    dem som er de neste to månedene.
 2. Ta med: levende musikk for publikum, også kor, kirkekonserter, barnekonserter, hyllestkonserter og utekonserter. Utelat:
-   teater, musikal, opera, stand-up, foredrag, dans, film, quiz, DJ-kvelder uten navn, kurs og alt som er en del av en festival.
+   teater, musikal (men konserter med musikalsanger er med), opera, stand-up, foredrag, dans, film, quiz, DJ-kvelder uten navn, kurs og alt som er en del av en festival.
 3. En konsert som er flyttet, beholder `id` og får ny `date`. En som er avlyst, tas ut.
 4. Konserter som er over, kan slettes etter en måned.
 
-Konsertsteder å lese: Kilden, Vaktbua, Teateret og Håndverkeren (Kristiansand), Arendal kulturhus, Grimstad kulturhus,
-Risørhuset, Lillesand kulturhus, Vennesla kulturhus, Buen kulturhus (Mandal), Lyngdal kulturhus, Kvinesdal kulturhus,
-Spira kulturhus (Flekkefjord), og kirkene og jazzklubbene. Mange små kulturhus viser programmet bare hos billettselgeren.
+Lest i desember 2026, og verdt å begynne med:
+
+- [Kvadraturen](https://kvadraturen.no/kalender-hva-skjer-i-kristiansand/): det meste i Kristiansand, med klokkeslett, dører,
+  aldersgrense og billettlenke på siden til hver hendelse. Åpne billettlenken før du bruker den: noen er døde, og tiden kan være
+  gammel. Billettsiden går foran.
+- [Kilden](https://kilden.com): åpne sidene én og én med noen sekunder mellom, ellers svarer den ikke.
+- [Teateret](https://www.teateret.no/program), [KRS Live](https://www.krslive.no), Vaktbua, Kafé Krank og Posebyhaven Scene.
+- [Arendal kulturhus](https://www.arendalkulturhus.no/program/) og [Buen kulturhus](https://buenkulturhus.no) i Mandal.
+- Ticketmaster og Fever svarer bare i en vanlig nettleser. Kan du ikke åpne dem, la oppføringen stå.
+
+Ikke gått gjennom ennå: programmet til kulturhusene i Grimstad, Lillesand, Risør, Vennesla, Lyngdal, Farsund, Flekkefjord,
+Kvinesdal og Sirdal, og de fleste kirkene og jazzklubbene. Mange av dem viser programmet bare hos billettselgeren.
 
 ## Regler
 
@@ -87,6 +96,7 @@ Spira kulturhus (Flekkefjord), og kirkene og jazzklubbene. Mange små kulturhus 
 | `date`, `time`, `more`, `doors` | Dagen, når musikken starter, flere tidspunkt samme dag, og når dørene åpner. |
 | `genre` | `pop`, `rock`, `jazz`, `classical`, `folk`, `kids` eller `other`. |
 | `kr` | Billigste vanlige voksenbillett i hele kroner. `0` er gratis. Utelat når prisen ikke står der. |
+| `krTo` | Høyeste pris, når stedet bare oppgir et spenn (Kilden: `kr 160 - 465`). Da er `kr` den laveste, som kan være for barn, og planen får ingen fast pris. |
 | `soldOut`, `age` | `true` når det er utsolgt, og aldersgrensen. |
 | `url`, `source` | Siden til konserten, og siden opplysningene er fra. Bare `https`. |
 | `checked` | Dagen den ble lest. |

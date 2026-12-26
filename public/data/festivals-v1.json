@@ -16,6 +16,32 @@
       "checked": "2026-12-26"
     },
     {
+      "id": "agder-winter-festival-2027",
+      "name": "Agder Winter Festival",
+      "year": 2027,
+      "town": "Grimstad",
+      "place": "Konsertsaler og kirker i Grimstad, Arendal og omegn",
+      "kind": "jazz",
+      "about": "Klassiske vinterkonserter, og kurs for unge musikere.",
+      "start": "2027-02-05",
+      "end": "2027-02-28",
+      "days": [
+        {
+          "date": "2027-02-06",
+          "acts": [
+            { "title": "Vinterfestspill i Arendal kulturhus", "time": "13:00", "stage": "Lille Torungen", "artists": [] }
+          ]
+        }
+      ],
+      "more": true,
+      "tickets": [
+        { "label": "Konserten 6. februar", "kr": 150 }
+      ],
+      "site": "https://en.klassiskisentrum.no/vinterfestspill",
+      "sources": ["https://en.klassiskisentrum.no/vinterfestspill", "https://www.festivalfinder.eu/festivals/agder-winter-festival", "https://www.arendalkulturhus.no/program/vinterfestspill-2027/"],
+      "checked": "2026-12-26"
+    },
+    {
       "id": "frostbitt-2027",
       "name": "Frostbitt",
       "year": 2027,

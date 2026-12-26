@@ -34,8 +34,10 @@ export interface CatalogConcert extends Happening {
   more: string[];
   doors: string | null;
   genre: Genre;
-  /** The cheapest ordinary ticket. 0: free. Null: not known. */
+  /** The cheapest ordinary ticket, or the lower end of the range the venue gives. 0: free. Null: not known. */
   ore: number | null;
+  /** The upper end, when the venue only says «160–465 kr»: the lower one may be for children. */
+  oreTo: number | null;
   soldOut: boolean;
   age: number | null;
   /** Where to read more and buy. */
@@ -55,10 +57,13 @@ const isDate = (x: string) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.te
 const isTime = (x: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 const isWeb = (x: string) => /^https:\/\/\S+$/i.test(x);
 
+const kroner = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.round(x * 100) : null);
+
 function readConcert(raw: unknown): CatalogConcert | null {
   if (!isObject(raw)) return null;
   const [id, title, venue, town, date, url] = [raw.id, raw.title, raw.venue, raw.town, raw.date, raw.url].map(text);
   if (!/^[a-z0-9-]{1,80}$/.test(id) || !title || !venue || !town || !isDate(date) || !isWeb(url)) return null;
+  const [ore, oreTo] = [raw.kr, raw.krTo].map(kroner);
   return {
     id,
     title,
@@ -73,7 +78,8 @@ function readConcert(raw: unknown): CatalogConcert | null {
     more: list(raw.more).map(text).filter(isTime),
     doors: isTime(text(raw.doors)) ? text(raw.doors) : null,
     genre: GENRES.find((g) => g.id === raw.genre)?.id ?? 'other',
-    ore: typeof raw.kr === 'number' && Number.isFinite(raw.kr) && raw.kr >= 0 ? Math.round(raw.kr * 100) : null,
+    ore,
+    oreTo: ore !== null && oreTo !== null && oreTo > ore ? oreTo : null,
     soldOut: raw.soldOut === true,
     age: typeof raw.age === 'number' && raw.age > 0 ? raw.age : null,
     url,
@@ -116,8 +122,12 @@ export const concertHouse = (c: CatalogConcert) => {
   return house.includes(c.town) ? house : `${house}, ${c.town}`;
 };
 
-/** «Utsolgt», «Gratis», «Fra 450 kr». Null when the price isn't known. */
-export const concertPrice = (c: CatalogConcert): string | null => (c.soldOut ? 'Utsolgt' : c.ore === null ? null : c.ore === 0 ? 'Gratis' : `Fra ${formatKr(c.ore)}`);
+/** «160–465 kr» */
+const priceRange = (c: CatalogConcert) => (c.ore !== null && c.oreTo !== null ? `${formatKr(c.ore).replace(/\s*kr$/, '')}–${formatKr(c.oreTo)}` : null);
+
+/** «Utsolgt», «Gratis», «Fra 450 kr», «160–465 kr». Null when the price isn't known. */
+export const concertPrice = (c: CatalogConcert): string | null =>
+  c.soldOut ? 'Utsolgt' : c.ore === null ? null : c.ore === 0 && !c.oreTo ? 'Gratis' : (priceRange(c) ?? `Fra ${formatKr(c.ore)}`);
 
 /** Those who play and aren't named in the title already. */
 export const alsoPlaying = (c: CatalogConcert) => c.artists.filter((a) => !c.title.toLowerCase().includes(a.toLowerCase()));
@@ -138,8 +148,8 @@ export const concertPlan = (c: CatalogConcert) => ({
   date: c.date,
   time: c.time || null,
   place: concertWhere(c).slice(0, 80),
-  details: `${c.soldOut ? 'Var utsolgt da vi sjekket. ' : ''}${c.ore === 0 ? 'Les mer' : 'Billetter'}: ${c.url}`,
-  /** Everyone buys their own. */
-  price: c.ore ? { mode: 'per_person' as const, amountOre: c.ore, paidTo: 'venue' as const } : null,
+  details: `${c.soldOut ? 'Var utsolgt da vi sjekket. ' : ''}${c.ore === 0 && !c.oreTo ? 'Les mer' : `Billetter${priceRange(c) ? ` (${priceRange(c)})` : ''}`}: ${c.url}`,
+  /** Everyone buys their own. With a range nobody knows what it comes to: it is in the text instead. */
+  price: c.ore && !c.oreTo ? { mode: 'per_person' as const, amountOre: c.ore, paidTo: 'venue' as const } : null,
 });
 export type ConcertPlan = ReturnType<typeof concertPlan>;

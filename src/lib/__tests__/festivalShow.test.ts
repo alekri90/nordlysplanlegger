@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { FestivalView, PlannerEvent } from '../../data/types.ts';
 import { blankPlan, parseActs, readPlan, type FestivalAct, type FestivalPlan } from '../festival.ts';
-import { dayByDay, daysIGo, festivalUntil, mainStage, nowAndNext, showOf } from '../festivalShow.ts';
+import { dayByDay, daysIGo, festivalUntil, mainStage, nowAndNext, showOf, startOf } from '../festivalShow.ts';
 import { LIVE_LASTS, liveCandidate, liveKey, liveProps, liveWorn } from '../liveActivity.ts';
 import { widgetProps, widgetTimeline, type WidgetLists } from '../widget.ts';
 
@@ -21,7 +21,7 @@ const SUN = '2027-06-13';
 const plan: FestivalPlan = {
   ...blankPlan(FRI, SAT),
   days: [
-    { date: FRI, acts: [act('17:00', 'Ravi', 'Hovedscenen'), act('17:30', 'Lokalband', 'Teltet'), act('18:00', 'DJ', 'Teltet'), act('19:00', 'Duo', 'Teltet'), act('21:30', 'CC Cowboys', 'Hovedscenen'), act('00:15', 'Matoma', 'Hovedscenen'), act('', 'Hemmelig gjest', 'Hovedscenen')] },
+    { date: FRI, acts: [act('17:00', 'Ravi', 'Hovedscenen'), act('17:30', 'Lokalband', 'Teltet'), act('18:00', 'DJ', 'Teltet'), act('19:00', 'Duo', 'Teltet'), act('21:30', 'CC Cowboys', 'Hovedscenen'), act('00:15', 'Matoma', 'Hovedscenen'), act('', 'Hemmelig gjest', 'Teltet')] },
     { date: SAT, acts: [act('20:00', 'Zimmermann')] },
   ],
 };
@@ -46,15 +46,15 @@ const names = (acts: { title: string }[]) => acts.map((a) => a.title);
 describe('Who plays now at a festival', () => {
   it('several stages: the main one, without its name after every act', () => {
     assert.equal(mainStage(plan.days[0].acts), 'Hovedscenen');
-    const { stage, acts } = showOf(plan, FRI);
-    assert.equal(stage, 'Hovedscenen');
+    const { stage, acts, whole } = showOf(plan, FRI);
+    assert.deepEqual([stage, whole], ['Hovedscenen', true], 'the one without a time is on another stage');
     assert.deepEqual(names(acts), ['Ravi', 'CC Cowboys', 'Matoma'], 'only those with a time');
     // None is called the main one: the one with most of it. One stage: nothing to choose.
     assert.equal(mainStage([act('17:00', 'A', 'Sjøbua'), act('18:00', 'B', 'Sjøbua'), act('19:00', 'C', 'Verven')]), 'Sjøbua');
     assert.equal(mainStage([act('17:00', 'A', 'Sjøbua'), act('18:00', 'B', 'Sjøbua')]), null);
     // Four churches: everything counts, and the title says where.
     const churches = { days: [{ date: FRI, acts: [act('12:00', 'Kvartett', 'Risør kirke'), act('14:00', 'Trio', 'Torvet'), act('16:00', 'Kor', 'Frydendal kirke')] }] };
-    assert.deepEqual(showOf(churches, FRI), { stage: null, acts: [
+    assert.deepEqual(showOf(churches, FRI), { stage: null, whole: true, acts: [
       { at: at(FRI, 12), time: '12:00', title: 'Kvartett – Risør kirke' },
       { at: at(FRI, 14), time: '14:00', title: 'Trio – Torvet' },
       { at: at(FRI, 16), time: '16:00', title: 'Kor – Frydendal kirke' },
@@ -70,9 +70,9 @@ describe('Who plays now at a festival', () => {
   });
 
   it('now, next and what is left', () => {
-    const { acts } = showOf(plan, FRI);
+    const friday = showOf(plan, FRI);
     const show = (h: number, m = 0, day = FRI) => {
-      const p = nowAndNext(acts, at(day, h, m));
+      const p = nowAndNext(friday, at(day, h, m));
       return [p.now?.title ?? null, p.next?.title ?? null, p.later.length];
     };
     assert.deepEqual(show(16, 59), [null, 'Ravi', 3]);
@@ -98,6 +98,16 @@ describe('Who plays now at a festival', () => {
     assert.deepEqual(daysIGo(view([FRI, SAT], 'can', 'want', 'want')), [FRI, SAT]);
     assert.deepEqual(daysIGo(view([FRI, SAT])), [FRI, SAT], 'not answered');
     assert.deepEqual(daysIGo(view(null, 'no', 'no', 'want')), [SUN]);
+    assert.deepEqual(daysIGo(view([FRI, SAT], 'no')), [SAT], 'said no to one, and nothing about the other');
+    assert.deepEqual(daysIGo(view([FRI, SAT], 'no', 'no', 'want')), [], 'only a day that did not win');
+    assert.deepEqual(dayByDay([festival()], { f: [] }), [], 'then it is nothing to count down to');
+  });
+
+  it('a start after midnight is that night at a festival, and that morning otherwise', () => {
+    const late = { selectedDate: FRI, startTime: '00:30:00' };
+    assert.equal(startOf(festival(late)), at(SAT, 0, 30));
+    assert.equal(startOf(festival({ ...late, activityType: null })), at(FRI, 0, 30));
+    assert.equal(startOf(festival({ startTime: null })), null);
   });
 
   it('the stage stays when the programme is read and edited', () => {
@@ -156,8 +166,32 @@ describe('The lock screen at a festival', () => {
     assert.equal(liveWorn(p, now - 4 * hour, true, now), true);
     assert.equal(liveWorn(p, now - 5 * hour, false, now), false, 'swiped away');
     assert.equal(liveWorn(p, now - LIVE_LASTS, false, now), true, 'iOS took it');
+    assert.equal(liveWorn(p, now - LIVE_LASTS, false, now, true), false, 'the app has seen that it was gone too early');
+    assert.equal(liveWorn(p, now - 4 * hour, true, now, true), true, 'there after all');
     assert.equal(liveWorn(p, undefined, false, now), false);
     assert.equal(liveWorn({ ...p, show: null }, now - LIVE_LASTS, false, now), false, 'an ordinary plan');
+  });
+});
+
+describe('When only some of the times are out', () => {
+  // Sommerbris in December: six play, and only the last has a time.
+  const some = festival({ startTime: null, activityDetails: { festival: { ...plan, days: [{ date: FRI, acts: [act('', 'Return'), act('19:00', 'Chris Holsten'), act('', 'Freddy Kalas'), act('23:15', 'Matoma')] }, { date: SAT, acts: [] }] } } } as Partial<PlannerEvent>);
+  const opens = { ...some, startTime: '13:00:00' };
+
+  it('the first with a time is not when it starts', () => {
+    assert.deepEqual(dayByDay([some]).map((e) => e.startTime), [null, null]);
+    assert.equal(liveCandidate([some], 'me', at(FRI, 18)), null);
+  });
+
+  it('nobody is said to be first, next or last, and one plays only for a while', () => {
+    const p = (h: number, m = 0) => liveProps(liveCandidate([opens], 'me', at(FRI, h, m))!, at(FRI, h, m));
+    assert.equal(p(10).detail, 'Kl. 19:00: Chris Holsten');
+    assert.deepEqual([p(14).show?.whole, p(14).show?.now, p(14).show?.next?.title], [false, null, 'Chris Holsten']);
+    assert.deepEqual([p(19).show?.now, p(19).changes, p(19).show?.then], ['Chris Holsten', at(FRI, 20, 30), [{ time: '23:15', title: 'Matoma' }]]);
+    assert.equal(p(20, 30).show?.now, null);
+    const entries = widgetTimeline({ planned: [opens], deciding: [], invitations: 0 }, at(FRI, 10), 6);
+    const on = (h: number, m = 0) => entries.filter((e) => e.at <= at(FRI, h, m)).at(-1)!.props.next!;
+    assert.deepEqual([on(19).playing, on(20, 29).playing, on(20, 30).playing, on(20, 30).upNext], ['Nå: Chris Holsten', 'Nå: Chris Holsten', undefined, '23:15 Matoma']);
   });
 });
 

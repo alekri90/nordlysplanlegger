@@ -71,7 +71,7 @@ function FestivalPageView({ festival: f }: { festival: CatalogFestival }) {
 
           <Card style={{ gap: spacing.md }}>
             <Heading icon="music" title="Program og artister" />
-            {withActs.length ? <ProgramList days={days} start={withActs[0].date} /> : null}
+            {withActs.length ? <ProgramList days={days} start={withActs[0].date} dated={days.length < preset.program.length} /> : null}
             {f.lineup.length ? (
               <View style={{ gap: spacing.xs }}>
                 <Text variant="subhead" color="textSecondary">
