@@ -19,7 +19,7 @@ async function fetchCatalog(): Promise<FestivalCatalog> {
   try {
     const res = await fetch(`${Platform.OS === 'web' ? '' : env.webUrl}/data/festivals-v1.json`, { signal: abort.signal });
     if (!res.ok) throw new Error(`festivals ${res.status}`);
-    newest = newestCatalog(newest, readCatalog(await res.json()));
+    newest = newestCatalog(newest, readCatalog(await res.json()), today());
     return newest;
   } finally {
     clearTimeout(timer);

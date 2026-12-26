@@ -134,7 +134,9 @@ declare
 begin
   delete from event_festival_pre where event_id = p_event_id and day = p_day returning * into v_pre;
   if v_pre.event_id is null then return; end if;
-  perform festival_pre_tell(p_event_id, p_day, 'Det blir ikke vorspiel ' || festival_day_name(p_day), v_e.title || '. Festivalen er som før.', array[auth.uid()], true);
+  -- Once anything was known about it, everybody who may have heard is told, not only those who have said they come.
+  perform festival_pre_tell(p_event_id, p_day, 'Det blir ikke vorspiel ' || festival_day_name(p_day), v_e.title || '. Festivalen er som før.', array[auth.uid()],
+    festival_pre_place(v_pre) is null and v_pre.start_time is null and v_pre.poll_id is null);
   update event_festival_answers set pre = null where event_id = p_event_id and day = p_day and pre is not null;
   delete from polls where id = v_pre.poll_id and event_id = p_event_id;
 end $$;
@@ -175,6 +177,19 @@ end $$;
 revoke all on function public.polls_festival_pre() from public, anon, authenticated;
 create trigger polls_festival_pre after update of winner_option_id on public.polls
   for each row when (new.winner_option_id is not null and new.winner_option_id is distinct from old.winner_option_id) execute function public.polls_festival_pre();
+
+-- The poll deleted after it came to a place: the place stays.
+create or replace function public.polls_festival_pre_keep()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update event_festival_pre x set place = left(btrim(o.label), 80), poll_id = null
+  from poll_options o, events e
+  where x.poll_id = old.id and x.event_id = old.event_id and x.place is null and o.id = old.winner_option_id and e.id = x.event_id;
+  return old;
+end $$;
+revoke all on function public.polls_festival_pre_keep() from public, anon, authenticated;
+create trigger polls_festival_pre_keep before delete on public.polls
+  for each row when (old.winner_option_id is not null) execute function public.polls_festival_pre_keep();
 
 -- As in 20270103000001, with the days there is a vorspiel.
 create or replace function public.create_festival(payload jsonb, p_festival jsonb)
@@ -219,6 +234,7 @@ declare
   v_org boolean;
   v_owner_seat uuid;
   v_names boolean;
+  v_where boolean;
 begin
   if v_event is null then return null; end if;
   select * into v_e from events where id = v_event and activity_type = 'festival';
@@ -228,6 +244,8 @@ begin
   if p_token is null and v_me.id is null and not v_org then return null; end if;
   select m.id into v_owner_seat from event_members m where m.event_id = v_event and m.user_id = v_e.organizer_id;
   v_names := v_me.id is not null or v_org;
+  -- Where the vorspiel is, is often somebody's home: not for those who only have the link, nor for those who said no.
+  v_where := v_org or coalesce(v_me.status::text <> 'declined', false);
 
   return jsonb_build_object(
     'me', v_me.id,
@@ -267,11 +285,11 @@ begin
         'tables', (select jsonb_build_object('category', d.category, 'price_ore', d.price_ore, 'seats_min', d.seats_min, 'seats_max', d.seats_max,
                                              'deadline', d.deadline, 'booked_at', d.booked_at, 'tables', d.tables, 'seats', d.seats)
                    from event_festival_days d where d.event_id = v_event and d.day = g.day),
-        -- The place is often somebody's home: only for those on the plan. The others see that there is one, and when.
+        -- Everybody sees that there is one, and when.
         'pre', (select jsonb_build_object(
                   'time', to_char(x.start_time, 'HH24:MI'), 'decided', w.place is not null,
-                  'place', case when v_names then w.place end, 'address', case when v_names then x.address end,
-                  'poll', case when v_names and w.place is null then (select p.id from polls p where p.id = x.poll_id and p.closed_at is null) end,
+                  'place', case when v_where then w.place end, 'address', case when v_where then x.address end,
+                  'poll', case when v_where and w.place is null then (select p.id from polls p where p.id = x.poll_id and p.closed_at is null) end,
                   'coming', c.pre_yes, 'not_coming', c.pre_no,
                   'mine', (select a.pre from event_festival_answers a where a.member_id = v_me.id and a.day = g.day))
                 from event_festival_pre x cross join lateral (select festival_pre_place(x) as place) w where x.event_id = v_event and x.day = g.day),
@@ -378,11 +396,12 @@ begin
   return jsonb_build_object('events', v_events, 'groups', v_groups);
 end $$;
 
--- As in 20261210000001, without the poll about where the vorspiel is for those who aren't on the plan.
+-- As in 20261210000001, without the poll about where the vorspiel is for those who only have the link, or said no.
 create or replace function public.list_polls(p_event_id uuid default null, p_token text default null, p_guest_secret text default null, p_group_id uuid default null)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
   v_event uuid;
+  v_me event_members;
 begin
   if p_group_id is not null then
     if auth.uid() is null or not is_group_member(p_group_id) then return '[]'::jsonb; end if;
@@ -392,9 +411,9 @@ begin
   v_event := kit_event(p_event_id, p_token);
   if v_event is null then return '[]'::jsonb; end if;
   if p_token is null and not is_event_member(v_event) and not is_event_organizer(v_event) then return '[]'::jsonb; end if;
+  v_me := kit_member(v_event, p_token, p_guest_secret);
   return coalesce((select jsonb_agg(poll_json(p, poll_voter(p, p_token, p_guest_secret)) order by p.created_at desc)
                    from polls p where p.event_id = v_event
-                     -- Where the vorspiel is, is often somebody's home: not for those who only have the link.
                      and (not exists (select 1 from event_festival_pre x where x.event_id = v_event and x.poll_id = p.id)
-                          or poll_voter(p, p_token, p_guest_secret) is not null or poll_manager(p))), '[]'::jsonb);
+                          or coalesce(v_me.status::text <> 'declined', false) or poll_manager(p))), '[]'::jsonb);
 end $$;

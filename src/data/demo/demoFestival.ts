@@ -203,7 +203,8 @@ export function createDemoFestival(d: DemoFestivalDeps) {
           const queue = signedUp(e, day).filter((x) => x.a.seatOre === null);
           const t = tablesOf(e).get(day);
           const p = presOf(e).get(day);
-          const inside = !!me || org;
+          // Not for those who only have the link, nor for those who said no.
+          const inside = org || (!!me && me.status !== 'declined');
           const preHeads = (yes: boolean) => people.filter((m) => preAnswersOf(m.id).get(day) === yes).reduce((n, m) => n + 1 + partyOf(m.id).length, 0);
           return {
             day,
@@ -410,7 +411,7 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       };
       if (input.action === 'remove') {
         if (!old) return;
-        tellThem(`Det blir ikke vorspiel ${on}`, `${e.title}. Festivalen er som før.`, true);
+        tellThem(`Det blir ikke vorspiel ${on}`, `${e.title}. Festivalen er som før.`, prePlace(old) === null && !old.time && !old.pollId);
         presOf(e).delete(day);
         for (const m of e.members) preAnswersOf(m.id).delete(day);
         if (old.pollId) d.polls.remove(old.pollId);

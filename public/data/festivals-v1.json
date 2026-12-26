@@ -167,7 +167,7 @@
       "about": "Festivalsommeren starter ved sjøen, med bord du kan bestille.",
       "start": "2027-06-11",
       "end": "2027-06-12",
-      "opens": "15:00",
+      "opens": "13:00",
       "age": 20,
       "days": [
         {
@@ -210,7 +210,7 @@
         { "label": "Festivalpass, begge dager", "kr": 1499 },
         { "label": "All Inclusive, begge dager", "kr": 4999 }
       ],
-      "facts": ["Bordene bestilles for én dag om gangen", "Portene åpner kl. 13, og det er slutt kl. 01", "Alle må selv bytte billetten i armbånd ved inngangen", "Billetter refunderes ikke, heller ikke om programmet endres", "Bare kort. Egen mat og drikke er ikke lov", "Bordene har pleid å bli utsolgt lenge før festivalen"],
+      "facts": ["Bordene bestilles for én dag om gangen", "Det er slutt kl. 01", "Bordene er klare fra kl. 15", "Alle må selv bytte billetten i armbånd ved inngangen", "Billetter refunderes ikke, heller ikke om programmet endres", "Bare kort. Egen mat og drikke er ikke lov", "Bordene har pleid å bli utsolgt lenge før festivalen"],
       "links": [
         { "label": "Bestill bord fredag", "url": "https://sommerbris.ticketco.events/no/nb/events/1146913/" },
         { "label": "Bestill bord lørdag", "url": "https://sommerbris.ticketco.events/no/nb/events/1146932/" },
@@ -219,7 +219,7 @@
         { "label": "Hotell med festivalpris", "url": "https://sommerbris.com/nyheter/festivalhotell/" }
       ],
       "site": "https://sommerbris.com/",
-      "sources": ["https://sommerbris.com/", "https://sommerbris.ticketco.events/no/nb/e/sommerbris_2027"],
+      "sources": ["https://sommerbris.com/", "https://sommerbris.com/faq/", "https://sommerbris.com/skillingsloungen/", "https://sommerbris.ticketco.events/no/nb/e/sommerbris_2027"],
       "checked": "2026-12-26"
     },
     {

@@ -16,7 +16,8 @@ Den leses av [`src/lib/festivalCatalog.ts`](../src/lib/festivalCatalog.ts) og vo
    appen skjuler den selv. Gjett aldri en dato. Er den ikke ute, bruk `month` fra tidligere år.
 4. Søk etter nye festivaler i Agder: Kristiansand, Arendal, Grimstad, Lillesand, Risør, Tvedestrand, Mandal, Farsund,
    Flekkefjord, Lindesnes, Setesdal og de andre kommunene.
-5. Sett `checked` til dagens dato på dem du faktisk har lest på nytt, og `updated` øverst til dagens dato.
+5. Sett `checked` til dagens dato på dem du faktisk har lest på nytt, og `updated` øverst til dagens dato. Sjekk året: en fil med
+   en `updated` fram i tid ser appen bort fra.
 6. Kjør `npm ci`, `npm test`, `npx tsc --noEmit` og `npx expo lint`.
 7. Lag en gren og en pull request som sier hva som er nytt, hva som er endret, og hvilke sider som ikke lot seg lese, med
    kilde for hver endring. **Slå den aldri sammen selv.** Det gjør eieren. Er ingenting nytt, lag ingen pull request.

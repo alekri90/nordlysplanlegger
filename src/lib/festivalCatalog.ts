@@ -1,4 +1,4 @@
-import { compareISO, dateRange, formatLong, formatShort, monthKey, monthName } from './dates.ts';
+import { addDays, compareISO, dateRange, formatLong, formatShort, monthKey, monthName } from './dates.ts';
 import { MAX_FESTIVAL_DAYS, MAX_TABLE_SEATS, type FestivalAct, type FestivalDay, type FestivalPlan, type FestivalPreset } from './festival.ts';
 import { formatRange, namesText } from './planning.ts';
 
@@ -160,8 +160,12 @@ export function readCatalog(raw: unknown): FestivalCatalog | null {
 /** Those without a date come last in their month. */
 const sortKey = (f: CatalogFestival) => f.start ?? `${f.month}-99`;
 
-/** The copy in the app can be newer than the one on the website (a version not released there yet). */
-export const newestCatalog = (bundled: FestivalCatalog, live: FestivalCatalog | null) => (live && compareISO(live.updated, bundled.updated) >= 0 ? live : bundled);
+/**
+ * The copy in the app can be newer than the one on the website (a version not released there yet). A file from a day that
+ * hasn't been is a slip of the pen, and is left alone: it would keep every correction after it out until then.
+ */
+export const newestCatalog = (bundled: FestivalCatalog, live: FestivalCatalog | null, today: string) =>
+  live && compareISO(live.updated, bundled.updated) >= 0 && compareISO(live.updated, addDays(today, 1)) <= 0 ? live : bundled;
 
 // --- What the pages show -----------------------------------------------------
 

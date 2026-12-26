@@ -192,6 +192,9 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     return p;
   };
 
+  /** Poll id → the place it came to, for polls deleted afterwards: the place stays (polls_festival_pre_keep in the database). */
+  const placesKept = new Map<string, string>();
+
   /** The poll about where the vorspiel is, for the festival (demoFestival.ts). */
   const festivalPolls = {
     ask: async (e: PlannerEvent, question: string, options: string[]) => {
@@ -201,7 +204,8 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     },
     state: (pollId: string) => {
       const p = polls.find((x) => x.id === pollId);
-      return p ? { open: !isClosed(p), winner: p.options.find((o) => o.id === p.winnerOptionId)?.label ?? null } : null;
+      if (!p) return placesKept.has(pollId) ? { open: false, winner: placesKept.get(pollId)! } : null;
+      return { open: !isClosed(p), winner: p.options.find((o) => o.id === p.winnerOptionId)?.label ?? null };
     },
     decide: (pollId: string, label: string) => {
       const p = polls.find((x) => x.id === pollId);
@@ -234,6 +238,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       await d.wait(160);
       seed();
       let eventId: string | null = null;
+      let declined = false;
       if (ref.groupId) {
         const g = d.findGroup(ref.groupId);
         if (!d.signedIn() || !g.members.some((m) => m.id === d.meId())) return [];
@@ -242,13 +247,14 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
           const { e, me, org } = d.kitResolve({ eventId: ref.eventId ?? null, token: ref.token ?? null });
           if (!ref.token && !me && !org) return [];
           eventId = e.id;
+          declined = me?.status === 'declined';
         } catch {
           return [];
         }
       }
       return polls
         .filter((p) => (ref.groupId ? p.groupId === ref.groupId : p.eventId === eventId))
-        .filter((p) => !p.festivalPre || voterOf(p, ref) || canManage(p))
+        .filter((p) => !p.festivalPre || (voterOf(p, ref) && !declined) || canManage(p))
         .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
         .map((p) => present(p, ref));
     },
@@ -357,6 +363,8 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       await d.wait(200);
       const p = findPoll(pollId);
       if (!canManage(p)) throw new Error('Det har du ikke lov til');
+      const winner = p.options.find((o) => o.id === p.winnerOptionId);
+      if (p.festivalPre && winner) placesKept.set(p.id, winner.label);
       polls.splice(polls.indexOf(p), 1);
     },
 

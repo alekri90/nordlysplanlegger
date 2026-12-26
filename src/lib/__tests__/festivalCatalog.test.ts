@@ -66,6 +66,11 @@ describe('the festival file', () => {
     }
   });
 
+  it('is not from a day that hasn’t been: the app would leave it alone', () => {
+    const now = new Date();
+    assert.equal(newestCatalog({ ...catalog, updated: '2020-01-01' }, catalog, now.toISOString().slice(0, 10)), catalog);
+  });
+
   it('has either dates or a month, in the year it says', () => {
     for (const raw of file.festivals) {
       const f = one(raw.id);
@@ -169,7 +174,7 @@ describe('festivals: a plan from one', () => {
   it('has the days, the programme and the tables', () => {
     const p = festivalPreset(one('sommerbris-2027'));
     assert.equal(p.title, 'Sommerbris 2027');
-    assert.equal(p.startTime, '15:00');
+    assert.equal(p.startTime, '13:00');
     assert.deepEqual(p.plan.table, { min: 8, max: 10 });
     assert.equal(p.plan.noTables, undefined);
   });
@@ -221,9 +226,12 @@ describe('festivals: news after a plan was made', () => {
 describe('festivals: a file that isn’t as it should be', () => {
   it('is not used when it is something else', () => {
     for (const raw of [null, 'x', [], {}, { version: 2, updated: '2027-01-01', festivals: file.festivals }, { version: 1, updated: '2027-01-01', festivals: [] }]) assert.equal(readCatalog(raw), null);
-    assert.equal(newestCatalog(catalog, null), catalog);
-    assert.equal(newestCatalog(catalog, { ...catalog, updated: '2020-01-01' }), catalog);
-    assert.equal(newestCatalog(catalog, { ...catalog, updated: '2099-01-01' }).updated, '2099-01-01');
+    const at = (updated: string) => ({ ...catalog, updated });
+    assert.equal(newestCatalog(catalog, null, '2027-02-01'), catalog);
+    assert.equal(newestCatalog(catalog, at('2020-01-01'), '2027-02-01'), catalog);
+    assert.equal(newestCatalog(catalog, at('2027-02-01'), '2027-02-01').updated, '2027-02-01');
+    // The wrong year: every correction after it would be left out until then.
+    assert.equal(newestCatalog(catalog, at('2028-02-01'), '2027-02-01'), catalog);
   });
   it('leaves out what can’t be read, and keeps the rest', () => {
     const base = { id: 'a-2027', name: 'A', town: 'B', month: '2027-07' };
