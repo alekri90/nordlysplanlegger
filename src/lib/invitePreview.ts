@@ -1,7 +1,9 @@
 import type { CreateDraft } from '../state/createDraft';
 import { formatLong } from './dates.ts';
 import { optionsSummary, timeHintLabel } from './eventText.ts';
-import { formatRange } from './planning.ts';
+import { formatDeadline, formatRange } from './planning.ts';
+import { tableChoiceText } from './festival.ts';
+import { festivalChoices } from './festivalChoices.ts';
 import { daysText, kindLabel, tripInviteTitle } from './trip.ts';
 
 /** What the preview needs from the plan being made. */
@@ -58,15 +60,23 @@ export function invitePreview(d: PreviewDraft, organizerName: string | null): In
 
 /** «Festival»: the days, and what a yes leads to. */
 function festivalPreview(d: PreviewDraft, f: NonNullable<PreviewDraft['festival']>, title: string, organizerName: string | null): InvitePreviewData {
+  const { decided, voteUntil, table, pre } = festivalChoices(f);
+  const from = decided?.[0] ?? f.startDate!;
+  const to = decided?.[decided.length - 1] ?? f.endDate!;
   return {
     title,
     organizer: organizerName?.trim() ? `Arrangert av ${organizerName.trim().split(/\s+/)[0]}` : 'Arrangert av deg',
-    when: [formatRange(f.startDate!, f.endDate!), d.startTime ? `fra kl. ${d.startTime.slice(0, 5)}` : null].filter(Boolean).join(' · '),
+    when: [formatRange(from, to), d.startTime ? `fra kl. ${d.startTime.slice(0, 5)}` : null].filter(Boolean).join(' · '),
     place: d.placeName.trim() || null,
     details: d.details.trim() || null,
-    notes: [f.plan.noTables ? 'De sier hvilke dager de kan' : 'De sier hvilke dager de kan, og om de vil ha plass ved bord', f.plan.ageLimit ? `${f.plan.ageLimit}-årsgrense` : null].filter((n): n is string => !!n),
+    notes: [
+      decided ? null : `De velger hvilke dager de vil${voteUntil ? `, innen ${formatDeadline(voteUntil)}` : ''}`,
+      f.plan.noTables ? null : table ? `Bord: ${tableChoiceText(table)}` : 'De sier om de vil ha plass ved bord',
+      pre ? 'Vorspiel først' : null,
+      f.plan.ageLimit ? `${f.plan.ageLimit}-årsgrense` : null,
+    ].filter((n): n is string => !!n),
     ask: 'yesno',
-    buttons: { decline: 'Kan ikke', accept: 'Kommer' },
+    buttons: { decline: 'Kan ikke', accept: decided ? 'Kommer' : 'Jeg er med' },
     invited: d.memberIds.length + d.guestIds.length + d.guestNames.length,
   };
 }

@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { CategoryFields, ProgramFields, SeatsFields, Stepper } from '@/components/festival/PlanFields';
+import { KindFields, RulesFields } from '@/components/festival/ChoiceFields';
 import { AddName } from '@/components/festival/PartyFields';
 import { Bullet, PlanLinks } from '@/components/festival/PlanViews';
-import { Button, Card, Chip, Input, Text } from '@/components/ui';
-import type { FestivalDayView, FestivalManage, FestivalView } from '@/data/types';
-import { categoryText, dayName, dayTitle, fillTables, MAX_COMPANIONS, MAX_TABLE_SEATS, perTable, placedAt, sameFirstName, seatOre, seatsFit, type FestivalPlan } from '@/lib/festival';
+import { Button, Card, Chip, Text } from '@/components/ui';
+import type { FestivalChoices, FestivalDayView, FestivalManage, FestivalView, FestivalVote } from '@/data/types';
+import { dayName, dayTitle, fillTables, MAX_COMPANIONS, MAX_TABLE_SEATS, perTable, placedAt, sameFirstName, seatOre, seatsFit, SIGNUP_CHOICES, type FestivalPlan } from '@/lib/festival';
+import { kindChoice, kindOf, type TableKind } from '@/lib/festivalChoices';
 import { deadlineFor, formatDeadline, namesText } from '@/lib/planning';
-import { krInText, parseKr } from '@/lib/price';
+import { krInText } from '@/lib/price';
 import { spacing } from '@/theme';
 
 import { BindingCheck } from './CinemaJoin';
@@ -19,7 +21,8 @@ const on = (day: string) => dayName(day).toLowerCase();
  * Saying yes to a seat, for yourself and those who are with you: the price, when it is owed, and the box that says it is
  * binding. Again, once signed up, to change who it covers.
  */
-export function JoinForm({ v, d, plan, loading, onJoin }: { v: FestivalView; d: FestivalDayView; plan: FestivalPlan; loading: boolean; onJoin: (companions: string[]) => void }) {
+export function JoinForm({ v, days, plan, loading, onJoin }: { v: FestivalView; /** Several: the same people at a table each day, for one sum. */ days: FestivalDayView[]; plan: FestivalPlan; loading: boolean; onJoin: (companions: string[]) => void }) {
+  const d = days[0];
   const mine = d.mine?.acceptedAt ? d.mine : null;
   const [people, setPeople] = useState(() => {
     const now = mine?.companions ?? [];
@@ -38,8 +41,10 @@ export function JoinForm({ v, d, plan, loading, onJoin }: { v: FestivalView; d: 
   const before = mine ? 1 + mine.companions.length : 0;
   const more = count - before;
   const many = count > 1;
-  const total = krInText(t.priceOre * count);
-  const seats = many ? ` for ${count} plasser` : '';
+  // What one person comes to, all the days together.
+  const eachOre = days.reduce((n, x) => n + x.tables!.priceOre, 0);
+  const total = krInText(eachOre * count);
+  const seats = days.length > 1 ? ` til sammen` : many ? ` for ${count} plasser` : '';
   const free = t.bookedAt ? (t.seats ?? 0) - d.seated : null;
   const seated = !!mine && mine.seatOre !== null;
   // Those who sign up together get their seats together. At the table already: only the new ones need one.
@@ -50,6 +55,9 @@ export function JoinForm({ v, d, plan, loading, onJoin }: { v: FestivalView; d: 
   const twice = companions.filter((n) => sameFirstName(n, signedUp));
   const problem = more < 0 && mine?.bound ? `Dere er bindende påmeldt for ${before}. Bytt gjerne navn, men skal dere bli færre, må du snakke med ${organizerName}.` : seated && queue ? `Det er ikke plass til flere ved bordet nå. Spør ${organizerName} om det kan utvides.` : null;
   const we = many ? 'Dere' : 'Du';
+  const early = v.setup.collectEarly;
+  // Is there a full table for us as soon as we have signed up?
+  const fills = early && free === null && days.every((x) => fillTables(x.joined + Math.max(0, more), { min: x.tables!.seatsMin, max: x.tables!.seatsMax }, v.setup.maxTables).seated - x.seated >= (seated ? more : count));
   const freeText = free === 1 ? 'én plass er ledig' : `${free} plasser er ledige`;
 
   return (
@@ -57,7 +65,9 @@ export function JoinForm({ v, d, plan, loading, onJoin }: { v: FestivalView; d: 
       <View>
         <Text variant="title2">{total}</Text>
         <Text variant="footnote" color="textSecondary">
-          {[many ? `${count} plasser til ${krInText(t.priceOre)}` : null, t.category, dayTitle(d.day)].filter(Boolean).join(' · ')}
+          {days.length > 1
+            ? days.map((x) => `${dayName(x.day)} ${krInText(x.tables!.priceOre * count)}`).join(' · ')
+            : [many ? `${count} plasser til ${krInText(t.priceOre)}` : null, t.category, dayTitle(d.day)].filter(Boolean).join(' · ')}
         </Text>
       </View>
       <View style={{ gap: spacing.md }}>
@@ -94,11 +104,21 @@ export function JoinForm({ v, d, plan, loading, onJoin }: { v: FestivalView; d: 
         <Bullet icon="lock" text={problem} />
       ) : (
         <View style={{ gap: spacing.sm }}>
+          {days.length > 1 ? <Bullet icon="check" text={`Du melder ${many ? 'dere' : 'deg'} på ${namesText(days.map((x) => on(x.day)))}.`} /> : null}
           {owner ? (
             <Bullet icon="credit-card" text={`Du bestiller og betaler bordet selv. ${many ? `De ${count} plassene deres` : 'Din plass'} er ${total} av summen.`} />
           ) : free === null ? (
             <>
-              <Bullet icon="credit-card" text={`Når ${organizerName} har bestilt bordet, skylder du ${total}${seats}. Før det skylder du ingenting.`} />
+              <Bullet
+                icon="credit-card"
+                text={
+                  fills
+                    ? `Bordet blir fullt med ${many ? 'dere' : 'deg'}, så du skylder ${organizerName} ${total}${seats} med en gang.`
+                    : early
+                      ? `Når bordet er fullt, skylder du ${organizerName} ${total}${seats}. Før det skylder du ingenting.`
+                      : `Når ${organizerName} har bestilt bordet, skylder du ${total}${seats}. Før det skylder du ingenting.`
+                }
+              />
               <Bullet icon="users" text={`Blir det ikke plass til alle, går det etter hvem som meldte seg på først. ${many ? 'Dere får plass sammen, eller venter sammen. ' : ''}De som venter, skylder ingenting.`} />
             </>
           ) : fits ? (
@@ -118,7 +138,7 @@ export function JoinForm({ v, d, plan, loading, onJoin }: { v: FestivalView; d: 
           organizerName={organizerName}
           text={
             owner
-              ? `Jeg tar ${many ? `${count} plasser` : 'en plass'} til ${total}.`
+              ? `Jeg tar ${many ? `${count} plasser` : 'en plass'}${days.length > 1 ? ' hver dag' : ''} til ${total}.`
               : queue
                 ? `Jeg forstår at ${many ? 'plassene er bindende når vi får dem' : 'plassen er bindende når jeg får den'}. Da kan jeg ikke melde ${many ? 'oss' : 'meg'} av selv, og betaler ${total} også hvis ${many ? 'noen av oss' : 'jeg'} ikke kan komme.`
                 : `Jeg forstår at påmeldingen er bindende${count === 2 ? ' for begge' : many ? ` for alle ${count}` : ''}. Jeg kan ikke melde ${many ? 'oss' : 'meg'} av selv, og betaler ${total} også hvis ${many ? 'noen av oss' : 'jeg'} ikke kan komme.`
@@ -126,7 +146,7 @@ export function JoinForm({ v, d, plan, loading, onJoin }: { v: FestivalView; d: 
         />
       ) : null}
       <Button
-        title={mine ? (more > 0 ? `Meld på ${more} til · ${krInText(t.priceOre * more)}` : 'Lagre') : queue ? `Sett ${many ? 'oss' : 'meg'} på venteliste` : many ? `Meld på ${count} · ${total}` : `Meld meg på · ${total}`}
+        title={mine ? (more > 0 ? `Meld på ${more} til · ${krInText(eachOre * more)}` : 'Lagre') : queue ? `Sett ${many ? 'oss' : 'meg'} på venteliste` : many ? `Meld på ${count} · ${total}` : `Meld meg på · ${total}`}
         icon="check"
         disabled={!!problem || same || (more > 0 && !checked)}
         loading={loading}
@@ -137,31 +157,21 @@ export function JoinForm({ v, d, plan, loading, onJoin }: { v: FestivalView; d: 
   );
 }
 
-const DEADLINES = [
-  { days: 3, label: '3 dager' },
-  { days: 7, label: 'En uke' },
-  { days: 14, label: 'To uker' },
-  { days: 30, label: 'En måned' },
-];
-
 /** The owner puts out tables for a day: which kind, what a seat costs, and when people must have signed up. */
-export function OpenForm({ d, plan, loading, onSave }: { d: FestivalDayView; plan: FestivalPlan; loading: boolean; onSave: (input: FestivalManage) => void }) {
+export function OpenForm({ d, plan, setup, loading, onSave }: { d: FestivalDayView; plan: FestivalPlan; setup: FestivalVote; loading: boolean; onSave: (input: FestivalManage) => void }) {
   const now = d.tables;
-  const known = plan.categories.findIndex((c) => (now ? c.name === now.category && seatOre(c.tableOre, now.seatsMin) === now.priceOre : false));
-  const [picked, setPicked] = useState<number | null>(now ? (known >= 0 ? known : null) : plan.categories.length === 1 ? 0 : plan.categories.length ? -1 : null);
-  const [price, setPrice] = useState(now && known < 0 ? String((now.priceOre * now.seatsMin) / 100) : '');
-  const [table, setTable] = useState(now ? { min: now.seatsMin, max: now.seatsMax } : plan.table);
-  const choices = DEADLINES.map((c) => ({ ...c, at: deadlineFor(c.days, d.day) })).filter((c, i, all) => c.at && all.findIndex((x) => x.at === c.at) === i);
-  const [days, setDays] = useState<number | null>(now ? null : (choices.find((c) => c.days === 14) ?? choices.at(-1))?.days ?? null);
+  // What stands: these tables, or the kind that was chosen for the festival.
+  const start = now ?? setup.table;
+  const [kind, setKind] = useState<TableKind | null | undefined>(() => (start ? kindOf(start, plan.categories) : plan.categories.length === 1 ? plan.categories[0] : undefined));
+  const [table, setTable] = useState(start ? { min: start.seatsMin, max: start.seatsMax } : plan.table);
+  const choices = SIGNUP_CHOICES.map((c) => ({ ...c, at: deadlineFor(c.days, d.day) })).filter((c, i, all) => c.at && all.findIndex((x) => x.at === c.at) === i);
+  const [days, setDays] = useState<number | null>(now ? null : (choices.find((c) => c.days === setup.signupDays) ?? choices.at(-1))?.days ?? null);
   const deadline = days === null ? (now?.deadline ?? null) : (choices.find((c) => c.days === days)?.at ?? null);
 
-  const category = picked !== null && picked >= 0 ? plan.categories[picked] : null;
-  const tableOre = picked === null ? parseKr(price) : (category?.tableOre ?? null);
-  const words = tableOre ? categoryText({ name: '', tableOre }, table) : null;
-  const priceOre = tableOre ? seatOre(tableOre, table.min) : null;
-  const asksAgain = !!now && d.joined > 0 && priceOre !== null && (priceOre !== now.priceOre || (category?.name ?? null) !== now.category);
+  const priceOre = kind ? seatOre(kind.tableOre, table.min) : null;
+  const asksAgain = !!now && d.joined > 0 && priceOre !== null && (priceOre !== now.priceOre || (kind?.name ?? null) !== now.category);
   const late = !!deadline && new Date(deadline) < new Date();
-  const missing = !tableOre ? (picked === -1 ? 'Velg hva slags bord' : 'Skriv hva bordet koster') : !deadline || late ? 'Velg en frist' : null;
+  const missing = !kind ? (plan.categories.length ? 'Velg hva slags bord' : 'Skriv hva bordet koster') : !deadline || late ? 'Velg en frist' : null;
 
   return (
     <View style={{ gap: spacing.lg }}>
@@ -174,23 +184,7 @@ export function OpenForm({ d, plan, loading, onSave }: { d: FestivalDayView; pla
             </Text>
           ) : null}
         </View>
-        {plan.categories.length ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {plan.categories.map((c, i) => (
-              <Chip key={c.name} label={`${c.name} · ${krInText(seatOre(c.tableOre, table.min))}`} selected={picked === i} onPress={() => setPicked(i)} accessibilityHint="Pris per person" />
-            ))}
-            <Chip label="Annen pris" selected={picked === null} onPress={() => setPicked(null)} />
-          </View>
-        ) : null}
-        {picked === null ? <Input label="Pris for hele bordet" value={price} onChangeText={setPrice} placeholder="F.eks. 24 000" keyboardType="number-pad" maxLength={9} accessibilityLabel="Pris for hele bordet i kroner" /> : null}
-        {words ? (
-          <View>
-            <Text variant="callout">{words.headline}</Text>
-            <Text variant="footnote" color="textSecondary">
-              {words.detail}
-            </Text>
-          </View>
-        ) : null}
+        <KindFields categories={plan.categories} table={table} value={kind} onChange={setKind} />
       </View>
       <SeatsFields table={table} onChange={setTable} />
       <View style={{ gap: spacing.md }}>
@@ -217,7 +211,7 @@ export function OpenForm({ d, plan, loading, onSave }: { d: FestivalDayView; pla
         title={missing ?? (now ? 'Lagre' : `Legg ut bord ${on(d.day)}`)}
         disabled={!!missing}
         loading={loading}
-        onPress={() => priceOre && deadline && onSave({ action: 'open', day: d.day, category: category?.name ?? null, priceOre, seatsMin: table.min, seatsMax: table.max, deadline })}
+        onPress={() => priceOre && deadline && onSave({ action: 'open', day: d.day, category: kind?.name ?? null, priceOre, seatsMin: table.min, seatsMax: table.max, deadline })}
       />
       {!now ? (
         <Text variant="footnote" color="textSecondary" align="center">
@@ -229,17 +223,18 @@ export function OpenForm({ d, plan, loading, onSave }: { d: FestivalDayView; pla
 }
 
 /** The tables are booked at the festival: how many, and with how many seats. From here people owe for theirs. */
-export function BookForm({ d, plan, loading, onSave }: { d: FestivalDayView; plan: FestivalPlan; loading: boolean; onSave: (input: FestivalManage) => void }) {
+export function BookForm({ d, plan, most, loading, onSave }: { d: FestivalDayView; plan: FestivalPlan; /** No more tables than this. */ most: number | null; loading: boolean; onSave: (input: FestivalManage) => void }) {
   const t = d.tables!;
   const table = { min: t.seatsMin, max: t.seatsMax };
-  const fill = fillTables(d.joined, table);
-  const [tables, setTables] = useState(t.tables ?? Math.max(1, fill.tables));
-  const [seats, setSeats] = useState(t.seats ?? Math.max(table.min, fill.tables ? fill.seated : table.min));
+  const fill = fillTables(d.joined, table, most);
+  // Somebody may have a seat already, and have paid for it: never fewer than those.
+  const [tables, setTables] = useState(t.tables ?? Math.max(1, fill.tables, Math.ceil(d.seated / table.max)));
+  const [seats, setSeats] = useState(t.seats ?? Math.max(table.min * tables, fill.tables ? fill.seated : table.min, d.seated));
   const placed = d.people ? placedAt(d.people.filter((p) => p.accepted).map((p) => ({ heads: 1 + p.companions.length, seat: p.seat })), seats) : Math.min(d.joined, seats);
   const waiting = d.joined - placed;
   const empty = seats - placed;
   const links = plan.links.filter((l) => l.label.toLowerCase().includes('bord') && (!plan.days.some((x) => x.date !== d.day && l.label.toLowerCase().includes(on(x.date))) || l.label.toLowerCase().includes(on(d.day))));
-  const tooFew = t.bookedAt !== null && seats < d.seated;
+  const tooFew = seats < d.seated;
   return (
     <View style={{ gap: spacing.lg }}>
       {!t.bookedAt ? (
@@ -289,9 +284,34 @@ export function BookForm({ d, plan, loading, onSave }: { d: FestivalDayView; pla
       />
       {!t.bookedAt ? (
         <Text variant="footnote" color="textSecondary" align="center">
-          De som får plass, får beskjed om hva de skylder deg og Vipps-nummeret ditt.
+          {d.seated ? 'De som er påmeldt, får beskjed om at bordet er bestilt.' : 'De som får plass, får beskjed om hva de skylder deg og Vipps-nummeret ditt.'}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/** What applies for the tables on every day: the kind, how many, how long people have, and when the money is collected. */
+export function SetupForm({ v, plan, loading, onSave }: { v: FestivalView; plan: FestivalPlan; loading: boolean; onSave: (choices: Partial<Omit<FestivalChoices, 'decided'>>) => void }) {
+  const s = v.setup;
+  const [kind, setKind] = useState<TableKind | null | undefined>(() => (s.table ? kindOf(s.table, plan.categories) : plan.categories.length === 1 ? plan.categories[0] : null));
+  const [table, setTable] = useState(s.table ? { min: s.table.seatsMin, max: s.table.seatsMax } : plan.table);
+  const [rules, setRules] = useState({ maxTables: s.maxTables, signupDays: s.signupDays, collectEarly: s.collectEarly });
+  const out = v.days.some((d) => d.tables);
+  return (
+    <View style={{ gap: spacing.xl }}>
+      <View style={{ gap: spacing.md }}>
+        <View>
+          <Text variant="headline">Hva slags bord?</Text>
+          <Text variant="footnote" color="textSecondary">
+            Prisen er per person.{out ? ' Bord som er lagt ut, beholder pris og frist. Dem endrer du ved dagen.' : ''}
+          </Text>
+        </View>
+        <KindFields categories={plan.categories} table={table} value={kind} onChange={setKind} later />
+      </View>
+      {kind ? <SeatsFields table={table} onChange={setTable} /> : null}
+      <RulesFields value={rules} onChange={(patch) => setRules((r) => ({ ...r, ...patch }))} open />
+      <Button variant="ink" title={kind === undefined ? 'Skriv hva bordet koster' : 'Lagre'} disabled={kind === undefined} loading={loading} onPress={() => onSave({ ...rules, table: kind ? kindChoice(kind, table) : null })} />
     </View>
   );
 }

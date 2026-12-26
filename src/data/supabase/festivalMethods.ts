@@ -1,7 +1,7 @@
 import { getGuestSecret } from '@/lib/guestIdentity';
-import type { FestivalWish } from '@/lib/festival';
+import { SIGNUP_DAYS, type FestivalWish } from '@/lib/festival';
 import type { Repository } from '../repository';
-import type { FestivalJoined, FestivalSetup, FestivalView } from '../types';
+import type { FestivalChoices, FestivalJoined, FestivalSetup, FestivalView } from '../types';
 import { getSupabase } from './client';
 import { fail } from './errors';
 
@@ -21,6 +21,18 @@ type FestivalRow = {
   along?: number | null;
   parties?: { member: string; name: string; names: string[] }[] | null;
   on_plan?: string[] | null;
+  setup?: {
+    decided: string[] | null;
+    vote_until: string | null;
+    leading: string[] | null;
+    voters: number;
+    whole: number;
+    table: { category: string | null; price_ore: number; seats_min: number; seats_max: number } | null;
+    signup_days: number;
+    max_tables: number | null;
+    collect_early: boolean;
+    pre: boolean;
+  } | null;
   days:
     | {
         day: string;
@@ -40,8 +52,19 @@ type FestivalRow = {
 const secretFor = async (ref: { token?: string | null }) => (ref.token ? await getGuestSecret() : null);
 const who = async (ref: { eventId?: string | null; token?: string | null }) => ({ p_event_id: ref.eventId ?? null, p_token: ref.token ?? null, p_secret: await secretFor(ref) });
 
+/** Only what is named: the rest stays as it is (festival_setup_read in the database). */
+const choicesRow = (c: Partial<FestivalChoices>) => ({
+  ...('decided' in c && { decided: c.decided }),
+  ...('voteUntil' in c && { vote_until: c.voteUntil }),
+  ...('table' in c && { table: c.table ? { category: c.table.category, price_ore: c.table.priceOre, seats_min: c.table.seatsMin, seats_max: c.table.seatsMax } : null }),
+  ...('signupDays' in c && { signup_days: c.signupDays }),
+  ...('maxTables' in c && { max_tables: c.maxTables }),
+  ...('collectEarly' in c && { collect_early: c.collectEarly }),
+  ...('pre' in c && { pre: c.pre }),
+});
+
 /** What create_festival takes next to the event itself. */
-export const festivalRow = (f: FestivalSetup) => ({ start_date: f.startDate, end_date: f.endDate, place: f.place, plan: f.plan, pre: f.pre, guests_can_invite: f.guestsCanInvite });
+export const festivalRow = (f: FestivalSetup) => ({ start_date: f.startDate, end_date: f.endDate, place: f.place, plan: f.plan, setup: choicesRow(f.choices), guests_can_invite: f.guestsCanInvite });
 
 /** Festival: the days, the tables and who sits there — the Supabase side. */
 export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' | 'festivalJoin' | 'festivalLeave' | 'festivalManage' | 'festivalPreAnswer' | 'festivalPre'> = {
@@ -66,6 +89,18 @@ export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' 
       along: x.along ?? 0,
       parties: (x.parties ?? []).map((p) => ({ memberId: p.member, name: p.name, names: p.names })),
       onPlan: x.on_plan ?? [],
+      setup: {
+        decided: x.setup?.decided ?? null,
+        voteUntil: x.setup?.vote_until ?? null,
+        leading: x.setup?.leading ?? null,
+        voters: x.setup?.voters ?? 0,
+        whole: x.setup?.whole ?? 0,
+        table: x.setup?.table ? { category: x.setup.table.category, priceOre: x.setup.table.price_ore, seatsMin: x.setup.table.seats_min, seatsMax: x.setup.table.seats_max } : null,
+        signupDays: x.setup?.signup_days ?? SIGNUP_DAYS,
+        maxTables: x.setup?.max_tables ?? null,
+        collectEarly: x.setup?.collect_early ?? false,
+        pre: x.setup?.pre ?? false,
+      },
       days: (x.days ?? []).map((d) => ({
         day: d.day,
         want: d.want,
@@ -113,6 +148,11 @@ export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' 
 
   async festivalManage(eventId, input) {
     const sb = getSupabase();
+    if (input.action === 'decide' || input.action === 'setup') {
+      const { error } = input.action === 'decide' ? await sb.rpc('festival_decide', { p_event_id: eventId, p_days: input.days }) : await sb.rpc('festival_setup_set', { p_event_id: eventId, p_input: choicesRow(input.choices) });
+      fail(error);
+      return 0;
+    }
     const on = { p_event_id: eventId, p_day: input.day };
     const { data, error } =
       input.action === 'open'

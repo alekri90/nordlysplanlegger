@@ -5,14 +5,16 @@ import { View } from 'react-native';
 import { StepHeader, TRIP_CREATE_STEPS } from '@/components/create/StepHeader';
 import { CategoryFields, ProgramFields, SeatsFields } from '@/components/festival/PlanFields';
 import { FestivalPicker } from '@/components/festival/FestivalPicker';
-import { ProgramList, TablePrices } from '@/components/festival/PlanViews';
+import { Chips, DayChips, KindFields, RulesFields } from '@/components/festival/ChoiceFields';
+import { ProgramList } from '@/components/festival/PlanViews';
 import { DaysPicker } from '@/components/trip/DaysPicker';
 import { BottomBar, Button, Card, Chip, Icon, Input, PageTitle, Screen, ScreenScroll, Text } from '@/components/ui';
 import { useFestivalCatalog } from '@/data/festivals';
 import { formatDayMonth, today } from '@/lib/dates';
-import { dayName, dayTitle, MAX_FESTIVAL_DAYS, planProblem, withDays, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
+import { allDaysLabel, MAX_FESTIVAL_DAYS, planProblem, withDays, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
 import { festivalDaysNote, festivalPreset } from '@/lib/festivalCatalog';
-import { formatRange } from '@/lib/planning';
+import { festivalChoices, pickedKind, VOTE_CHOICES, VOTE_DAYS } from '@/lib/festivalChoices';
+import { deadlineFor, formatDeadline, formatRange } from '@/lib/planning';
 import { blankFestival, fromPreset, useCreateDraft, type FestivalDraft } from '@/state/createDraft';
 import { spacing } from '@/theme';
 
@@ -23,8 +25,8 @@ const plainName = (title: string, names: string[]) => {
 };
 
 /**
- * «Festival», step 2: a ready-made one filled in for you, or your own with its days, tables and programme.
- * Nobody signs up for anything here: the tables are put out, day by day, once the friends have said when they can.
+ * «Festival», step 2: a ready-made one filled in for you, or your own with its days, tables and programme. Then what the
+ * plan starts with: a vote over the days or the days themselves, the kind of table (so everyone knows the price), a vorspiel.
  */
 export default function CreateFestival() {
   const t = today();
@@ -42,9 +44,16 @@ export default function CreateFestival() {
   const tables = !f.plan.noTables;
   const set = (patch: Partial<FestivalDraft>) => draft.set({ festival: { ...f, ...patch } });
   const setPlan = (patch: Partial<FestivalPlan>) => set({ plan: { ...f.plan, ...patch } });
-  const pre = f.pre ?? [];
   const dated = !!f.startDate && !!f.endDate;
-  const missing = !dated ? 'Velg hvilke dager' : tables && planProblem(f.plan) ? 'Se over bordene' : null;
+  const days = f.plan.days.map((d) => d.date);
+  // Nothing is known about its tables: they are filled in here, as for one of your own.
+  const own = !preset || editing || !preset.plan.categories.length;
+  const kind = pickedKind(f);
+  const choices = festivalChoices(f);
+  const decided = choices.decided;
+  const voteDays = f.voteDays === undefined ? VOTE_DAYS : f.voteDays;
+  const voteBy = VOTE_CHOICES.map((x) => ({ ...x, at: deadlineFor(x.days, f.startDate) })).filter((x, i, all) => x.at && all.findIndex((y) => y.at === x.at) === i);
+  const missing = !dated ? 'Velg hvilke dager festivalen er' : tables && planProblem(f.plan) ? 'Se over bordene' : tables && kind === undefined ? 'Velg hva slags bord' : null;
 
   const pick = (p: FestivalPreset | null) => {
     setEditing(false);
@@ -60,7 +69,7 @@ export default function CreateFestival() {
     <Screen>
       <StepHeader step={1} total={TRIP_CREATE_STEPS} />
       <ScreenScroll bottomInset={150}>
-        <PageTitle title="Hvilken festival?" subtitle="Vennene sier hvilke dager de kan, og hvilken de helst vil." />
+        <PageTitle title="Hvilken festival?" subtitle="Velg en, så er dager, program og priser fylt ut." />
         <View style={{ gap: spacing.md }}>
           {festivals.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -82,7 +91,6 @@ export default function CreateFestival() {
                 {draft.placeName ? <Fact icon="map-pin" text={draft.placeName} /> : null}
                 {tables && f.plan.categories.length ? <Fact icon="users" text={`Bord for ${f.plan.table.min}${f.plan.table.max > f.plan.table.min ? `, med plass til ${f.plan.table.max}` : ''}`} /> : null}
               </View>
-              {tables ? <TablePrices plan={f.plan} /> : null}
               <ProgramList days={f.plan.days} />
               {f.plan.checked ? (
                 <Text variant="footnote" color="textSecondary">
@@ -94,7 +102,7 @@ export default function CreateFestival() {
           ) : (
             <View key={f.presetId ?? 'own'} style={{ gap: spacing.md }}>
               <Card style={{ gap: spacing.md }}>
-                <Text variant="headline">Hvilke dager?</Text>
+                <Text variant="headline">Når er festivalen?</Text>
                 <DaysPicker
                   from={f.startDate}
                   to={f.endDate}
@@ -108,16 +116,6 @@ export default function CreateFestival() {
                 <Text variant="headline">Hvor?</Text>
                 <Input value={draft.placeName} onChangeText={(placeName) => draft.set({ placeName })} placeholder="F.eks. Odderøya, Kristiansand" maxLength={80} accessibilityLabel="Hvor festivalen er" />
               </Card>
-              {tables ? (
-                <Card style={{ gap: spacing.md }}>
-                  <Text variant="headline">Bordene</Text>
-                  <SeatsFields table={f.plan.table} onChange={(table) => setPlan({ table })} />
-                  <Text variant="footnote" color="textSecondary">
-                    Hva koster hele bordet? Du kan også fylle ut prisen når du legger ut bord.
-                  </Text>
-                  <CategoryFields categories={f.plan.categories} table={f.plan.table} onChange={(categories) => setPlan({ categories })} />
-                </Card>
-              ) : null}
               {dated ? (
                 <Card style={{ gap: spacing.md }}>
                   <Text variant="headline">Hvem spiller?</Text>
@@ -127,18 +125,64 @@ export default function CreateFestival() {
             </View>
           )}
 
-          <Card style={{ gap: spacing.md }}>
-            <View style={{ gap: spacing.xs }}>
-              <Text variant="headline">Bord?</Text>
-              <Text variant="footnote" color="textSecondary">
-                {tables ? 'De svarer om de vil ha plass ved et bord. Så legger du ut bord med pris og frist.' : 'Alle ordner vanlig billett selv. Ingen får spørsmål om bord.'}
-              </Text>
+          {dated && days.length > 1 ? (
+            <Card style={{ gap: spacing.md }}>
+              <View style={{ gap: spacing.xs }}>
+                <Text variant="headline">Hvilke dager skal dere?</Text>
+                <Text variant="footnote" color="textSecondary">
+                  {decided ? 'Alle får vite at det er disse dagene.' : `Gjengen velger dagene de vil: én, flere eller ${allDaysLabel(days).toLowerCase()}.`}
+                </Text>
+              </View>
+              <Chips>
+                <Chip icon="bar-chart-2" label="Gjengen stemmer" selected={!decided} onPress={() => set({ decided: null })} />
+              </Chips>
+              <DayChips days={days} picked={decided ?? []} onChange={(x) => set({ decided: x.length ? x : null })} />
+              {!decided ? (
+                <View style={{ gap: spacing.sm }}>
+                  <Text variant="callout">Når må de ha stemt?</Text>
+                  <Chips>
+                    {voteBy.map((x) => (
+                      <Chip key={x.days} label={x.label} selected={voteDays === x.days} onPress={() => set({ voteDays: x.days })} accessibilityHint="Frist for å stemme på dager" />
+                    ))}
+                    <Chip label="Ingen frist" selected={voteDays === null} onPress={() => set({ voteDays: null })} accessibilityHint="Du velger dag når du vil" />
+                  </Chips>
+                  <Text variant="footnote" color="textSecondary">
+                    {choices.voteUntil ? `${formatDeadline(choices.voteUntil).replace(/^./, (x) => x.toUpperCase())} velges dagene de fleste vil, og alle får beskjed. Du kan også velge før.` : 'Du velger dag når du ser hva de har svart.'}
+                  </Text>
+                </View>
+              ) : null}
+            </Card>
+          ) : null}
+
+          <Card style={{ gap: spacing.lg }}>
+            <View style={{ gap: spacing.md }}>
+              <View style={{ gap: spacing.xs }}>
+                <Text variant="headline">Bord?</Text>
+                <Text variant="footnote" color="textSecondary">
+                  {!tables ? 'Alle ordner vanlig billett selv. Ingen får spørsmål om bord.' : decided ? 'Velg hva slags bord, så kan de melde seg på med en gang.' : 'Velg hva slags bord, så vet alle prisen. De kan melde seg på når dagen er bestemt.'}
+                </Text>
+              </View>
+              <Chips>
+                <Chip label="Ja" selected={tables} onPress={() => (tables ? undefined : setTables(true))} accessibilityHint="Bord" />
+                <Chip label="Nei, vanlig billett" selected={!tables} onPress={() => (tables ? setTables(false) : undefined)} accessibilityHint="Ikke bord" />
+              </Chips>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-              <Chip label="Ja" selected={tables} onPress={() => (tables ? undefined : setTables(true))} accessibilityHint="Bord" />
-              <Chip label="Nei, vanlig billett" selected={!tables} onPress={() => (tables ? setTables(false) : undefined)} accessibilityHint="Ikke bord" />
-            </View>
-            {tables && preset && !editing && !f.plan.categories.length ? <SeatsFields table={f.plan.table} onChange={(table) => setPlan({ table })} /> : null}
+            {tables && own ? (
+              <View key={f.presetId ?? 'own'} style={{ gap: spacing.md }}>
+                <SeatsFields table={f.plan.table} onChange={(table) => setPlan({ table })} />
+                <Text variant="footnote" color="textSecondary">
+                  Hva koster hele bordet? Vet du det ikke ennå, kan du fylle det ut senere.
+                </Text>
+                <CategoryFields categories={f.plan.categories} table={f.plan.table} onChange={(categories) => setPlan({ categories })} />
+              </View>
+            ) : null}
+            {tables && f.plan.categories.length > (own ? 1 : 0) ? (
+              <View style={{ gap: spacing.sm }}>
+                <Text variant="callout">{own ? 'Hvilket bord tar dere?' : 'Hva slags bord? Prisen er per person.'}</Text>
+                <KindFields key={f.presetId ?? 'own'} categories={f.plan.categories} table={f.plan.table} value={kind} onChange={(x) => set({ kind: x })} later />
+              </View>
+            ) : null}
+            {tables && kind ? <RulesFields value={choices} onChange={(patch) => set(patch)} /> : null}
           </Card>
 
           {dated ? (
@@ -146,14 +190,13 @@ export default function CreateFestival() {
               <View style={{ gap: spacing.xs }}>
                 <Text variant="headline">Vorspiel?</Text>
                 <Text variant="footnote" color="textSecondary">
-                  {f.plan.days.length > 1 ? 'Velg dagene dere møtes først. ' : ''}Sted og klokkeslett kan dere bestemme senere.
+                  {days.length > 1 ? 'Følger dagene dere velger. ' : ''}Sted og klokkeslett kan dere bestemme senere.
                 </Text>
               </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                {f.plan.days.map((d) => (
-                  <Chip key={d.date} icon="home" label={f.plan.days.length > 1 ? dayName(d.date) : 'Ja, vi møtes først'} selected={pre.includes(d.date)} onPress={() => set({ pre: pre.includes(d.date) ? pre.filter((x) => x !== d.date) : [...pre, d.date] })} accessibilityHint={`Vorspiel ${dayTitle(d.date)}`} />
-                ))}
-              </View>
+              <Chips>
+                <Chip icon="home" label="Ja, vi møtes først" selected={!!f.vorspiel} onPress={() => set({ vorspiel: true })} accessibilityHint="Vorspiel" />
+                <Chip label="Nei" selected={!f.vorspiel} onPress={() => set({ vorspiel: false })} accessibilityHint="Ikke vorspiel" />
+              </Chips>
             </Card>
           ) : null}
         </View>

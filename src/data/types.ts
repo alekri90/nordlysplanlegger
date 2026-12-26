@@ -1,5 +1,5 @@
 import type { TicketCounts, TicketRow } from '@/lib/cinema';
-import type { FestivalPlan, FestivalWish } from '@/lib/festival';
+import type { FestivalPlan, FestivalTableChoice, FestivalWish } from '@/lib/festival';
 import type { PaymentBreakdown, SplitBy } from '@/lib/payments';
 import type { PlanStep } from '@/lib/planSteps';
 import type { Price } from '@/lib/price';
@@ -1126,6 +1126,34 @@ export interface FestivalDayView {
   people: FestivalPerson[] | null;
 }
 
+/** What the organizer chooses about the days and the tables, before the plan is sent or later. */
+export interface FestivalChoices {
+  /** The days the gang goes. Null: they vote. */
+  decided: ISODate[] | null;
+  /** When the vote is over and the days decide themselves. Null: the organizer decides. */
+  voteUntil: string | null;
+  /** Put out by themselves on the days that are decided. Null: the organizer puts them out. */
+  table: FestivalTableChoice | null;
+  /** So long do people have to sign up, once the tables are out. */
+  signupDays: number;
+  /** Null: as many as they fill. */
+  maxTables: number | null;
+  /** Everyone owes for their seat as soon as the table is full, not first when it is booked. */
+  collectEarly: boolean;
+  /** A vorspiel on the days that are decided. */
+  pre: boolean;
+}
+
+/** The same, and where the vote stands. The numbers count heads. */
+export interface FestivalVote extends FestivalChoices {
+  /** What the answers come to now. Null: a tie, nobody has answered, or it is decided. */
+  leading: ISODate[] | null;
+  /** How many have said which days. */
+  voters: number;
+  /** «Hele helga»: how many want every day. */
+  whole: number;
+}
+
 export interface FestivalView {
   me: string | null;
   myName: string | null;
@@ -1148,6 +1176,8 @@ export interface FestivalView {
   parties: { memberId: string; name: string; names: string[] }[];
   /** First names of the others on the plan, who answer themselves. */
   onPlan: string[];
+  setup: FestivalVote;
+  /** All the days of the festival, whichever the gang goes. */
   days: FestivalDayView[];
 }
 
@@ -1157,8 +1187,7 @@ export interface FestivalSetup {
   endDate: ISODate;
   place: string | null;
   plan: FestivalPlan;
-  /** The days there is a vorspiel. */
-  pre: ISODate[];
+  choices: FestivalChoices;
   guestsCanInvite: boolean;
 }
 
@@ -1175,6 +1204,10 @@ export type FestivalJoined = 'seat' | 'queue' | 'joined';
 
 /** The owner's side. */
 export type FestivalManage =
+  /** These are the days. Tables and vorspiel follow, and everyone is told. */
+  | { action: 'decide'; days: ISODate[] }
+  /** Only what is named is changed. */
+  | { action: 'setup'; choices: Partial<Omit<FestivalChoices, 'decided'>> }
   /** Again to change it: a new price or category asks everyone again. */
   | { action: 'open'; day: ISODate; category: string | null; priceOre: number; seatsMin: number; seatsMax: number; deadline: string }
   | { action: 'close' | 'unbook' | 'remind'; day: ISODate }

@@ -23,11 +23,12 @@ import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { PaymentCard } from '@/components/payments/PaymentCard';
 import { AnswerSheet, PayPhoneCard, usePayPhoneNeed } from '@/components/payments/PayPhone';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
+import { asksDays, DayVote } from '@/components/kit/FestivalDays';
 import { prePollIds } from '@/components/kit/FestivalPre';
 import { PollCard } from '@/components/poll/PollCard';
 import { TripInvitation } from '@/components/trip/TripInvitation';
 import { Avatar, AvatarStack, Button, Icon, IconButton, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
-import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
+import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useFestivalActions, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
@@ -37,6 +38,7 @@ import { activityType, blockOn, isNewerType, kitActivity, roleActivity } from '@
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
 import { ONE_ADULT, ticketOptions, type TicketCounts } from '@/lib/cinema';
+import { readPlan, tableChoiceText } from '@/lib/festival';
 import { priceView } from '@/lib/price';
 import { deadlineText, formatRange } from '@/lib/planning';
 import { useOnce } from '@/lib/useOnce';
@@ -101,6 +103,10 @@ function InvitationView({ invite }: { invite: InviteView }) {
   // A festival: coming costs nothing. The number is asked for when somebody signs up for a table.
   const festival = !!kitActivity(invite.activity?.activityType)?.kit.festival;
   const festivalQ = useFestival({ token: invite.token }, festival);
+  const festivalActions = useFestivalActions({ token: invite.token });
+  // The days come first: chosen here, and sent along with «Kommer».
+  const vote = festivalQ.data && asksDays(festivalQ.data) && invite.myResponse?.status !== 'waitlisted' ? festivalQ.data : null;
+  const [wanted, setWanted] = useState<string[]>([]);
   const atTable = !!festivalQ.data?.days.some((d) => d.mine?.acceptedAt);
   // Where the vorspiel is stands with the festival.
   const inPlan = prePollIds(festivalQ.data);
@@ -164,6 +170,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
         ? { icon: 'check-circle', text: `Det blir noe av – ${attendees.length || e.minParticipants} er med` }
         : { icon: 'target', text: isPoll ? `Blir noe av hvis minst ${e.minParticipants} kan` : `Blir noe av når ${e.minParticipants} er med (${attendees.length} nå)` }
       : null,
+    festivalQ.data?.setup.table && !vote ? { icon: 'users', text: `Bord: ${tableChoiceText(festivalQ.data.setup.table)}` } : null,
   ].filter((n): n is { icon: IconName; text: string } => !!n);
   const member = !!invite.myResponse && invite.myResponse.status !== 'declined';
 
@@ -191,6 +198,8 @@ function InvitationView({ invite }: { invite: InviteView }) {
       if (given?.phone) kept = await payPhone.save(given.phone, given.name ?? invite.myResponse?.name ?? knownName).then(() => true, () => false);
       // The box was ticked in the sheet: store that with the ticket type (the member exists from here).
       if (cinema && attending) await cinemaActions.ticket.mutateAsync({ action: 'accept', counts: ticketCounts.current });
+      // The days are asked for again on the next page, so an answer that gets lost here (or a waiting list) stops nothing.
+      if (vote && attending && wanted.length) await festivalActions.answer.mutateAsync({ days: Object.fromEntries(wanted.map((d) => [d, 'want' as const])), table: null }).catch(() => null);
       setAsk(null);
       if (!kept) return toast({ message: 'Svaret er sendt, men nummeret ble ikke lagret. Legg det inn her.', tone: 'error' });
       router.push({ pathname: '/i/[token]/done', params: { token: invite.token, attending: attending ? '1' : '0' } });
@@ -318,9 +327,14 @@ function InvitationView({ invite }: { invite: InviteView }) {
               />
             ) : isDated ? (
               <>
+                {vote ? (
+                  <View style={{ marginBottom: spacing.md }}>
+                    <DayVote v={vote} plan={readPlan(kitData.data?.details?.festival)} picked={wanted} onChange={setWanted} />
+                  </View>
+                ) : null}
                 {!responded ? <CalendarConflict onDark when={{ date: e.selectedDate!, startTime: e.startTime, timeHint: e.timeHint, eventId: e.id }} style={{ marginBottom: spacing.sm }} /> : null}
                 <Text variant="headline" align="center" style={{ color: '#fff', marginBottom: spacing.sm }}>
-                  {invite.myResponse?.status === 'attending' ? 'Du kommer 🎉' : invite.myResponse?.status === 'waitlisted' ? 'Du står på venteliste' : invite.myResponse?.status === 'declined' ? 'Du har sagt at du ikke kan' : 'Kommer du?'}
+                  {invite.myResponse?.status === 'attending' ? 'Du kommer 🎉' : invite.myResponse?.status === 'waitlisted' ? 'Du står på venteliste' : invite.myResponse?.status === 'declined' ? 'Du har sagt at du ikke kan' : vote ? 'Er du med?' : 'Kommer du?'}
                 </Text>
                 {lockedIn || boundToTable ? (
                   <Text variant="footnote" align="center" style={{ color: 'rgba(255,255,255,0.75)' }}>
@@ -330,7 +344,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
                   <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                     <Button title="Kan ikke" variant="secondary" style={{ flex: 1 }} onPress={declineRsvp} disabled={rsvp.isPending || ticketsBooked} />
                     <Button
-                      title={ticketsBooked ? 'Billettene er bestilt' : 'Kommer'}
+                      title={ticketsBooked ? 'Billettene er bestilt' : vote ? 'Jeg er med' : 'Kommer'}
                       icon={ticketsBooked ? 'lock' : 'check'}
                       style={{ flex: 1 }}
                       onPress={sayYes}

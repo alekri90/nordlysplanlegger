@@ -60,7 +60,8 @@ export default function Done() {
   const partyKit = !!kitActivity(invite.data?.activity?.activityType)?.kit.party;
   // A festival: which days they can, and a table or not.
   const festival = !!kitActivity(invite.data?.activity?.activityType)?.kit.festival;
-  const inPlan = prePollIds(useFestival({ token }, festival && attending === '1').data);
+  const festivalQ = useFestival({ token }, festival && attending === '1');
+  const inPlan = prePollIds(festivalQ.data);
   const kit = useEventKit({ token: (partyKit || festival) && attending === '1' ? token : null });
   const [secret, setSecret] = useState<string | null>(null);
   useEffect(() => {
@@ -97,7 +98,7 @@ export default function Done() {
       : `${organizer} vet at du ikke er med denne gangen.`
     : attending === '1'
       ? festival
-        ? `${organizer} vet at du blir med. Si hvilke dager du kan${kit.data?.details?.festival?.noTables ? '.' : ', så finner dere ut av bordene.'}`
+        ? `${organizer} vet at du er med.${festivalQ.data && !festivalQ.data.setup.decided ? ' Dagene dine kan du endre her.' : ''}`
         : `${organizer} vet at du kommer. Vi sees!`
       : attending === '0'
         ? `${organizer} vet at du ikke kan denne gangen.`

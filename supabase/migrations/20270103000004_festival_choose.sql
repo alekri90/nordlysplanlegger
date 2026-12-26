@@ -80,14 +80,14 @@ returns text language sql immutable set search_path = public as $$
 $$;
 revoke all on function public.festival_date_text(date) from public, anon, authenticated;
 
--- «lørdag 12. juni», «fredag og lørdag», «hele helga», «alle dagene». The same as daysText in the app.
+-- «lørdag 12. juni», «fredag og lørdag», «hele helga», «alle dagene», of days in order. The same as daysText in the app.
 create or replace function public.festival_days_text(p_days date[], p_first date, p_last date)
 returns text language sql immutable set search_path = public as $$
   select case
     when cardinality(p_days) = 1 then festival_day_name(p_days[1]) || ' ' || festival_date_text(p_days[1])
     when cardinality(p_days) = p_last - p_first + 1 then
       case when extract(isodow from p_first) >= 5 and p_last - p_first <= 2 and extract(isodow from p_last) >= 5 then 'hele helga' else 'alle dagene' end
-    else names_line(array(select festival_day_name(d) from unnest(p_days) d order by d)) end;
+    else array_to_string(array(select festival_day_name(d) from unnest(p_days[1:cardinality(p_days) - 1]) d order by d), ', ') || ' og ' || festival_day_name(p_days[cardinality(p_days)]) end;
 $$;
 revoke all on function public.festival_days_text(date[], date, date) from public, anon, authenticated;
 

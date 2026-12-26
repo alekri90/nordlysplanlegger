@@ -7,6 +7,7 @@ import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import { today, weekday } from '@/lib/dates';
 import { upcomingNow } from '@/data/festivals';
 import { blankPlan, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
+import type { FestivalPicks } from '@/lib/festivalChoices';
 import { festivalInText, festivalPreset } from '@/lib/festivalCatalog';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
@@ -115,9 +116,7 @@ export type FestivalDraft = {
   endDate: string | null;
   /** Its days follow the dates above. */
   plan: FestivalPlan;
-  /** The days there is a vorspiel. (Missing in a draft kept from before there was such a thing.) */
-  pre?: string[];
-};
+} & FestivalPicks;
 
 export const blankFestival = (): FestivalDraft => ({ presetId: null, startDate: null, endDate: null, plan: { ...blankPlan('2000-01-01', '2000-01-01'), days: [] } });
 

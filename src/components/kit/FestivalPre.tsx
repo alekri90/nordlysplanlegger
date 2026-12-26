@@ -22,9 +22,13 @@ const on = (day: string) => dayName(day).toLowerCase();
 /** The polls shown here, so the page doesn't show them once more further down. */
 export const prePollIds = (v: FestivalView | null | undefined) => new Set(v?.days.map((d) => d.pre?.pollId).filter((id): id is string => !!id));
 
+/** The days with a vorspiel worth showing. */
+export const preDays = (v: FestivalView) => v.days.filter((d) => d.pre);
+
 /**
  * «Vorspiel»: which days there is one, who comes, and where. The place and the time can wait: the organizer writes them in when
- * they are known, or lets everyone suggest places and vote.
+ * they are known, or lets everyone suggest places and vote. It follows the days the gang goes: chosen before that, it is
+ * put on them when they are decided.
  */
 export function PreCard({ v, kitRef, event, actions, run }: Props) {
   const manages = v.organizer && !!event;
@@ -33,11 +37,15 @@ export function PreCard({ v, kitRef, event, actions, run }: Props) {
   const [last, setLast] = useState<string | null>(null);
   if (opened && opened !== last) setLast(opened);
   const shown = v.days.find((d) => d.day === (opened ?? last));
-  const days = v.days.filter((d) => d.pre);
-  const free = manages ? v.days.filter((d) => !d.pre && d.day >= today()) : [];
+  const days = preDays(v);
+  const { decided } = v.setup;
+  const free = manages && decided ? v.days.filter((d) => !d.pre && d.day >= today() && decided.includes(d.day)) : [];
+  // Before the days are decided there is nothing to put it on, only that there will be one.
+  const waits = !decided && !days.length;
   const polls = usePolls(kitRef);
-  if (!days.length && !free.length) return null;
+  if (!days.length && !free.length && !(waits && (v.setup.pre || (v.owner && event)))) return null;
   const manage = (input: FestivalPreAction, done?: string) => run(() => actions.pre.mutateAsync({ eventId: event!.id, input }), done);
+  const follow = (pre: boolean) => void run(() => actions.manage.mutateAsync({ eventId: event!.id, input: { action: 'setup', choices: { pre } } }), pre ? 'Det blir vorspiel dagene dere velger' : 'Vorspielet er tatt bort');
   const add = (day: string) => void manage({ action: 'set', day, time: null, place: null, address: null }, `Vorspiel ${on(day)} er lagt til`);
 
   return (
@@ -45,8 +53,13 @@ export function PreCard({ v, kitRef, event, actions, run }: Props) {
       <Card style={{ gap: spacing.lg }}>
         <View style={{ gap: spacing.xs }}>
           <Heading icon="home" title="Vorspiel" />
-          {!days.length ? <Note>Skal dere møtes først? Legg det til nå, og bestem sted og klokkeslett når det passer.</Note> : null}
+          {waits && v.setup.pre ? <Note>Dere møtes først, dagene dere velger. Sted og klokkeslett bestemmes når dagen er klar.</Note> : !days.length ? <Note>Skal dere møtes først? Legg det til nå, og bestem sted og klokkeslett når det passer.</Note> : null}
         </View>
+        {waits && v.owner && event ? (
+          <View style={{ flexDirection: 'row' }}>
+            {v.setup.pre ? <Link label="Ta bort" hint="Ta bort vorspielet" danger onPress={() => follow(false)} /> : <Chip icon="plus" label="Legg til vorspiel" onPress={() => (actions.manage.isPending ? undefined : follow(true))} accessibilityHint="Vorspiel dagene dere velger" />}
+          </View>
+        ) : null}
         {days.map((d, i) => (
           <View key={d.day} style={{ gap: spacing.md }}>
             {i ? <Divider /> : null}
@@ -72,7 +85,7 @@ export function PreCard({ v, kitRef, event, actions, run }: Props) {
         {free.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {free.map((d) => (
-              <Chip key={d.day} icon="plus" label={v.days.length === 1 ? 'Legg til vorspiel' : days.length ? `Vorspiel ${on(d.day)}` : dayName(d.day)} onPress={() => (actions.pre.isPending ? undefined : add(d.day))} accessibilityHint={`Legg til vorspiel ${dayTitle(d.day)}`} />
+              <Chip key={d.day} icon="plus" label={free.length === 1 && !days.length ? 'Legg til vorspiel' : days.length ? `Vorspiel ${on(d.day)}` : dayName(d.day)} onPress={() => (actions.pre.isPending ? undefined : add(d.day))} accessibilityHint={`Legg til vorspiel ${dayTitle(d.day)}`} />
             ))}
           </View>
         ) : null}
