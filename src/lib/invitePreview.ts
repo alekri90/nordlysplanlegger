@@ -64,7 +64,7 @@ function festivalPreview(d: PreviewDraft, f: NonNullable<PreviewDraft['festival'
     when: [formatRange(f.startDate!, f.endDate!), d.startTime ? `fra kl. ${d.startTime.slice(0, 5)}` : null].filter(Boolean).join(' · '),
     place: d.placeName.trim() || null,
     details: d.details.trim() || null,
-    notes: ['De sier hvilke dager de kan, og om de vil ha plass ved bord', f.plan.ageLimit ? `${f.plan.ageLimit}-årsgrense` : null].filter((n): n is string => !!n),
+    notes: [f.plan.noTables ? 'De sier hvilke dager de kan' : 'De sier hvilke dager de kan, og om de vil ha plass ved bord', f.plan.ageLimit ? `${f.plan.ageLimit}-årsgrense` : null].filter((n): n is string => !!n),
     ask: 'yesno',
     buttons: { decline: 'Kan ikke', accept: 'Kommer' },
     invited: d.memberIds.length + d.guestIds.length + d.guestNames.length,

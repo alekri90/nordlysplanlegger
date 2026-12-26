@@ -1,0 +1,1257 @@
+{
+  "version": 1,
+  "updated": "2026-12-26",
+  "festivals": [
+    {
+      "id": "arendal-vinterfestival-2027",
+      "name": "Arendal Vinterfestival",
+      "year": 2027,
+      "town": "Arendal",
+      "kind": "culture",
+      "about": "Vinterfestival i Arendal sentrum.",
+      "month": "2027-01",
+      "dateNote": "Festivalen pleier å være i januar eller februar.",
+      "site": "https://www.arendalvinterfestival.no/",
+      "sources": ["https://www.arendalvinterfestival.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "frostbitt-2027",
+      "name": "Frostbitt",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "music",
+      "about": "Elektronisk musikk midt på vinteren.",
+      "month": "2027-01",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "krs-lysfestival-2027",
+      "name": "Kristiansand Lyskunstfestival",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "culture",
+      "about": "Lyskunst ute i byen.",
+      "month": "2027-02",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "grimstad-skifestival-2027",
+      "name": "Grimstad skifestival",
+      "year": 2027,
+      "town": "Grimstad",
+      "kind": "culture",
+      "about": "Skifestival i Grimstad.",
+      "month": "2027-02",
+      "site": "https://grimstadskifestival.no/",
+      "sources": ["https://grimstadskifestival.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "smaabymoro-2027",
+      "name": "Smaabymoro",
+      "year": 2027,
+      "town": "Flekkefjord",
+      "kind": "culture",
+      "about": "Småbyfest i Flekkefjord sentrum.",
+      "month": "2027-03",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "barnefilmfestivalen-2027",
+      "name": "Barnefilmfestivalen",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "film",
+      "about": "Internasjonal filmfestival for barn, for 30. gang.",
+      "start": "2027-04-18",
+      "end": "2027-04-23",
+      "site": "https://www.bff.no",
+      "sources": ["https://www.bff.no"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "kristiansand-fuzzfest-2027",
+      "name": "Kristiansand Fuzzfest",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Vaktbua, Odderøya",
+      "kind": "music",
+      "about": "To kvelder med fuzz, stoner og tung rock.",
+      "start": "2027-04-23",
+      "end": "2027-04-24",
+      "opens": "15:30",
+      "age": 18,
+      "lineup": ["St. Karloff", "White Tundra", "Undulathund", "Astralplane", "Maktkamp", "Steinsopp", "WaxLizrd", "Gjenferd", "Kvestor", "Karavan"],
+      "more": true,
+      "tickets": [
+        { "label": "Festivalpass", "kr": 1150 }
+      ],
+      "facts": ["Fredag varer det til midnatt", "Early Bird er utsolgt, og billetten refunderes ikke"],
+      "links": [
+        { "label": "Billetter", "url": "https://krsfuzzfest.antitickets.com/event/kristiansand-fuzzfest-2027" }
+      ],
+      "sources": ["https://krsfuzzfest.antitickets.com/event/kristiansand-fuzzfest-2027"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "uiart-2027",
+      "name": "UiArt-festivalen",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "culture",
+      "about": "Kunstfestival i Kristiansand.",
+      "month": "2027-05",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "oygospel-2027",
+      "name": "Øygospel",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Flekkerøyhallen, Flekkerøy",
+      "kind": "music",
+      "about": "Kristen musikkfestival med konserter og møter.",
+      "start": "2027-05-27",
+      "end": "2027-05-30",
+      "more": true,
+      "site": "https://www.oygospel.no/",
+      "sources": ["https://www.oygospel.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "finsland-live-2027",
+      "name": "Finsland Live",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Vamoen Go Kartbane, Finsland",
+      "kind": "music",
+      "about": "Bygdefest med konserter i Finsland.",
+      "start": "2027-05-28",
+      "end": "2027-05-28",
+      "opens": "17:30",
+      "facts": ["Samme dag er det camping på Camp Finsland, fra kl. 10"],
+      "links": [
+        { "label": "Billetter", "url": "https://yolofestivals.ticketco.events/no/nb/" }
+      ],
+      "sources": ["https://yolofestivals.ticketco.events/no/nb/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "kortfilmfestivalen-2027",
+      "name": "Kortfilmfestivalen",
+      "year": 2027,
+      "town": "Grimstad",
+      "kind": "film",
+      "about": "Kortfilm fra hele verden, for 50. gang.",
+      "start": "2027-06-09",
+      "end": "2027-06-13",
+      "links": [
+        { "label": "Billetter", "url": "https://kortfilmfestivalen.no/billetter/" }
+      ],
+      "site": "https://kortfilmfestivalen.no/",
+      "sources": ["https://kortfilmfestivalen.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "sommerbris-2027",
+      "name": "Sommerbris",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Odderøya",
+      "kind": "music",
+      "about": "Festivalsommeren starter ved sjøen, med bord du kan bestille.",
+      "start": "2027-06-11",
+      "end": "2027-06-12",
+      "opens": "15:00",
+      "age": 20,
+      "days": [
+        {
+          "date": "2027-06-11",
+          "acts": [
+            { "title": "CC Cowboys" },
+            { "title": "Trang Fødsel" },
+            { "title": "Zimmermann" },
+            { "title": "Ravi" },
+            { "title": "Julie Bergan" },
+            { "title": "Kjartan Lauritzen" }
+          ]
+        },
+        {
+          "date": "2027-06-12",
+          "acts": [
+            { "title": "Return" },
+            { "title": "Chris Holsten" },
+            { "title": "Petra Marklund" },
+            { "title": "Freddy Kalas" },
+            { "title": "Vidar Villa" },
+            { "title": "Matoma", "time": "23:15" }
+          ]
+        }
+      ],
+      "tables": {
+        "min": 8,
+        "max": 10,
+        "categories": [
+          { "name": "Kategori 1", "kr": 28000 },
+          { "name": "Kategori 2", "kr": 26000 },
+          { "name": "Kategori 3", "kr": 24000 },
+          { "name": "Kategori 4", "kr": 22800 },
+          { "name": "Kategori 5", "kr": 19000 }
+        ],
+        "included": ["Festivalbillett den dagen", "Sitteplass under tak", "Buffet kl. 16–19", "2 flasker vin til bordet", "Egen bar og egne toaletter"]
+      },
+      "tickets": [
+        { "label": "Dagsbillett", "kr": 999 },
+        { "label": "Festivalpass, begge dager", "kr": 1499 },
+        { "label": "All Inclusive, begge dager", "kr": 4999 }
+      ],
+      "facts": ["Bordene bestilles for én dag om gangen", "Portene åpner kl. 13, og det er slutt kl. 01", "Alle må selv bytte billetten i armbånd ved inngangen", "Billetter refunderes ikke, heller ikke om programmet endres", "Bare kort. Egen mat og drikke er ikke lov", "Bordene har pleid å bli utsolgt lenge før festivalen"],
+      "links": [
+        { "label": "Bestill bord fredag", "url": "https://sommerbris.ticketco.events/no/nb/events/1146913/" },
+        { "label": "Bestill bord lørdag", "url": "https://sommerbris.ticketco.events/no/nb/events/1146932/" },
+        { "label": "Vanlige billetter", "url": "https://sommerbris.ticketco.events/no/nb/e/sommerbris_2027" },
+        { "label": "Om bordene", "url": "https://sommerbris.com/skillingsloungen/" },
+        { "label": "Hotell med festivalpris", "url": "https://sommerbris.com/nyheter/festivalhotell/" }
+      ],
+      "site": "https://sommerbris.com/",
+      "sources": ["https://sommerbris.com/", "https://sommerbris.ticketco.events/no/nb/e/sommerbris_2027"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "hove-rock-2027",
+      "name": "Hove Rock",
+      "year": 2027,
+      "town": "Arendal",
+      "place": "Hove, Tromøya",
+      "kind": "music",
+      "about": "Rock i skogen på Hove, med egen camping.",
+      "start": "2027-06-11",
+      "end": "2027-06-12",
+      "opens": "15:00",
+      "age": 20,
+      "lineup": ["Honningbarna", "Yesterdaze", "Maldito", "Link Gray"],
+      "more": true,
+      "tickets": [
+        { "label": "Helgepass", "kr": 1390 },
+        { "label": "Fredagspass", "kr": 850 },
+        { "label": "Lørdagspass", "kr": 850 },
+        { "label": "Julegavepass", "kr": 1150 },
+        { "label": "Camping, vanlig plass", "kr": 650 }
+      ],
+      "facts": ["Det er åpent til kl. 02.30", "Campen er åpen fra torsdag 10. til søndag 13. juni", "20-årsgrensen gjelder også på campen"],
+      "links": [
+        { "label": "Billetter", "url": "https://www.universe.com/events/hove-rock-festival-2027-tickets-THQSG5" }
+      ],
+      "site": "https://hoverock.no/",
+      "sources": ["https://hoverock.no/", "https://hoverock.no/praktisk-info"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "risor-classic-2027",
+      "name": "Risør Classic Boat Festival",
+      "year": 2027,
+      "town": "Risør",
+      "place": "Torget og havna",
+      "kind": "coast",
+      "about": "Klassiske båter samles i havna.",
+      "start": "2027-06-19",
+      "end": "2027-06-20",
+      "more": true,
+      "tickets": [
+        { "label": "Festivalpass", "kr": 100 }
+      ],
+      "facts": ["Programmet kommer i mai", "Under 16 år trenger ikke pass"],
+      "site": "https://www.risorclassic.no/",
+      "sources": ["https://www.risorclassic.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "risor-kammermusikkfest-2027",
+      "name": "Risør Kammermusikkfest",
+      "year": 2027,
+      "town": "Risør",
+      "place": "Risør kirke og andre scener i byen",
+      "kind": "jazz",
+      "about": "Kammermusikk i kirken, hjemme hos folk og ute på torvet.",
+      "start": "2027-06-22",
+      "end": "2027-06-27",
+      "days": [
+        {
+          "date": "2027-06-22",
+          "acts": [
+            { "title": "Gratiskonsert", "time": "12:00", "stage": "Torvet", "artists": [] },
+            { "title": "Åpningskonsert", "time": "18:00", "stage": "Risør kirke", "artists": [] },
+            { "title": "Åpningsfest", "time": "19:30", "stage": "Torvet", "artists": [] }
+          ]
+        },
+        {
+          "date": "2027-06-23",
+          "acts": [
+            { "title": "Tines kaffeslabberas", "time": "11:00", "stage": "Frelsesarmeen", "artists": [ "Tine Thing Helseth" ] },
+            { "title": "Gratiskonsert", "time": "12:00", "stage": "Torvet", "artists": [] },
+            { "title": "Havet og musikken", "time": "13:00", "stage": "Hollenderhagen", "artists": [] },
+            { "title": "Hva lager de musikk av?", "time": "15:00", "stage": "Risør kirke", "artists": [] },
+            { "title": "De siste tonene med Leif Ove Andsnes", "time": "18:00", "stage": "Risør kirke", "artists": [ "Leif Ove Andsnes" ] },
+            { "title": "Daniel Herskedal Trio", "time": "21:00", "stage": "Risørhuset", "artists": [ "Daniel Herskedal" ] }
+          ]
+        },
+        {
+          "date": "2027-06-24",
+          "acts": [
+            { "title": "Hjemme hos Julie og Per Christen", "time": "11:00", "stage": "Tangengata 1", "artists": [] },
+            { "title": "Gratiskonsert", "time": "12:00", "stage": "Torvet", "artists": [] },
+            { "title": "Tine med venner", "time": "13:00", "stage": "Hollenderhagen", "artists": [ "Tine Thing Helseth" ] },
+            { "title": "I Beethovens ånd", "time": "15:00", "stage": "Risør kirke", "artists": [] },
+            { "title": "Miles til Mozart", "time": "18:00", "stage": "Risør kirke", "artists": [] }
+          ]
+        },
+        {
+          "date": "2027-06-25",
+          "acts": [
+            { "title": "Hjemme hos …", "time": "11:00", "artists": [] },
+            { "title": "Gratiskonsert", "time": "12:00", "stage": "Torvet", "artists": [] },
+            { "title": "Risør Rundt", "time": "13:00", "stage": "Torvet", "artists": [] },
+            { "title": "Folketone frå ingen stad", "time": "15:00", "stage": "Risør kirke", "artists": [] },
+            { "title": "Cinema Paradiso", "time": "18:00", "stage": "Risør kirke", "artists": [] },
+            { "title": "SkatteKammer'n", "time": "21:00", "stage": "Risørhuset", "artists": [] }
+          ]
+        },
+        {
+          "date": "2027-06-26",
+          "acts": [
+            { "title": "Hjemme hos Frikirken", "time": "11:00", "stage": "Krags gate 37", "artists": [] },
+            { "title": "Gratiskonsert", "time": "12:00", "stage": "Torvet", "artists": [] },
+            { "title": "Tett på fiolinistene", "time": "13:00", "stage": "Frelsesarmeen", "artists": [] },
+            { "title": "Der alt er musikk", "time": "15:00", "stage": "Risør kirke", "artists": [ "Maximilian Hornung", "Zlata Chochieva" ] },
+            { "title": "Festkonsert", "time": "19:00", "stage": "Risør kirke", "artists": [] },
+            { "title": "KammerPub", "time": "22:00", "stage": "Risør hotell", "artists": [] }
+          ]
+        },
+        {
+          "date": "2027-06-27",
+          "acts": [
+            { "title": "Tekstmeditasjon", "time": "11:00", "stage": "Risør kirke", "artists": [] },
+            { "title": "Festivalkoret: Faurés Requiem", "time": "14:00", "stage": "Frydendal kirke", "artists": [] },
+            { "title": "Avslutningskonsert: SMASH!", "time": "16:00", "stage": "Risør kirke", "artists": [] }
+          ]
+        }
+      ],
+      "lineup": ["Benjamin Grosvenor", "Anneleen Lenaerts", "Synnøve Brøndbo Plassen", "Håkon Kornstad"],
+      "facts": ["Billettsalget starter 25. januar", "Gratiskonsertene på torvet trenger du ikke billett til"],
+      "links": [
+        { "label": "Hele programmet", "url": "https://kammermusikkfest.no/program" }
+      ],
+      "site": "https://kammermusikkfest.no/",
+      "sources": ["https://kammermusikkfest.no/program"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "american-festival-2027",
+      "name": "American Festival",
+      "year": 2027,
+      "town": "Farsund",
+      "place": "Brooklyn Square, Vanse",
+      "kind": "country",
+      "about": "Amerikansk fest på Lista: biler, mat og musikk. 20-årsjubileum.",
+      "start": "2027-06-24",
+      "end": "2027-06-27",
+      "days": [
+        {
+          "date": "2027-06-25",
+          "acts": [
+            { "title": "Shania Twain Tribute" },
+            { "title": "Absolute Britney" },
+            { "title": "The BoyBand DK" }
+          ]
+        },
+        {
+          "date": "2027-06-26",
+          "acts": [
+            { "title": "American Backroads" }
+          ]
+        }
+      ],
+      "more": true,
+      "facts": ["Du trenger bare billett fredag og lørdag kveld fra kl. 20. Resten er gratis", "Fredag er Tribute Night, lørdag er Street Dance", "Forhåndssalget av festivalpass til 980 kr er utsolgt", "Resten av programmet kommer i april eller mai"],
+      "links": [
+        { "label": "Billetter", "url": "https://event.checkin.no/235998/american-festival-2027" }
+      ],
+      "site": "https://www.americanfestival.no",
+      "sources": ["https://www.americanfestival.no/artister", "https://www.americanfestival.no/streetdance", "https://event.checkin.no/235998/american-festival-2027"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "palmesus-2027",
+      "name": "Palmesus",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Bystranda",
+      "kind": "music",
+      "about": "Stor strandfestival med internasjonale artister.",
+      "start": "2027-06-25",
+      "end": "2027-06-26",
+      "opens": "15:00",
+      "age": 18,
+      "days": [
+        {
+          "date": "2027-06-25",
+          "acts": [
+            { "title": "Swae Lee", "stage": "Hovedscenen" }
+          ]
+        },
+        {
+          "date": "2027-06-26",
+          "acts": [
+            { "title": "NE-YO", "stage": "Hovedscenen" }
+          ]
+        }
+      ],
+      "more": true,
+      "facts": ["Det er slutt ved midnatt begge dager", "Premium har 20-årsgrense", "Early Bird er utsolgt"],
+      "links": [
+        { "label": "Billetter", "url": "https://tickets.palmesus.com/no/ba7rd5tpkau570m/products" }
+      ],
+      "site": "https://www.palmesus.com/",
+      "sources": ["https://www.palmesus.com/lineup", "https://www.palmesus.com/praktisk-info"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "bygdefesten-froland-2027",
+      "name": "Bygdefesten i Froland",
+      "year": 2027,
+      "town": "Froland",
+      "kind": "music",
+      "about": "Bygdefest med mange kjente navn på plakaten.",
+      "start": "2027-06-25",
+      "end": "2027-06-25",
+      "lineup": ["Postgirobygget", "Roc Boyz", "Staysman", "Julie Bergan", "Hagle", "Frøken Snusk", "Byting", "Erik & Kriss", "Stage Dolls", "Rednex", "Haddaway", "Luxus Leverpostei", "Vidar Villa", "Madeléne", "Bootlegs", "Frank Løke", "El Roger", "DJ Osedalen"],
+      "links": [
+        { "label": "Billetter", "url": "https://www.bygdefestenifroland.no/billetter" }
+      ],
+      "site": "https://www.bygdefestenifroland.no/",
+      "sources": ["https://www.bygdefestenifroland.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "lillesandsdaene-2027",
+      "name": "Lillesandsda'ene",
+      "year": 2027,
+      "town": "Lillesand",
+      "place": "Havnetomta og Kalvild gård",
+      "kind": "coast",
+      "about": "Byfest ved havna. 50-årsjubileum.",
+      "start": "2027-06-26",
+      "end": "2027-07-04",
+      "dateNote": "Festivalen har ikke lagt ut alle dagene ennå. Dette er dagene med konserter i salg.",
+      "days": [
+        {
+          "date": "2027-06-26",
+          "acts": [
+            { "title": "Loveshack", "time": "20:00", "stage": "Havnetomta" }
+          ]
+        },
+        {
+          "date": "2027-07-03",
+          "acts": [
+            { "title": "Hellbillies", "time": "20:00", "stage": "Havnetomta" }
+          ]
+        },
+        {
+          "date": "2027-07-04",
+          "acts": [
+            { "title": "Ingebjørg Bratland", "time": "20:00", "stage": "Kalvild gård" }
+          ]
+        }
+      ],
+      "more": true,
+      "tickets": [
+        { "label": "Loveshack", "kr": 450 },
+        { "label": "Hellbillies", "kr": 650 },
+        { "label": "Ingebjørg Bratland", "kr": 590 }
+      ],
+      "facts": ["Billettavgift kommer i tillegg", "18-årsgrense på Havnetomta"],
+      "links": [
+        { "label": "Billetter", "url": "https://ld.hoopla.no/sales/" }
+      ],
+      "site": "https://lillesandsdaene.no/",
+      "sources": ["https://lillesandsdaene.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "trommestadfestivalen-2027",
+      "name": "Trommestadfestivalen",
+      "year": 2027,
+      "town": "Arendal",
+      "place": "Kvernhusveien 15, His",
+      "kind": "music",
+      "about": "Hagefestival på His, én lang lørdag.",
+      "start": "2027-06-26",
+      "end": "2027-06-26",
+      "opens": "15:00",
+      "age": 20,
+      "more": true,
+      "tickets": [
+        { "label": "Billett", "kr": 490 }
+      ],
+      "facts": ["Det varer til omtrent kl. 23.30", "Artistene for 2027 er ikke lagt ut ennå"],
+      "site": "https://trommestadfestivalen.no/",
+      "sources": ["https://trommestadfestivalen.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "kulturfestivalen-2027",
+      "name": "Den internasjonale kulturfestivalen",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Torvet",
+      "kind": "culture",
+      "about": "Mat, musikk og kultur fra hele verden, gratis på Torvet.",
+      "month": "2027-06",
+      "site": "https://www.dikf.no/",
+      "sources": ["https://www.dikf.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "halvoya-2027",
+      "name": "Halvøya Festival",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "music",
+      "about": "Musikkfestival i Kristiansand.",
+      "month": "2027-06",
+      "sources": ["https://norskekalendere.no/hva-skjer/sorlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "sirafestivalen-2027",
+      "name": "Sirafestivalen",
+      "year": 2027,
+      "town": "Flekkefjord",
+      "place": "Sira",
+      "kind": "music",
+      "about": "Bygdefestival på Sira.",
+      "month": "2027-06",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "taste-of-country-2027",
+      "name": "Taste of Country",
+      "year": 2027,
+      "town": "Arendal",
+      "place": "Hove, Tromøya",
+      "kind": "country",
+      "about": "Tre dager med country på Hove.",
+      "start": "2027-07-01",
+      "end": "2027-07-03",
+      "age": 18,
+      "more": true,
+      "tickets": [
+        { "label": "Festivalpass, fredag og lørdag", "kr": 1699 },
+        { "label": "Dagspass", "kr": 899 },
+        { "label": "Premium festivalpass", "kr": 3500 },
+        { "label": "Premium dagspass", "kr": 1999 }
+      ],
+      "facts": ["Artistene er ikke lagt ut ennå", "Premium har 20-årsgrense, og dagspasset selges til minst to", "Billettavgift kommer i tillegg"],
+      "links": [
+        { "label": "Billetter", "url": "https://secure.tickster.com/no/p2argltxwzg0p95/products" }
+      ],
+      "site": "https://www.tasteofcountry.no/",
+      "sources": ["https://www.tasteofcountry.no/", "https://www.tasteofcountry.no/billetter/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "loddeponk-2027",
+      "name": "Løddepønk Wakestockfestival",
+      "year": 2027,
+      "town": "Arendal",
+      "place": "Furrebanen Wakeboardpark, Rykene",
+      "kind": "music",
+      "about": "Punk og rock ved wakeboardbanen på Rykene.",
+      "start": "2027-07-01",
+      "end": "2027-07-03",
+      "more": true,
+      "facts": ["Festivalen har ikke lagt ut artistene på egen side ennå"],
+      "links": [
+        { "label": "Billetter", "url": "https://loddepunk.hoopla.no/event/1760498864" }
+      ],
+      "site": "https://xn--lddepnk-q1ae.no/",
+      "sources": ["https://xn--lddepnk-q1ae.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "spornesfestivalen-2027",
+      "name": "Spornesfestivalen",
+      "year": 2027,
+      "town": "Arendal",
+      "place": "Studio Spornes, Tromøya",
+      "kind": "music",
+      "about": "Konserter i festivalhagen på Spornes.",
+      "start": "2027-07-09",
+      "end": "2027-07-11",
+      "days": [
+        {
+          "date": "2027-07-11",
+          "acts": [
+            { "title": "Paal Flaata", "time": "16:00" },
+            { "title": "Josefin Winther", "time": "18:00" },
+            { "title": "Stein Torleif Bjella", "time": "20:00" }
+          ]
+        }
+      ],
+      "more": true,
+      "tickets": [
+        { "label": "Søndagspass", "kr": 790 }
+      ],
+      "facts": ["Programmet og billettene for fredag og lørdag kommer til påske"],
+      "links": [
+        { "label": "Billetter", "url": "https://www.ticketmaster.no/event/1213981649" }
+      ],
+      "site": "https://spornesfestivalen.no/",
+      "sources": ["https://spornesfestivalen.no/", "https://spornesfestivalen.no/program", "https://spornesfestivalen.no/billetter"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "kystkulturuka-2027",
+      "name": "Kystkulturuka",
+      "year": 2027,
+      "town": "Tvedestrand",
+      "place": "Furøya",
+      "kind": "coast",
+      "about": "Kystkultur og konserter ute på Furøya.",
+      "start": "2027-07-14",
+      "end": "2027-07-17",
+      "days": [
+        {
+          "date": "2027-07-15",
+          "acts": [
+            { "title": "Barnas dag", "time": "11:00", "stage": "Furøya", "artists": [] }
+          ]
+        },
+        {
+          "date": "2027-07-16",
+          "acts": [
+            { "title": "Ingebjørg Bratland", "time": "17:00", "stage": "Furøya" }
+          ]
+        },
+        {
+          "date": "2027-07-17",
+          "acts": [
+            { "title": "Di Derre", "time": "17:00", "stage": "Furøya" }
+          ]
+        }
+      ],
+      "lineup": ["Sigrid & Kim André", "Hvite Skygger"],
+      "facts": ["Barnas dag er gratis", "Ingen aldersgrense"],
+      "links": [
+        { "label": "Billetter", "url": "https://fabnite.com/no/events/kystkulturuka-2027-festival-2027-07-14" }
+      ],
+      "site": "https://kystkulturuka.no/",
+      "sources": ["https://kystkulturuka.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "ravnedalen-live-2027",
+      "name": "Ravnedalen Live",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Ravnedalen",
+      "kind": "music",
+      "about": "Konserter i parken, med fjellveggen som bakteppe.",
+      "start": "2027-07-15",
+      "end": "2027-07-17",
+      "age": 18,
+      "days": [
+        {
+          "date": "2027-07-15",
+          "acts": [
+            { "title": "Emma Steinbakken" },
+            { "title": "Timbuktu" },
+            { "title": "Tønes" }
+          ]
+        },
+        {
+          "date": "2027-07-16",
+          "acts": [
+            { "title": "Dagny" },
+            { "title": "Marstein" },
+            { "title": "Delara" },
+            { "title": "Makosir" },
+            { "title": "Gjenfødt Kultur" }
+          ]
+        },
+        {
+          "date": "2027-07-17",
+          "acts": [
+            { "title": "Fay Wildhagen" },
+            { "title": "Ea Othilde" }
+          ]
+        }
+      ],
+      "more": true,
+      "facts": ["Spilletidene kommer senere", "Under 18 år kan komme sammen med foresatte. Se reglene på siden deres"],
+      "links": [
+        { "label": "Festivalpass", "url": "https://www.ticketmaster.no/event/473749542" },
+        { "label": "Dagspass", "url": "https://www.ticketmaster.no/artist/ravnedalen-live-billetter/979273" }
+      ],
+      "site": "https://ravnedalenlive.no/",
+      "sources": ["https://ravnedalenlive.no/", "https://ravnedalenlive.no/praktisk-info-ravnedalen-live/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "mandaljazz-2027",
+      "name": "Mandaljazz",
+      "year": 2027,
+      "town": "Mandal",
+      "place": "Neseveien 11",
+      "kind": "jazz",
+      "about": "Jazz og viser i Mandal.",
+      "start": "2027-07-15",
+      "end": "2027-07-17",
+      "lineup": ["Rigla"],
+      "more": true,
+      "links": [
+        { "label": "Billetter", "url": "https://secure.tickster.com/nb/23t0vb9uup0tzgm" }
+      ],
+      "site": "https://mandaljazz.no/",
+      "sources": ["https://mandaljazz.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "fjellparkfestivalen-2027",
+      "name": "Fjellparkfestivalen",
+      "year": 2027,
+      "town": "Flekkefjord",
+      "place": "Fjellparken",
+      "kind": "music",
+      "about": "Konserter i fjellparken over Flekkefjord.",
+      "start": "2027-07-16",
+      "end": "2027-07-17",
+      "more": true,
+      "facts": ["Artistene er ikke lagt ut ennå"],
+      "links": [
+        { "label": "Billetter", "url": "https://fjellparkfestivalen.hoopla.no/" }
+      ],
+      "site": "https://www.fjellparkfestivalen.no/",
+      "sources": ["https://www.fjellparkfestivalen.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "canal-street-2027",
+      "name": "Canal Street",
+      "year": 2027,
+      "town": "Arendal",
+      "place": "Arendal sentrum",
+      "kind": "jazz",
+      "about": "Jazz, blues og viser i gatene i Arendal.",
+      "start": "2027-07-21",
+      "end": "2027-07-24",
+      "unsure": true,
+      "dateNote": "Datoen er fra billettsalget. Festivalen har ikke lagt den ut på egen side ennå.",
+      "more": true,
+      "facts": ["Festivalen melder nyheter 7. januar"],
+      "site": "https://canalstreet.no/",
+      "sources": ["https://www.konserterinorge.no/festivaler/canal-street/", "https://canalstreet.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "coming-home-2027",
+      "name": "Coming Home Countryfestival",
+      "year": 2027,
+      "town": "Grimstad",
+      "place": "Torskeholmen",
+      "kind": "country",
+      "about": "Country ved sjøen, med gratis konserter på dagen.",
+      "start": "2027-07-23",
+      "end": "2027-07-25",
+      "opens": "17:00",
+      "age": 18,
+      "lineup": ["Craig Wayne Boyd", "Erlend", "Country Cult", "Payton Taylor"],
+      "more": true,
+      "tickets": [
+        { "label": "Festivalpass, fra", "kr": 790 }
+      ],
+      "facts": ["Du trenger billett fredag og lørdag kveld. Konsertene på dagen er gratis", "Søndag er det Country Gospel i Grimstad kirke, med egen billett"],
+      "links": [
+        { "label": "Billetter", "url": "https://billetto.no/e/coming-home-countryfestivalen-ved-sjoen-billetter-1975099" }
+      ],
+      "site": "https://erlendgunstveit.com/countryfestival",
+      "sources": ["https://erlendgunstveit.com/countryfestival", "https://www.visitnorway.com/events/coming-home-country-festival-23-25-july-2027/520442/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "sup-og-stup-2027",
+      "name": "Sup & Stup",
+      "year": 2027,
+      "town": "Lillesand",
+      "place": "Verven og Rådhusparken",
+      "kind": "coast",
+      "about": "SUP, døds og sommerkonserter ved havna.",
+      "start": "2027-07-29",
+      "end": "2027-07-31",
+      "days": [
+        {
+          "date": "2027-07-29",
+          "acts": [
+            { "title": "Dødscamp", "time": "11:00", "stage": "Orehola", "artists": [] },
+            { "title": "SwimRun", "time": "15:00", "stage": "Rådhusparken", "artists": [] },
+            { "title": "Sup & Stup Junior", "time": "18:00", "stage": "Verven", "artists": [] },
+            { "title": "Humorshow", "time": "19:00", "stage": "Sjøbua", "artists": [] }
+          ]
+        },
+        {
+          "date": "2027-07-30",
+          "acts": [
+            { "title": "Slide the City", "time": "11:00", "artists": [] },
+            { "title": "Havnefest", "time": "18:00", "stage": "Verven", "artists": [] },
+            { "title": "Metropolen", "stage": "Verven" },
+            { "title": "Keisha", "stage": "Verven" },
+            { "title": "Kamelen", "stage": "Verven" }
+          ]
+        },
+        {
+          "date": "2027-07-31",
+          "acts": [
+            { "title": "Speiderhola Døds Invitational", "time": "12:00", "stage": "Speiderhola", "artists": [ "DJ Kaas" ] },
+            { "title": "Havnefest", "time": "18:00", "stage": "Verven", "artists": [] },
+            { "title": "Streetboys", "stage": "Verven" },
+            { "title": "Ravi", "stage": "Verven" },
+            { "title": "Les Pattayas", "stage": "Verven" }
+          ]
+        }
+      ],
+      "more": true,
+      "facts": ["18-årsgrense på Havnefest, Humorshow og Club", "Club på Sjøbua fra midnatt til kl. 02.30, fredag og lørdag", "Dagskort til Slide the City koster 100 kr"],
+      "links": [
+        { "label": "Billetter", "url": "https://supogstup.hoopla.no/" }
+      ],
+      "site": "https://www.supogstup.no/",
+      "sources": ["https://www.supogstup.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "makeskrik-2027",
+      "name": "Måkeskrik",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Bendiksbukta, Odderøya",
+      "kind": "music",
+      "about": "Avslappet festival i bukta på Odderøya.",
+      "month": "2027-07",
+      "more": true,
+      "tickets": [
+        { "label": "Festivalpass", "kr": 1500 }
+      ],
+      "facts": ["Barn til og med 14 år er gratis sammen med en voksen", "Ingen aldersgrense", "Artistene legges ut fortløpende"],
+      "links": [
+        { "label": "Billetter", "url": "https://www.ticketmaster.no/artist/makeskrik-billetter/900206" }
+      ],
+      "site": "https://www.maakeskrik.no/",
+      "sources": ["https://www.maakeskrik.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "matfestivalen-2027",
+      "name": "Sørlandets matfestival og Torvfest",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Øvre Torv",
+      "kind": "coast",
+      "about": "Mat på torvet på dagen, konserter på kvelden.",
+      "month": "2027-07",
+      "site": "https://sorlandetsmatfestival.no/",
+      "sources": ["https://sorlandetsmatfestival.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "laksefestivalen-2027",
+      "name": "Laksefestivalen",
+      "year": 2027,
+      "town": "Flekkefjord",
+      "place": "Flekkefjord sentrum",
+      "kind": "coast",
+      "about": "Byfest med laks, marked og konserter.",
+      "month": "2027-07",
+      "site": "https://www.laksefestivalen.no/",
+      "sources": ["https://www.laksefestivalen.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "sgmm-2027",
+      "name": "Skjærgårds Music & Mission",
+      "year": 2027,
+      "town": "Tvedestrand",
+      "place": "Risøya",
+      "kind": "music",
+      "about": "Kristen musikkfestival med camping på Risøya.",
+      "month": "2027-07",
+      "facts": ["Barn til og med 5 år er gratis, og 6–11 år betaler halv pris"],
+      "links": [
+        { "label": "Billetter", "url": "https://sgmm.no/billetter/" }
+      ],
+      "site": "https://sgmm.no/",
+      "sources": ["https://sgmm.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "villvin-2027",
+      "name": "Villvin kunsthåndverksmarked",
+      "year": 2027,
+      "town": "Risør",
+      "kind": "culture",
+      "about": "Kunsthåndverkere fra hele landet samles i Risør.",
+      "month": "2027-07",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "operafestival-lillesand-2027",
+      "name": "Operafestival",
+      "year": 2027,
+      "town": "Lillesand",
+      "kind": "jazz",
+      "about": "Opera i Lillesand om sommeren.",
+      "month": "2027-07",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "trebatfestivalen-2027",
+      "name": "Risør Trebåtfestival",
+      "year": 2027,
+      "town": "Risør",
+      "place": "Torget og havna",
+      "kind": "coast",
+      "about": "Trebåter, håndverk og konserter i havna.",
+      "start": "2027-08-05",
+      "end": "2027-08-07",
+      "unsure": true,
+      "dateNote": "Festivalen oppgir to ulike datoer. Den andre er 30. juli til 1. august.",
+      "more": true,
+      "tickets": [
+        { "label": "Festivalpass, alle dager", "kr": 100 }
+      ],
+      "facts": ["Under 16 år er gratis"],
+      "site": "https://trebatfestivalen.no/",
+      "sources": ["https://trebatfestivalen.no/", "https://trebatfestivalen.no/festivalpass"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "skalldyrfestivalen-2027",
+      "name": "Skalldyrfestivalen",
+      "year": 2027,
+      "town": "Mandal",
+      "place": "Mandal sentrum",
+      "kind": "coast",
+      "about": "Skalldyr på bryggene, og konserter om kvelden.",
+      "start": "2027-08-12",
+      "end": "2027-08-15",
+      "unsure": true,
+      "dateNote": "Datoen er fra Visit Sørlandet. Festivalen har ikke lagt den ut på egen side ennå.",
+      "more": true,
+      "site": "https://www.skalldyrfestivalen.no/",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/", "https://www.skalldyrfestivalen.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "arendalsuka-2027",
+      "name": "Arendalsuka",
+      "year": 2027,
+      "town": "Arendal",
+      "place": "Arendal sentrum",
+      "kind": "culture",
+      "about": "Politikk, debatter og folkeliv i hele byen.",
+      "start": "2027-08-16",
+      "end": "2027-08-20",
+      "facts": ["Alle arrangementene er gratis og åpne for alle"],
+      "site": "https://www.arendalsuka.no/",
+      "sources": ["https://www.arendalsuka.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "hollesanden-live-2027",
+      "name": "Høllesanden Live",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Høllesanden, Søgne",
+      "kind": "music",
+      "about": "Sommerfest på stranda i Søgne, med bord du kan bestille.",
+      "start": "2027-08-21",
+      "end": "2027-08-21",
+      "opens": "16:30",
+      "age": 18,
+      "days": [
+        {
+          "date": "2027-08-21",
+          "acts": [
+            { "title": "Onsdagsbandet" },
+            { "title": "Musikkbingo med Kjetil Asvald Aasen", "artists": [ "Kjetil Asvald Aasen" ] }
+          ]
+        }
+      ],
+      "more": true,
+      "tables": {
+        "min": 8,
+        "max": 8,
+        "categories": [
+          { "name": "Bord med fast nummer", "kr": 3500 },
+          { "name": "Bord uten fast nummer eller tak", "kr": 3000 }
+        ],
+        "included": ["Inngang for 8", "Eget bord hele kvelden"]
+      },
+      "tickets": [
+        { "label": "Billett uten bord", "kr": 299 }
+      ],
+      "facts": ["Det varer til kl. 23", "Bord med fast nummer må være i bruk innen kl. 19. De står under telt hvis det regner"],
+      "links": [
+        { "label": "Billetter og bord", "url": "https://yolofestivals.ticketco.events/no/nb/e/hoellesanden_live_2027" }
+      ],
+      "site": "https://hollesanden.no/",
+      "sources": ["https://yolofestivals.ticketco.events/no/nb/e/hoellesanden_live_2027"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "skeive-sorlandsdager-2027",
+      "name": "Skeive sørlandsdager",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "culture",
+      "about": "Kristiansand Pride, med parade på lørdagen.",
+      "start": "2027-08-22",
+      "end": "2027-08-28",
+      "days": [
+        {
+          "date": "2027-08-28",
+          "acts": [
+            { "title": "Paraden", "artists": [] },
+            { "title": "Regnbuetorg", "artists": [] }
+          ]
+        }
+      ],
+      "more": true,
+      "site": "https://skeivesorlandsdager.no/hjem",
+      "sources": ["https://skeivesorlandsdager.no/hjem"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "farsund-folk-2027",
+      "name": "Farsund Folk Festival",
+      "year": 2027,
+      "town": "Farsund",
+      "place": "Farsund sentrum",
+      "kind": "country",
+      "about": "Folkemusikk og dans i Farsund.",
+      "start": "2027-08-26",
+      "end": "2027-08-29",
+      "more": true,
+      "tickets": [
+        { "label": "Festivalpass til 1. juni", "kr": 900 },
+        { "label": "Festivalpass i juni", "kr": 1000 },
+        { "label": "Festivalpass fra 1. juli", "kr": 1200 }
+      ],
+      "facts": ["Salget av festivalpass starter 1. mai", "Billettavgift kommer i tillegg"],
+      "links": [
+        { "label": "Billetter", "url": "https://farsundfolkfestival.no/billetter/" }
+      ],
+      "site": "https://farsundfolkfestival.no",
+      "sources": ["https://farsundfolkfestival.no"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "krs-jazzfestival-2027",
+      "name": "Kristiansand Jazzfestival",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "jazz",
+      "about": "Jazz på flere scener i byen.",
+      "month": "2027-08",
+      "links": [
+        { "label": "Billetter", "url": "https://kristiansandjazzfestival.hoopla.no" }
+      ],
+      "site": "https://www.kristiansandjazzfestival.com/",
+      "sources": ["https://www.kristiansandjazzfestival.com/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "sult-2027",
+      "name": "Sult litteraturfestival",
+      "year": 2027,
+      "town": "Grimstad",
+      "kind": "film",
+      "about": "Litteraturfestival i Hamsuns og Ibsens by.",
+      "month": "2027-08",
+      "tickets": [
+        { "label": "Festivalpass, ut desember 2026", "kr": 1300 }
+      ],
+      "site": "https://www.sultlitt.no/",
+      "sources": ["https://www.sultlitt.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "skjaergardstreffen-2027",
+      "name": "Skjærgårdstreffen",
+      "year": 2027,
+      "town": "Arendal",
+      "kind": "coast",
+      "about": "Båter, kystkultur og musikk i skjærgården.",
+      "month": "2027-08",
+      "site": "https://skjaergardstreffen.no/",
+      "sources": ["https://skjaergardstreffen.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "hovden-fjellfestival-2027",
+      "name": "Hovden Fjellfestival",
+      "year": 2027,
+      "town": "Hovden",
+      "kind": "music",
+      "about": "Konserter på fjellet i Setesdal.",
+      "month": "2027-08",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "setesdal-folkemusikk-2027",
+      "name": "Setesdal Folkemusikkfestival",
+      "year": 2027,
+      "town": "Valle",
+      "place": "Rysstad",
+      "kind": "country",
+      "about": "Kappleik, dans og konserter i Setesdal.",
+      "month": "2027-08",
+      "dateNote": "Festivalen pleier å være første helg i august.",
+      "links": [
+        { "label": "Billetter", "url": "https://setesdal.hoopla.no/" }
+      ],
+      "sources": ["https://www.konserterinorge.no/festivaler/setesdal-folkemusikkfestival-setesdal/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "solbrent-2027",
+      "name": "Solbrent",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "music",
+      "about": "Musikkfestival på sensommeren.",
+      "month": "2027-08",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "wataha-2027",
+      "name": "Wataha Festival",
+      "year": 2027,
+      "town": "Arendal",
+      "kind": "music",
+      "about": "Musikkfestival i Arendal.",
+      "month": "2027-08",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "terneskrik-2027",
+      "name": "Terneskrikfestivalen",
+      "year": 2027,
+      "town": "Risør",
+      "kind": "music",
+      "about": "Festival i Risør på sensommeren.",
+      "month": "2027-08",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "smaabysmag-2027",
+      "name": "Smaabysmag",
+      "year": 2027,
+      "town": "Flekkefjord",
+      "place": "Flekkefjord sentrum",
+      "kind": "coast",
+      "about": "Matfestival i Flekkefjord.",
+      "month": "2027-08",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "punkt-2027",
+      "name": "Punkt",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "jazz",
+      "about": "Festival for ny musikk og liveremiks.",
+      "month": "2027-09",
+      "site": "https://punktfestival.no/",
+      "sources": ["https://punktfestival.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "protestfestivalen-2027",
+      "name": "Protestfestivalen",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "culture",
+      "about": "Konserter, debatt og kunst mot likegyldighet.",
+      "month": "2027-09",
+      "site": "https://protestfestivalen.no/",
+      "sources": ["https://protestfestivalen.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "dragefestivalen-2027",
+      "name": "Dragefestivalen",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "culture",
+      "about": "Drager i lufta, for hele familien.",
+      "month": "2027-09",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "lista-fuglefestival-2027",
+      "name": "Lista Fuglefestival",
+      "year": 2027,
+      "town": "Farsund",
+      "place": "Lista",
+      "kind": "culture",
+      "about": "Fugler, turer og foredrag på Lista.",
+      "month": "2027-09",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "southern-discomfort-2027",
+      "name": "Southern Discomfort",
+      "year": 2027,
+      "town": "Kristiansand",
+      "place": "Caledonien Hall",
+      "kind": "music",
+      "about": "To kvelder med metal.",
+      "start": "2027-10-08",
+      "end": "2027-10-09",
+      "more": true,
+      "facts": ["Artistene for 2027 er ikke lagt ut ennå", "«Blind Bird»-pass er i salg"],
+      "links": [
+        { "label": "Billetter", "url": "https://southern-discomfort-festival.hoopla.no/event/819990598" }
+      ],
+      "site": "https://southern.no/",
+      "sources": ["https://southern.no/"],
+      "checked": "2026-12-26"
+    },
+    {
+      "id": "krimfestivalen-2027",
+      "name": "Kristiansand Krimfestival",
+      "year": 2027,
+      "town": "Kristiansand",
+      "kind": "film",
+      "about": "Krimforfattere og lesere møtes.",
+      "month": "2027-11",
+      "sources": ["https://www.visitsorlandet.com/hva-skjer/festivaler-paa-srlandet/"],
+      "checked": "2026-12-26"
+    }
+  ]
+}

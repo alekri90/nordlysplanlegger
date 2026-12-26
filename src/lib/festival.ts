@@ -43,78 +43,27 @@ export interface FestivalPlan {
   ageLimit: number | null;
   /** The day the prices and the programme were read, for a ready-made festival. */
   checked: string | null;
+  /** Tickets only: nobody is asked about a table. */
+  noTables?: true;
+  /** The one in Oppdag it was made from (lib/festivalCatalog.ts). */
+  festivalId?: string;
 }
+/** A festival from Oppdag, ready to plan. */
 export interface FestivalPreset {
   id: string;
   title: string;
   place: string;
   startTime: string | null;
+  /** "2027-07": where the calendar opens when the days aren't chosen yet. */
+  month: string;
+  /** What plays on every day it lasts. */
+  program: FestivalDay[];
+  /** Without days when the festival has no date yet, or lasts longer than a plan can. */
   plan: FestivalPlan;
 }
 
 export const MAX_FESTIVAL_DAYS = 7;
 export const MAX_TABLE_SEATS = 30;
-
-/** Read from sommerbris.com and the ticket shop on 26 December 2026. Only Matoma's time was published then. */
-export const SOMMERBRIS_2027: FestivalPreset = {
-  id: 'sommerbris-2027',
-  title: 'Sommerbris 2027',
-  place: 'Odderøya, Kristiansand',
-  startTime: '15:00',
-  plan: {
-    days: [
-      { date: '2027-06-11', acts: ['CC Cowboys', 'Trang Fødsel', 'Zimmermann', 'Ravi', 'Julie Bergan', 'Kjartan Lauritzen'].map((title) => ({ time: '', title })) },
-      {
-        date: '2027-06-12',
-        acts: [...['Return', 'Chris Holsten', 'Petra Marklund', 'Freddy Kalas', 'Vidar Villa'].map((title) => ({ time: '', title })), { time: '23:15', title: 'Matoma' }],
-      },
-    ],
-    table: { min: 8, max: 10 },
-    categories: [
-      { name: 'Kategori 1', tableOre: 2_800_000 },
-      { name: 'Kategori 2', tableOre: 2_600_000 },
-      { name: 'Kategori 3', tableOre: 2_400_000 },
-      { name: 'Kategori 4', tableOre: 2_280_000 },
-      { name: 'Kategori 5', tableOre: 1_900_000 },
-    ],
-    included: ['Festivalbillett den dagen', 'Sitteplass under tak', 'Buffet kl. 16–19', '2 flasker vin til bordet', 'Egen bar og egne toaletter'],
-    tickets: [
-      { label: 'Dagsbillett', ore: 99_900 },
-      { label: 'Festivalpass, begge dager', ore: 149_900 },
-      { label: 'All Inclusive, begge dager', ore: 499_900 },
-    ],
-    facts: [
-      'Bordene bestilles for én dag om gangen',
-      'Portene åpner kl. 13, og det er slutt kl. 01',
-      'Alle må selv bytte billetten i armbånd ved inngangen',
-      'Billetter refunderes ikke, heller ikke om programmet endres',
-      'Bare kort. Egen mat og drikke er ikke lov',
-      'Bordene har pleid å bli utsolgt lenge før festivalen',
-    ],
-    links: [
-      { label: 'Bestill bord fredag', url: 'https://sommerbris.ticketco.events/no/nb/events/1146913/' },
-      { label: 'Bestill bord lørdag', url: 'https://sommerbris.ticketco.events/no/nb/events/1146932/' },
-      { label: 'Vanlige billetter', url: 'https://sommerbris.ticketco.events/no/nb/e/sommerbris_2027' },
-      { label: 'Om bordene', url: 'https://sommerbris.com/skillingsloungen/' },
-      { label: 'Hotell med festivalpris', url: 'https://sommerbris.com/nyheter/festivalhotell/' },
-    ],
-    ageLimit: 20,
-    checked: '2026-12-26',
-  },
-};
-
-export const FESTIVAL_PRESETS: FestivalPreset[] = [SOMMERBRIS_2027];
-
-const lastDate = (p: FestivalPlan) => p.days[p.days.length - 1]?.date ?? '';
-
-/** The ready-made festivals that aren't over. */
-export const upcomingPresets = (today: string) => FESTIVAL_PRESETS.filter((p) => compareISO(lastDate(p.plan), today) >= 0);
-
-/** «sommerbris», «Sommerbris 2027», «bord på sommerbris» → the ready-made one. */
-export function presetForText(text: string, today: string): FestivalPreset | null {
-  const t = text.toLowerCase();
-  return upcomingPresets(today).find((p) => t.includes(p.title.toLowerCase().replace(/\s+\d{4}$/, ''))) ?? null;
-}
 
 /** «Egen festival»: the days between two dates, nothing filled in. */
 export function blankPlan(from: string, to: string): FestivalPlan {
@@ -133,9 +82,9 @@ export function blankPlan(from: string, to: string): FestivalPlan {
   };
 }
 
-/** Other dates: what plays on a day that is still there stays. */
-export function withDays(plan: FestivalPlan, from: string, to: string): FestivalPlan {
-  return { ...plan, days: blankPlan(from, to).days.map((d) => plan.days.find((x) => x.date === d.date) ?? d) };
+/** Other dates: what plays on a day that is still there stays, and `program` says what plays on a new one. */
+export function withDays(plan: FestivalPlan, from: string, to: string, program: FestivalDay[] = []): FestivalPlan {
+  return { ...plan, days: blankPlan(from, to).days.map((d) => plan.days.find((x) => x.date === d.date) ?? program.find((x) => x.date === d.date) ?? d) };
 }
 
 // --- The programme as text: one act per line, with the time first when it is known ----
@@ -201,6 +150,8 @@ export function readPlan(raw: unknown): FestivalPlan | null {
       .filter((l) => l.label && /^https:\/\//i.test(l.url)),
     ageLimit: typeof raw.ageLimit === 'number' && raw.ageLimit > 0 ? raw.ageLimit : null,
     checked: /^\d{4}-\d{2}-\d{2}$/.test(text(raw.checked)) ? text(raw.checked) : null,
+    ...(raw.noTables === true && { noTables: true as const }),
+    ...(text(raw.festivalId) && { festivalId: text(raw.festivalId) }),
   };
 }
 

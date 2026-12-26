@@ -13,6 +13,7 @@ import type { GuestInvite } from '@/data/types';
 import { useEvent } from '@/data/hooks';
 import { thumb } from '@/lib/categories';
 import { inviteUrl } from '@/lib/config';
+import { readPlan } from '@/lib/festival';
 import { repeatSummary } from '@/lib/recurrence';
 import { eventInviteMessage, inviteMessage } from '@/lib/share';
 import { eventDateLine, firstName } from '@/lib/eventText';
@@ -80,7 +81,7 @@ export default function CreateSent() {
                 : e?.activityType === 'trip' && e.status === 'draft'
                   ? 'Del lenken med gjengen. De sier hvem de er, når de kan og hva de har lyst på, uten app eller konto.'
                 : e?.activityType === 'festival'
-                  ? 'Del lenken med gjengen. De sier hvilke dager de kan, og om de vil ha plass ved bord, uten app eller konto.'
+                  ? `Del lenken med gjengen. De sier hvilke dager de kan${readPlan(e.activityDetails?.festival)?.noTables ? '' : ', og om de vil ha plass ved bord'}, uten app eller konto.`
                 : 'Del lenken, så kan alle svare om de kommer.'}
           </Text>
         </Animated.View>
