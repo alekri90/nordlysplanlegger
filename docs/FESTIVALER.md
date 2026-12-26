@@ -1,11 +1,14 @@
-# Festivaler på Sørlandet: slik holdes oversikten ved like
+# Festivaler og konserter på Sørlandet: slik holdes oversikten ved like
 
-Oversikten i Oppdag er én fil: [`public/data/festivals-v1.json`](../public/data/festivals-v1.json). Rediger den direkte.
-Filen følger med appen, og appen henter den på nytt fra `samlegjengen.no/data/festivals-v1.json`. Det betyr at en endring
-når alle når den er slått sammen til `main`, uten ny appversjon. Derfor må alt i den stemme.
+Oversikten i Oppdag er to filer. Rediger dem direkte.
 
-Den leses av [`src/lib/festivalCatalog.ts`](../src/lib/festivalCatalog.ts) og voktes av
-[`src/lib/__tests__/festivalCatalog.test.ts`](../src/lib/__tests__/festivalCatalog.test.ts).
+| Fil | Leses av | Voktes av |
+| --- | --- | --- |
+| [`public/data/festivals-v1.json`](../public/data/festivals-v1.json) | [`festivalCatalog.ts`](../src/lib/festivalCatalog.ts) | [`festivalCatalog.test.ts`](../src/lib/__tests__/festivalCatalog.test.ts) |
+| [`public/data/concerts-v1.json`](../public/data/concerts-v1.json) | [`concertCatalog.ts`](../src/lib/concertCatalog.ts) | [`concertCatalog.test.ts`](../src/lib/__tests__/concertCatalog.test.ts) |
+
+Filene følger med appen, og appen henter dem på nytt fra `samlegjengen.no/data/`. Det betyr at en endring når alle når den er
+slått sammen til `main`, uten ny appversjon. Derfor må alt i dem stemme.
 
 ## Den månedlige gjennomgangen
 
@@ -16,11 +19,25 @@ Den leses av [`src/lib/festivalCatalog.ts`](../src/lib/festivalCatalog.ts) og vo
    appen skjuler den selv. Gjett aldri en dato. Er den ikke ute, bruk `month` fra tidligere år.
 4. Søk etter nye festivaler i Agder: Kristiansand, Arendal, Grimstad, Lillesand, Risør, Tvedestrand, Mandal, Farsund,
    Flekkefjord, Lindesnes, Setesdal og de andre kommunene.
-5. Sett `checked` til dagens dato på dem du faktisk har lest på nytt, og `updated` øverst til dagens dato. Sjekk året: en fil med
-   en `updated` fram i tid ser appen bort fra.
-6. Kjør `npm ci`, `npm test`, `npx tsc --noEmit` og `npx expo lint`.
-7. Lag en gren og en pull request som sier hva som er nytt, hva som er endret, og hvilke sider som ikke lot seg lese, med
+5. Gå gjennom konsertene (se under).
+6. Sett `checked` til dagens dato på dem du faktisk har lest på nytt, og `updated` øverst i hver fil du har gått gjennom, til
+   dagens dato. Sjekk året: en fil med en `updated` fram i tid ser appen bort fra.
+7. Kjør `npm ci`, `npm test`, `npx tsc --noEmit` og `npx expo lint`.
+8. Lag en gren og en pull request som sier hva som er nytt, hva som er endret, og hvilke sider som ikke lot seg lese, med
    kilde for hver endring. **Slå den aldri sammen selv.** Det gjør eieren. Er ingenting nytt, lag ingen pull request.
+
+### Konsertene
+
+1. Les programmet til hvert konsertsted på nytt, og legg inn det som er nytt. Sjekk særlig utsolgt, pris og nytt tidspunkt på
+   dem som er de neste to månedene.
+2. Ta med: levende musikk for publikum, også kor, kirkekonserter, barnekonserter, hyllestkonserter og utekonserter. Utelat:
+   teater, musikal, opera, stand-up, foredrag, dans, film, quiz, DJ-kvelder uten navn, kurs og alt som er en del av en festival.
+3. En konsert som er flyttet, beholder `id` og får ny `date`. En som er avlyst, tas ut.
+4. Konserter som er over, kan slettes etter en måned.
+
+Konsertsteder å lese: Kilden, Vaktbua, Teateret og Håndverkeren (Kristiansand), Arendal kulturhus, Grimstad kulturhus,
+Risørhuset, Lillesand kulturhus, Vennesla kulturhus, Buen kulturhus (Mandal), Lyngdal kulturhus, Kvinesdal kulturhus,
+Spira kulturhus (Flekkefjord), og kirkene og jazzklubbene. Mange små kulturhus viser programmet bare hos billettselgeren.
 
 ## Regler
 
@@ -36,7 +53,7 @@ Den leses av [`src/lib/festivalCatalog.ts`](../src/lib/festivalCatalog.ts) og vo
 - Vurdert og utelatt i desember 2026: Sørlandet Akevitt & Whisky Festival, Utvandrerfestivalen, Arendal Poker- og musikkfestival,
   Skral, Palepop og Norway Rock. Ta dem med hvis de har en egen side med ny dato.
 
-## Nøklene
+## Nøklene for festivaler
 
 | Nøkkel | Betydning |
 | --- | --- |
@@ -58,3 +75,18 @@ Den leses av [`src/lib/festivalCatalog.ts`](../src/lib/festivalCatalog.ts) og vo
 | `facts` | Korte ting det er greit å vite. |
 | `links`, `site`, `sources` | Lenker brukeren ser, festivalens egen side, og sidene opplysningene er fra. Bare `https`. |
 | `checked` | Dagen den ble lest. Styrer om den som har laget en plan, får tilbud om «Hent nytt program». |
+
+## Nøklene for konserter
+
+| Nøkkel | Betydning |
+| --- | --- |
+| `id` | `konsert-<tittel>-<by>-<ååååmmdd>`, små bokstaver, tall og bindestrek, høyst 80 tegn. Endres aldri: «Jeg skal» peker på den. |
+| `title` | Slik konserten heter, høyst 80 tegn, ikke bare store bokstaver. |
+| `artists` | De som spiller, hovedartisten først. `[]` når ingen er navngitt. |
+| `venue`, `town` | Stedet og salen med komma mellom (`Kilden, Konsertsalen`), og byen. |
+| `date`, `time`, `more`, `doors` | Dagen, når musikken starter, flere tidspunkt samme dag, og når dørene åpner. |
+| `genre` | `pop`, `rock`, `jazz`, `classical`, `folk`, `kids` eller `other`. |
+| `kr` | Billigste vanlige voksenbillett i hele kroner. `0` er gratis. Utelat når prisen ikke står der. |
+| `soldOut`, `age` | `true` når det er utsolgt, og aldersgrensen. |
+| `url`, `source` | Siden til konserten, og siden opplysningene er fra. Bare `https`. |
+| `checked` | Dagen den ble lest. |

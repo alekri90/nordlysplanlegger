@@ -4,6 +4,7 @@ import type { CategoryId, DateMode, DeadlineAction, Group, PlannerEvent, Program
 import { activityType, defaultBlocks, defaultPolls, firstBring, kitActivity, nextHoliday, startFromText, type ActivityTypeId, type BlockId } from '@/lib/activities';
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
+import type { ConcertPlan } from '@/lib/concertCatalog';
 import { today, weekday } from '@/lib/dates';
 import { upcomingNow } from '@/data/festivals';
 import { blankPlan, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
@@ -171,6 +172,8 @@ type Actions = {
   chooseFestival: (festival: FestivalPreset) => void;
   /** A new plan for a festival, from its page: straight to its own step. */
   startFromFestival: (festival: FestivalPreset, coverImageUrl: string, /** Friends who want to go. */ memberIds?: string[]) => void;
+  /** A concert from Oppdag: the day, the place and the tickets are set, so only who is left (and the time, when it isn't known). */
+  startFromConcert: (concert: ConcertPlan, coverImageUrl: string, memberIds?: string[]) => void;
 };
 
 const initial = (): CreateDraft => ({
@@ -384,4 +387,6 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     get().chooseFestival(festival);
     set({ coverImageUrl, coverTouched: true, memberIds });
   },
+  startFromConcert: (c, coverImageUrl, memberIds = []) =>
+    set({ ...initial(), title: c.title, category: 'concert', coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: c.date, datePreset: true, timeHint: c.time ? 'exact' : 'any', startTime: c.time, placeName: c.place, details: c.details, price: c.price, memberIds }),
 }));

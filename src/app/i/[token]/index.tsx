@@ -27,7 +27,7 @@ import { asksDays, DayVote } from '@/components/kit/FestivalDays';
 import { prePollIds } from '@/components/kit/FestivalPre';
 import { PollCard } from '@/components/poll/PollCard';
 import { TripInvitation } from '@/components/trip/TripInvitation';
-import { Avatar, AvatarStack, Button, Icon, IconButton, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
+import { Avatar, AvatarStack, Button, Icon, IconButton, LinkedText, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useFestivalActions, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium, formatTime } from '@/lib/dates';
@@ -416,9 +416,9 @@ function InvitationView({ invite }: { invite: InviteView }) {
           {placesLabel ? <Detail icon="users" text={placesLabel} /> : null}
           <Detail icon="user" text={`Arrangert av ${firstName(invite.organizer.name)}`} />
           {e.description ? (
-            <Text variant="body" style={{ marginTop: spacing.sm }}>
+            <LinkedText variant="body" style={{ marginTop: spacing.sm }}>
               {e.description}
-            </Text>
+            </LinkedText>
           ) : null}
         </View>
       </Sheet>

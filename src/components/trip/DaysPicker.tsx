@@ -41,6 +41,7 @@ export function DaysPicker({
   startMonth,
   maxDays = MAX_DAYS,
   festival,
+  looking,
 }: Days & {
   onChange: (d: Days) => void;
   startMonth?: string;
@@ -48,14 +49,17 @@ export function DaysPicker({
   maxDays?: number;
   /** The days it lasts, instead of there and back. */
   festival?: boolean;
+  /** In a sheet, to look for something: today is one of the days, and one day is enough. */
+  looking?: boolean;
 }) {
   const t = today();
   const [month, setMonth] = useState(from ? monthKey(from) : (startMonth ?? monthKey(t)));
-  const state = (d: string): DayState => (d <= t || (from && !to && d > addDays(from, maxDays)) ? 'disabled' : d === from || d === to ? 'selected' : from && to && d > from && d < to ? 'candidate' : 'idle');
+  const state = (d: string): DayState => ((looking ? d < t : d <= t) || (from && !to && d > addDays(from, maxDays)) ? 'disabled' : d === from || d === to ? 'selected' : from && to && d > from && d < to ? 'candidate' : 'idle');
   return (
     <View style={{ gap: spacing.md }}>
       <MonthCalendar
         month={month}
+        steady={looking}
         getState={state}
         onPressDay={(d) => onChange(tapped({ from, to }, d))}
         onPrev={month > monthKey(t) ? () => setMonth(addMonths(month, -1)) : undefined}
@@ -63,7 +67,7 @@ export function DaysPicker({
         dayHint={festival ? (from && !to ? 'Trykk for å velge siste dag' : 'Trykk for å velge første dag') : from && !to ? 'Trykk for å velge hjemreisen' : 'Trykk for å velge avreisen'}
       />
       {festival ? (
-        <Text variant="headline">{!from ? 'Trykk på første og siste dag' : !to ? `Fra ${formatMedium(from).toLowerCase()}. Trykk på siste dag.` : to === from ? formatMedium(from) : `${formatMedium(from)} – ${formatMedium(to).toLowerCase()}`}</Text>
+        <Text variant="headline">{!from ? 'Trykk på første og siste dag' : !to ? (looking ? `${formatMedium(from)}. Trykk på siste dag for å se flere.` : `Fra ${formatMedium(from).toLowerCase()}. Trykk på siste dag.`) : to === from ? formatMedium(from) : `${formatMedium(from)} – ${formatMedium(to).toLowerCase()}`}</Text>
       ) : (
         <DaysLine from={from} to={to} />
       )}

@@ -7,6 +7,7 @@ export { Icon, type IconName } from './Icon';
 export { IconButton } from './IconButton';
 export { Input } from './Input';
 export { BottomBar, Divider, Header, InlineActions, PageTitle, ProgressDots, Screen, ScreenScroll, SectionHeader } from './Layout';
+export { LinkedText } from './LinkedText';
 export { ListRow, Radio, Toggle } from './ListRow';
 export { PressableScale } from './Pressable';
 export { Sheet } from './Sheet';

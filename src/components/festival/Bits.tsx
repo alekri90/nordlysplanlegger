@@ -31,3 +31,19 @@ export const Note = ({ children }: { children: React.ReactNode }) => (
     {children}
   </Text>
 );
+
+/** «palmesus.com»: where something is from. */
+export const host = (url: string) => /^https:\/\/(?:www\.)?([^/]+)/.exec(url)?.[1] ?? url;
+
+/** One thing to know, with a symbol: when, where, how old. */
+export function Fact({ icon, text, action }: { icon: 'calendar' | 'map-pin' | 'clock' | 'user-check'; text: string; action?: { label: string; onPress: () => void } }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <Icon name={icon} size={16} color="primary" />
+      <Text variant="callout" style={{ flex: 1 }}>
+        {text}
+      </Text>
+      {action ? <Link label={action.label} hint={`${action.label}: ${text}`} onPress={action.onPress} /> : null}
+    </View>
+  );
+}

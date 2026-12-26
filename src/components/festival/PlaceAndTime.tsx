@@ -58,7 +58,7 @@ export function PlaceAndTime({
             </Chips>
           ) : byDay ? (
             <>
-              <DaysPicker from={period.from} to={period.to} onChange={(d: Days) => onPeriod({ months: [], from: d.from, to: d.to })} startMonth={months[0]} maxDays={366} festival />
+              <DaysPicker from={period.from} to={period.to} onChange={(d: Days) => onPeriod({ months: [], from: d.from, to: d.to })} startMonth={months[0]} maxDays={366} festival looking />
               <View style={{ alignSelf: 'flex-start' }}>
                 <Link
                   label="Velg måneder i stedet"

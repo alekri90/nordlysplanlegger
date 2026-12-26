@@ -1,3 +1,4 @@
+import type { CatalogConcert } from './concertCatalog.ts';
 import { addDays, compareISO, dateRange, formatLong, formatShort, monthKey, monthName } from './dates.ts';
 import { MAX_FESTIVAL_DAYS, MAX_TABLE_SEATS, type FestivalAct, type FestivalDay, type FestivalPlan, type FestivalPreset } from './festival.ts';
 import { formatRange, namesText } from './planning.ts';
@@ -240,8 +241,10 @@ export function festivalPreset(f: CatalogFestival): FestivalPreset {
 
 // --- Artists -----------------------------------------------------------------
 
+/** At a festival, or a concert of its own. */
 export interface Gig {
-  festival: CatalogFestival;
+  festival: CatalogFestival | null;
+  concert: CatalogConcert | null;
   /** Null until the festival has said which day. */
   date: string | null;
   time: string;
@@ -253,7 +256,7 @@ export interface Artist {
 }
 
 /** Everybody who plays, by name, with each place they play. */
-export function artistsAt(festivals: CatalogFestival[]): Artist[] {
+export function artistsAt(festivals: CatalogFestival[], concerts: CatalogConcert[] = []): Artist[] {
   const all = new Map<string, Artist>();
   const add = (name: string, gig: Gig) => {
     const key = name.toLowerCase();
@@ -261,21 +264,24 @@ export function artistsAt(festivals: CatalogFestival[]): Artist[] {
     all.set(key, { ...artist, gigs: [...artist.gigs, gig] });
   };
   for (const festival of festivals) {
-    for (const d of festival.days) for (const a of d.acts) for (const name of a.artists) add(name, { festival, date: d.date, time: a.time, stage: a.stage });
-    for (const name of festival.lineup) add(name, { festival, date: null, time: '', stage: null });
+    for (const d of festival.days) for (const a of d.acts) for (const name of a.artists) add(name, { festival, concert: null, date: d.date, time: a.time, stage: a.stage });
+    for (const name of festival.lineup) add(name, { festival, concert: null, date: null, time: '', stage: null });
   }
+  for (const concert of concerts) for (const name of concert.artists) add(name, { festival: null, concert, date: concert.date, time: concert.time, stage: null });
+  const when = (g: Gig) => g.date ?? g.festival?.start ?? '9999';
+  for (const a of all.values()) a.gigs.sort((x, y) => compareISO(when(x), when(y)));
   return [...all.values()].sort((a, b) => a.name.localeCompare(b.name, 'nb'));
 }
 
 /** «Fredag 11. juni kl. 23:15, Hovedscenen», or that the day isn't known. */
 export function gigWhen(g: Gig): string {
-  if (!g.date) return g.festival.start ? `${festivalWhen(g.festival)}, dag ikke klar` : festivalWhen(g.festival);
+  if (!g.date) return !g.festival ? '' : g.festival.start ? `${festivalWhen(g.festival)}, dag ikke klar` : festivalWhen(g.festival);
   return [`${formatLong(g.date)}${g.time ? ` kl. ${g.time}` : ''}`, g.stage].filter(Boolean).join(', ');
 }
 
 // --- Searching ---------------------------------------------------------------
 
-const wordsIn = (s: string) =>
+export const wordsIn = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFC')
@@ -284,7 +290,7 @@ const wordsIn = (s: string) =>
     .filter(Boolean);
 
 /** Each word typed begins a word here, or is a long enough part of one: «jazz» finds Mandaljazz, «tur» not Kulturfestivalen. */
-function finds(typed: string[], ...where: (string | null)[]): boolean {
+export function finds(typed: string[], ...where: (string | null)[]): boolean {
   const there = where.flatMap((s) => wordsIn(s ?? ''));
   return typed.length > 0 && typed.every((w) => there.some((x) => x.startsWith(w) || (w.length >= 4 && x.includes(w))));
 }
