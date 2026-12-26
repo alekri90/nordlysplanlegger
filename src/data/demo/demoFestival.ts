@@ -4,7 +4,7 @@ import { namesText } from '@/lib/planning';
 import { addDays, dateRange, daysBetween, formatDayMonth, toISODate } from '@/lib/dates';
 import type { Repository } from '../repository';
 import { friendlyError } from '../supabase/errors';
-import type { AppNotification, CreateEventInput, EventMember, FestivalManage, FestivalSetup, FestivalView, GuestInvite, KitRef, PlannerEvent } from '../types';
+import type { AppNotification, CreateEventInput, EventMember, FestivalManage, FestivalPreAction, FestivalSetup, FestivalView, GuestInvite, KitRef, PlannerEvent } from '../types';
 
 /** What the festival needs from the demo repository (kept there to avoid a cycle). */
 export type DemoFestivalDeps = {
@@ -22,7 +22,17 @@ export type DemoFestivalDeps = {
   collect: (e: PlannerEvent) => void;
   /** Places were taken or came free: count again, and let the first in line in. */
   partyChanged: (e: PlannerEvent) => void;
+  /** «Hvor skal vi ha vorspiel?», an ordinary poll. */
+  polls: {
+    ask: (e: PlannerEvent, question: string, options: string[]) => Promise<string>;
+    state: (pollId: string) => { open: boolean; winner: string | null } | null;
+    /** Decided without the vote. */
+    decide: (pollId: string, label: string) => void;
+    remove: (pollId: string) => void;
+  };
 };
+
+type Pre = { time: string | null; place: string | null; address: string | null; pollId: string | null };
 
 type Day = { category: string | null; priceOre: number; seatsMin: number; seatsMax: number; deadline: string; bookedAt: string | null; tables: number | null; seats: number | null };
 type Answer = { wish: FestivalWish | null; acceptedAt: string | null; order: number; seatOre: number | null; /** Signed up together with them. */ companions: string[] };
@@ -39,7 +49,7 @@ const tidy = (names: string[]) => {
   return out.length > MAX_COMPANIONS ? fail('festival_too_many') : out;
 };
 
-/** Festival in the demo: the same rules as the database (20270103000001 and 20270103000002), kept in memory. */
+/** Festival in the demo: the same rules as the database (20270103000001 to 20270103000003), kept in memory. */
 export function createDemoFestival(d: DemoFestivalDeps) {
   /** event id → day → the tables on offer. */
   const open = new Map<string, Map<string, Day>>();
@@ -48,6 +58,9 @@ export function createDemoFestival(d: DemoFestivalDeps) {
   const table = new Map<string, boolean>();
   /** member id → who comes along with them. */
   const parties = new Map<string, string[]>();
+  /** event id → day → the vorspiel, and member id → day → coming to it. */
+  const pres = new Map<string, Map<string, Pre>>();
+  const preAnswers = new Map<string, Map<string, boolean>>();
   let order = 0;
 
   const tablesOf = (e: PlannerEvent) => open.get(e.id) ?? open.set(e.id, new Map()).get(e.id)!;
@@ -131,9 +144,12 @@ export function createDemoFestival(d: DemoFestivalDeps) {
     if (e.activityType !== 'festival') fail('festival_not_open');
     return e;
   };
+  const presOf = (e: PlannerEvent) => pres.get(e.id) ?? pres.set(e.id, new Map()).get(e.id)!;
+  const prePlace = (p: Pre) => p.place ?? (p.pollId ? (d.polls.state(p.pollId)?.winner ?? null) : null);
+  const preAnswersOf = (memberId: string) => preAnswers.get(memberId) ?? preAnswers.set(memberId, new Map()).get(memberId)!;
   const daysOf = (e: PlannerEvent) => dateRange(e.selectedDate!, e.endDate ?? e.selectedDate!);
 
-  const methods: Pick<Repository, 'createFestival' | 'getFestival' | 'festivalAnswer' | 'festivalJoin' | 'festivalLeave' | 'festivalManage'> = {
+  const methods: Pick<Repository, 'createFestival' | 'getFestival' | 'festivalAnswer' | 'festivalJoin' | 'festivalLeave' | 'festivalManage' | 'festivalPreAnswer' | 'festivalPre'> = {
     async createFestival(input: CreateEventInput, f: FestivalSetup) {
       if (!d.signedIn()) fail('not_authenticated');
       if (f.endDate < f.startDate || daysBetween(f.startDate, f.endDate) >= MAX_FESTIVAL_DAYS) fail('festival_bad_days');
@@ -144,6 +160,7 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       e.activityDetails = { festival: JSON.parse(JSON.stringify(f.plan)) };
       e.endDate = f.endDate;
       e.guestsCanInvite = f.guestsCanInvite;
+      for (const day of f.pre) if (daysOf(e).includes(day)) presOf(e).set(day, { time: null, place: null, address: null, pollId: null });
       if (f.place?.trim()) e.location = { name: f.place.trim().slice(0, 80) };
       return out;
     },
@@ -178,13 +195,31 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         parties: me || org ? people.filter((m) => partyOf(m.id).length).map((m) => ({ memberId: m.id, name: first(m.person.name), names: partyOf(m.id) })) : [],
         onPlan: me || org ? e.members.filter((m) => m.id !== me?.id && m.status !== 'declined').map((m) => first(m.person.name)) : [],
         days: daysOf(e).map((day) => {
+          // Somebody who has only answered about the vorspiel is on the list too, as in the database.
+          for (const m of people) if (preAnswersOf(m.id).has(day)) answer(m.id, day);
           const all = people.map((m) => ({ m, a: answersOf(m.id).get(day) })).filter((x): x is { m: EventMember; a: Answer } => !!x.a);
           const count = (w: FestivalWish) => all.filter((x) => x.a.wish === w).reduce((n, x) => n + 1 + partyOf(x.m.id).length, 0);
           const a = me ? answersOf(me.id).get(day) : undefined;
           const queue = signedUp(e, day).filter((x) => x.a.seatOre === null);
           const t = tablesOf(e).get(day);
+          const p = presOf(e).get(day);
+          // Not for those who only have the link, nor for those who said no.
+          const inside = org || (!!me && me.status !== 'declined');
+          const preHeads = (yes: boolean) => people.filter((m) => preAnswersOf(m.id).get(day) === yes).reduce((n, m) => n + 1 + partyOf(m.id).length, 0);
           return {
             day,
+            pre: p
+              ? {
+                  time: p.time,
+                  decided: prePlace(p) !== null,
+                  place: inside ? prePlace(p) : null,
+                  address: inside ? p.address : null,
+                  pollId: inside && prePlace(p) === null && p.pollId && d.polls.state(p.pollId)?.open ? p.pollId : null,
+                  coming: preHeads(true),
+                  notComing: preHeads(false),
+                  mine: me ? (preAnswersOf(me.id).get(day) ?? null) : null,
+                }
+              : null,
             want: count('want'),
             can: count('can'),
             no: count('no'),
@@ -196,7 +231,7 @@ export function createDemoFestival(d: DemoFestivalDeps) {
               me || org
                 ? all
                     .sort((x, y) => (x.a.acceptedAt ? x.a.order : Infinity) - (y.a.acceptedAt ? y.a.order : Infinity) || Number(y.m.role === 'organizer') - Number(x.m.role === 'organizer') || 0)
-                    .map(({ m, a: b }) => ({ memberId: m.id, name: first(m.person.name), wish: b.wish, accepted: !!b.acceptedAt, seat: b.seatOre !== null, companions: b.acceptedAt ? [...b.companions] : [], party: partyOf(m.id) }))
+                    .map(({ m, a: b }) => ({ memberId: m.id, name: first(m.person.name), wish: b.wish, accepted: !!b.acceptedAt, seat: b.seatOre !== null, companions: b.acceptedAt ? [...b.companions] : [], party: partyOf(m.id), pre: preAnswersOf(m.id).get(day) ?? null }))
                 : null,
           };
         }),
@@ -351,14 +386,65 @@ export function createDemoFestival(d: DemoFestivalDeps) {
       for (const m of missing) tell(m, e, `Vil du ha plass ved bordet ${on}?`, `${e.title}. ${kr(t.priceOre)} kr per person. ${why}`);
       return missing.length;
     },
+
+    async festivalPreAnswer(ref, day, coming) {
+      await d.wait(160);
+      const { e, me } = d.kitResolve(ref);
+      if (!me || (me.status !== 'attending' && me.status !== 'waitlisted')) return fail('rsvp_first');
+      if (!presOf(e).has(day)) return fail('festival_pre_gone');
+      preAnswersOf(me.id).set(day, coming);
+    },
+
+    async festivalPre(eventId, input: FestivalPreAction) {
+      await d.wait(220);
+      const e = d.findEvent(eventId);
+      if (e.organizer.id !== d.meId() && !e.members.some((m) => m.userId === d.meId() && m.isCohost)) fail('not_allowed');
+      const { day } = input;
+      if (e.activityType !== 'festival' || !daysOf(e).includes(day) || day < d.today()) fail('festival_bad_days');
+      const old = presOf(e).get(day);
+      const on = dayName(day).toLowerCase();
+      const tellThem = (title: string, body: string, onlyComing = false) => {
+        for (const m of coming(e)) {
+          const yes = preAnswersOf(m.id).get(day);
+          if (onlyComing ? yes : (yes ?? answersOf(m.id).get(day)?.wish !== 'no')) tell(m, e, title, body);
+        }
+      };
+      if (input.action === 'remove') {
+        if (!old) return;
+        tellThem(`Det blir ikke vorspiel ${on}`, `${e.title}. Festivalen er som før.`, prePlace(old) === null && !old.time && !old.pollId);
+        presOf(e).delete(day);
+        for (const m of e.members) preAnswersOf(m.id).delete(day);
+        if (old.pollId) d.polls.remove(old.pollId);
+        return;
+      }
+      if (input.action === 'ask') {
+        const p = old ?? { time: null, place: null, address: null, pollId: null };
+        if (prePlace(p) !== null) fail('festival_pre_decided');
+        presOf(e).set(day, p);
+        if (!p.pollId || !d.polls.state(p.pollId)?.open) p.pollId = await d.polls.ask(e, `Hvor skal vi ha vorspiel ${on}?`, input.options);
+        return;
+      }
+      const was = old ? prePlace(old) : null;
+      const line = (s: string | null, max: number) => s?.replace(/\s+/g, ' ').trim().slice(0, max).trim() || null;
+      const place = line(input.place, 80);
+      const next: Pre = { time: input.time, place, address: place ? line(input.address, 120) : null, pollId: !place && was !== null ? null : (old?.pollId ?? null) };
+      presOf(e).set(day, next);
+      if (place && next.pollId) d.polls.decide(next.pollId, place);
+      if (place && (place !== was || next.address !== (old?.address ?? null) || next.time !== (old?.time ?? null))) tellThem(`Vorspiel ${on}: ${place}`, [`${e.title}.`, next.time ? `Kl. ${next.time}.` : null, next.address ? 'Adressen står i planen.' : null].filter(Boolean).join(' '));
+      else if (!place && next.time && old?.time && next.time !== old.time) tellThem(`Vorspiel ${on} starter kl. ${next.time}`, `${e.title}. Stedet er ikke bestemt ennå.`);
+    },
   };
 
-  /** A festival already under way, for the demo: who can when, and a table on offer. */
-  function seed(e: PlannerEvent, s: { wishes: Record<string, (FestivalWish | null)[]>; table: Record<string, boolean>; party?: Record<string, string[]>; open?: { day: string; category: string; priceOre: number; joined: string[] } }) {
+  /** A festival already under way, for the demo: who can when, a table on offer, and a vorspiel. */
+  function seed(e: PlannerEvent, s: { pre?: { day: string; time: string; place: string | null; coming: string[] }[]; wishes: Record<string, (FestivalWish | null)[]>; table: Record<string, boolean>; party?: Record<string, string[]>; open?: { day: string; category: string; priceOre: number; joined: string[] } }) {
     const days = daysOf(e);
     for (const [id, list] of Object.entries(s.wishes)) list.forEach((wish, i) => wish && days[i] && (answer(id, days[i]).wish = wish));
     for (const [id, yes] of Object.entries(s.table)) table.set(id, yes);
     for (const [id, names] of Object.entries(s.party ?? {})) parties.set(id, names);
+    for (const p of s.pre ?? []) {
+      presOf(e).set(p.day, { time: p.time, place: p.place, address: null, pollId: null });
+      for (const id of p.coming) preAnswersOf(id).set(p.day, true);
+    }
     if (s.open) {
       const deadline = new Date(`${addDays(d.today(), 14)}T20:00:00`).toISOString();
       tablesOf(e).set(s.open.day, { category: s.open.category, priceOre: s.open.priceOre, seatsMin: 8, seatsMax: 10, deadline, bookedAt: null, tables: null, seats: null });

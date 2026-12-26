@@ -23,6 +23,7 @@ import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { PaymentCard } from '@/components/payments/PaymentCard';
 import { AnswerSheet, PayPhoneCard, usePayPhoneNeed } from '@/components/payments/PayPhone';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
+import { prePollIds } from '@/components/kit/FestivalPre';
 import { PollCard } from '@/components/poll/PollCard';
 import { TripInvitation } from '@/components/trip/TripInvitation';
 import { Avatar, AvatarStack, Button, Icon, IconButton, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
@@ -101,6 +102,9 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const festival = !!kitActivity(invite.activity?.activityType)?.kit.festival;
   const festivalQ = useFestival({ token: invite.token }, festival);
   const atTable = !!festivalQ.data?.days.some((d) => d.mine?.acceptedAt);
+  // Where the vorspiel is stands with the festival.
+  const inPlan = prePollIds(festivalQ.data);
+  const ownPolls = polls.data?.filter((p) => !inPlan.has(p.id));
   const boundToTable = !!festivalQ.data?.days.some((d) => d.mine?.bound);
 
   const [secret, setSecret] = useState<string | null>(null);
@@ -370,9 +374,9 @@ function InvitationView({ invite }: { invite: InviteView }) {
             />
           ) : null}
           {me && !isOrganizer ? <EventMessages eventId={e.id} isOrganizer={false} style={{ marginTop: spacing.lg }} /> : null}
-          {!isOrganizer && polls.data?.length ? (
+          {!isOrganizer && ownPolls?.length ? (
             <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
-              {polls.data.map((p) => (
+              {ownPolls.map((p) => (
                 <PollCard key={p.id} poll={p} pollRef={{ token: invite.token }} />
               ))}
             </View>

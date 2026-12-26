@@ -303,12 +303,21 @@ export function PlanForm({ plan, loading, onSave }: { plan: FestivalPlan; loadin
     <View style={{ gap: spacing.xl }}>
       <ProgramFields days={next.days} onChange={(days) => setNext((p) => ({ ...p, days }))} />
       <View style={{ gap: spacing.md }}>
-        <Text variant="headline">Bordpriser</Text>
-        <CategoryFields categories={next.categories} table={next.table} onChange={(categories) => setNext((p) => ({ ...p, categories }))} />
-        <Text variant="footnote" color="textSecondary">
-          Bord du allerede har lagt ut, beholder prisen sin.
-        </Text>
+        <Text variant="headline">Bord?</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <Chip label="Ja" selected={!next.noTables} onPress={() => setNext(({ noTables: _, ...p }) => p)} accessibilityHint="Bord" />
+          <Chip label="Nei, vanlig billett" selected={!!next.noTables} onPress={() => setNext((p) => ({ ...p, noTables: true }))} accessibilityHint="Ikke bord" />
+        </View>
       </View>
+      {next.noTables ? null : (
+        <View style={{ gap: spacing.md }}>
+          <Text variant="headline">Bordpriser</Text>
+          <CategoryFields categories={next.categories} table={next.table} onChange={(categories) => setNext((p) => ({ ...p, categories }))} />
+          <Text variant="footnote" color="textSecondary">
+            Bord du allerede har lagt ut, beholder prisen sin.
+          </Text>
+        </View>
+      )}
       <Button variant="ink" title="Lagre" loading={loading} onPress={() => onSave(next)} />
     </View>
   );

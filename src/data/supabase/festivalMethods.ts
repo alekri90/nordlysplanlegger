@@ -31,7 +31,8 @@ type FestivalRow = {
         seated: number;
         mine: { wish: FestivalWish | null; accepted_at: string | null; seat_ore: number | null; bound: boolean; queue: number | null; companions?: string[] | null } | null;
         tables: { category: string | null; price_ore: number; seats_min: number; seats_max: number; deadline: string; booked_at: string | null; tables: number | null; seats: number | null } | null;
-        people: { member: string; name: string; wish: FestivalWish | null; accepted: boolean; seat: boolean; companions?: string[] | null; party?: string[] | null }[] | null;
+        pre?: { time: string | null; decided: boolean; place: string | null; address: string | null; poll: string | null; coming: number; not_coming: number; mine: boolean | null } | null;
+        people: { member: string; name: string; wish: FestivalWish | null; accepted: boolean; seat: boolean; companions?: string[] | null; party?: string[] | null; pre?: boolean | null }[] | null;
       }[]
     | null;
 };
@@ -40,10 +41,10 @@ const secretFor = async (ref: { token?: string | null }) => (ref.token ? await g
 const who = async (ref: { eventId?: string | null; token?: string | null }) => ({ p_event_id: ref.eventId ?? null, p_token: ref.token ?? null, p_secret: await secretFor(ref) });
 
 /** What create_festival takes next to the event itself. */
-export const festivalRow = (f: FestivalSetup) => ({ start_date: f.startDate, end_date: f.endDate, place: f.place, plan: f.plan, guests_can_invite: f.guestsCanInvite });
+export const festivalRow = (f: FestivalSetup) => ({ start_date: f.startDate, end_date: f.endDate, place: f.place, plan: f.plan, pre: f.pre, guests_can_invite: f.guestsCanInvite });
 
 /** Festival: the days, the tables and who sits there — the Supabase side. */
-export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' | 'festivalJoin' | 'festivalLeave' | 'festivalManage'> = {
+export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' | 'festivalJoin' | 'festivalLeave' | 'festivalManage' | 'festivalPreAnswer' | 'festivalPre'> = {
   async getFestival(ref) {
     const { data, error } = await getSupabase().rpc('get_festival', await who(ref));
     fail(error);
@@ -85,7 +86,10 @@ export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' 
               seats: d.tables.seats,
             }
           : null,
-        people: d.people ? d.people.map((p) => ({ memberId: p.member, name: p.name, wish: p.wish, accepted: p.accepted, seat: p.seat, companions: p.companions ?? [], party: p.party ?? [] })) : null,
+        pre: d.pre
+          ? { time: d.pre.time, decided: d.pre.decided, place: d.pre.place, address: d.pre.address, pollId: d.pre.poll, coming: d.pre.coming, notComing: d.pre.not_coming, mine: d.pre.mine }
+          : null,
+        people: d.people ? d.people.map((p) => ({ memberId: p.member, name: p.name, wish: p.wish, accepted: p.accepted, seat: p.seat, companions: p.companions ?? [], party: p.party ?? [], pre: p.pre ?? null })) : null,
       })),
     };
     return out;
@@ -124,5 +128,22 @@ export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' 
                 : await sb.rpc('festival_remind', on);
     fail(error);
     return typeof data === 'number' ? data : 0;
+  },
+
+  async festivalPreAnswer(ref, day, coming) {
+    const { error } = await getSupabase().rpc('festival_pre_answer', { ...(await who(ref)), p_day: day, p_coming: coming });
+    fail(error);
+  },
+
+  async festivalPre(eventId, input) {
+    const sb = getSupabase();
+    const on = { p_event_id: eventId, p_day: input.day };
+    const { error } =
+      input.action === 'set'
+        ? await sb.rpc('festival_pre_set', { ...on, p_time: input.time, p_place: input.place, p_address: input.address })
+        : input.action === 'ask'
+          ? await sb.rpc('festival_pre_ask', { ...on, p_options: input.options })
+          : await sb.rpc('festival_pre_remove', on);
+    fail(error);
   },
 };

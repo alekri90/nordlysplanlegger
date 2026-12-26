@@ -86,7 +86,7 @@ export function TimePicker({
  * The exact time: hours and minutes, each with arrows (an hour, or five minutes, at a time) and
  * typeable — tap the number and write 18:45.
  */
-function ClockDial({ value, onChange }: { value: string; onChange: (time: string) => void }) {
+export function ClockDial({ value, onChange }: { value: string; onChange: (time: string) => void }) {
   const total = toMinutes(value);
   const h = Math.floor(total / 60);
   const m = total % 60;

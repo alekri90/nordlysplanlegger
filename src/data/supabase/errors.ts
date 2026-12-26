@@ -50,6 +50,8 @@ export function friendlyError(message: string) {
   if (message.includes('festival_bad_price')) return 'Skriv hva en plass koster';
   if (message.includes('festival_bad_deadline')) return 'Velg en frist som er før festivaldagen';
   if (message.includes('festival_bad_days')) return 'Sjekk dagene. En festival kan vare i opptil 7 dager.';
+  if (message.includes('festival_pre_gone')) return 'Det er ikke vorspiel den dagen lenger';
+  if (message.includes('festival_pre_decided')) return 'Stedet er allerede bestemt';
   if (message.includes('festival_past')) return 'Velg dager som ikke har vært';
   if (message.includes('festival_')) return 'Noe er endret i festivalen. Åpne den på nytt.';
   if (message.includes('phone_required')) return 'Legg inn mobilnummeret ditt først, så de andre kan Vippse deg';

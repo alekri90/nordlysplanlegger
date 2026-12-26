@@ -96,7 +96,7 @@ export default function CreateWhat() {
         {draft.choose ? (
           <ChooseTogether ideas={draft.choose} onChange={(choose) => draft.set({ choose })} onRemove={() => draft.set({ choose: null, ...(draft.title === OPEN_TITLE && { title: '' }) })} />
         ) : draft.source !== 'event' ? (
-          <ActivitySuggestions text={draft.title} chosen={draft.activityType} onChoose={draft.chooseActivity} />
+          <ActivitySuggestions text={draft.title} chosen={draft.activityType} onChoose={draft.chooseActivity} onFestival={draft.chooseFestival} />
         ) : null}
 
         {draft.choose ? null : (

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { actsText, blankPlan, categoryText, companionName, fillTables, fillText, leadingDay, parseActs, perTable, placedAt, planProblem, presetForText, readPlan, sameFirstName, seatOre, seatParties, seatsFit, SOMMERBRIS_2027, upcomingPresets, withCompanions, withDays } from '../festival.ts';
+import { actsText, blankPlan, categoryText, companionName, fillTables, fillText, leadingDay, parseActs, perTable, placedAt, placeFrom, planProblem, readPlan, sameFirstName, seatOre, seatParties, seatsFit, withCompanions, withDays } from '../festival.ts';
+import { festivalPreset, readCatalog } from '../festivalCatalog.ts';
+
+const SOMMERBRIS_2027 = festivalPreset(readCatalog(JSON.parse(readFileSync(new URL('../../../public/data/festivals-v1.json', import.meta.url), 'utf8')))!.festivals.find((f) => f.id === 'sommerbris-2027')!);
 
 const T = { min: 8, max: 10 };
 
@@ -98,13 +102,6 @@ describe('festival: Sommerbris 2027', () => {
     assert.equal(plan.days[1].acts.at(-1)?.time, '23:15');
   });
 
-  it('comes up from what people write, until it is over', () => {
-    for (const t of ['Sommerbris', 'sommerbris 2027', 'Bord på Sommerbris']) assert.equal(presetForText(t, '2026-12-26')?.id, 'sommerbris-2027', t);
-    assert.equal(presetForText('Sommerfest', '2026-12-26'), null);
-    assert.equal(upcomingPresets('2027-06-12').length, 1);
-    assert.equal(presetForText('Sommerbris', '2027-06-13'), null);
-  });
-
   it('survives being stored and read', () => assert.deepEqual(readPlan(JSON.parse(JSON.stringify(plan))), plan));
 });
 
@@ -154,5 +151,16 @@ describe('festival: the plan', () => {
     assert.equal(leadingDay([d('a', 1, 3), d('b', 3, 1)]), 'b');
     assert.equal(leadingDay([d('a', 1, 3), d('b', 1, 3)]), null);
     assert.equal(leadingDay([d('a', 0, 0)]), null);
+  });
+});
+
+describe('festival: vorspiel', () => {
+  it('reads «hos meg» as the others should see it, and leaves the rest as it was typed', () => {
+    assert.equal(placeFrom('hos meg', 'Kari'), 'Hos Kari');
+    assert.equal(placeFrom('  Hjemme  hos oss, fra kl. 13', 'Kari'), 'Hos Kari, fra kl. 13');
+    assert.equal(placeFrom('Hos megler Hansen', 'Kari'), 'Hos megler Hansen');
+    assert.equal(placeFrom('hos meg', null), 'hos meg');
+    assert.equal(placeFrom(' På  hotellet ', 'Kari'), 'På hotellet');
+    assert.equal(placeFrom('   ', 'Kari'), '');
   });
 });

@@ -1,21 +1,25 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Heading, Link, Note } from '@/components/festival/Bits';
 import { AddName } from '@/components/festival/PartyFields';
-import { PracticalList, ProgramList } from '@/components/festival/PlanViews';
+import { ActsLine, PracticalList, ProgramList } from '@/components/festival/PlanViews';
 import { usePayPhoneFirst } from '@/components/payments/PayPhone';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
 import { confirmDestructive } from '@/components/people/PersonSheet';
-import { Button, Card, Chip, Divider, Icon, ListRow, PressableScale, Sheet, Tag, Text, useToast, type IconName } from '@/components/ui';
+import { Button, Card, Chip, Divider, Icon, ListRow, Sheet, Tag, Text, useToast } from '@/components/ui';
+import { useFestivalCatalog } from '@/data/festivals';
 import { useFestival, useFestivalActions, useSetActivityDetails } from '@/data/hooks';
 import type { ActivityDetailsData, FestivalDayView, FestivalManage, FestivalPerson, FestivalView, KitRef, PlannerEvent } from '@/data/types';
 import { today } from '@/lib/dates';
 import { ableCount, blankPlan, dayName, dayTitle, FESTIVAL_WISHES, fillText, leadingDay, MAX_COMPANIONS, readPlan, withCompanions, sameFirstName, type FestivalPlan, type FestivalWish } from '@/lib/festival';
+import { newerPlan } from '@/lib/festivalCatalog';
 import { haptics } from '@/lib/haptics';
 import { formatDeadline, namesText } from '@/lib/planning';
 import { krInText } from '@/lib/price';
 import { spacing } from '@/theme';
 
+import { PreCard } from './FestivalPre';
 import { BookForm, JoinForm, OpenForm, PlanForm } from './FestivalSheets';
 
 type Props = {
@@ -57,11 +61,15 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
     }
   };
 
+  // Tickets only: nothing here is about tables, unless some are put out.
+  const hasTables = !plan?.noTables || !!v?.days.some((d) => d.tables);
+
   if (compact)
     return v ? (
       <View style={{ gap: spacing.md }}>
-        <PartyCard v={v} actions={actions} run={run} compact />
-        <DaysCard v={v} actions={actions} run={run} compact />
+        <PartyCard v={v} tables={hasTables} actions={actions} run={run} compact />
+        <DaysCard v={v} plan={plan} tables={hasTables} actions={actions} run={run} compact />
+        {v.meAttending && v.days.some((d) => d.pre) ? <PreCard v={v} kitRef={kitRef} event={null} actions={actions} run={run} /> : null}
         {plan && v.days.some((d) => d.tables) ? <TablesCard v={v} plan={plan} kitRef={kitRef} eventId={null} actions={actions} run={run} /> : null}
       </View>
     ) : null;
@@ -69,9 +77,10 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
   const mine = v?.days.find((d) => d.mine?.acceptedAt)?.day ?? v?.days.find((d) => d.mine?.wish === 'want')?.day ?? null;
   return (
     <View style={{ gap: spacing.md }}>
-      {v ? <PartyCard v={v} actions={actions} run={run} /> : null}
-      {v ? <DaysCard v={v} actions={actions} run={run} event={event} /> : null}
-      {v && plan ? <TablesCard v={v} plan={plan} kitRef={kitRef} eventId={event?.id ?? null} actions={actions} run={run} /> : null}
+      {v ? <PartyCard v={v} tables={hasTables} actions={actions} run={run} /> : null}
+      {v ? <DaysCard v={v} plan={plan} tables={hasTables} actions={actions} run={run} event={event} /> : null}
+      {v && plan && hasTables ? <TablesCard v={v} plan={plan} kitRef={kitRef} eventId={event?.id ?? null} actions={actions} run={run} /> : null}
+      {v ? <PreCard v={v} kitRef={kitRef} event={event} actions={actions} run={run} /> : null}
       {plan ? <ProgramCard plan={plan} start={mine ?? lead} event={event} details={details} run={run} /> : null}
       {plan ? (
         <Card style={{ gap: spacing.md }}>
@@ -83,40 +92,12 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
   );
 }
 
-function Heading({ icon, title, action }: { icon: IconName; title: string; action?: { label: string; hint?: string; onPress: () => void } }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-      <Icon name={icon} size={16} color="primary" />
-      <Text variant="headline" style={{ flex: 1 }}>
-        {title}
-      </Text>
-      {action ? <Link label={action.label} hint={action.hint} onPress={action.onPress} /> : null}
-    </View>
-  );
-}
-
-function Link({ label, hint, onPress, danger }: { label: string; hint?: string; onPress: () => void; danger?: boolean }) {
-  return (
-    <PressableScale onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel={hint ?? label} style={{ paddingVertical: spacing.xs }}>
-      <Text variant="footnote" color={danger ? 'danger' : 'primary'}>
-        {label}
-      </Text>
-    </PressableScale>
-  );
-}
-
-const Note = ({ children }: { children: React.ReactNode }) => (
-  <Text variant="footnote" color="textSecondary">
-    {children}
-  </Text>
-);
-
 // ---------------------------------------------------------------------------
 // Who comes along with somebody, without answering themselves
 // ---------------------------------------------------------------------------
 
 /** «Kommer du sammen med noen?»: names one answers, signs up and pays for. They count everywhere below. */
-function PartyCard({ v, actions, run, compact }: { v: FestivalView; actions: Actions; run: Run; compact?: boolean }) {
+function PartyCard({ v, tables, actions, run, compact }: { v: FestivalView; tables: boolean; actions: Actions; run: Run; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const others = v.parties.filter((p) => p.memberId !== v.me);
   if (!v.meAttending && !others.length) return null;
@@ -134,7 +115,7 @@ function PartyCard({ v, actions, run, compact }: { v: FestivalView; actions: Act
           <Note>
             {v.party.length
               ? `Du svarer for ${v.party.length + 1}: deg og ${namesText(v.party)}. Trykk på et navn for å ta det vekk.`
-              : 'Legg til kjæresten eller andre som ikke svarer selv. Da svarer du for alle, og kan melde dere på bord sammen. De trenger ikke appen.'}
+              : 'Legg til kjæresten eller andre som ikke svarer selv. Da svarer du for alle' + (tables ? ', og kan melde dere på bord sammen' : '') + '. De trenger ikke appen.'}
           </Note>
         ) : null}
       </View>
@@ -149,7 +130,7 @@ function PartyCard({ v, actions, run, compact }: { v: FestivalView; actions: Act
         <AddName
           more={v.party.length > 0}
           taken={v.onPlan}
-          warning={(name) => `Det er en ${name} på planen allerede. Er det samme person, trenger du ikke legge til ${name} her, for da telles ${name} to ganger. Du kan likevel melde dere på bord sammen.`}
+          warning={(name) => `Det er en ${name} på planen allerede. Er det samme person, trenger du ikke legge til ${name} her, for da telles ${name} to ganger.${tables ? ' Du kan likevel melde dere på bord sammen.' : ''}`}
           loading={busy}
           onAdd={(name) => save([...v.party, name], `${name} er med`)}
         />
@@ -178,7 +159,7 @@ function wishLine(d: FestivalDayView): string {
   return [able ? `${able} kan` : 'Ingen kan ennå', d.want ? `${d.want} vil helst denne` : null, d.no ? `${d.no} kan ikke` : null].filter(Boolean).join(' · ');
 }
 
-function DaysCard({ v, actions, run, event, compact }: { v: FestivalView; actions: Actions; run: Run; event?: PlannerEvent | null; compact?: boolean }) {
+function DaysCard({ v, plan, tables, actions, run, event, compact }: { v: FestivalView; plan: FestivalPlan | null; tables: boolean; actions: Actions; run: Run; event?: PlannerEvent | null; compact?: boolean }) {
   // Shown at once; gone when the answer is back from the server.
   const [wishes, setWishes] = useState<Record<string, FestivalWish>>({});
   const [table, setTable] = useState<boolean | null>(null);
@@ -215,6 +196,7 @@ function DaysCard({ v, actions, run, event, compact }: { v: FestivalView; action
               <Text variant="callout">{dayTitle(d.day)}</Text>
               {lead === d.day && !one ? <Tag label="Passer best" tone="success" /> : null}
             </View>
+            <ActsLine acts={plan?.days.find((x) => x.date === d.day)?.acts ?? []} />
             {v.meAttending ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
                 {FESTIVAL_WISHES.map((w) => (
@@ -240,18 +222,22 @@ function DaysCard({ v, actions, run, event, compact }: { v: FestivalView; action
           </View>
         );
       })}
-      <Divider />
-      <View style={{ gap: spacing.sm }}>
-        <Text variant="callout">Vil {we} ha plass ved et bord?</Text>
-        {v.meAttending ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            <Chip label="Ja" selected={wants === true} onPress={() => (wants === true ? undefined : void answerTable(true))} accessibilityHint="Plass ved bord" />
-            <Chip label="Nei, vanlig billett" selected={wants === false} onPress={() => (wants === false ? undefined : void answerTable(false))} accessibilityHint="Ikke plass ved bord" />
+      {tables ? (
+        <>
+          <Divider />
+          <View style={{ gap: spacing.sm }}>
+            <Text variant="callout">Vil {we} ha plass ved et bord?</Text>
+            {v.meAttending ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                <Chip label="Ja" selected={wants === true} onPress={() => (wants === true ? undefined : void answerTable(true))} accessibilityHint="Plass ved bord" />
+                <Chip label="Nei, vanlig billett" selected={wants === false} onPress={() => (wants === false ? undefined : void answerTable(false))} accessibilityHint="Ikke plass ved bord" />
+              </View>
+            ) : null}
+            {!compact && (v.tableYes || v.tableNo) ? <Note>{[v.tableYes ? `${v.tableYes} vil ha bord` : null, v.tableNo ? `${v.tableNo} tar vanlig billett` : null].filter(Boolean).join(' · ')}</Note> : null}
+            {compact && !v.days.some((d) => d.tables) ? <Note>Du melder deg ikke på bordet nå. {v.organizerName} legger ut bord med pris, og da sier du ja eller nei.</Note> : null}
           </View>
-        ) : null}
-        {!compact && (v.tableYes || v.tableNo) ? <Note>{[v.tableYes ? `${v.tableYes} vil ha bord` : null, v.tableNo ? `${v.tableNo} tar vanlig billett` : null].filter(Boolean).join(' · ')}</Note> : null}
-        {compact && !v.days.some((d) => d.tables) ? <Note>Du melder deg ikke på bordet nå. {v.organizerName} legger ut bord med pris, og da sier du ja eller nei.</Note> : null}
-      </View>
+        </>
+      ) : null}
       {!compact && silent.length ? <Note>Har ikke valgt dag: {silent.join(', ')}</Note> : null}
       {!compact && known ? (
         <View style={{ alignSelf: 'flex-start' }}>
@@ -531,9 +517,20 @@ function PeopleList({ d, me, onRelease, onUnbook }: { d: FestivalDayView; me: st
 function ProgramCard({ plan, start, event, details, run }: { plan: FestivalPlan; start: string | null; event: PlannerEvent | null; details: ActivityDetailsData | null; run: Run }) {
   const save = useSetActivityDetails();
   const [open, setOpen] = useState(false);
+  const { festivals } = useFestivalCatalog();
+  // Announced since the plan was made: only the organizer can put it in.
+  const news = event ? newerPlan(plan, event.title, festivals) : null;
+  const store = (festival: FestivalPlan, done: string) => run(() => save.mutateAsync({ eventId: event!.id, type: 'festival', details: { ...(details ?? {}), festival } }), done);
   return (
     <Card style={{ gap: spacing.md }}>
       <Heading icon="music" title="Dagsplan" action={event ? { label: 'Endre', hint: 'Endre dagsplanen og bordprisene', onPress: () => setOpen(true) } : undefined} />
+      {news?.moved ? <Note>Festivalen er nå satt til {news.moved}. Se på festivalens egen side, og lag en ny plan hvis dagene ikke stemmer.</Note> : null}
+      {news?.plan ? (
+        <View style={{ gap: spacing.sm }}>
+          <Note>Festivalen har lagt ut noe nytt siden planen ble laget. Bord og priser du har satt, blir stående, men egne endringer i programmet blir byttet ut.</Note>
+          <Button title="Hent nytt program" icon="refresh-cw" variant="secondary" size="sm" loading={save.isPending} onPress={() => void store(news.plan!, 'Programmet er oppdatert')} />
+        </View>
+      ) : null}
       <ProgramList days={plan.days} start={start} />
       {event ? (
         <Sheet visible={open} onClose={() => setOpen(false)} scroll title="Dagsplan og priser" subtitle="Alle som er med ser endringen.">
@@ -542,7 +539,7 @@ function ProgramCard({ plan, start, event, details, run }: { plan: FestivalPlan;
             plan={plan}
             loading={save.isPending}
             onSave={async (festival) => {
-              if (await run(() => save.mutateAsync({ eventId: event.id, type: 'festival', details: { ...(details ?? {}), festival } }), 'Lagret')) setOpen(false);
+              if (await store(festival, 'Lagret')) setOpen(false);
             }}
           />
         </Sheet>

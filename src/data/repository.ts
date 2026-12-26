@@ -10,6 +10,7 @@ import type { ISODate, ActivityDetailsData, BringItemInput, CategoryId, EventKit
   FestivalAnswerInput,
   FestivalJoined,
   FestivalManage,
+  FestivalPreAction,
   FestivalSetup,
   FestivalView,
   EventExpenses,
@@ -324,6 +325,10 @@ export interface Repository {
   festivalLeave(ref: KitRef, day: ISODate): Promise<void>;
   /** The owner: open, close, book, let go, remind. How many got a seat ('book') or a reminder ('remind'), else 0. */
   festivalManage(eventId: string, input: FestivalManage): Promise<number>;
+  /** «Blir du med på vorspiel?» For me and those who come along. Not binding. */
+  festivalPreAnswer(ref: KitRef, day: ISODate, coming: boolean): Promise<void>;
+  /** The vorspiel itself, for those who organize. */
+  festivalPre(eventId: string, input: FestivalPreAction): Promise<void>;
 
   // --- Ferie -----------------------------------------------------------------
   /** A plan and its holiday in one go. The date mode follows from what is decided. */

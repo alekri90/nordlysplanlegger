@@ -10,18 +10,24 @@ import { IdeaGrid } from '@/components/discover/IdeaGrid';
 import { IdeaOfTheDay } from '@/components/discover/IdeaOfTheDay';
 import { Shelf } from '@/components/discover/Shelf';
 import { useIdeas, useToday } from '@/components/discover/useIdeas';
+import { ArtistRow, FestivalCard, FestivalRow, openFestival } from '@/components/festival/CatalogViews';
 import { useFrame } from '@/components/shell/frame';
-import { Button, Card, Icon, Input, PressableScale, Screen, SectionHeader, Text } from '@/components/ui';
+import { Button, Card, Divider, Icon, Input, PressableScale, Screen, SectionHeader, Text } from '@/components/ui';
+import { useFestivalCatalog } from '@/data/festivals';
 import { useEvents } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import { CATALOG, findIdeas, ideaByTitle, ideaCover, ideasOfTheDay, rightNow, THEMES, tonight, type FilterId, type Idea } from '@/lib/catalog';
 import { thumb } from '@/lib/categories';
 import { formatDayMonth, today } from '@/lib/dates';
+import { artistsAt, festivalArtists, searchArtists, searchFestivals } from '@/lib/festivalCatalog';
 import { groupPhoto, INSPIRATION_GROUPS } from '@/lib/inspiration';
 import { earlierPlans } from '@/lib/tempting';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
+
+/** So many festivals and artists are shown among the ideas. */
+const HITS = 4;
 
 /** Colleagues and the holidays are among the themes above already. */
 const COMPANY = INSPIRATION_GROUPS.filter((g) => g.id !== 'colleagues' && g.id !== 'holidays');
@@ -49,6 +55,15 @@ export default function Discover() {
   const again = useMemo(() => earlierPlans(events.data ?? [], me?.id, today(), 8), [events.data, me?.id]);
   const found = useMemo(() => (searching ? findIdeas({ query, filters, today: day }) : []), [searching, query, filters, day]);
 
+  // Festivals and who plays there answer to a name or a place, not to «I kveld» or «Gratis».
+  const { festivals } = useFestivalCatalog();
+  const festivalHits = useMemo(() => {
+    const q = query.trim();
+    if (q.length < 3 || filters.length) return null;
+    const hits = { festivals: searchFestivals(festivals, q), artists: searchArtists(artistsAt(festivals), q) };
+    return hits.festivals.length || hits.artists.length ? hits : null;
+  }, [query, filters, festivals]);
+
   const card = (i: Idea) => <IdeaCard key={i.title} idea={i} onOpen={ideas.show} favorite={ideas.isFavorite(i)} onFavorite={ideas.toggleFavorite} />;
   const planOwn = () => {
     const title = query.trim().replace(/^./, (c) => c.toUpperCase());
@@ -70,7 +85,7 @@ export default function Discover() {
           Finn noe dere har lyst på, og samle gjengen.
         </Text>
       </View>
-      <Input icon="search" placeholder={`Søk blant ${CATALOG.length} aktiviteter`} value={query} onChangeText={setQuery} clearable accessibilityLabel="Søk etter aktiviteter" returnKeyType="search" />
+      <Input icon="search" placeholder="Søk etter aktivitet, festival eller artist" value={query} onChangeText={setQuery} clearable accessibilityLabel="Søk etter aktivitet, festival eller artist" returnKeyType="search" />
       <Filters chosen={filters} onChange={setFilters} />
     </View>
   );
@@ -86,6 +101,23 @@ export default function Discover() {
           header={
             <>
               {top}
+              {festivalHits ? (
+                <View style={{ marginBottom: spacing.xl }}>
+                  <SectionHeader title="Festivaler på Sørlandet" action="Se alle" onAction={() => router.push({ pathname: '/festivaler', params: { q: query.trim(), ...(!festivalHits.festivals.length && { vis: 'artister' }) } })} />
+                  {festivalHits.festivals.slice(0, HITS).map((f, i) => (
+                    <View key={f.id}>
+                      {i ? <Divider /> : null}
+                      <FestivalRow festival={f} onPress={() => openFestival(f)} />
+                    </View>
+                  ))}
+                  {festivalHits.artists.slice(0, HITS).map((a, i) => (
+                    <View key={a.name}>
+                      {i || festivalHits.festivals.length ? <Divider /> : null}
+                      <ArtistRow artist={a} onOpen={openFestival} />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
               {found.length ? (
                 <SectionHeader
                   title={found.length === 1 ? '1 idé' : `${found.length} ideer`}
@@ -98,7 +130,7 @@ export default function Discover() {
               ) : null}
             </>
           }
-          empty={
+          empty={festivalHits ? null : (
             <Card muted style={{ gap: spacing.md }}>
               <Text variant="headline">{query.trim() ? `Vi har ikke «${query.trim()}» ennå` : 'Ingen treff med alt dette'}</Text>
               <Text variant="subhead" color="textSecondary">
@@ -106,7 +138,7 @@ export default function Discover() {
               </Text>
               {query.trim() ? <Button title={`Planlegg «${query.trim()}»`} variant="ink" size="md" onPress={planOwn} /> : <Button title="Nullstill" variant="secondary" size="md" onPress={() => setFilters([])} />}
             </Card>
-          }
+          )}
         />
         {ideas.sheets}
       </Screen>
@@ -124,6 +156,15 @@ export default function Discover() {
           <>
             {top}
             <IdeaOfTheDay ideas={daily} onOpen={ideas.show} onStart={(i) => ideas.start(i)} isFavorite={ideas.isFavorite} onFavorite={ideas.toggleFavorite} />
+
+            <Shelf title="Festivaler på Sørlandet" subtitle="Datoer, program og artister. Foreløpig oversikt." action="Se alle" onAction={() => router.push('/festivaler')}>
+              {festivals
+                .filter((f) => f.start && festivalArtists(f).length)
+                .slice(0, 10)
+                .map((f) => (
+                  <FestivalCard key={f.id} festival={f} onPress={() => openFestival(f)} />
+                ))}
+            </Shelf>
 
             <Shelf title="Passer nå" subtitle="Ting som hører til akkurat denne tiden av året.">
               {now.map(card)}

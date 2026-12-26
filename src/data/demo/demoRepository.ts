@@ -656,13 +656,14 @@ const festival = createDemoFestival({
   hasPhone: (userId) => userId !== meId() || !!demoPhone.phone,
   collect: (e) => payments.collectQuietly(e),
   partyChanged: (e) => demoPromote(e),
+  polls: planning.festivalPolls,
 });
 alongOf = festival.along;
 
 {
   const seeded = state.events.find((e) => e.id === FESTIVAL_ID);
   const { joined, ...answers } = seedFestivalAnswers();
-  if (seeded) festival.seed(seeded, { ...answers, open: { day: seeded.selectedDate!, category: 'Kategori 3', priceOre: 300_000, joined } });
+  if (seeded) festival.seed(seeded, { ...answers, pre: [{ day: seeded.selectedDate!, time: '13:00', place: null, coming: joined.slice(0, 3) }], open: { day: seeded.selectedDate!, category: 'Kategori 3', priceOre: 300_000, joined } });
 }
 
 const trip = createDemoTrip({

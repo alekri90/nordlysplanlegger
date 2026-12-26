@@ -1,9 +1,12 @@
 // Run with `npm test` (Node's built-in runner, TypeScript via type stripping).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { SOMMERBRIS_2027 } from '../festival.ts';
+import { festivalPreset, readCatalog } from '../festivalCatalog.ts';
 import { invitePreview, type PreviewDraft } from '../invitePreview.ts';
+
+const SOMMERBRIS_2027 = festivalPreset(readCatalog(JSON.parse(readFileSync(new URL('../../../public/data/festivals-v1.json', import.meta.url), 'utf8')))!.festivals.find((f) => f.id === 'sommerbris-2027')!);
 
 const base: PreviewDraft = {
   title: 'Badstu med jentene',
@@ -74,5 +77,7 @@ describe('the invitation preview, before sending', () => {
     assert.equal(p.place, 'Odderøya, Kristiansand');
     assert.deepEqual(p.notes, ['De sier hvilke dager de kan, og om de vil ha plass ved bord', '20-årsgrense']);
     assert.equal(p.ask, 'yesno');
+    const without = invitePreview({ ...base, festival: { presetId: null, startDate: from, endDate: to, plan: { ...SOMMERBRIS_2027.plan, noTables: true, ageLimit: null } } }, 'Kari');
+    assert.deepEqual(without.notes, ['De sier hvilke dager de kan']);
   });
 });

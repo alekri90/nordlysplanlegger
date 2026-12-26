@@ -639,7 +639,7 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
     kind: 'kit',
     id: 'festival',
     name: 'Festival',
-    description: 'Finn dagen, fyll bordene og del prisen. Sommerbris 2027 er ferdig utfylt.',
+    description: 'Finn dagen, se programmet og del på bord. Festivalene på Sørlandet er ferdig utfylt.',
     keywords: ['festival', 'festivalbord', 'sommerbris'],
     prefix: 7,
     category: 'concert',

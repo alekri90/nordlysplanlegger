@@ -24,6 +24,7 @@ import { TripPlan } from '@/components/trip/TripPlan';
 import { PayPhoneCard, usePayPhoneFirst } from '@/components/payments/PayPhone';
 import { PhotoViewer } from '@/components/event/PhotoViewer';
 import { useActivityChange } from '@/components/event/ChangeActivity';
+import { prePollIds } from '@/components/kit/FestivalPre';
 import { PollList, type PollActivity } from '@/components/poll/PollCard';
 import { GuestList } from '@/components/event/GuestList';
 import { NoPushSheet } from '@/components/event/NoPushSheet';
@@ -533,9 +534,12 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
     </>
   );
   const messagesPart = e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} alone={e.members.length < 2} tellThem={tellThem} style={{ marginTop: spacing.xl }} /> : null;
-  const pollsPart = e.status !== 'cancelled' && !roleHolder && (polls.data?.length || (isOrganizer && !isPast)) ? (
+  // Where the vorspiel is stands with the festival.
+  const inPlan = prePollIds(festivalQ.data);
+  const ownPolls = polls.data?.filter((p) => !inPlan.has(p.id)) ?? [];
+  const pollsPart = e.status !== 'cancelled' && !roleHolder && (ownPolls.length || (isOrganizer && !isPast)) ? (
     <View style={{ marginTop: spacing.xl }}>
-      <PollList polls={polls.data ?? []} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} />
+      <PollList polls={ownPolls} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} />
     </View>
   ) : null;
   const holderPart = roleHolder ? (

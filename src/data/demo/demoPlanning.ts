@@ -33,6 +33,8 @@ type DemoPoll = {
   closedAt: string | null;
   winnerOptionId: string | null;
   createdAt: string;
+  /** Where the vorspiel is: only for those on the plan, as in list_polls. */
+  festivalPre?: boolean;
   /** Its winner gave the plan its name. */
   namedPlan?: boolean;
   options: { id: string; label: string; url?: string | null; addedByName: string | null }[];
@@ -190,6 +192,33 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     return p;
   };
 
+  /** Poll id → the place it came to, for polls deleted afterwards: the place stays (polls_festival_pre_keep in the database). */
+  const placesKept = new Map<string, string>();
+
+  /** The poll about where the vorspiel is, for the festival (demoFestival.ts). */
+  const festivalPolls = {
+    ask: async (e: PlannerEvent, question: string, options: string[]) => {
+      const id = await methods.createPoll({ eventId: e.id, question, subtitle: 'Foreslå et sted, eller si at dere kan være hos deg.', kind: 'general', multiple: true, guestsCanAdd: true, options });
+      findPoll(id).festivalPre = true;
+      return id;
+    },
+    state: (pollId: string) => {
+      const p = polls.find((x) => x.id === pollId);
+      if (!p) return placesKept.has(pollId) ? { open: false, winner: placesKept.get(pollId)! } : null;
+      return { open: !isClosed(p), winner: p.options.find((o) => o.id === p.winnerOptionId)?.label ?? null };
+    },
+    decide: (pollId: string, label: string) => {
+      const p = polls.find((x) => x.id === pollId);
+      if (!p || isClosed(p)) return;
+      p.closedAt = d.now();
+      p.winnerOptionId = p.options.find((o) => o.label.toLowerCase() === label.toLowerCase())?.id ?? null;
+    },
+    remove: (pollId: string) => {
+      const i = polls.findIndex((x) => x.id === pollId);
+      if (i >= 0) polls.splice(i, 1);
+    },
+  };
+
   const methods: Pick<
     Repository,
     | 'listPolls'
@@ -209,6 +238,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       await d.wait(160);
       seed();
       let eventId: string | null = null;
+      let declined = false;
       if (ref.groupId) {
         const g = d.findGroup(ref.groupId);
         if (!d.signedIn() || !g.members.some((m) => m.id === d.meId())) return [];
@@ -217,12 +247,14 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
           const { e, me, org } = d.kitResolve({ eventId: ref.eventId ?? null, token: ref.token ?? null });
           if (!ref.token && !me && !org) return [];
           eventId = e.id;
+          declined = me?.status === 'declined';
         } catch {
           return [];
         }
       }
       return polls
         .filter((p) => (ref.groupId ? p.groupId === ref.groupId : p.eventId === eventId))
+        .filter((p) => !p.festivalPre || (voterOf(p, ref) && !declined) || canManage(p))
         .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
         .map((p) => present(p, ref));
     },
@@ -331,6 +363,8 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       await d.wait(200);
       const p = findPoll(pollId);
       if (!canManage(p)) throw new Error('Det har du ikke lov til');
+      const winner = p.options.find((o) => o.id === p.winnerOptionId);
+      if (p.festivalPre && winner) placesKept.set(p.id, winner.label);
       polls.splice(polls.indexOf(p), 1);
     },
 
@@ -422,6 +456,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
   };
 
   return Object.assign(methods, {
+    festivalPolls,
     expensesOf: (eventId: string) => {
       seed();
       return (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre }));

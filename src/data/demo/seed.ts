@@ -1,6 +1,8 @@
 import { defaultCoverFor, unsplash } from '@/lib/categories';
 import { addDays, monthKey, monthName, today, weekday } from '@/lib/dates';
-import { upcomingPresets, type FestivalWish } from '@/lib/festival';
+import { upcomingNow } from '@/data/festivals';
+import type { FestivalWish } from '@/lib/festival';
+import { festivalPreset } from '@/lib/festivalCatalog';
 import { defaultWeeks, likelyDays, mondayOfWeek, suggestDeadline, tripYears } from '@/lib/trip';
 import type { AppNotification, Discoverability, EventMember, Group, GroupMember, Person, PlannerEvent, Profile, RoleRequest } from '../types';
 import type { DemoParty, DemoTrip, DemoTripAnswer } from './demoTrip';
@@ -636,7 +638,8 @@ export function createSeed(): DemoState {
   };
 
   // --- Sommerbris: Marius asks, as long as it hasn't been ---------------------------------
-  const preset = upcomingPresets(t)[0];
+  const sommerbris = upcomingNow().find((f) => f.id === 'sommerbris-2027');
+  const preset = sommerbris && festivalPreset(sommerbris);
   const festival: PlannerEvent[] = preset
     ? [
         {

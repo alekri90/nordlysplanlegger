@@ -5,7 +5,9 @@ import { activityType, defaultBlocks, defaultPolls, firstBring, kitActivity, nex
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import { today, weekday } from '@/lib/dates';
-import { blankPlan, presetForText, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
+import { upcomingNow } from '@/data/festivals';
+import { blankPlan, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
+import { festivalInText, festivalPreset } from '@/lib/festivalCatalog';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
 import { suggestDatesForWeekdays, suggestedMonth, type Period } from '@/lib/period';
@@ -113,6 +115,8 @@ export type FestivalDraft = {
   endDate: string | null;
   /** Its days follow the dates above. */
   plan: FestivalPlan;
+  /** The days there is a vorspiel. (Missing in a draft kept from before there was such a thing.) */
+  pre?: string[];
 };
 
 export const blankFestival = (): FestivalDraft => ({ presetId: null, startDate: null, endDate: null, plan: { ...blankPlan('2000-01-01', '2000-01-01'), days: [] } });
@@ -120,7 +124,7 @@ export const blankFestival = (): FestivalDraft => ({ presetId: null, startDate: 
 /** Everything a ready-made festival fills in. */
 export function fromPreset(p: FestivalPreset): Pick<CreateDraft, 'festival' | 'placeName' | 'startTime' | 'timeHint'> {
   const days = p.plan.days.map((d) => d.date);
-  return { festival: { presetId: p.id, startDate: days[0], endDate: days[days.length - 1], plan: p.plan }, placeName: p.place, startTime: p.startTime, timeHint: p.startTime ? 'exact' : 'any' };
+  return { festival: { presetId: p.id, startDate: days[0] ?? null, endDate: days[days.length - 1] ?? null, plan: p.plan }, placeName: p.place, startTime: p.startTime, timeHint: p.startTime ? 'exact' : 'any' };
 }
 
 export type ChooseIdea = { label: string; url: string | null };
@@ -164,6 +168,10 @@ type Actions = {
   duplicateEvent: (event: PlannerEvent, me?: string) => void;
   /** A new plan from an idea card («Hva frister?»): its name and picture, its own steps, or a repeat. */
   startFromIdea: (idea: { title: string; kit: ActivityTypeId | null; again: PlannerEvent | null }, me?: string) => void;
+  /** A festival from Oppdag, or the one that was named: its days, place, programme and prices. */
+  chooseFestival: (festival: FestivalPreset) => void;
+  /** A new plan for a festival, from its page: straight to its own step. */
+  startFromFestival: (festival: FestivalPreset, coverImageUrl: string) => void;
 };
 
 const initial = (): CreateDraft => ({
@@ -237,7 +245,8 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     // «bad» → Badstu: the name becomes «Badstu» (or «Badstu og kaldkulp»), not the search.
     const start = type ? startFromText(type, typed) : { title: null, fields: {} };
     // «sommerbris» → the ready-made one, under its own name unless they wrote one.
-    const preset = type?.kind === 'kit' && type.kit.festival ? presetForText(typed, today()) : null;
+    const known = type?.kind === 'kit' && type.kit.festival ? festivalInText(upcomingNow(), typed) : null;
+    const preset = known && festivalPreset(known);
     const named = preset?.title.toLowerCase().startsWith(typed.trim().toLowerCase()) ? preset.title : null;
     const title = start.title ?? named ?? typed;
     const category = type ? type.category : suggestCategory(title);
@@ -366,5 +375,14 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       setTitle(idea.title);
     }
     if (idea.kit) chooseActivity(idea.kit);
+  },
+  chooseFestival: (festival) => {
+    if (get().activityType !== 'festival') get().chooseActivity('festival');
+    set({ title: festival.title, ...fromPreset(festival) });
+  },
+  startFromFestival: (festival, coverImageUrl) => {
+    get().reset();
+    get().chooseFestival(festival);
+    set({ coverImageUrl, coverTouched: true });
   },
 }));

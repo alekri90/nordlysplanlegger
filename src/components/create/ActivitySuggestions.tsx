@@ -2,18 +2,23 @@ import { View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 import { Button, Icon, PressableScale, Tag, Text } from '@/components/ui';
+import { useFestivalCatalog } from '@/data/festivals';
 import { activityType, matchActivities, type ActivityTypeId } from '@/lib/activities';
 import { CATEGORIES } from '@/lib/categories';
+import type { FestivalPreset } from '@/lib/festival';
+import { festivalPreset, festivalsInText, festivalWhen, festivalWhere } from '@/lib/festivalCatalog';
 import { haptics } from '@/lib/haptics';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
  * Under «Hva skal dere gjøre?»: activity types that fit what is typed («auf», «badstue» → Aufguss).
  * Choosing one keeps the text and opens its own steps; ignoring it keeps the general flow.
+ * A festival we know («Palmesus») comes filled in.
  */
-export function ActivitySuggestions({ text, chosen, onChoose }: { text: string; chosen: ActivityTypeId | null; onChoose: (id: ActivityTypeId | null) => void }) {
+export function ActivitySuggestions({ text, chosen, onChoose, onFestival }: { text: string; chosen: ActivityTypeId | null; onChoose: (id: ActivityTypeId | null) => void; onFestival: (festival: FestivalPreset) => void }) {
   const colors = useColors();
   const selected = activityType(chosen);
+  const { festivals } = useFestivalCatalog();
 
   if (selected) {
     return (
@@ -32,7 +37,7 @@ export function ActivitySuggestions({ text, chosen, onChoose }: { text: string; 
               <Tag label="Valgt" tone="primary" icon="check" />
             </View>
             <Text variant="footnote" color="textSecondary">
-              {selected.kind === 'role' ? `${selected.venue.label}, ${selected.role.lower}, plasser og pris kommer i de neste stegene.` : selected.kit.trip ? 'Neste steg: hva som er bestemt, og hva dere velger sammen.' : selected.kit.festival ? 'Neste steg: dagene, bordene og programmet.' : `${selected.kit.detailsTitle} og det praktiske kommer etter at du har valgt dato.`}
+              {selected.kind === 'role' ? `${selected.venue.label}, ${selected.role.lower}, plasser og pris kommer i de neste stegene.` : selected.kit.trip ? 'Neste steg: hva som er bestemt, og hva dere velger sammen.' : selected.kit.festival ? 'Neste steg: dagene, programmet og bord hvis dere vil ha det.' : `${selected.kit.detailsTitle} og det praktiske kommer etter at du har valgt dato.`}
             </Text>
           </View>
           <Button
@@ -51,7 +56,13 @@ export function ActivitySuggestions({ text, chosen, onChoose }: { text: string; 
     );
   }
 
-  const matches = matchActivities(text);
+  const known = festivalsInText(festivals, text).slice(0, 3);
+  const matches = [
+    ...known.map(({ festival: f }) => ({ id: f.id, name: `${f.name} ${f.year}`, description: `${festivalWhen(f)} · ${festivalWhere(f)}`, category: 'concert' as const, choose: () => onFestival(festivalPreset(f)) })),
+    ...matchActivities(text)
+      .filter((t) => !known.length || t.id !== 'festival')
+      .map((t) => ({ id: t.id as string, name: t.name, description: t.description, category: t.category, choose: () => onChoose(t.id) })),
+  ];
   if (!matches.length) return null;
   return (
     <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
@@ -60,7 +71,7 @@ export function ActivitySuggestions({ text, chosen, onChoose }: { text: string; 
           <PressableScale
             onPress={() => {
               haptics.light();
-              onChoose(t.id);
+              t.choose();
             }}
             scaleTo={0.98}
             accessibilityRole="button"

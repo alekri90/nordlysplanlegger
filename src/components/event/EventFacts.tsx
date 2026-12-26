@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Linking, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, PressableScale, Sheet, Tag, Text, type IconName } from '@/components/ui';
+import { openMaps } from '@/lib/maps';
 import type { PriceView } from '@/lib/price';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -23,12 +24,6 @@ export type EventFactsProps = {
   onDark?: boolean;
   style?: StyleProp<ViewStyle>;
 };
-
-/** The place in the phone's maps app (Apple Maps on iPhone, Google Maps elsewhere). */
-function openMaps(name: string, address?: string | null) {
-  const q = encodeURIComponent([name, address].filter(Boolean).join(', '));
-  Linking.openURL(Platform.OS === 'ios' ? `https://maps.apple.com/?q=${q}` : `https://www.google.com/maps/search/?api=1&query=${q}`).catch(() => {});
-}
 
 /**
  * When, where and what it costs — one small card of rows under the photo, so the whole

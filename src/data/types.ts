@@ -1079,6 +1079,24 @@ export interface FestivalPerson {
   companions: string[];
   /** Those who come along to the festival with them. */
   party: string[];
+  /** Comes to the vorspiel, or not. Null: hasn't said. */
+  pre: boolean | null;
+}
+
+/** Festival: the vorspiel one day. The time and the place may come later. */
+export interface FestivalPre {
+  /** "13:00" */
+  time: string | null;
+  /** There is a place. Which one is only for those on the plan. */
+  decided: boolean;
+  place: string | null;
+  address: string | null;
+  /** The open poll about where. */
+  pollId: string | null;
+  /** Heads, as everywhere here. */
+  coming: number;
+  notComing: number;
+  mine: boolean | null;
 }
 
 /** The numbers count heads: those who come along with somebody too. */
@@ -1102,6 +1120,8 @@ export interface FestivalDayView {
     queue: number | null;
   } | null;
   tables: FestivalTables | null;
+  /** Null: no vorspiel that day. */
+  pre: FestivalPre | null;
   /** In the order they signed up. Null through a link, before you are on the plan. */
   people: FestivalPerson[] | null;
 }
@@ -1137,6 +1157,8 @@ export interface FestivalSetup {
   endDate: ISODate;
   place: string | null;
   plan: FestivalPlan;
+  /** The days there is a vorspiel. */
+  pre: ISODate[];
   guestsCanInvite: boolean;
 }
 
@@ -1159,6 +1181,14 @@ export type FestivalManage =
   | { action: 'book'; day: ISODate; tables: number; seats: number }
   /** With `companion`: only that one of those they signed up. */
   | { action: 'release'; day: ISODate; memberId: string; companion?: string };
+
+/** The vorspiel, for the organizer and co-hosts. */
+export type FestivalPreAction =
+  /** There is one, with what is known so far. Again to change it. */
+  | { action: 'set'; day: ISODate; time: string | null; place: string | null; address: string | null }
+  /** Everyone suggests and votes on where. */
+  | { action: 'ask'; day: ISODate; options: string[] }
+  | { action: 'remove'; day: ISODate };
 
 export interface EventExpenses {
   /** My member id; null for the organizer side looking without being a member. */
