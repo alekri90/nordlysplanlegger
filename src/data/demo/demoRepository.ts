@@ -10,6 +10,7 @@ import type { ProfilePatch, Repository } from '../repository';
 import { friendlyError } from '../supabase/errors';
 import { createDemoCinema } from './demoCinema';
 import { createDemoFestival } from './demoFestival';
+import { createDemoMoney } from './demoMoney';
 import { createDemoPayments } from './demoPayments';
 import { createDemoPlanning } from './demoPlanning';
 import { createDemoTrip } from './demoTrip';
@@ -698,6 +699,26 @@ const trip = createDemoTrip({
   refreshGroups: () => refreshGroupRefs(),
 });
 
+const money = createDemoMoney({
+  wait: async (ms) => {
+    await wait(ms);
+  },
+  meId: () => meId(),
+  events: () => state.events.filter(isMemberOf),
+  payments,
+  cinema,
+  expensesOf: (eventId) => planning.expensesOf(eventId),
+  settledOf: (eventId) => planning.settledOf(eventId),
+  weightsOf: (e) => weightsOf(e),
+  ticketsOf: (e) => festival.ticketsOf(e),
+});
+
+// The two plans that have been are asked for: I owe Marius, and at home one has paid, one says so and one hasn't.
+for (const [id, paid] of Object.entries({ 'ev-poker-past': { 'u-jonas': 'confirmed' }, 'ev-family-past': { 'u-mamma': 'confirmed', 'u-pappa': 'said' } } as Record<string, Record<string, 'confirmed' | 'said'>>)) {
+  const e = state.events.find((x) => x.id === id);
+  if (e?.selectedDate) payments.seed(e, `${addDays(e.selectedDate, 1)}T09:00:00.000Z`, paid);
+}
+
 const kitFirst = (e: PlannerEvent, memberId: string | null) => {
   const m = memberId ? e.members.find((x) => x.id === memberId) : undefined;
   return m ? m.person.name.split(' ')[0] : 'Gjest';
@@ -797,6 +818,7 @@ export const demoRepository: Repository = {
   paymentAction: payments.paymentAction,
   collectPayments: payments.collectPayments,
   getPayPhone: payments.getPayPhone,
+  getMyMoney: money.getMyMoney,
 
   async getMe() {
     await hydrated;

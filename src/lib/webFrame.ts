@@ -52,6 +52,6 @@ export function frameFor({ width, height, segments, path, status }: FrameInput):
 
 /** The tabs and a plan use the width; lists, settings and forms read better narrow. */
 function usesWidth([first, , third]: string[]): boolean {
-  if (first === '(tabs)' || first === 'ideas' || first === 'statistikk') return true;
+  if (first === '(tabs)' || first === 'ideas' || first === 'statistikk' || first === 'okonomi') return true;
   return first === 'event' && (!third || third === 'index' || third === 'results');
 }

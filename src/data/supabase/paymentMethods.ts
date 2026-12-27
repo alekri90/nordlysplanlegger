@@ -1,4 +1,5 @@
 import { getGuestSecret } from '@/lib/guestIdentity';
+import type { MyMoney, OpenKind } from '@/lib/myMoney';
 import type { Repository } from '../repository';
 import type { EventPayments, PayPhone } from '../types';
 import { getSupabase } from './client';
@@ -27,10 +28,30 @@ type PaymentsRow = {
   plan: { from: string; from_name: string; to: string; to_name: string; amount_ore: number }[] | null;
 };
 
+type MoneyRow = {
+  open: {
+    id: string;
+    kind: OpenKind;
+    event_id: string;
+    title: string;
+    date: string | null;
+    to_me: boolean;
+    person: string;
+    name: string;
+    avatar: string | null;
+    amount_ore: number;
+    asked_at: string | null;
+    paid_at: string | null;
+    can_collect: boolean;
+  }[];
+  costs: { event_id: string; title: string; date: string; category: string; mine_ore: number; out_ore: number; back_ore: number }[];
+  pay_minutes: number | null;
+};
+
 const secretFor = async (ref: { token?: string | null }) => (ref.token ? await getGuestSecret() : null);
 
 /** Betaling: what is owed, «Jeg har betalt» and «Krev inn» — the Supabase side. */
-export const paymentMethods: Pick<Repository, 'getEventPayments' | 'paymentAction' | 'collectPayments' | 'getPayPhone'> = {
+export const paymentMethods: Pick<Repository, 'getEventPayments' | 'paymentAction' | 'collectPayments' | 'getPayPhone' | 'getMyMoney'> = {
   async getEventPayments(ref) {
     const { data, error } = await getSupabase().rpc('get_event_payments', { p_event_id: ref.eventId ?? null, p_token: ref.token ?? null, p_secret: await secretFor(ref) });
     fail(error);
@@ -97,5 +118,29 @@ export const paymentMethods: Pick<Repository, 'getEventPayments' | 'paymentActio
     const { data, error } = await getSupabase().rpc('collect_event_payments', { p_event_id: eventId });
     fail(error);
     return (data as number) ?? 0;
+  },
+
+  async getMyMoney() {
+    const { data, error } = await getSupabase().rpc('get_my_money');
+    fail(error);
+    const x = data as MoneyRow;
+    const out: MyMoney = {
+      open: x.open.map((o) => ({
+        id: o.id,
+        kind: o.kind,
+        eventId: o.event_id,
+        title: o.title,
+        date: o.date,
+        toMe: o.to_me,
+        person: { id: o.person, name: o.name, avatarUrl: o.avatar },
+        amountOre: o.amount_ore,
+        askedAt: o.asked_at,
+        paidAt: o.paid_at,
+        canCollect: o.can_collect,
+      })),
+      costs: x.costs.map((c) => ({ eventId: c.event_id, title: c.title, date: c.date, category: c.category, mineOre: c.mine_ore, outOre: c.out_ore, backOre: c.back_ore })),
+      payMinutes: x.pay_minutes,
+    };
+    return out;
   },
 };

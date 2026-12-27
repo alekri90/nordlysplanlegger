@@ -1,5 +1,6 @@
 import type { BrowserAddress } from '@/lib/browserPush';
 import type { InviteChannel } from '@/lib/inviteChannel';
+import type { MyMoney } from '@/lib/myMoney';
 import type { PlanStep } from '@/lib/planSteps';
 import type { RepeatConfig } from '@/lib/recurrence';
 
@@ -307,6 +308,8 @@ export interface Repository {
   getPayPhone(ref: KitRef): Promise<PayPhone | null>;
   /** «Krev inn»: how many payments were asked for. */
   collectPayments(eventId: string): Promise<number>;
+  /** «Økonomi»: what I owe and am owed across my plans, and what they have cost me. Only my own. */
+  getMyMoney(): Promise<MyMoney>;
 
   // --- Kino ------------------------------------------------------------------
   getCinema(ref: KitRef): Promise<CinemaView | null>;

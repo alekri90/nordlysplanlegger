@@ -190,5 +190,21 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
       return plan.length;
   }
 
-  return { ...methods, sharesExpenses: (e: PlannerEvent) => d.expensesOf(e.id).length > 0, /** Without a message: whoever asks for it says it in their own. */ collectQuietly: (e: PlannerEvent) => void collect(e, d.expensesOf(e.id).length > 0) };
+  /** For «Økonomi»: the claims, or what would be asked for now when nothing has been. */
+  const openOf = (e: PlannerEvent) => {
+    const c = collected.get(e.id);
+    return { collectedAt: c?.at ?? null, claims: rows.get(e.id) ?? [], plan: c ? [] : planFor(e) };
+  };
+  /** A plan that has been, some time after: who has paid, and who says so. */
+  const seed = (e: PlannerEvent, at: string, paid: Record<string, 'confirmed' | 'said'>) => {
+    collect(e, false);
+    collected.set(e.id, { at, snapshot: snapshot(e) });
+    for (const r of rows.get(e.id) ?? []) {
+      const how = paid[e.members.find((m) => m.id === r.from)?.userId ?? ''];
+      if (how) r.paidAt = at;
+      if (how === 'confirmed') r.confirmedAt = at;
+    }
+  };
+
+  return { ...methods, openOf, seed, sharesExpenses: (e: PlannerEvent) => d.expensesOf(e.id).length > 0, /** Without a message: whoever asks for it says it in their own. */ collectQuietly: (e: PlannerEvent) => void collect(e, d.expensesOf(e.id).length > 0) };
 }
