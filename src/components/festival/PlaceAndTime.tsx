@@ -13,6 +13,7 @@ import { Chips } from './ChoiceFields';
 /** Where and when to look, then what the page itself can be narrowed by. */
 export function PlaceAndTime({
   towns,
+  areas = [],
   town,
   onTown,
   months = [],
@@ -23,6 +24,8 @@ export function PlaceAndTime({
 }: {
   /** Everywhere there is something. */
   towns: { town: string; count: number }[];
+  /** Parts of a town, to choose instead of all of it. */
+  areas?: { area: string; count: number }[];
   town: string[];
   onTown: (towns: string[]) => void;
   months?: string[];
@@ -52,11 +55,23 @@ export function PlaceAndTime({
       <Sheet visible={!!open} onClose={() => setOpen(null)} scroll title={last === 'place' ? 'Hvor?' : 'Når?'} subtitle={last === 'place' ? 'Velg ett sted eller flere.' : byDay ? undefined : 'Velg én måned eller flere.'}>
         <View style={{ gap: spacing.lg }}>
           {last === 'place' ? (
-            <Chips>
-              {towns.map((x) => (
-                <Chip key={x.town} label={`${x.town} (${x.count})`} selected={town.includes(x.town)} onPress={() => onTown(toggle(town, x.town))} />
-              ))}
-            </Chips>
+            <>
+              <Chips>
+                {towns.map((x) => (
+                  <Chip key={x.town} label={`${x.town} (${x.count})`} selected={town.includes(x.town)} onPress={() => onTown(toggle(town, x.town))} />
+                ))}
+              </Chips>
+              {areas.length ? (
+                <View style={{ gap: spacing.sm }}>
+                  <Text variant="headline">Bare en del av byen</Text>
+                  <Chips>
+                    {areas.map((x) => (
+                      <Chip key={x.area} label={`${x.area} (${x.count})`} selected={town.includes(x.area)} onPress={() => onTown(toggle(town, x.area))} />
+                    ))}
+                  </Chips>
+                </View>
+              ) : null}
+            </>
           ) : byDay ? (
             <>
               <DaysPicker from={period.from} to={period.to} onChange={(d: Days) => onPeriod?.({ months: [], from: d.from, to: d.to })} startMonth={months[0]} maxDays={366} festival looking />

@@ -137,28 +137,35 @@ export interface PlaceCatalog {
   places: CatalogPlace[];
 }
 
-const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
-const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
-const text = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
-const isDate = (x: string) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x);
-const isWeb = (x: string) => /^https:\/\/\S+$/i.test(x);
+// What comes out of a file from the net is whatever it is. The restaurants (restaurantCatalog.ts) are read with these as well.
+export const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+export const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+export const text = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
+export const isDate = (x: string) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x);
+export const isWeb = (x: string) => /^https:\/\/\S+$/i.test(x);
 const isMonth = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 12;
-const count = (x: unknown) => (Number.isInteger(x) && (x as number) > 0 ? (x as number) : null);
+export const count = (x: unknown) => (Number.isInteger(x) && (x as number) > 0 ? (x as number) : null);
+
+/** The first and the last month it is open: [5, 9]. Null when it isn't said. */
+export function monthsOpen(x: unknown): [number, number] | null {
+  const [from, to] = list(x);
+  return isMonth(from) && isMonth(to) ? [from, to] : null;
+}
 
 function readPlace(raw: unknown): CatalogPlace | null {
   if (!isObject(raw)) return null;
   const [id, name, town, url] = [raw.id, raw.name, raw.town, raw.url].map(text);
   const activities = [...new Set(list(raw.activities).map((a) => placeActivity(text(a))?.id).filter((a) => a !== undefined))];
   if (!/^[a-z0-9-]{1,80}$/.test(id) || !name || !town || !isWeb(url) || !activities.length) return null;
-  const [from, to] = list(raw.months);
+  const months = monthsOpen(raw.months);
   return {
     id,
     name,
     town,
     address: text(raw.address),
     activities,
-    months: isMonth(from) && isMonth(to) ? [from, to] : null,
-    askSeason: raw.season === 'ask' && !(isMonth(from) && isMonth(to)),
+    months,
+    askSeason: raw.season === 'ask' && !months,
     ore: typeof raw.kr === 'number' && Number.isFinite(raw.kr) && raw.kr >= 0 ? Math.round(raw.kr * 100) : null,
     per: (['hour', 'day', 'group'] as const).find((p) => p === raw.per) ?? 'person',
     priceNote: text(raw.priceNote),
@@ -185,13 +192,14 @@ export function readPlaces(raw: unknown): PlaceCatalog | null {
 }
 
 /** As for the festivals: the newest one, and never one from a day that hasn't been. */
-export const newestPlaces = (bundled: PlaceCatalog, live: PlaceCatalog | null, today: string) =>
+export const newestPlaces = <T extends { updated: string }>(bundled: T, live: T | null, today: string): T =>
   live && compareISO(live.updated, bundled.updated) >= 0 && compareISO(live.updated, addDays(today, 1)) <= 0 ? live : bundled;
 
 // --- The time of year ----------------------------------------------------------
 
+type Season = Pick<CatalogPlace, 'months' | 'askSeason'>;
 /** Known to be open at this time of the year. The hours are on the place's own page. */
-export function inSeasonNow(p: CatalogPlace, today: string): boolean {
+export function inSeasonNow(p: Season, today: string): boolean {
   if (!p.months) return !p.askSeason;
   const [from, to] = p.months;
   const m = Number(today.slice(5, 7));
@@ -199,16 +207,16 @@ export function inSeasonNow(p: CatalogPlace, today: string): boolean {
 }
 const month = (m: number) => MONTHS[m - 1].toLowerCase();
 /** «Mai–september», «Juli». Null when it is open all year, or nobody knows. */
-export function seasonLabel(p: CatalogPlace): string | null {
+export function seasonLabel(p: Season): string | null {
   if (!p.months) return null;
   const [from, to] = p.months;
   const said = from === to ? month(from) : `${month(from)}–${month(to)}`;
   return said.charAt(0).toUpperCase() + said.slice(1);
 }
 /** «Åpner i mai», when it is closed for the season. */
-export const opensAgain = (p: CatalogPlace, today: string) => (p.months && !inSeasonNow(p, today) ? `Åpner i ${month(p.months[0])}` : null);
+export const opensAgain = (p: Season, today: string) => (p.months && !inSeasonNow(p, today) ? `Åpner i ${month(p.months[0])}` : null);
 /** What a list says about the time of year: «Åpner i mai», or that they have to look. */
-export const seasonNotice = (p: CatalogPlace, today: string) => opensAgain(p, today) ?? (p.askSeason ? 'Sjekk sesongen' : null);
+export const seasonNotice = (p: Season, today: string) => opensAgain(p, today) ?? (p.askSeason ? 'Sjekk sesongen' : null);
 
 // --- What it says --------------------------------------------------------------
 
@@ -221,7 +229,7 @@ export function activitiesText(p: Pick<CatalogPlace, 'activities'>, max = 3): st
   return said.length > 1 ? `${said.slice(0, -1).join(', ')}${and}${said.at(-1)}` : (said[0] ?? '');
 }
 /** «Biljard» → «biljard», but not «VR» or «ATV». */
-const lower = (s: string) => (/^[A-ZÆØÅ]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+export const lower = (s: string) => (/^[A-ZÆØÅ]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 
 const PER: Record<PricePer, string> = { person: '', hour: ' timen', day: ' dagen', group: ' for gruppen' };
 /** «Gratis», «Fra 150 kr», «Fra 400 kr timen». Null when the price isn't known. */

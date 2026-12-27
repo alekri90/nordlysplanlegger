@@ -6,6 +6,7 @@ import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import type { ConcertPlan } from '@/lib/concertCatalog';
 import type { PlacePlan } from '@/lib/placeCatalog';
+import type { RestaurantPlan } from '@/lib/restaurantCatalog';
 import { today, weekday } from '@/lib/dates';
 import { upcomingNow } from '@/data/festivals';
 import { blankPlan, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
@@ -177,6 +178,8 @@ type Actions = {
   startFromConcert: (concert: ConcertPlan, coverImageUrl: string, memberIds?: string[]) => void;
   /** A place from Oppdag: what to do and where are set. The day is what is left. */
   startFromPlace: (place: PlacePlan, coverImageUrl: string) => void;
+  /** A restaurant from Oppdag, or several that the guests vote over. */
+  startFromRestaurants: (plan: RestaurantPlan, coverImageUrl: string) => void;
 };
 
 const initial = (): CreateDraft => ({
@@ -395,5 +398,9 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
   startFromPlace: (p, coverImageUrl) => {
     get().startFromIdea({ title: p.title, kit: p.kit, again: null });
     set({ placeName: p.place, details: p.details, coverImageUrl, coverTouched: true });
+  },
+  startFromRestaurants: (p, coverImageUrl) => {
+    get().startFromIdea({ title: p.title, kit: null, again: null });
+    set({ ...(p.places.length > 1 ? { placeOptions: p.places } : { placeName: p.places[0] ?? '' }), details: p.details, coverImageUrl, coverTouched: true });
   },
 }));

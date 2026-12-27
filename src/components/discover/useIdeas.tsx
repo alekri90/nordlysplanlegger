@@ -2,9 +2,11 @@ import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 
 import { openPlace } from '@/components/places/PlaceViews';
+import { openRestaurant } from '@/components/restaurants/RestaurantViews';
 import type { Group } from '@/data/types';
 import type { Idea } from '@/lib/catalog';
 import { parseISODate, today } from '@/lib/dates';
+import { ideaParams } from '@/lib/restaurantCatalog';
 import { useCreateDraft } from '@/state/createDraft';
 import { useFavorites } from '@/state/ideaFavorites';
 import { useMe } from '@/state/session';
@@ -69,6 +71,14 @@ export function useIdeas() {
         }}
         onPlaces={(wanted) => {
           next.current = () => router.push({ pathname: '/steder', params: { hva: wanted.join(',') } });
+          setOpen(false);
+        }}
+        onRestaurant={(r) => {
+          next.current = () => openRestaurant(r);
+          setOpen(false);
+        }}
+        onRestaurants={(title) => {
+          next.current = () => router.push({ pathname: '/spisesteder', params: ideaParams(title) });
           setOpen(false);
         }}
         favorite={!!idea && isFavorite(idea)}

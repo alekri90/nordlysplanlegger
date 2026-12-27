@@ -4,9 +4,11 @@ import { ScrollView, View } from 'react-native';
 
 import { GroupBubble } from '@/components/group/GroupBubble';
 import { PlaceRow } from '@/components/places/PlaceViews';
+import { RestaurantRow } from '@/components/restaurants/RestaurantViews';
 import { Button, Divider, Icon, SectionHeader, Sheet, Text, type IconName } from '@/components/ui';
 import { useGroups } from '@/data/hooks';
 import { usePlaceCatalog } from '@/data/places';
+import { useRestaurantCatalog } from '@/data/restaurants';
 import type { Group } from '@/data/types';
 import { ACTIVITY_TYPES } from '@/lib/activities';
 import { costLabel, ideaCover, peopleLabel, placeLabel, whenLabel, type Idea } from '@/lib/catalog';
@@ -14,6 +16,7 @@ import { thumb } from '@/lib/categories';
 import { today } from '@/lib/dates';
 import { placesForIdea, type CatalogPlace, type PlaceActivityId } from '@/lib/placeCatalog';
 import { HAS_MOUSE } from '@/lib/pointer';
+import { restaurantsForIdea, type Restaurant } from '@/lib/restaurantCatalog';
 import { gutter, radius, spacing, useColors } from '@/theme';
 import { Heart } from './IdeaCard';
 
@@ -24,13 +27,15 @@ const PLACES = 3;
  * One activity: what it is, what it takes, and the way to a plan — with a gang (everyone in it is
  * invited) or with whoever you choose later. When there are places to do it, some of them.
  */
-export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, onPlaces, favorite, onFavorite }: { idea: Idea | null; visible: boolean; onClose: () => void; onClosed?: () => void; onStart: (idea: Idea, group: Group | null) => void; onPlace: (place: CatalogPlace, wanted: PlaceActivityId[]) => void; /** All of them. */ onPlaces: (wanted: PlaceActivityId[]) => void; favorite: boolean; onFavorite: (idea: Idea) => void }) {
+export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, onPlaces, onRestaurant, onRestaurants, favorite, onFavorite }: { idea: Idea | null; visible: boolean; onClose: () => void; onClosed?: () => void; onStart: (idea: Idea, group: Group | null) => void; onPlace: (place: CatalogPlace, wanted: PlaceActivityId[]) => void; /** All of them. */ onPlaces: (wanted: PlaceActivityId[]) => void; onRestaurant: (restaurant: Restaurant) => void; onRestaurants: (title: string) => void; favorite: boolean; onFavorite: (idea: Idea) => void }) {
   const colors = useColors();
   const groups = useGroups();
   const gangs = groups.data ?? [];
   const { places: allPlaces } = usePlaceCatalog();
   const day = today();
   const { places, activities } = useMemo(() => placesForIdea(allPlaces, idea?.title ?? '', day), [allPlaces, idea, day]);
+  const { restaurants: allRestaurants } = useRestaurantCatalog();
+  const restaurants = useMemo(() => restaurantsForIdea(allRestaurants, idea?.title ?? '', day), [allRestaurants, idea, day]);
   const facts: { icon: IconName; text: string }[] = idea
     ? [
         { icon: 'map-pin', text: placeLabel(idea) },
@@ -85,6 +90,17 @@ export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, 
                 <View key={p.id}>
                   {i ? <Divider /> : null}
                   <PlaceRow place={p} wanted={activities} onPress={() => onPlace(p, activities)} />
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {restaurants.length ? (
+            <View style={{ marginTop: spacing.xl }}>
+              <SectionHeader title="Spisesteder" action={restaurants.length > PLACES ? `Se alle ${restaurants.length}` : undefined} onAction={restaurants.length > PLACES ? () => onRestaurants(idea.title) : undefined} />
+              {restaurants.slice(0, PLACES).map((r, i) => (
+                <View key={r.id}>
+                  {i ? <Divider /> : null}
+                  <RestaurantRow restaurant={r} onPress={() => onRestaurant(r)} />
                 </View>
               ))}
             </View>
