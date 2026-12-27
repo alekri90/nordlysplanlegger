@@ -23,7 +23,7 @@ export type FrameInput = { width: number; height: number; segments: string[]; pa
 /** One task at a time, also when signed in. */
 const TASKS = ['i', 'g', 'r', 'a', 'create', 'auth', 'auth-otp', 'auth-password', 'signup', 'profile-setup'];
 /** Pages for anyone, with or without an account. */
-const OPEN_PAGES = ['personvern', 'vilkar', 'support', 'barnesikkerhet', 'festivaler', 'konserter', '[handle]', '+not-found'];
+const OPEN_PAGES = ['personvern', 'vilkar', 'support', 'barnesikkerhet', 'festivaler', 'konserter', 'steder', '[handle]', '+not-found'];
 
 const PHONE_MAX = 520;
 const CARD_MAX = 560;

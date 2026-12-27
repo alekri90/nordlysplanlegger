@@ -36,7 +36,7 @@ export const Note = ({ children }: { children: React.ReactNode }) => (
 export const host = (url: string) => /^https:\/\/(?:www\.)?([^/]+)/.exec(url)?.[1] ?? url;
 
 /** One thing to know, with a symbol: when, where, how old. */
-export function Fact({ icon, text, action }: { icon: 'calendar' | 'map-pin' | 'clock' | 'user-check'; text: string; action?: { label: string; onPress: () => void } }) {
+export function Fact({ icon, text, action }: { icon: 'calendar' | 'map-pin' | 'clock' | 'user-check' | 'users' | 'tag'; text: string; action?: { label: string; onPress: () => void } }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
       <Icon name={icon} size={16} color="primary" />

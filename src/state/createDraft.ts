@@ -5,6 +5,7 @@ import { activityType, defaultBlocks, defaultPolls, firstBring, kitActivity, nex
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import type { ConcertPlan } from '@/lib/concertCatalog';
+import type { PlacePlan } from '@/lib/placeCatalog';
 import { today, weekday } from '@/lib/dates';
 import { upcomingNow } from '@/data/festivals';
 import { blankPlan, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
@@ -174,6 +175,8 @@ type Actions = {
   startFromFestival: (festival: FestivalPreset, coverImageUrl: string, /** Friends who want to go. */ memberIds?: string[]) => void;
   /** A concert from Oppdag: the day, the place and the tickets are set, so only who is left (and the time, when it isn't known). */
   startFromConcert: (concert: ConcertPlan, coverImageUrl: string, memberIds?: string[]) => void;
+  /** A place from Oppdag: what to do and where are set. The day is what is left. */
+  startFromPlace: (place: PlacePlan, coverImageUrl: string) => void;
 };
 
 const initial = (): CreateDraft => ({
@@ -389,4 +392,8 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
   },
   startFromConcert: (c, coverImageUrl, memberIds = []) =>
     set({ ...initial(), title: c.title, category: 'concert', coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: c.date, datePreset: true, timeHint: c.time ? 'exact' : 'any', startTime: c.time, placeName: c.place, details: c.details, price: c.price, memberIds }),
+  startFromPlace: (p, coverImageUrl) => {
+    get().startFromIdea({ title: p.title, kit: p.kit, again: null });
+    set({ placeName: p.place, details: p.details, coverImageUrl, coverTouched: true });
+  },
 }));

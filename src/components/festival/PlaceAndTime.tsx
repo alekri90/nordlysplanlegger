@@ -15,8 +15,8 @@ export function PlaceAndTime({
   towns,
   town,
   onTown,
-  months,
-  period,
+  months = [],
+  period = ANY_TIME,
   onPeriod,
   hits,
   children,
@@ -25,9 +25,10 @@ export function PlaceAndTime({
   towns: { town: string; count: number }[];
   town: string[];
   onTown: (towns: string[]) => void;
-  months: string[];
-  period: Period;
-  onPeriod: (p: Period) => void;
+  months?: string[];
+  period?: Period;
+  /** Without it there is nothing to choose a time for: only where. */
+  onPeriod?: (p: Period) => void;
   /** How many there are with what is chosen. */
   hits: number;
   children?: React.ReactNode;
@@ -45,7 +46,7 @@ export function PlaceAndTime({
     <>
       <ScrollView horizontal showsHorizontalScrollIndicator={HAS_MOUSE} style={{ marginHorizontal: -gutter, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: gutter, gap: spacing.sm }} keyboardShouldPersistTaps="handled">
         <Chip label={placesLabel(town)} icon="map-pin" selected={!!town.length} onPress={() => show('place')} accessibilityHint="Velg hvilke steder du vil se" />
-        <Chip label={periodLabel(period, months)} icon="calendar" selected={!isAnyTime(period)} onPress={() => show('time')} accessibilityHint="Velg når" />
+        {onPeriod ? <Chip label={periodLabel(period, months)} icon="calendar" selected={!isAnyTime(period)} onPress={() => show('time')} accessibilityHint="Velg når" /> : null}
         {children}
       </ScrollView>
       <Sheet visible={!!open} onClose={() => setOpen(null)} scroll title={last === 'place' ? 'Hvor?' : 'Når?'} subtitle={last === 'place' ? 'Velg ett sted eller flere.' : byDay ? undefined : 'Velg én måned eller flere.'}>
@@ -58,13 +59,13 @@ export function PlaceAndTime({
             </Chips>
           ) : byDay ? (
             <>
-              <DaysPicker from={period.from} to={period.to} onChange={(d: Days) => onPeriod({ months: [], from: d.from, to: d.to })} startMonth={months[0]} maxDays={366} festival looking />
+              <DaysPicker from={period.from} to={period.to} onChange={(d: Days) => onPeriod?.({ months: [], from: d.from, to: d.to })} startMonth={months[0]} maxDays={366} festival looking />
               <View style={{ alignSelf: 'flex-start' }}>
                 <Link
                   label="Velg måneder i stedet"
                   onPress={() => {
                     setByDay(false);
-                    onPeriod(ANY_TIME);
+                    onPeriod?.(ANY_TIME);
                   }}
                 />
               </View>
@@ -73,7 +74,7 @@ export function PlaceAndTime({
             <>
               <Chips>
                 {months.map((m) => (
-                  <Chip key={m} label={monthLabel(m, months)} selected={period.months.includes(m)} onPress={() => onPeriod({ ...ANY_TIME, months: toggle(period.months, m) })} />
+                  <Chip key={m} label={monthLabel(m, months)} selected={period.months.includes(m)} onPress={() => onPeriod?.({ ...ANY_TIME, months: toggle(period.months, m) })} />
                 ))}
               </Chips>
               <View style={{ alignSelf: 'flex-start' }}>
@@ -84,7 +85,7 @@ export function PlaceAndTime({
           <Button title={hits ? `Vis ${hits} treff` : 'Ingen treff'} variant="ink" onPress={() => setOpen(null)} />
           {(last === 'place' ? town.length : !isAnyTime(period)) ? (
             <View style={{ alignSelf: 'center' }}>
-              <Link label={last === 'place' ? 'Vis alle steder' : 'Når som helst'} onPress={() => (last === 'place' ? onTown([]) : onPeriod(ANY_TIME))} />
+              <Link label={last === 'place' ? 'Vis alle steder' : 'Når som helst'} onPress={() => (last === 'place' ? onTown([]) : onPeriod?.(ANY_TIME))} />
             </View>
           ) : (
             <Text variant="footnote" color="textSecondary" align="center">

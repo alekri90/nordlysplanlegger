@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 
+import { openPlace } from '@/components/places/PlaceViews';
 import type { Group } from '@/data/types';
 import type { Idea } from '@/lib/catalog';
 import { parseISODate, today } from '@/lib/dates';
@@ -60,6 +61,14 @@ export function useIdeas() {
         onClosed={runNext}
         onStart={(i, group) => {
           next.current = () => start(i, group);
+          setOpen(false);
+        }}
+        onPlace={(p, wanted) => {
+          next.current = () => openPlace(p, wanted);
+          setOpen(false);
+        }}
+        onPlaces={(wanted) => {
+          next.current = () => router.push({ pathname: '/steder', params: { hva: wanted.join(',') } });
           setOpen(false);
         }}
         favorite={!!idea && isFavorite(idea)}

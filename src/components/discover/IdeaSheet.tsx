@@ -1,25 +1,36 @@
 import { Image } from 'expo-image';
+import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { GroupBubble } from '@/components/group/GroupBubble';
-import { Button, Icon, Sheet, Text, type IconName } from '@/components/ui';
+import { PlaceRow } from '@/components/places/PlaceViews';
+import { Button, Divider, Icon, SectionHeader, Sheet, Text, type IconName } from '@/components/ui';
 import { useGroups } from '@/data/hooks';
+import { usePlaceCatalog } from '@/data/places';
 import type { Group } from '@/data/types';
 import { ACTIVITY_TYPES } from '@/lib/activities';
 import { costLabel, ideaCover, peopleLabel, placeLabel, whenLabel, type Idea } from '@/lib/catalog';
 import { thumb } from '@/lib/categories';
+import { today } from '@/lib/dates';
+import { placesForIdea, type CatalogPlace, type PlaceActivityId } from '@/lib/placeCatalog';
 import { HAS_MOUSE } from '@/lib/pointer';
 import { gutter, radius, spacing, useColors } from '@/theme';
 import { Heart } from './IdeaCard';
 
+/** So many places are named here; the rest are one tap away. */
+const PLACES = 3;
+
 /**
  * One activity: what it is, what it takes, and the way to a plan — with a gang (everyone in it is
- * invited) or with whoever you choose later.
+ * invited) or with whoever you choose later. When there are places to do it, some of them.
  */
-export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, favorite, onFavorite }: { idea: Idea | null; visible: boolean; onClose: () => void; onClosed?: () => void; onStart: (idea: Idea, group: Group | null) => void; favorite: boolean; onFavorite: (idea: Idea) => void }) {
+export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, onPlaces, favorite, onFavorite }: { idea: Idea | null; visible: boolean; onClose: () => void; onClosed?: () => void; onStart: (idea: Idea, group: Group | null) => void; onPlace: (place: CatalogPlace, wanted: PlaceActivityId[]) => void; /** All of them. */ onPlaces: (wanted: PlaceActivityId[]) => void; favorite: boolean; onFavorite: (idea: Idea) => void }) {
   const colors = useColors();
   const groups = useGroups();
   const gangs = groups.data ?? [];
+  const { places: allPlaces } = usePlaceCatalog();
+  const day = today();
+  const { places, activities } = useMemo(() => placesForIdea(allPlaces, idea?.title ?? '', day), [allPlaces, idea, day]);
   const facts: { icon: IconName; text: string }[] = idea
     ? [
         { icon: 'map-pin', text: placeLabel(idea) },
@@ -67,6 +78,17 @@ export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, favorite,
             </View>
           ) : null}
           <Button title={gangs.length ? 'Velg folk senere' : 'Finn en dag'} variant={gangs.length ? 'secondary' : 'primary'} icon="calendar" onPress={() => onStart(idea, null)} style={{ marginTop: spacing.xl }} />
+          {places.length ? (
+            <View style={{ marginTop: spacing.xl }}>
+              <SectionHeader title="Steder i Agder" action={places.length > PLACES ? `Se alle ${places.length}` : undefined} onAction={places.length > PLACES ? () => onPlaces(activities) : undefined} />
+              {places.slice(0, PLACES).map((p, i) => (
+                <View key={p.id}>
+                  {i ? <Divider /> : null}
+                  <PlaceRow place={p} wanted={activities} onPress={() => onPlace(p, activities)} />
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </Sheet>

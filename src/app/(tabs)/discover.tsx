@@ -12,11 +12,13 @@ import { Shelf } from '@/components/discover/Shelf';
 import { useIdeas, useToday } from '@/components/discover/useIdeas';
 import { ArtistRow, FestivalCard, FestivalRow, openFestival } from '@/components/festival/CatalogViews';
 import { ConcertRow, openConcert } from '@/components/festival/ConcertViews';
+import { ActivityCard, openPlace, PlaceRow } from '@/components/places/PlaceViews';
 import { useFrame } from '@/components/shell/frame';
 import { Button, Card, Divider, Icon, Input, PressableScale, Screen, SectionHeader, Text } from '@/components/ui';
 import { useConcertCatalog } from '@/data/concerts';
 import { useFestivalCatalog } from '@/data/festivals';
 import { useEvents, useInterest } from '@/data/hooks';
+import { usePlaceCatalog } from '@/data/places';
 import type { PlannerEvent } from '@/data/types';
 import { CATALOG, findIdeas, ideaByTitle, ideaCover, ideasOfTheDay, rightNow, THEMES, tonight, type FilterId, type Idea } from '@/lib/catalog';
 import { thumb } from '@/lib/categories';
@@ -24,6 +26,7 @@ import { formatDayMonth, today } from '@/lib/dates';
 import { searchConcerts } from '@/lib/concertCatalog';
 import { artistsAt, festivalArtists, searchArtists, searchFestivals } from '@/lib/festivalCatalog';
 import { groupPhoto, INSPIRATION_GROUPS } from '@/lib/inspiration';
+import { activitiesIn, opensAgain, placesInOrder, searchPlaces, type PlaceActivityId } from '@/lib/placeCatalog';
 import { earlierPlans } from '@/lib/tempting';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
@@ -31,6 +34,9 @@ import { radius, spacing, useColors } from '@/theme';
 
 /** So many festivals and artists are shown among the ideas. */
 const HITS = 4;
+
+/** What there are places for that comes first on the shelf, unless all of it is closed for the season. */
+const OUT: PlaceActivityId[] = ['gokart', 'bowling', 'sauna', 'climbing', 'escape_room', 'waterpark', 'paintball', 'ski', 'climbing_park', 'paddling', 'padel', 'minigolf', 'trampoline', 'skating'];
 
 /** Colleagues and the holidays are among the themes above already. */
 const COMPANY = INSPIRATION_GROUPS.filter((g) => g.id !== 'colleagues' && g.id !== 'holidays');
@@ -71,6 +77,18 @@ export default function Discover() {
     return hits.festivals.length || hits.concerts.length || artists.length ? { ...hits, artists } : null;
   }, [query, filters, festivals, concerts]);
 
+  // Places answer to a name, a town or what you can do there.
+  const { places } = usePlaceCatalog();
+  const placeHits = useMemo(() => {
+    const q = query.trim();
+    return q.length < 3 || filters.length ? [] : placesInOrder(searchPlaces(places, q), today());
+  }, [query, filters, places]);
+  const outings = useMemo(() => {
+    const open = new Set(activitiesIn(places.filter((p) => !opensAgain(p, today()))).map((x) => x.activity.id));
+    const all = activitiesIn(places);
+    return OUT.filter((id) => open.has(id)).map((id) => all.find((x) => x.activity.id === id)!).slice(0, 10);
+  }, [places]);
+
   // Where friends are going comes first, then what is next.
   const shelf = useMemo(() => {
     const withFriends = festivals.filter((f) => interest?.friends[f.id]?.length);
@@ -105,7 +123,7 @@ export default function Discover() {
           Finn noe dere har lyst på, og samle gjengen.
         </Text>
       </View>
-      <Input icon="search" placeholder="Søk etter aktivitet, konsert eller artist" value={query} onChangeText={setQuery} clearable accessibilityLabel="Søk etter aktivitet, festival, konsert eller artist" returnKeyType="search" />
+      <Input icon="search" placeholder="Søk etter aktivitet, sted eller artist" value={query} onChangeText={setQuery} clearable accessibilityLabel="Søk etter aktivitet, sted, festival, konsert eller artist" returnKeyType="search" />
       <Filters chosen={filters} onChange={setFilters} />
     </View>
   );
@@ -144,6 +162,17 @@ export default function Discover() {
                   ))}
                 </View>
               ) : null}
+              {placeHits.length ? (
+                <View style={{ marginBottom: spacing.xl }}>
+                  <SectionHeader title="Steder i Agder" action={placeHits.length > HITS ? `Se alle ${placeHits.length}` : undefined} onAction={placeHits.length > HITS ? () => router.push({ pathname: '/steder', params: { q: query.trim() } }) : undefined} />
+                  {placeHits.slice(0, HITS).map((p, i) => (
+                    <View key={p.id}>
+                      {i ? <Divider /> : null}
+                      <PlaceRow place={p} onPress={() => openPlace(p)} />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
               {found.length ? (
                 <SectionHeader
                   title={found.length === 1 ? '1 idé' : `${found.length} ideer`}
@@ -156,7 +185,7 @@ export default function Discover() {
               ) : null}
             </>
           }
-          empty={festivalHits ? null : (
+          empty={festivalHits || placeHits.length ? null : (
             <Card muted style={{ gap: spacing.md }}>
               <Text variant="headline">{query.trim() ? `Vi har ikke «${query.trim()}» ennå` : 'Ingen treff med alt dette'}</Text>
               <Text variant="subhead" color="textSecondary">
@@ -200,6 +229,12 @@ export default function Discover() {
                 ))}
               </View>
             ) : null}
+
+            <Shelf title="Steder i Agder" subtitle="Hvor dere kan gjøre det, med pris og lenke." action={`Se alle ${places.length}`} onAction={() => router.push('/steder')}>
+              {outings.map((x) => (
+                <ActivityCard key={x.activity.id} activity={x.activity} count={x.count} onPress={() => router.push({ pathname: '/steder', params: { hva: x.activity.id } })} />
+              ))}
+            </Shelf>
 
             <Shelf title="Passer nå" subtitle="Ting som hører til akkurat denne tiden av året.">
               {now.map(card)}
