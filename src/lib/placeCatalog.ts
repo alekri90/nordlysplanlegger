@@ -291,6 +291,13 @@ const PER: Record<PricePer, string> = { person: '', hour: ' timen', day: ' dagen
 /** «Gratis», «Fra 150 kr», «Fra 400 kr timen». Null when the price isn't known. */
 export const placePrice = (p: Pick<CatalogPlace, 'ore' | 'per'>): string | null => (p.ore === null ? null : p.ore === 0 ? 'Gratis' : `Fra ${formatKr(p.ore)}${PER[p.per]}`);
 
+/** Under the name in a list: where, how far or how long, and what it costs. A number and what it counts stay on the same line. */
+export const factLine = (p: CatalogPlace): string =>
+  [p.town, tripLine(p), !isWalk(p) && placePrice(p)]
+    .filter(Boolean)
+    .join(' · ')
+    .replace(/(\d) (?=[a-zæøå\d])/g, '$1\u00a0');
+
 export const BOOKING_TEXT: Record<Booking, string> = { drop_in: 'Bare å møte opp', book: 'Må bestilles på forhånd', group: 'Bare for grupper som har bestilt' };
 /** «Minst 6», «Høyst 8», «2–6 stykker» */
 export const sizeText = (p: Pick<CatalogPlace, 'min' | 'max'>): string | null =>

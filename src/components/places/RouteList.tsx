@@ -13,7 +13,7 @@ import { usePlaceCatalog } from '@/data/places';
 import { photoUrl, thumb } from '@/lib/categories';
 import { formatDayMonth, today } from '@/lib/dates';
 import { lastPlan, placeKey, routeProgress } from '@/lib/done';
-import { isWalk, placePrice, seasonNotice, tripLine, type CatalogPlace } from '@/lib/placeCatalog';
+import { factLine, seasonNotice, tripLine, type CatalogPlace } from '@/lib/placeCatalog';
 import { ofText, routeList, routeName, routeParts, ROUTE_LISTS, type RouteList, type RouteListId } from '@/lib/routes';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -161,7 +161,7 @@ function RouteRow({ list, place: p, state: { done, canMark }, gang, onTick }: { 
   const plan = on ? lastPlan(done, key) : undefined;
   const notice = seasonNotice(p, today());
   const name = routeName(p, list);
-  const facts = [p.town, tripLine(p), !isWalk(p) && placePrice(p)].filter(Boolean).join(' · ');
+  const facts = factLine(p);
   const withGang = plan?.event.groupId ? gang(plan.event.groupId) : undefined;
   const when = plan ? `${formatDayMonth(plan.date)} ${plan.date.slice(0, 4)}${withGang ? ` med ${withGang}` : ''}` : null;
   return (

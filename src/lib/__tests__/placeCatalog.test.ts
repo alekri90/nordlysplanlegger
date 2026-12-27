@@ -32,6 +32,7 @@ import {
   wayText,
   type CatalogPlace,
   type PlaceActivity,
+  factLine,
 } from '../placeCatalog.ts';
 import { ROUTE_LISTS } from '../routes.ts';
 
@@ -235,6 +236,7 @@ describe('a walk', () => {
     assert.equal(tripLine(walk()), '6,3 km · 3 timer · Krevende');
     assert.equal(tripLine(walk({ way: 'one', mins: 90, grade: 'expert' })), '6,3 km én vei · 1 time og 30 min · Ekstra krevende');
     assert.equal(tripLine(place()), '');
+    assert.equal(factLine(walk({ town: 'Valle', mins: 90 })), 'Valle · 6,3\u00a0km · 1\u00a0time og 30\u00a0min · Krevende');
     assert.equal(tripLine(place({ activities: ['via_ferrata'], mins: 120, grade: 'easy' })), '2 timer · For nybegynnere');
     assert.equal(placePlan(place({ activities: ['via_ferrata'], grade: 'easy' }), 'via_ferrata').fields.level, undefined);
     assert.deepEqual([walk({ way: 'round', km: 4 }), walk(), walk({ way: 'one' }), walk({ km: undefined, way: undefined })].map((p) => wayText(p.trip!)), ['Rundtur på 4 km', '6,3 km tur og retur', '6,3 km én vei', null]);

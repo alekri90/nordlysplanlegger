@@ -6,7 +6,7 @@ import { ImageCard } from '@/components/create/ImageCard';
 import { Icon, PressableScale, Tag, Text } from '@/components/ui';
 import { thumb } from '@/lib/categories';
 import { today } from '@/lib/dates';
-import { activitiesText, activityAt, isWalk, placePlan, placePrice, seasonNotice, tripLine, type CatalogPlace, type PlaceActivity, type PlaceActivityId } from '@/lib/placeCatalog';
+import { activitiesText, activityAt, factLine, placePlan, seasonNotice, type CatalogPlace, type PlaceActivity, type PlaceActivityId } from '@/lib/placeCatalog';
 import { useCreateDraft } from '@/state/createDraft';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -25,7 +25,7 @@ export function planPlace(p: CatalogPlace, activity: PlaceActivityId = p.activit
 export function PlaceRow({ place: p, been, wanted, onPress }: { place: CatalogPlace; /** You have been there. */ been: boolean; /** What they are looking for: the picture is of that. */ wanted?: PlaceActivityId[]; onPress: () => void }) {
   const colors = useColors();
   const notice = seasonNotice(p, today());
-  const facts = [p.town, tripLine(p), !isWalk(p) && placePrice(p)].filter(Boolean).join(' · ');
+  const facts = factLine(p);
   return (
     <PressableScale onPress={onPress} scaleTo={0.985} accessibilityRole="button" accessibilityLabel={[p.name, been && 'Du har vært her', activitiesText(p), facts, notice].filter(Boolean).join('. ')} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 64 }}>
       <Image source={{ uri: thumb(activityCover(activityAt(p, wanted)), 160) }} style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.surfaceMuted }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />
