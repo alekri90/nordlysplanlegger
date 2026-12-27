@@ -81,7 +81,7 @@ interface Said {
   home: boolean;
 }
 function read(text: string): Said {
-  const words = wordsIn(text.replace(/stand[ -]up/i, 'standup'));
+  const words = wordsIn(text.replace(/stand[ -]up(?![ -]?pad)/i, 'standup'));
   const small = (w: string | undefined) => !!w && SMALL.has(w);
   const outing = words.findIndex((w) => w.endsWith('tur'));
   const at = (i: number) => ['på', 'i', 'ved'].includes(words[i - 1]) || (words[i - 1] === 'til' && outing >= 0 && outing < i);
@@ -148,6 +148,8 @@ function meant(typed: string, ours: readonly string[], ending: RegExp, sure: boo
 }
 /** A name begins with it, or has it in it when it is long enough to be no accident. */
 const called = (typed: string, ...names: string[]) => !WHOLE.has(typed) && names.some((n) => wordsIn(n).some((x) => x.startsWith(typed) || (typed.length >= 6 && x.includes(typed))));
+/** Written out: «Hytta Pizzeria» is no cabin. */
+const inFull = (name: string, said: Said) => said.what.length > 1 && ` ${phrase(name)} `.startsWith(` ${said.what.join(' ')} `);
 const house = (venue: string) => venue.split(',')[0];
 
 /**
@@ -170,7 +172,10 @@ const inTown = (said: Said, town: string) => !said.towns.length || said.towns.so
 const far = (town: string, home: Town) => (town === home ? 0 : isNear(town, home) ? 1 : 2);
 
 function placeHits(said: Said, own: boolean, { places, today, home }: PlanSearch): Hit[] {
-  const all = placesInOrder(places.filter((p) => inTown(said, p.town)), today);
+  const near = placesInOrder(places.filter((p) => inTown(said, p.town)), today);
+  // «Dyreparken» is that one, and no farm with animals.
+  const itself = near.filter((p) => phrase(p.name) === said.what.join(' '));
+  const all = itself.length ? itself : near;
   const found = looking(said, ALL_PLACE_WORDS, OUTING, (words, sure) => all.flatMap((p) => {
     const wanted = new Set<PlaceActivityId>();
     let named = false;
@@ -202,7 +207,8 @@ function placeHits(said: Said, own: boolean, { places, today, home }: PlanSearch
 
 function foodHits(said: Said, own: boolean, { restaurants, today, home }: PlanSearch): Hit[] {
   const all = restaurants.filter((r) => inTown(said, r.town)).map((r) => ({ r, about: foodWords(r) }));
-  const found = looking(said, FOOD_WORDS, EVENING, (words, sure) => all.flatMap(({ r, about }) => {
+  const itself = all.filter(({ r }) => inFull(r.name, said));
+  const found = itself.length ? itself.map(({ r }) => ({ r, name: r.name })) : looking(said, FOOD_WORDS, EVENING, (words, sure) => all.flatMap(({ r, about }) => {
     const says = words.map((w) => ({ w, x: meant(w, about, EVENING, sure), name: !sure && called(w, r.name), area: !sure && called(w, r.area) }));
     if (!says.every((s) => s.x || s.name || s.area) || says.every((s) => s.area && !s.x && !s.name)) return [];
     // «Pizza» is what they want also when it is in the name of the place.
@@ -277,7 +283,7 @@ function festivalHits(said: Said, { festivals, text, day }: PlanSearch): Hit[] {
   const known = said.what.length ? festivalsInText(on, text).map((x) => x.festival) : [];
   const any = said.what.some((w) => w.length >= 7 && w.startsWith('festival')) ? searchFestivals(on, said.what.join(' ')) : [];
   // Who plays there: «Karpe».
-  const plays = new Map(on.flatMap((f) => { const who = said.what.some((w) => w.length >= 3) && !said.what.some((w) => WHOLE.has(w)) ? festivalArtists(f).find((a) => finds(said.what, a)) : undefined; return who ? [[f.id, who] as const] : []; }));
+  const plays = new Map(on.flatMap((f) => { const who = said.what.some((w) => w.length >= 3) && !said.what.some((w) => WHOLE.has(w)) ? festivalArtists(f).find((a) => said.what.every((w) => wordsIn(a).some((x) => x.startsWith(w)))) : undefined; return who ? [[f.id, who] as const] : []; }));
   return [...new Set([...known, ...any, ...on.filter((f) => plays.has(f.id))])].map((f) => ({
     kind: 'festival',
     key: `festival:${f.id}`,
@@ -291,7 +297,7 @@ function festivalHits(said: Said, { festivals, text, day }: PlanSearch): Hit[] {
 function ideaHits(said: Said, kits: ActivityTypeId[], today: Date): Hit[] {
   const typed = said.words.join(' ');
   const starts = (i: Idea) => phrase(i.title).startsWith(typed);
-  return CATALOG.filter((i) => phrase(i.title) !== typed && !(i.kit && kits.includes(i.kit)) && said.what.every((w) => meant(w, wordsIn(`${i.title} ${i.also ?? ''}`), OUTING, false) || (w.length >= 4 && phrase(i.title).includes(w))))
+  return CATALOG.filter((i) => phrase(i.title) !== typed && !(i.kit && kits.includes(i.kit)) && (starts(i) || said.what.every((w) => meant(w, wordsIn(`${i.title} ${i.also ?? ''}`), OUTING, false) || (w.length >= 4 && phrase(i.title).includes(w)))))
     .sort((a, b) => Number(starts(b)) - Number(starts(a)) || Number(fitsNow(b, today)) - Number(fitsNow(a, today)))
     .map((i) => ({ kind: 'idea', key: `idea:${i.title}`, title: i.title, line: shortLine(i), name: i.title, idea: i }));
 }
@@ -341,7 +347,7 @@ export function planHits(q: PlanSearch, now: Date): Hit[] {
     if (!q.placed) {
       hits.push(...againHits(said, q));
       if (!onlyHome) {
-        hits.push(...placeHits(said, own, q));
+        if (!q.restaurants.some((r) => inFull(r.name, said))) hits.push(...placeHits(said, own, q));
         if (!idea || idea.where.includes('town')) hits.push(...foodHits(said, own, q));
       }
       if (!said.home) hits.push(...concertHits(said, own, q), ...showHits(said, own, q));
@@ -375,22 +381,53 @@ export interface Picked {
   /** What the plan was called and where it was put. Another place since then: it isn't this any more. */
   title: string;
   place: string;
+  /** The fields it changed, as they were and as it left them. What is something else by now, they have changed themselves. */
   before: Partial<CreateDraft>;
+  after: Partial<CreateDraft>;
 }
 
-/** Everything a pick can change. Never who comes along, except when doing it again with nobody chosen yet. */
-export const PICK_FIELDS = [
-  'title', 'titleAuto', 'category', 'coverImageUrl', 'coverTouched', 'placeName', 'placeOptions', 'details', 'price', 'suggested',
-  'dateMode', 'fixedDate', 'datePreset', 'timeHint', 'startTime', 'optionDates', 'spontaneous', 'clearance', 'repeat',
-  'activityType', 'activityDetails', 'maxParticipants', 'venue', 'roleCandidates', 'roleNote', 'bringItems', 'blocks', 'program', 'polls', 'trip', 'festival', 'choose',
-] as const satisfies readonly (keyof CreateDraft)[];
+type Field = keyof CreateDraft;
+/** The steps of an activity. They go when it goes. */
+const KIT_FIELDS: Field[] = ['activityType', 'activityDetails', 'maxParticipants', 'venue', 'roleCandidates', 'roleNote', 'bringItems', 'blocks', 'program', 'polls', 'trip', 'festival', 'choose', 'repeat'];
+/** Fields that say one thing between them: half a day from now and half from before is no day. */
+const TOGETHER: Field[][] = [
+  ['title', 'titleAuto'],
+  ['coverImageUrl', 'coverTouched'],
+  ['placeName', 'placeOptions'],
+  ['dateMode', 'fixedDate', 'datePreset', 'timeHint', 'startTime', 'optionDates', 'spontaneous', 'clearance', 'suggested'],
+  // Only when doing it again with nobody chosen yet.
+  ['groupId', 'memberIds', 'guestIds'],
+];
+/** Everything a pick can change. */
+export const PICK_FIELDS: Field[] = [...TOGETHER.flat(), ...KIT_FIELDS, 'category', 'details', 'price'];
 
-/** The plan as it was, for the fields that change. */
-export const asBefore = (draft: CreateDraft, patch: Partial<CreateDraft>): Partial<CreateDraft> =>
-  Object.fromEntries([...new Set<string>([...PICK_FIELDS, ...Object.keys(patch)])].map((k) => [k, draft[k as keyof CreateDraft]]));
-/** «Fjern»: as before, but a name they have written since then stays. */
-export const unpicked = ({ title, picked }: Pick<CreateDraft, 'title' | 'picked'>): Partial<CreateDraft> =>
-  picked ? { ...picked.before, ...(title !== picked.title && { title, titleAuto: false }), picked: null } : {};
+const some = (draft: CreateDraft, fields: Field[]): Partial<CreateDraft> => Object.fromEntries(fields.map((k) => [k, draft[k]]));
+/** By what they say: a saved plan comes back as copies. */
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** What a pick changed, going by the plan before and after it, and what it filled in. */
+export function changedBy(before: CreateDraft, after: CreateDraft, patch: Partial<CreateDraft>): Pick<Picked, 'before' | 'after'> {
+  const fields = PICK_FIELDS.filter((k) => k in patch || !same(before[k], after[k]));
+  return { before: some(before, fields), after: some(after, fields) };
+}
+/** They have changed it since it was filled in. */
+const theirs = (draft: CreateDraft, k: Field) => !!draft.picked && k in draft.picked.after && !same(draft[k], draft.picked.after[k]);
+
+/** «Fjern»: the plan as it was before the pick. What they have changed since then stays: a name, a day, who comes along. */
+export function unpicked(draft: CreateDraft): Partial<CreateDraft> {
+  const { picked } = draft;
+  if (!picked) return {};
+  const kitGoes = 'activityType' in picked.before && !theirs(draft, 'activityType');
+  const back = (Object.keys(picked.before) as Field[]).filter((k) => (kitGoes && KIT_FIELDS.includes(k)) || !(TOGETHER.find((g) => g.includes(k)) ?? [k]).some((x) => theirs(draft, x)));
+  return { ...Object.fromEntries(back.map((k) => [k, picked.before[k]])), picked: null };
+}
+
+/** Another evening of the show that was picked. What they have written themselves about it stays. */
+export function otherEvening(draft: CreateDraft, show: CatalogShow, at: ShowDate): Partial<CreateDraft> {
+  const patch: Partial<CreateDraft> = eveningPatch(show, at);
+  for (const k of ['details', 'price'] as const) if (theirs(draft, k)) delete patch[k];
+  return { ...patch, picked: draft.picked && { ...draft.picked, after: { ...draft.picked.after, ...patch } } };
+}
 
 export type Pickable = Extract<Hit, { kind: 'again' | 'place' | 'food' | 'concert' | 'show' }>;
 /** The others have steps of their own, or are only a name. */
@@ -406,7 +443,7 @@ const evening = (p: { date: string; time: string | null }) =>
   ({ dateMode: 'fixed', fixedDate: p.date, datePreset: true, optionDates: [], timeHint: p.time ? 'exact' : 'any', startTime: p.time, suggested: true, spontaneous: false, clearance: false }) satisfies Partial<CreateDraft>;
 
 /** What the pick fills in. `draft` is the plan with the steps chosen. */
-export function pickPatch(h: Pickable, draft: Pick<CreateDraft, 'title' | 'activityDetails' | 'groupId' | 'memberIds' | 'guestIds' | 'guestNames'>, written: string, cover: string, meId?: string): Partial<CreateDraft> {
+export function pickPatch(h: Pickable, draft: Pick<CreateDraft, 'activityDetails' | 'groupId' | 'memberIds' | 'guestIds' | 'guestNames' | 'datePreset' | 'startTime'>, written: string, cover: string, meId?: string): Partial<CreateDraft> {
   const base = { title: h.name ?? written, titleAuto: false, coverImageUrl: cover, coverTouched: true, placeOptions: null } satisfies Partial<CreateDraft>;
   switch (h.kind) {
     case 'place': {
@@ -430,7 +467,8 @@ export function pickPatch(h: Pickable, draft: Pick<CreateDraft, 'title' | 'activ
         ...base,
         category: e.category,
         placeName: e.location?.name ?? '',
-        ...(e.startTime && { timeHint: e.timeHint, startTime: e.startTime }),
+        // The time of a day from the calendar is that day's.
+        ...(e.startTime && !(draft.datePreset && draft.startTime) && { timeHint: e.timeHint, startTime: e.startTime }),
         ...(alone && { groupId: e.groupId ?? null, memberIds: e.members.map((m) => m.userId).filter((id): id is string => !!id && id !== meId), guestIds: e.members.filter((m) => !m.userId).map((m) => m.person.id) }),
       };
     }

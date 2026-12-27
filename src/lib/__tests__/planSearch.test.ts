@@ -10,7 +10,7 @@ import { readConcerts, upcomingConcerts, type CatalogConcert } from '../concertC
 import { compareISO, weekday } from '../dates.ts';
 import { readCatalog, upcomingFestivals } from '../festivalCatalog.ts';
 import { ACTIVITIES, readPlaces } from '../placeCatalog.ts';
-import { asBefore, FIRST_HITS, isPickable, kitOf, PICK_FIELDS, pickPatch, planHits, unpicked, type Hit, type HitKind, type PlanSearch } from '../planSearch.ts';
+import { changedBy, FIRST_HITS, isPickable, kitOf, otherEvening, PICK_FIELDS, pickPatch, planHits, unpicked, type Hit, type HitKind, type Pickable, type PlanSearch } from '../planSearch.ts';
 import { KITCHENS, readRestaurants } from '../restaurantCatalog.ts';
 import { readShows, upcomingShows, type CatalogShow } from '../showCatalog.ts';
 
@@ -84,6 +84,16 @@ describe('what fits a name', () => {
     assert.deepEqual(of('food', 'spa'), []);
   });
 
+  it('knows a place by its name, and a cabin from a pizzeria', () => {
+    assert.deepEqual(of('place', 'Dyreparken').map((h) => h.title), ['Dyreparken']);
+    assert.ok(!kinds('Hytta med gutta').has('food'));
+    assert.ok(kinds('Hytta med gutta').has('place'));
+    const own = { ...lists.restaurants[0], id: 'hp', name: 'Hytta Pizzeria & Bar', town: 'Grimstad' as const };
+    assert.deepEqual(search('Hytta pizzeria', { restaurants: [...lists.restaurants.filter((r) => !r.name.startsWith('Hytta')), own] }).map((h) => h.title), ['Hytta Pizzeria & Bar']);
+    assert.ok(of('place', 'Stand up paddle').some((h) => h.activity === 'paddling'));
+    assert.ok(of('idea', '17. mai').length);
+  });
+
   it('takes a town and a day for what they are', () => {
     assert.ok(of('food', 'Sushi i Mandal').every((h) => h.restaurant.town === 'Mandal'));
     assert.ok(of('place', 'bowling Arendal').every((h) => h.place.town === 'Arendal'));
@@ -111,6 +121,8 @@ describe('what fits a name', () => {
     assert.ok(!search('Palmesus').some((h) => h.kind === 'kit'));
     const f = { ...lists.festivals.find((x) => x.name === 'Palmesus')!, lineup: ['Astrid S'] };
     assert.match(of('festival', 'Astrid S', { festivals: [f] })[0].line, /^Astrid S spiller/);
+    // Lund is a part of town, and Petra Marklund somebody else.
+    assert.deepEqual(of('festival', 'Lund', { festivals: [{ ...f, lineup: ['Petra Marklund'] }] }), []);
   });
 
   it('remembers what they have done', () => {
@@ -165,7 +177,7 @@ describe('what the plan is called', () => {
 
 describe('into the plan', () => {
   const people = { groupId: 'g9', memberIds: ['liv'], guestIds: ['g'], guestNames: ['Tor'] };
-  const blank = { title: '', placeName: '', details: '', activityType: null, activityDetails: {}, picked: null, groupId: null, memberIds: [], guestIds: [], guestNames: [], source: 'new', fromCalendar: null, dateMode: 'poll', fixedDate: null, datePreset: false, optionDates: ['2027-01-09'], startTime: null, timeHint: 'evening', price: null, placeOptions: null, suggested: false, coverImageUrl: 'a.jpg', coverTouched: false } as unknown as CreateDraft;
+  const blank = { title: '', titleAuto: false, category: 'hangout', spontaneous: false, clearance: false, placeName: '', details: '', activityType: null, activityDetails: {}, picked: null, groupId: null, memberIds: [], guestIds: [], guestNames: [], source: 'new', fromCalendar: null, dateMode: 'poll', fixedDate: null, datePreset: false, optionDates: ['2027-01-09'], startTime: null, timeHint: 'evening', price: null, placeOptions: null, suggested: false, coverImageUrl: 'a.jpg', coverTouched: false } as unknown as CreateDraft;
   const all = [
     ...of('place', 'Ansteins fyr'), ...of('place', 'bowling').slice(0, 1), ...of('food', 'thai').slice(0, 1),
     ...of('concert', 'karpe', { concerts: [concert()] }), ...of('show', 'karius', { shows: [show()] }), ...of('again', 'quiz', { earlier: [event()] }),
@@ -201,15 +213,64 @@ describe('into the plan', () => {
     assert.deepEqual([patch.title, patch.groupId, patch.memberIds, patch.guestIds, patch.placeName, patch.startTime], ['Quiz på Lund', 'g1', ['ola'], ['gjest'], 'Hos Per', '19:00']);
   });
 
-  it('puts everything back with «Fjern», but keeps a name they have written since', () => {
+  /** As the store does it, for something without steps of its own. */
+  const picking = (h: Pickable, before: CreateDraft): CreateDraft => {
+    const patch = pickPatch(h, before, before.title, 'b.jpg', 'me');
+    const after = { ...before, ...patch };
+    return { ...after, picked: { kind: h.kind, id: 'x', name: h.title, title: after.title, place: after.placeName, ...changedBy(before, after, patch) } };
+  };
+  const removing = (d: CreateDraft): CreateDraft => ({ ...d, ...unpicked(d) });
+
+  it('puts everything back with «Fjern»', () => {
     for (const h of all) {
       assert.ok(isPickable(h));
       const before = { ...blank, title: 'karp', ...(h.kind === 'again' ? {} : people) } as CreateDraft;
-      const patch = pickPatch(h, before, 'karp', 'b.jpg', 'me');
-      const after = { ...before, ...patch, picked: { kind: h.kind, id: 'x', name: h.title, title: patch.title!, place: patch.placeName!, before: asBefore(before, patch) } } as CreateDraft;
-      assert.deepEqual({ ...after, ...unpicked(after) }, { ...Object.fromEntries(PICK_FIELDS.map((k) => [k, undefined])), ...before }, h.kind);
-      assert.equal({ ...after, title: 'Nytt navn', ...unpicked({ ...after, title: 'Nytt navn' }) }.title, 'Nytt navn');
+      assert.deepEqual(removing(picking(h, before)), before, h.kind);
+      // Also when the plan has been saved and opened again.
+      assert.deepEqual(removing(JSON.parse(JSON.stringify(picking(h, before)))), before, h.kind);
     }
     assert.deepEqual(unpicked(blank), {});
+  });
+
+  it('keeps what they have changed since then', () => {
+    for (const h of all) {
+      assert.ok(isPickable(h));
+      const later = { title: 'Nytt navn', coverImageUrl: 'min.jpg', memberIds: ['ola', 'kari'], dateMode: 'poll', fixedDate: null, optionDates: ['2027-03-06', '2027-03-07'], details: 'Ta med penger' } as Partial<CreateDraft>;
+      const left = removing({ ...picking(h, blank), ...later });
+      for (const [k, v] of Object.entries(later)) assert.deepEqual(left[k as keyof CreateDraft], v, `${h.kind}: ${k}`);
+      assert.equal(left.placeName, '', h.kind);
+      assert.equal(left.picked, null);
+    }
+    // Another day than the concert's is theirs, and stays a whole day.
+    const c = all.find((h) => h.kind === 'concert') as Pickable;
+    const moved = removing({ ...picking(c, blank), fixedDate: '2027-02-06' });
+    assert.deepEqual([moved.dateMode, moved.fixedDate, moved.datePreset, moved.startTime], ['fixed', '2027-02-06', true, '20:00']);
+  });
+
+  it('takes the steps of an activity away with it', () => {
+    const walk = all.find((h) => h.kind === 'place' && h.title === 'Ansteins fyr') as Pickable;
+    const patch = pickPatch(walk, blank, 'x', 'b.jpg');
+    const after = { ...blank, activityType: 'hike', bringItems: [{ label: 'Sekk' }], ...patch } as unknown as CreateDraft;
+    const picked = { kind: 'place', id: 'x', name: 'Ansteins fyr', title: after.title, place: after.placeName, ...changedBy(blank, after, patch) } as const;
+    const left = removing({ ...after, picked, activityDetails: { goal: 'Et annet sted' }, bringItems: [] } as CreateDraft);
+    assert.deepEqual([left.activityType, left.activityDetails, left.bringItems], [null, {}, undefined]);
+  });
+
+  it('can move to another evening, and still be removed', () => {
+    const h = all.find((x) => x.kind === 'show') as Extract<Hit, { kind: 'show' }>;
+    const before = { ...blank, title: 'kar', ...people } as CreateDraft;
+    const [, second] = h.show.dates;
+    const moved = { ...picking(h, before), ...otherEvening(picking(h, before), h.show, second) };
+    assert.deepEqual([moved.fixedDate, moved.startTime, moved.placeName], ['2027-01-23', '18:00', moved.picked!.place]);
+    assert.deepEqual(removing(moved), before);
+    // What they have written about it isn't written over.
+    const own = { ...picking(h, before), details: 'Vi møtes utenfor' };
+    assert.equal({ ...own, ...otherEvening(own, h.show, second) }.details, 'Vi møtes utenfor');
+  });
+
+  it('keeps the time of a day from the calendar', () => {
+    const again = all.find((h) => h.kind === 'again') as Pickable;
+    assert.ok(!('startTime' in pickPatch(again, { ...blank, datePreset: true, startTime: '12:00' }, 'quiz', 'q.jpg')));
+    assert.equal(pickPatch(again, { ...blank, datePreset: true }, 'quiz', 'q.jpg').startTime, '19:00');
   });
 });

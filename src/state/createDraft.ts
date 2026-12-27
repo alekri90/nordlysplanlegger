@@ -6,7 +6,7 @@ import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import type { ConcertPlan } from '@/lib/concertCatalog';
 import type { SuggestionPlan } from '@/lib/gangSuggestion';
-import { asBefore, eveningPatch, kitOf, pickPatch, unpicked, type Picked, type Pickable } from '@/lib/planSearch';
+import { changedBy, kitOf, otherEvening, pickPatch, unpicked, type Picked, type Pickable } from '@/lib/planSearch';
 import type { CatalogShow, ShowDate, ShowPlan } from '@/lib/showCatalog';
 import type { PlacePlan } from '@/lib/placeCatalog';
 import type { RestaurantPlan } from '@/lib/restaurantCatalog';
@@ -266,7 +266,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
   },
   set: (patch) => set(patch),
   chooseActivity: (id) => {
-    const { title: typed, coverTouched, coverImageUrl, maxParticipants, activityType: previousType } = get();
+    const { title: typed, coverTouched, coverImageUrl, maxParticipants, activityType: previousType, festival: previousFestival } = get();
     const type = activityType(id);
     // «bad» → Badstu: the name becomes «Badstu» (or «Badstu og kaldkulp»), not the search.
     const start = type ? startFromText(type, typed) : { title: null, fields: {} };
@@ -295,6 +295,8 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       repeat: { ...get().repeat, enabled: false },
       trip: type?.kind === 'kit' && type.kit.trip ? (get().trip ?? blankTrip()) : null,
       festival: type?.kind === 'kit' && type.kit.festival ? (get().festival ?? blankFestival()) : null,
+      // Where and when a festival was are its own.
+      ...(previousFestival?.presetId && previousType === 'festival' && type?.id !== 'festival' && { placeName: '', startTime: null, timeHint: 'evening' as const }),
       ...(preset && fromPreset(preset)),
       choose: null,
     });
@@ -452,11 +454,19 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     const draft = get();
     const kit = kitOf(hit);
     if (kit !== draft.activityType) get().chooseActivity(kit);
-    const patch = pickPatch(hit, get(), written, coverImageUrl, me);
+    // A day they came with stays, also when it is «Julaften» they do again.
+    if (draft.datePreset && !kitActivity(draft.activityType)?.kit.holiday) set({ dateMode: draft.dateMode, fixedDate: draft.fixedDate, datePreset: true, timeHint: draft.timeHint, startTime: draft.startTime });
+    const patch = pickPatch(hit, { ...draft, activityDetails: get().activityDetails }, written, coverImageUrl, me);
     const { kind } = hit;
     const id = kind === 'place' ? hit.place.id : kind === 'food' ? hit.restaurant.id : kind === 'concert' ? hit.concert.id : kind === 'show' ? hit.show.id : hit.event.id;
-    set({ ...patch, picked: { kind, id, name: hit.title, title: patch.title ?? written, place: patch.placeName ?? '', before: asBefore(draft, patch) } });
+    set(patch);
+    set({ picked: { kind, id, name: hit.title, title: patch.title ?? written, place: patch.placeName ?? '', ...changedBy(draft, get(), patch) } });
   },
-  pickEvening: (show, at) => set(eveningPatch(show, at)),
-  unpick: () => set(unpicked(get())),
+  pickEvening: (show, at) => set(otherEvening(get(), show, at)),
+  unpick: () => {
+    const { title, picked } = get();
+    set(unpicked(get()));
+    // The picture follows the name they have written since then.
+    if (picked && title !== picked.title) get().setTitle(title);
+  },
 }));

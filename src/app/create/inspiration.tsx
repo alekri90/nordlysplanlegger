@@ -73,11 +73,22 @@ export default function Inspiration() {
         {query.trim() ? (
           <>
             {/* The same as under the name on step 1: places, tables and what is on. The activities are the pictures below. */}
-            <PlanHits text={query} only={(h) => h.kind !== 'idea'} onPicked={toStep1} />
+            <PlanHits
+              text={query}
+              only={(h) => h.kind !== 'idea'}
+              onPicked={toStep1}
+              empty={
+                results.length ? null : (
+                  <Text variant="body" color="textSecondary" style={{ marginTop: spacing.xl }}>
+                    Ingen forslag for «{query.trim()}».
+                  </Text>
+                )
+              }
+            />
             {results.length ? (
               <Grid items={results} onPick={pick} />
             ) : (
-              <Animated.View entering={FadeIn} style={{ marginTop: spacing.xl, gap: spacing.md }}>
+              <Animated.View entering={FadeIn} style={{ marginTop: spacing.lg, gap: spacing.md }}>
                 <PressableScale onPress={() => pick({ title: query.trim().replace(/^./, (c) => c.toUpperCase()), category: 'hangout', cover: '', inSeason: false })} accessibilityRole="button">
                   <Text variant="callout" color="primary">
                     Bruk «{query.trim()}» som navn

@@ -61,7 +61,7 @@ export const ACTIVITIES = [
   { id: 'waterfall', label: 'Fosser og jettegryter', group: 'tour', plan: 'Fossetur', kit: 'hike', also: 'foss jettegryte tur gåtur fottur naturfenomen', walk: true },
   { id: 'waffles', label: 'Vaffelbuer', group: 'tour', plan: 'Vaffeltur', ideas: ['Vaffeltur'], also: 'vaffelbu vaffel vafler vaffelstue turkafé kafé søndagskafé tur' },
   { id: 'trail_cafe', label: 'Turkafeer', group: 'tour', plan: 'Tur til kafé', ideas: ['Vaffeltur'], also: 'turkafé kafé sommerkafé tur øy' },
-  { id: 'coast_stay', label: 'Sov på fyr og øy', group: 'tour', plan: 'Hyttetur', ideas: ['Hyttetur'], also: 'fyr fyrtårn overnatting kystledhytte hytte øy' },
+  { id: 'coast_stay', label: 'Sov på fyr og øy', group: 'tour', plan: 'Hyttetur', ideas: ['Hyttetur'], also: 'fyr fyrtårn overnatting kystledhytte hytte hytta øy' },
 
   { id: 'bowling', label: 'Bowling', group: 'games', plan: 'Bowling', ideas: ['Bowling'], also: 'bowle' },
   { id: 'shuffleboard', label: 'Shuffleboard', group: 'games', plan: 'Shuffleboard', ideas: ['Shuffleboard'] },
@@ -79,7 +79,7 @@ export const ACTIVITIES = [
   // Not the sauna steps: they are for one of your own, free for the guests.
   { id: 'sauna', label: 'Badstue', group: 'water', plan: 'Badstu', ideas: ['Badstu og kaldkulp', 'Aufguss', 'Isbading'], also: 'badstu sauna badstuflåte aufguss isbading' },
   { id: 'spa', label: 'Spa', group: 'water', plan: 'Spa og velvære', ideas: ['Spa og velvære'], also: 'velvære massasje' },
-  { id: 'paddling', label: 'Kajakk, kano og SUP', group: 'water', plan: 'Padletur', ideas: ['Padletur'], also: 'padling padle padletur' },
+  { id: 'paddling', label: 'Kajakk, kano og SUP', group: 'water', plan: 'Padletur', ideas: ['Padletur'], also: 'padling padle paddle padletur' },
   { id: 'boat', label: 'Båttur og båtutleie', group: 'water', plan: 'Båttur', ideas: ['Båttur'], also: 'rib leie båt' },
   { id: 'fishing', label: 'Fisketur', group: 'water', plan: 'Fisketur', ideas: ['Fisketur'], also: 'fiske havfiske laks' },
   { id: 'watersport', label: 'Surfing og vannsport', group: 'water', plan: 'Vannsport', also: 'surf wakeboard vannski dykking kite jetski' },

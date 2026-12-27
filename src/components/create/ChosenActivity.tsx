@@ -14,13 +14,12 @@ export function ChosenActivity({ activity, onRemove }: { activity: ActivityType;
     <Animated.View entering={FadeIn.duration(200)} style={{ marginTop: spacing.md }}>
       <View
         style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.primarySoft }}
-        accessible
-        accessibilityLabel={`${activity.name} er valgt. ${activity.description}`}
       >
         <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={CATEGORIES[activity.category].icon} size={18} tint="#fff" />
         </View>
-        <View style={{ flex: 1, gap: 2 }}>
+        {/* Only the text is read as one: «Fjern» is a button of its own. */}
+        <View style={{ flex: 1, gap: 2 }} accessible accessibilityLabel={`${activity.name} er valgt. ${activity.description}`}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Text variant="headline">{activity.name}</Text>
             <Tag label="Valgt" tone="primary" icon="check" />

@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -72,7 +72,7 @@ function usePlanHits(text: string): Hit[] {
  * Under «Hva skal dere gjøre?», while they write: a few things that fit. One tap fills in the name, the picture, where, the
  * link, and the day and time when it has one. What they wrote is a plan without any of it.
  */
-export function PlanHits({ text, only, onPicked }: { text: string; /** Those the page doesn't show by itself. */ only?: (h: Hit) => boolean; onPicked?: () => void }) {
+export function PlanHits({ text, only, onPicked, empty = null }: { text: string; /** Those the page doesn't show by itself. */ only?: (h: Hit) => boolean; onPicked?: () => void; /** When nothing fits. */ empty?: ReactNode }) {
   const colors = useColors();
   const me = useMe();
   // The letters come first, then what fits them.
@@ -80,7 +80,7 @@ export function PlanHits({ text, only, onPicked }: { text: string; /** Those the
   const all = usePlanHits(written);
   const [open, setOpen] = useState('');
   const hits = only ? all.filter(only) : all;
-  if (!hits.length) return null;
+  if (!hits.length) return empty;
   const few = open === written ? hits : hits.slice(0, FIRST_HITS);
 
   const choose = (h: Hit) => {
