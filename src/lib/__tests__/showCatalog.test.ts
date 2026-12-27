@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { linkParts } from '../linkParts.ts';
-import { dateChoices, dateWhen, dateWhenLong, newestShows, readShows, searchShows, SHOW_KINDS, showHouse, showKind, showPlan, showPrice, SPORTS, showWhere, upcomingShows } from '../showCatalog.ts';
+import { dateChoices, dateWhen, dateWhenLong, eveningOf, newestShows, readShows, searchShows, SHOW_KINDS, showAge, showHouse, showKind, showPlan, showPrice, SPORTS, showWhere, upcomingShows } from '../showCatalog.ts';
 import { isTown } from '../towns.ts';
 
 type RawDate = { date: string; time?: string; soldOut?: boolean };
@@ -27,12 +27,15 @@ describe('the show file', () => {
       assert.equal(s.ore, raw.kr === undefined ? null : (raw.kr as number) * 100, `${raw.id}: kr`);
       assert.equal(s.oreTo, raw.krTo === undefined ? null : (raw.krTo as number) * 100, `${raw.id}: krTo`);
       assert.equal(s.age, raw.age ?? null, `${raw.id}: age`);
+      assert.equal(s.ageAdvised, raw.ageAdvised ?? false, `${raw.id}: ageAdvised`);
+      assert.ok(!s.ageAdvised || s.age, `${raw.id}: advice without an age`);
+      assert.equal(!!s.sport, s.kind === 'match', `${raw.id}: a match has a sport`);
       assert.equal(s.source, raw.source, `${raw.id}: source`);
     }
   });
 
   it('only has the keys the app knows', () => {
-    const known = ['id', 'title', 'about', 'venue', 'town', 'kind', 'sport', 'dates', 'kr', 'krTo', 'age', 'url', 'source', 'checked'];
+    const known = ['id', 'title', 'about', 'venue', 'town', 'kind', 'sport', 'dates', 'kr', 'krTo', 'age', 'ageAdvised', 'url', 'source', 'checked'];
     for (const s of file.shows) {
       assert.deepEqual(Object.keys(s).filter((k) => !known.includes(k)), [], s.id);
       for (const d of s.dates) assert.deepEqual(Object.keys(d).filter((k) => !['date', 'time', 'soldOut'].includes(k)), [], s.id);
@@ -122,6 +125,22 @@ describe('what it says', () => {
     assert.deepEqual(dateChoices([at('2027-01-08', '19:00', true), at('2027-01-09', '19:00'), at('2027-01-12', '12:00'), at('2027-01-16', '15:00'), at('2027-01-16', '19:00')]), ['Fre 8. jan (utsolgt)', 'Lør 9. jan', 'Tir 12. jan · kl. 12:00', 'Lør 16. jan · kl. 15:00', 'Lør 16. jan · kl. 19:00']);
     // A list of choices that look the same is no choice.
     for (const s of all) assert.equal(new Set(dateChoices(s.dates)).size, s.dates.length, s.id);
+  });
+
+  it('opens on the evening that was tapped, also when there are two that day', () => {
+    const at = (date: string, time: string, soldOut = false) => ({ date, time, soldOut });
+    const dates = [at('2027-01-22', '19:00', true), at('2027-01-23', '16:00'), at('2027-01-23', '20:00'), at('2027-01-30', '16:00', true), at('2027-01-30', '20:00')];
+    assert.equal(eveningOf({ dates }, '2027-01-23', '20:00'), dates[2]);
+    assert.equal(eveningOf({ dates }, '2027-01-22', '19:00'), dates[0]);
+    assert.equal(eveningOf({ dates }, '2027-01-30'), dates[4]);
+    // Nothing asked for, or a day that has been moved: the first with tickets.
+    assert.equal(eveningOf({ dates }), dates[1]);
+    assert.equal(eveningOf({ dates }, '2027-02-01', '20:00'), dates[1]);
+    for (const s of all) for (const d of s.dates) assert.equal(eveningOf(s, d.date, d.time), d, s.id);
+  });
+
+  it('says whether the age is a limit or advice', () => {
+    assert.deepEqual([showAge({ age: 18, ageAdvised: false }), showAge({ age: 14, ageAdvised: true }), showAge({ age: null, ageAdvised: false })], ['18-årsgrense', 'Anbefalt fra 14 år', null]);
   });
 
   it('is found by what people type', () => {

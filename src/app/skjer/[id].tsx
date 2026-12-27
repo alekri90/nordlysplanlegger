@@ -15,7 +15,7 @@ import { showCover, useShowCatalog } from '@/data/shows';
 import { formatDayMonth } from '@/lib/dates';
 import { openMaps } from '@/lib/maps';
 import { oneParam } from '@/lib/oneParam';
-import { dateChoices, dateWhen, dateWhenLong, showKind, showPlan, showPrice, showWhere, type CatalogShow } from '@/lib/showCatalog';
+import { dateChoices, dateWhen, dateWhenLong, eveningOf, showAge, showKind, showPlan, showPrice, showWhere, type CatalogShow } from '@/lib/showCatalog';
 import { useCreateDraft } from '@/state/createDraft';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -24,7 +24,7 @@ const FEW = 8;
 
 /** A show or a match: which evenings, where, what it costs, and a plan with the gang. */
 export default function ShowPage() {
-  const params = useLocalSearchParams<{ id: string; dag?: string }>();
+  const params = useLocalSearchParams<{ id: string; dag?: string; kl?: string }>();
   const s = useShowCatalog().shows.find((x) => x.id === params.id);
   if (!s)
     return (
@@ -33,19 +33,18 @@ export default function ShowPage() {
         <EmptyState icon="calendar" title="Fant den ikke" body="Den kan være over, eller ha fått en ny dag." action="Se hva som skjer" onAction={() => router.replace('/skjer')} />
       </Screen>
     );
-  return <ShowView key={s.id} show={s} day={oneParam(params.dag)} />;
+  return <ShowView key={s.id} show={s} day={oneParam(params.dag)} time={oneParam(params.kl)} />;
 }
 
-function ShowView({ show: s, day }: { show: CatalogShow; day: string | undefined }) {
+function ShowView({ show: s, day, time }: { show: CatalogShow; day: string | undefined; time: string | undefined }) {
   const colors = useColors();
   const toast = useToast();
   const events = useEvents();
-  const first = s.dates.findIndex((d) => d.date === day);
-  const open = s.dates.findIndex((d) => !d.soldOut);
-  const [chosen, setChosen] = useState(Math.max(first >= 0 ? first : open, 0));
+  const [picked, setPicked] = useState<{ date?: string; time?: string }>({ date: day, time });
   const [all, setAll] = useState(false);
   const choices = dateChoices(s.dates);
-  const at = s.dates[Math.min(chosen, s.dates.length - 1)];
+  const at = eveningOf(s, picked.date, picked.time);
+  const chosen = s.dates.indexOf(at);
   const match = s.kind === 'match';
   const plan = (friends?: string[]) => {
     const p = showPlan(s, at);
@@ -58,9 +57,10 @@ function ShowView({ show: s, day }: { show: CatalogShow; day: string | undefined
   const plans = (events.data ?? []).filter((e) => e.status !== 'cancelled' && !!e.selectedDate && days.has(e.selectedDate) && e.title === showPlan(s, at).title);
   const ask = useAskFriends(plans, plan);
   const price = showPrice(s);
+  const age = showAge(s);
   return (
     <Screen>
-      <Header right={<IconButton icon="share" onPress={() => shareHappening(`/skjer/${s.id}`, `${s.title}, ${dateWhenLong(at).toLowerCase()}, ${showWhere(s)}`, toast)} accessibilityLabel={`Del ${s.title}`} />} />
+      <Header right={<IconButton icon="share" onPress={() => shareHappening(`/skjer/${s.id}${s.dates.length > 1 ? `?dag=${at.date}${at.time && `&kl=${at.time}`}` : ''}`, `${s.title}, ${dateWhenLong(at).toLowerCase()}, ${showWhere(s)}`, toast)} accessibilityLabel={`Del ${s.title}`} />} />
       <ScreenScroll bottomInset={130}>
         <Image source={{ uri: showCover(s) }} style={{ width: '100%', aspectRatio: 1.9, borderRadius: radius.lg, backgroundColor: colors.surfaceMuted, marginBottom: spacing.lg }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
         <PageTitle title={s.title} subtitle={[showKind(s), s.about].filter(Boolean).join('. ')} style={{ marginBottom: spacing.lg }} />
@@ -75,14 +75,14 @@ function ShowView({ show: s, day }: { show: CatalogShow; day: string | undefined
                 <Note>Velg hvilken dag det gjelder:</Note>
                 <Chips>
                   {/* The one they came for is there, also when it is far down the list. */}
-                  {choices.map((label, i) => (all || i < FEW || i === chosen ? <Chip key={label} label={label} selected={i === chosen} onPress={() => setChosen(i)} /> : null))}
+                  {choices.map((label, i) => (all || i < FEW || i === chosen ? <Chip key={label} label={label} selected={i === chosen} onPress={() => setPicked(s.dates[i])} /> : null))}
                   {!all && s.dates.length > FEW ? <Chip label={`Vis alle ${s.dates.length}`} icon="chevron-down" onPress={() => setAll(true)} /> : null}
                 </Chips>
               </View>
             ) : null}
             {!at.time ? <Note>Klokkeslettet er ikke klart, så sjekk det før dere drar.</Note> : match ? <Note>Kampstart kan bli flyttet. Sjekk tidspunktet før dere drar.</Note> : null}
             <Fact icon="map-pin" text={showWhere(s)} action={{ label: 'Kart', onPress: () => openMaps(showWhere(s)) }} />
-            {s.age ? <Fact icon="user-check" text={`${s.age}-årsgrense`} /> : null}
+            {age ? <Fact icon="user-check" text={age} /> : null}
           </Card>
           <Card style={{ gap: spacing.md }}>
             <Heading icon="tag" title="Billetter" />

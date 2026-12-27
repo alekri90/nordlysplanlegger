@@ -111,7 +111,7 @@ export type CreateDraft = {
   festival: FestivalDraft | null;
   /** «La gjengen velge» what to do: the ideas to begin with. Null when the organizer knows. */
   choose: ChooseIdea[] | null;
-  /** From «Forslag til dere»: the last step says what it is and when, as nobody has chosen it on the way. */
+  /** From «Forslag til dere» or an evening in Oppdag: the last step says what it is and when, as nobody has filled it in on the way. */
   suggested: boolean;
 };
 
@@ -403,9 +403,9 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     set({ coverImageUrl, coverTouched: true, memberIds });
   },
   startFromConcert: (c, coverImageUrl, memberIds = []) =>
-    set({ ...initial(), title: c.title, category: 'concert', coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: c.date, datePreset: true, timeHint: c.time ? 'exact' : 'any', startTime: c.time, placeName: c.place, details: c.details, price: c.price, memberIds }),
+    set({ ...initial(), title: c.title, category: 'concert', coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: c.date, datePreset: true, timeHint: c.time ? 'exact' : 'any', startTime: c.time, placeName: c.place, details: c.details, price: c.price, memberIds, suggested: true }),
   startFromShow: (s, coverImageUrl, memberIds = []) =>
-    set({ ...initial(), title: s.title, category: s.category, coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: s.date, datePreset: true, timeHint: s.time ? 'exact' : 'any', startTime: s.time, placeName: s.place, details: s.details, price: s.price, memberIds }),
+    set({ ...initial(), title: s.title, category: s.category, coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: s.date, datePreset: true, timeHint: s.time ? 'exact' : 'any', startTime: s.time, placeName: s.place, details: s.details, price: s.price, memberIds, suggested: true }),
   startFromSuggestion: (group, p, coverImageUrl, me) => {
     get().prefillFromGroup(group, me);
     get().setTitle(p.title);

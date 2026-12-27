@@ -61,10 +61,15 @@ Alltid i `shows-v1.json`, aldri i konsertfilen: eldre apper leser den og kan ikk
    film, kurs, konferanser, møter, omvisninger og speed-dating.
 3. Kvelder som er over, trenger du ikke ta ut: appen skjuler dem. Oppsetninger som er ferdige, kan slettes etter en måned.
 4. Sjekk særlig utsolgt og nye kvelder på dem som er de neste to månedene. `soldOut` settes på kvelden, ikke på oppsetningen.
-5. Kamper: bare hjemmekamper i øverste divisjoner i Agder, og bare fra klubbens egen side. I desember 2026 hadde verken
-   [Start](https://www.ikstart.no/terminliste) eller [Jerv](https://www.fkjerv.no/terminliste) lagt ut 2027. Se etter dem hver gang.
-   Kampstart flyttes ofte, så gå gjennom hver kamp de neste seks ukene. Ikke les fotball.no: den tillater ikke roboter.
-   Vipers, Kristiansand Topphåndball og ØIF Arendal: vi fant ingen egen side med terminliste som lot seg lese.
+5. Kamper: bare hjemmekamper i øverste divisjoner i Agder, og bare fra klubbenes egne sider. Kampstart flyttes ofte, så gå
+   gjennom hver kamp de neste seks ukene. Ikke les fotball.no: den tillater ikke roboter.
+   - [ØIF Arendal](https://oifarendal.no/kommende-kamper/): lista kommer fra et skript, så åpne siden i en vanlig nettleser. Bare
+     kampene i Sparebanken Norge Amfi er hjemme. [Billettsiden](https://billett.oifarendal.no/home) har de samme.
+   - [Start](https://www.ikstart.no/terminliste) og [Jerv](https://www.fkjerv.no/terminliste) hadde ikke lagt ut 2027 i desember
+     2026. Se etter dem hver gang.
+   - Kristiansand Topphåndball: vi fant ingen egen side. Kampen mot ØIF i Aquarama er fra ØIF sin liste.
+   - Vipers: `vipers.no` sender videre til en side som stenger roboter ute. La den være.
+   - Gimle Basket er fra Bergen, ikke herfra.
 
 Lest i desember 2026:
 
@@ -139,5 +144,5 @@ Lest i desember 2026:
 | `sport` | Bare for kamper: `football`, `handball`, `basketball`, `ice_hockey` eller `volleyball`. |
 | `dates` | Kveldene: `date`, `time` når den er kjent, og `soldOut: true` når den kvelden er utsolgt. |
 | `kr`, `krTo` | Som for konserter. `0` er gratis. |
-| `age` | Aldersgrensen. |
+| `age`, `ageAdvised` | Aldersgrensen. `ageAdvised: true` når siden bare anbefaler den. Se etter den på hver side: det som har en, foreslås aldri for en gjeng. |
 | `url`, `source`, `checked` | Siden til oppsetningen, siden opplysningene er fra (bare `https`), og dagen den ble lest. |

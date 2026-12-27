@@ -49,6 +49,8 @@ export interface CatalogShow extends Happening {
   ore: number | null;
   oreTo: number | null;
   age: number | null;
+  /** The age is a piece of advice, not a limit at the door. */
+  ageAdvised: boolean;
   /** Where to read more and buy. */
   url: string;
   source: string;
@@ -92,6 +94,7 @@ function readShow(raw: unknown): CatalogShow | null {
       ore,
       oreTo: ore !== null && oreTo !== null && oreTo > ore ? oreTo : null,
       age: typeof raw.age === 'number' && raw.age > 0 ? raw.age : null,
+      ageAdvised: raw.ageAdvised === true,
       url,
       source: isWeb(text(raw.source)) ? text(raw.source) : url,
       checked: isDate(text(raw.checked)) ? text(raw.checked) : '',
@@ -127,6 +130,16 @@ export const newestShows = (bundled: ShowCatalog, live: ShowCatalog | null, toda
 /** «Håndball», «Humor» */
 export const showKind = (s: Pick<CatalogShow, 'kind' | 'sport'>) => (s.kind === 'match' && s.sport ? SPORTS[s.sport] : SHOW_KINDS.find((k) => k.id === s.kind)!.one);
 
+/**
+ * The evening somebody means: the very one, also when there are two that day. Without a time the first that day that isn't
+ * sold out, and without a day the first of them all. The list can change while they look at it, so this is asked every time.
+ */
+export function eveningOf(s: Pick<CatalogShow, 'dates'>, date?: string, time?: string): ShowDate {
+  const free = (list: ShowDate[]) => list.find((d) => !d.soldOut) ?? list[0];
+  const that = s.dates.filter((d) => d.date === date);
+  return that.find((d) => d.time === time) ?? free(that) ?? free(s.dates);
+}
+
 /** «Lør 9. jan · kl. 20:00» */
 export const dateWhen = (d: ShowDate) => [formatShort(d.date), d.time && `kl. ${d.time}`].filter(Boolean).join(' · ');
 /** The evenings as choices: with the time only where it isn't the usual one, or there are two that day. */
@@ -138,6 +151,9 @@ export function dateChoices(dates: ShowDate[]): string[] {
 }
 /** «Lørdag 9. januar kl. 20:00» */
 export const dateWhenLong = (d: ShowDate) => [formatLong(d.date), d.time && `kl. ${d.time}`].filter(Boolean).join(' ');
+
+/** «18-årsgrense», «Anbefalt fra 14 år» */
+export const showAge = (s: Pick<CatalogShow, 'age' | 'ageAdvised'>) => (s.age === null ? null : s.ageAdvised ? `Anbefalt fra ${s.age} år` : `${s.age}-årsgrense`);
 
 /** «Kilden, Teatersalen, Kristiansand» */
 export const showWhere = (s: Pick<CatalogShow, 'venue' | 'town'>) => (s.venue.includes(s.town) ? s.venue : `${s.venue}, ${s.town}`);

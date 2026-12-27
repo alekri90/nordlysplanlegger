@@ -17,12 +17,12 @@ import { useEvents, useGangPlans, useGroups } from '@/data/hooks';
 import { usePlaceCatalog } from '@/data/places';
 import { showCover, useShowCatalog } from '@/data/shows';
 import type { Group, PlannerEvent } from '@/data/types';
-import { useForecast } from '@/data/weather';
+import { useForecast, useForecastsOn } from '@/data/weather';
 import { ideaCover } from '@/lib/catalog';
 import { thumb } from '@/lib/categories';
 import { formatLong, today } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
-import { gangSuggestions, homeTown, suggestedDay, suggestionPlan, whoArranges, type Suggestion } from '@/lib/gangSuggestion';
+import { gangSuggestions, homeTown, suggestedDay, suggestionPlan, walkTowns, whoArranges, withoutWetWalks, type Suggestion } from '@/lib/gangSuggestion';
 import { TOWN_NAMES } from '@/lib/towns';
 import { goodOutside, WEATHER_CREDIT, WEATHER_LICENCE, weatherText } from '@/lib/weather';
 import { useCreateDraft } from '@/state/createDraft';
@@ -43,7 +43,7 @@ function coverOf(s: Suggestion): string {
   }
 }
 /** Its own page. An idea has none: what there is to say is on the card. */
-const opener = (s: Suggestion): (() => void) | undefined => (s.what === 'place' ? () => openPlace(s.place, [s.activity]) : s.what === 'concert' ? () => openConcert(s.concert) : s.what === 'show' ? () => openShow(s.show, s.at.date) : undefined);
+const opener = (s: Suggestion): (() => void) | undefined => (s.what === 'place' ? () => openPlace(s.place, [s.activity]) : s.what === 'concert' ? () => openConcert(s.concert) : s.what === 'show' ? () => openShow(s.show, s.at) : undefined);
 
 /** On a computer a card as wide as the page would be all picture. */
 const WIDTH = { width: '100%', maxWidth: 560 } as const;
@@ -77,13 +77,12 @@ function Suggest({ group, title, style, events, meId }: Props & { events: Planne
   const [n, setN] = useState(0);
   const [choosing, setChoosing] = useState(false);
 
-  const list = useMemo(() => gangSuggestions({ group, events, done, date, home, weather, places, concerts, shows }), [group, events, done, date, home, weather, places, concerts, shows]);
+  const all = useMemo(() => gangSuggestions({ group, events, done, date, home, weather, places, concerts, shows }), [group, events, done, date, home, weather, places, concerts, shows]);
+  const nearby = useForecastsOn(date, mine.loaded && forecast.settled ? walkTowns(all) : []);
+  const list = withoutWetWalks(all, nearby.on);
   const s = list.length ? list[n % list.length] : null;
-  // The walk may be a town away, and then so is the weather.
-  const place = s?.kind === 'walk' && s.town ? s.town : home;
-  const there = useForecast(mine.loaded ? place : null).days?.find((d) => d.date === date) ?? null;
   // Not before everything is in: a suggestion that turns into another one is no suggestion.
-  if (!mine.loaded || !forecast.settled || (!ready && !failed)) return <Skeleton height={300} rounded={radius.xl} style={[WIDTH, style]} />;
+  if (!mine.loaded || !forecast.settled || !nearby.settled || (!ready && !failed)) return <Skeleton height={300} rounded={radius.xl} style={[WIDTH, style]} />;
   if (!s) return null;
 
   const use = () => {
@@ -93,6 +92,8 @@ function Suggest({ group, title, style, events, meId }: Props & { events: Planne
   };
   const open = opener(s);
   // Only where it is a reason: for a walk, and for staying in when it is bad.
+  const place = s.kind === 'walk' && s.town ? s.town : home;
+  const there = s.kind === 'walk' ? nearby.on[place] : weather;
   const says = there && (s.kind === 'walk' || (s.kind === 'inside' && !goodOutside(there))) ? there : null;
   const arranges = whoArranges(group, events);
   const turn = !arranges ? null : arranges.id === meId ? 'Du har laget de tre siste planene.' : `${firstName(arranges.name)} har laget de tre siste planene. Din tur?`;
@@ -125,6 +126,7 @@ function Suggest({ group, title, style, events, meId }: Props & { events: Planne
             {says ? <Reason icon={goodOutside(says) ? 'sun' : 'cloud-drizzle'} text={`${weatherText(says)} i ${place}`} /> : null}
             {s.what === 'place' ? <Reason icon="compass" text="Dere har ikke hatt en plan her før" /> : null}
             {s.kind === 'inside' ? <Reason icon="clock" text="Sjekk åpningstidene før dere sender" /> : null}
+            {(s.what === 'concert' && s.concert.ore !== 0) || (s.what === 'show' && s.show.ore !== 0) ? <Reason icon="tag" text="Sjekk at det er billetter før dere sender" /> : null}
             {turn ? <Reason icon="repeat" text={turn} /> : null}
           </View>
         </Animated.View>

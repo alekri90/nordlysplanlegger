@@ -275,6 +275,7 @@
       "dates": [
         { "date": "2027-01-29", "time": "21:00" }
       ],
+      "age": 20,
       "url": "https://www.teateret.no/event/skammens-diskotek",
       "source": "https://www.teateret.no/event/skammens-diskotek",
       "checked": "2026-12-27"
@@ -902,6 +903,7 @@
         { "date": "2027-03-11", "time": "21:00" }
       ],
       "kr": 425,
+      "age": 15,
       "url": "https://www.arendalkulturhus.no/program/henrik-fladseth-balletak-pa-bransjen/",
       "source": "https://www.arendalkulturhus.no/program/henrik-fladseth-balletak-pa-bransjen/",
       "checked": "2026-12-27"
@@ -1885,6 +1887,8 @@
       ],
       "kr": 190,
       "krTo": 510,
+      "age": 14,
+      "ageAdvised": true,
       "url": "https://www.arendalkulturhus.no/program/riksteatret-prima-facie/",
       "source": "https://www.arendalkulturhus.no/program/riksteatret-prima-facie/",
       "checked": "2026-12-27"
@@ -1931,6 +1935,8 @@
       ],
       "kr": 185,
       "krTo": 495,
+      "age": 14,
+      "ageAdvised": true,
       "url": "https://kilden.com/program/52117-riksteatret-prima-facie/",
       "source": "https://kilden.com/program/52117-riksteatret-prima-facie/",
       "checked": "2026-12-27"
@@ -1945,6 +1951,8 @@
       "dates": [
         { "date": "2027-10-16", "time": "18:00" }
       ],
+      "age": 14,
+      "ageAdvised": true,
       "url": "https://www.buenkulturhus.no/forestilling/riksteatret-prima-pacie",
       "source": "https://www.buenkulturhus.no/forestilling/riksteatret-prima-pacie",
       "checked": "2026-12-27"
@@ -2316,6 +2324,96 @@
       ],
       "url": "https://www.teateret.no/event/notteknekkeren---symphony-of-lights---grand-kyiv-ballet",
       "source": "https://www.teateret.no/event/notteknekkeren---symphony-of-lights---grand-kyiv-ballet",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "oif-arendal-elverum-arendal-2027",
+      "title": "ØIF Arendal – Elverum",
+      "about": "Elkjøp-ligaen for menn",
+      "venue": "Sparebanken Norge Amfi Arendal",
+      "town": "Arendal",
+      "kind": "match",
+      "sport": "handball",
+      "dates": [
+        { "date": "2027-02-07", "time": "18:15" }
+      ],
+      "url": "https://billett.oifarendal.no/home",
+      "source": "https://oifarendal.no/kommende-kamper/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "oif-arendal-drammen-arendal-2027",
+      "title": "ØIF Arendal – Drammen",
+      "about": "Elkjøp-ligaen for menn",
+      "venue": "Sparebanken Norge Amfi Arendal",
+      "town": "Arendal",
+      "kind": "match",
+      "sport": "handball",
+      "dates": [
+        { "date": "2027-02-28", "time": "17:00" }
+      ],
+      "url": "https://billett.oifarendal.no/home",
+      "source": "https://oifarendal.no/kommende-kamper/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kristiansand-oif-arendal-aquarama-2027",
+      "title": "Kristiansand – ØIF Arendal",
+      "about": "Elkjøp-ligaen for menn",
+      "venue": "Aquarama",
+      "town": "Kristiansand",
+      "kind": "match",
+      "sport": "handball",
+      "dates": [
+        { "date": "2027-03-03", "time": "19:15" }
+      ],
+      "url": "https://oifarendal.no/kamp?match_id=8387514&v=upcoming&nth_team_id=224869",
+      "source": "https://oifarendal.no/kommende-kamper/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "oif-arendal-bergsoy-arendal-2027",
+      "title": "ØIF Arendal – Bergsøy",
+      "about": "Elkjøp-ligaen for menn",
+      "venue": "Sparebanken Norge Amfi Arendal",
+      "town": "Arendal",
+      "kind": "match",
+      "sport": "handball",
+      "dates": [
+        { "date": "2027-03-07", "time": "16:00" }
+      ],
+      "url": "https://billett.oifarendal.no/home",
+      "source": "https://oifarendal.no/kommende-kamper/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "oif-arendal-kolstad-arendal-2027",
+      "title": "ØIF Arendal – Kolstad",
+      "about": "Elkjøp-ligaen for menn",
+      "venue": "Sparebanken Norge Amfi Arendal",
+      "town": "Arendal",
+      "kind": "match",
+      "sport": "handball",
+      "dates": [
+        { "date": "2027-03-31", "time": "18:30" }
+      ],
+      "url": "https://billett.oifarendal.no/home",
+      "source": "https://oifarendal.no/kommende-kamper/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "oif-arendal-sandefjord-arendal-2027",
+      "title": "ØIF Arendal – Sandefjord",
+      "about": "Elkjøp-ligaen for menn",
+      "venue": "Sparebanken Norge Amfi Arendal",
+      "town": "Arendal",
+      "kind": "match",
+      "sport": "handball",
+      "dates": [
+        { "date": "2027-04-07", "time": "18:15" }
+      ],
+      "url": "https://billett.oifarendal.no/home",
+      "source": "https://oifarendal.no/kommende-kamper/",
       "checked": "2026-12-27"
     }
   ]

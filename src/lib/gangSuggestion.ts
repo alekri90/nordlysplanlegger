@@ -5,7 +5,7 @@ import { concertHouse, concertPlan, concertPrice, type CatalogConcert } from './
 import { addDays, compareISO, parseISODate, weekday } from './dates.ts';
 import { ideaKey, placeKey, type Done } from './done.ts';
 import { includesGang } from './gangPlans.ts';
-import { factLine, inSeasonNow, isWalk, placePlan, placeTitle, type CatalogPlace, type PlaceActivityId } from './placeCatalog.ts';
+import { factLine, inSeasonNow, isWalk, placePlan, type CatalogPlace, type PlaceActivityId } from './placeCatalog.ts';
 import { eventDays } from './planning.ts';
 import { showHouse, showKind, showPlan, showPrice, type CatalogShow, type ShowDate } from './showCatalog.ts';
 import { COAST, isNear, townOf, type Town } from './towns.ts';
@@ -56,6 +56,9 @@ function score(text: string, seed: string): number {
   return (h ^ (h >>> 13)) >>> 0;
 }
 
+/** Its words with a space around each, to look for a name in. */
+const plain = (s: string) => ` ${s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+
 const month = (date: string) => Number(date.slice(5, 7));
 /** November to March: short days, and snow away from the coast. */
 export const isWinter = (date: string) => month(date) >= 11 || month(date) <= 3;
@@ -87,9 +90,10 @@ export function gangSuggestions({ group, events, done, date, home, weather, plac
   const size = group.members.length;
   const seed = `${group.id}|${date}`;
   const plans = plansOf(group, events);
-  const been = new Set(plans.map((e) => e.location?.name?.toLowerCase()).filter(Boolean));
+  const been = plans.map((e) => plain([e.title, e.location?.name, e.location?.address].filter(Boolean).join(' ')));
   const called = new Set(plans.map((e) => e.title.trim().toLowerCase()));
-  const newHere = (p: CatalogPlace) => !done.has(placeKey(p)) && !been.has(placeTitle(p).slice(0, 80).toLowerCase());
+  // The card says that they have had no plan there, so the name anywhere in one is enough: «Aquarama», «Tur til Ansteins fyr».
+  const newHere = (p: CatalogPlace) => !done.has(placeKey(p)) && !been.some((b) => b.includes(plain(p.name)));
   /** At home first, then what is near. */
   const nearest = <T extends { town: string }>(list: T[], name: (x: T) => string) =>
     list.filter((x) => isNear(x.town, home)).sort((a, b) => Number(b.town === home) - Number(a.town === home) || score(name(a), seed) - score(name(b), seed));
@@ -127,6 +131,14 @@ export function gangSuggestions({ group, events, done, date, home, weather, plac
   for (let n = 0; n < 3; n++) for (const list of order) if (list[n]) out.push(list[n]);
   return out;
 }
+
+/** A walk can be a town away, where it rains although it doesn't at home. */
+export const walkTowns = (list: Suggestion[]): Town[] => [...new Set(list.flatMap((s) => (s.kind === 'walk' && s.town ? [s.town] : [])))];
+export const withoutWetWalks = (list: Suggestion[], on: Partial<Record<Town, ForecastDay>>) =>
+  list.filter((s) => {
+    const there = s.kind === 'walk' && s.town ? on[s.town] : undefined;
+    return !there || goodOutside(there);
+  });
 
 /** What a plan from it starts with. */
 export interface SuggestionPlan {

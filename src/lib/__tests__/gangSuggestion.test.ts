@@ -8,7 +8,7 @@ import { CATALOG } from '../catalog.ts';
 import { readConcerts, type CatalogConcert } from '../concertCatalog.ts';
 import { addDays, weekday } from '../dates.ts';
 import { ideaKey, placeKey } from '../done.ts';
-import { gangSuggestions, homeTown, isWinter, suggestedDay, suggestionPlan, whoArranges, type SuggestionInput } from '../gangSuggestion.ts';
+import { gangSuggestions, homeTown, isWinter, suggestedDay, suggestionPlan, walkTowns, whoArranges, withoutWetWalks, type SuggestionInput } from '../gangSuggestion.ts';
 import { isWalk, placeTitle, readPlaces } from '../placeCatalog.ts';
 import type { CatalogShow } from '../showCatalog.ts';
 import { COAST, isNear } from '../towns.ts';
@@ -26,7 +26,7 @@ const event = (over: Record<string, unknown> = {}) =>
 const none = { has: () => false };
 const dry = { date: SATURDAY, temp: 3, rain: 0, wind: 4 };
 const input = (over: Partial<SuggestionInput> = {}): SuggestionInput => ({ group: group(), events: [], done: none, date: SATURDAY, home: 'Kristiansand', weather: dry, places, concerts, shows: [], ...over });
-const show = (over: Partial<CatalogShow> = {}): CatalogShow => ({ id: 's1', title: 'Peer Gynt', about: '', venue: 'Kilden, Teatersalen', town: 'Kristiansand', kind: 'theatre', sport: null, dates: [{ date: SATURDAY, time: '19:00', soldOut: false }], start: SATURDAY, end: SATURDAY, month: '2027-01', ore: 45000, oreTo: null, age: null, url: 'https://kilden.com/x', source: 'https://kilden.com/x', checked: '2026-12-27', ...over });
+const show = (over: Partial<CatalogShow> = {}): CatalogShow => ({ id: 's1', title: 'Peer Gynt', about: '', venue: 'Kilden, Teatersalen', town: 'Kristiansand', kind: 'theatre', sport: null, dates: [{ date: SATURDAY, time: '19:00', soldOut: false }], start: SATURDAY, end: SATURDAY, month: '2027-01', ore: 45000, oreTo: null, age: null, ageAdvised: false, url: 'https://kilden.com/x', source: 'https://kilden.com/x', checked: '2026-12-27', ...over });
 
 describe('the day', () => {
   it('is a Saturday with at least two days to spare', () => {
@@ -73,6 +73,16 @@ describe('the suggestions', () => {
     assert.ok(list.every((s) => s.kind !== 'walk'));
   });
 
+  it('has no walk where it rains, although it is dry at home', () => {
+    const list = gangSuggestions(input());
+    const away = walkTowns(list).find((t) => t !== 'Kristiansand')!;
+    assert.ok(away, 'no walk in another town to try with');
+    const left = withoutWetWalks(list, { Kristiansand: dry, [away]: { ...dry, rain: 8 } });
+    assert.ok(left.length && left.length < list.length);
+    assert.ok(left.every((s) => s.kind !== 'walk' || s.town !== away));
+    // Nobody knows the weather there: no reason to take it away.
+    assert.deepEqual(withoutWetWalks(list, {}), list);
+  });
   it('does not begin with a walk in winter when nobody knows the weather', () => {
     const list = gangSuggestions(input({ weather: null }));
     assert.notEqual(list[0].kind, 'walk');
@@ -112,6 +122,8 @@ describe('the suggestions', () => {
     const without = (over: Partial<SuggestionInput>) => gangSuggestions(input(over)).every((s) => s.key !== first.key);
     assert.ok(without({ done: { has: (k: string) => k === placeKey(first.place) } }));
     assert.ok(without({ events: [event({ location: { name: placeTitle(first.place) } })] }));
+    // As people write it themselves: without the town, in the name of the plan, with more around it.
+    for (const over of [{ location: { name: first.place.name } }, { title: `Tur til ${first.place.name.toUpperCase()}!` }, { location: { name: `Parkeringen, ${first.place.name}` } }]) assert.ok(without({ events: [event(over)] }), JSON.stringify(over));
     // A plan that was called off is no visit.
     assert.ok(!without({ events: [event({ status: 'cancelled', location: { name: placeTitle(first.place) } })] }));
     const home = gangSuggestions(input()).find((s) => s.what === 'idea')!;

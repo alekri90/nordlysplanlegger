@@ -6,7 +6,7 @@ import type { FriendInterest, InterestStatus } from '@/data/types';
 import { concertHouse, concertPrice } from '@/lib/concertCatalog';
 import { formatShort, monthKey } from '@/lib/dates';
 import { friendsLine } from '@/lib/happenings';
-import { showHouse, showKind, showPrice, type CatalogShow } from '@/lib/showCatalog';
+import { showHouse, showKind, showPrice, type CatalogShow, type ShowDate } from '@/lib/showCatalog';
 import type { OnThing } from '@/lib/whatsOn';
 import { spacing } from '@/theme';
 
@@ -14,10 +14,10 @@ import { DateBox, openFestival } from './CatalogViews';
 import { openConcert } from './ConcertViews';
 import { FriendsInterested } from './Interest';
 
-/** `date` is the evening they tapped: the page opens with that one chosen. */
-export const openShow = (s: Pick<CatalogShow, 'id'>, date?: string) => router.push({ pathname: '/skjer/[id]', params: { id: s.id, ...(date && { dag: date }) } });
+/** `at` is the evening they tapped: the page opens with that one chosen. */
+export const openShow = (s: Pick<CatalogShow, 'id'>, at?: ShowDate) => router.push({ pathname: '/skjer/[id]', params: { id: s.id, ...(at && { dag: at.date, kl: at.time }) } });
 
-const openThing = (t: OnThing) => (t.what === 'festival' ? openFestival(t.festival) : t.what === 'concert' ? openConcert(t.concert) : openShow(t.show, t.date));
+const openThing = (t: OnThing) => (t.what === 'festival' ? openFestival(t.festival) : t.what === 'concert' ? openConcert(t.concert) : openShow(t.show, t.at));
 
 /** What it is, where, and what it costs. */
 function about(t: OnThing): { what: string; where: string; price: string | null } {
