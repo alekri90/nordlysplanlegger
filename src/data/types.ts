@@ -71,6 +71,9 @@ export interface CatalogInterest {
   friends: Record<string, FriendInterest[]>;
 }
 
+/** What you have ticked in Oppdag yourself, by the key in lib/done.ts: done, or not done after all. Nobody else sees it. */
+export type DoneMarks = Record<string, { done: boolean; at: string }>;
+
 /** A friend. `since` is when you became friends (from list_friends). */
 export type Friend = Person & { since?: string | null };
 

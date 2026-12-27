@@ -2,6 +2,8 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
+import { DoneRow } from '@/components/discover/DoneMark';
+import { useDone } from '@/components/discover/useDone';
 import { Fact, Heading, host, Note } from '@/components/festival/Bits';
 import { PlanLinks } from '@/components/festival/PlanViews';
 import { shareHappening } from '@/components/festival/shareHappening';
@@ -10,6 +12,7 @@ import { openRestaurant, RestaurantRow, usePick, useVote } from '@/components/re
 import { BottomBar, Button, Card, Divider, EmptyState, Header, IconButton, PageTitle, Screen, ScreenScroll, Tag, Text, useToast } from '@/components/ui';
 import { useRestaurantCatalog } from '@/data/restaurants';
 import { formatDayMonth, today } from '@/lib/dates';
+import { foodKey } from '@/lib/done';
 import { openMaps } from '@/lib/maps';
 import { lower, opensAgain, placeTitle, placeWhere, seasonLabel } from '@/lib/placeCatalog';
 import { featureLabels, kindLabel, kitchensText, levelOf, mealsText, mentionsNow, mentionText, praise, restaurantPlan, similar, type Restaurant } from '@/lib/restaurantCatalog';
@@ -34,6 +37,7 @@ export default function RestaurantPage() {
 function RestaurantView({ restaurant: r, all }: { restaurant: Restaurant; all: Restaurant[] }) {
   const colors = useColors();
   const toast = useToast();
+  const done = useDone();
   const day = today();
   const { picked, toggle } = usePick(r);
   const { chosen, vote } = useVote(all);
@@ -53,6 +57,7 @@ function RestaurantView({ restaurant: r, all }: { restaurant: Restaurant; all: R
       <ScreenScroll bottomInset={190}>
         <Image source={{ uri: restaurantCover(r) }} style={{ width: '100%', aspectRatio: 1.9, borderRadius: radius.lg, backgroundColor: colors.surfaceMuted, marginBottom: spacing.lg }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
         <PageTitle title={r.name} subtitle={r.note || kitchensText(r)} style={{ marginBottom: spacing.lg }} />
+        <DoneRow place item={foodKey(r)} name={r.name} state={done} style={{ marginBottom: spacing.lg }} />
         <View style={{ gap: spacing.md }}>
           {written.length ? (
             <Card style={{ gap: spacing.md }}>
@@ -87,7 +92,7 @@ function RestaurantView({ restaurant: r, all }: { restaurant: Restaurant; all: R
               {others.map((x, i) => (
                 <View key={x.id}>
                   {i ? <Divider /> : null}
-                  <RestaurantRow restaurant={x} onPress={() => openRestaurant(x)} />
+                  <RestaurantRow restaurant={x} been={done.done.has(foodKey(x))} onPress={() => openRestaurant(x)} />
                 </View>
               ))}
             </Card>

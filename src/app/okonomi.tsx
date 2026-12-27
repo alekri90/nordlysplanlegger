@@ -1,12 +1,12 @@
 import { Redirect, router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { Face, MoneyRow, Months } from '@/components/money/parts';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
-import { Bar, Line, StatCard, Tile } from '@/components/stats/parts';
-import { Button, Card, Chip, Divider, EmptyState, ErrorState, Header, Icon, Screen, SectionHeader, Skeleton, Text } from '@/components/ui';
+import { Bar, Line, Rows, StatCard, Tile } from '@/components/stats/parts';
+import { Card, Chip, EmptyState, ErrorState, Header, Icon, Screen, SectionHeader, Skeleton, Text } from '@/components/ui';
 import { useMyMoney } from '@/data/hooks';
 import type { CategoryId } from '@/data/types';
 import { CATEGORIES } from '@/lib/categories';
@@ -145,25 +145,6 @@ function Side({ title, note, side }: { title: string; note: string; side: OpenSi
         }
       />
     </StatCard>
-  );
-}
-
-const SHOWN = 6;
-
-/** With lines between, and the rest behind a button when there are many. */
-function Rows<T>({ items, render }: { items: T[]; render: (item: T) => ReactNode }) {
-  const [all, setAll] = useState(false);
-  const shown = all || items.length <= SHOWN + 1 ? items : items.slice(0, SHOWN);
-  return (
-    <View>
-      {shown.map((x, i) => (
-        <View key={i}>
-          {i ? <Divider /> : null}
-          {render(x)}
-        </View>
-      ))}
-      {shown.length < items.length ? <Button title={`Vis alle ${items.length}`} variant="secondary" size="md" onPress={() => setAll(true)} style={{ marginTop: spacing.sm }} /> : null}
-    </View>
   );
 }
 

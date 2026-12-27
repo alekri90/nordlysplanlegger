@@ -65,6 +65,9 @@ export const DEMO_INTERESTS: [string, Record<string, 'interested' | 'going'>][] 
   [P.marius.id, { 'palmesus-2027': 'interested' }],
 ];
 
+/** What people have ticked as done in Oppdag, days ago. */
+export const DEMO_DONE: [string, Record<string, number>][] = [[ME.id, { 'idea:gokart': 12, 'idea:bowling': 40, 'idea:minigolf': 160 }]];
+
 export interface DemoFriendship {
   id: string;
   requesterId: string;

@@ -42,7 +42,7 @@ export function useVote(all: Restaurant[]) {
 }
 
 /** A restaurant in a list: what it is known for, what it costs, where it is, and who recommends it. `pick`: with a + for the vote. */
-export function RestaurantRow({ restaurant: r, onPress, pick }: { restaurant: Restaurant; onPress: () => void; pick?: boolean }) {
+export function RestaurantRow({ restaurant: r, been, onPress, pick }: { restaurant: Restaurant; /** You have been there. */ been: boolean; onPress: () => void; pick?: boolean }) {
   const colors = useColors();
   const day = today();
   const notice = seasonNotice(r, day);
@@ -54,7 +54,7 @@ export function RestaurantRow({ restaurant: r, onPress, pick }: { restaurant: Re
         onPress={onPress}
         scaleTo={0.985}
         accessibilityRole="button"
-        accessibilityLabel={[r.name, kitchensText(r), facts, best && mentionShort(best), notice].filter(Boolean).join('. ')}
+        accessibilityLabel={[r.name, been && 'Du har vært her', kitchensText(r), facts, best && mentionShort(best), notice].filter(Boolean).join('. ')}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 64 }}
       >
         <Image source={{ uri: thumb(restaurantCover(r), 160) }} style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.surfaceMuted }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />
@@ -66,6 +66,7 @@ export function RestaurantRow({ restaurant: r, onPress, pick }: { restaurant: Re
           <Text variant="footnote" color="textSecondary">
             {facts}
           </Text>
+          {been ? <Tag label="Vært her" icon="check" /> : null}
           {best ? <Tag label={mentionShort(best)} tone="primary" icon="star" /> : null}
           {notice ? <Tag label={notice} tone="warning" /> : null}
         </View>

@@ -11,7 +11,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { CatalogInterest, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export { queryClient };
 
@@ -143,6 +143,31 @@ export function useSetInterest() {
     },
     onError: (_e, _input, context) => context?.before && qc.setQueryData(['interest'], context.before),
     onSettled: () => qc.invalidateQueries({ queryKey: ['interest'] }),
+  });
+}
+
+/** What you have ticked as done in Oppdag yourself. With your plans as well: useDone in components/discover. */
+export function useDoneMarks() {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: ['done'], queryFn: () => repo.listDone(), enabled: signedIn });
+}
+
+/** Shown at once; put back if it wasn't saved. */
+export function useSetDone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ item, done }: { item: string; done: boolean | null }) => repo.setDone(item, done),
+    onMutate: async ({ item, done }) => {
+      await qc.cancelQueries({ queryKey: ['done'] });
+      const before = qc.getQueryData<DoneMarks>(['done']);
+      if (before) {
+        const { [item]: _was, ...rest } = before;
+        qc.setQueryData<DoneMarks>(['done'], done === null ? rest : { ...rest, [item]: { done, at: new Date().toISOString() } });
+      }
+      return { before };
+    },
+    onError: (_e, _input, context) => context?.before && qc.setQueryData(['done'], context.before),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['done'] }),
   });
 }
 

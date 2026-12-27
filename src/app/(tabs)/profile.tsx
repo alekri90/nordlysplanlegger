@@ -4,12 +4,15 @@ import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { useDone } from '@/components/discover/useDone';
 import { GangTile } from '@/components/group/GangTile';
 import { ShareProfileSheet } from '@/components/people/ShareProfileSheet';
 import { pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
 import { Avatar, Button, Card, Divider, ErrorState, Icon, IconButton, ListRow, PressableScale, Screen, SectionHeader, Skeleton, Tag, Text, type IconName } from '@/components/ui';
 import { useFriendRequests, useFriends, useFriendsRealtime, useGangPlans, useGroups, useIsAppOwner, useMyMoney } from '@/data/hooks';
+import { today } from '@/lib/dates';
+import { doneLine } from '@/lib/done';
 import { moneyLine } from '@/lib/myMoney';
 import { GANG_PHOTO } from '@/lib/tempting';
 import { profilePath } from '@/lib/username';
@@ -35,6 +38,7 @@ export default function Me() {
   const money = useMyMoney();
   // Not there when it can't be read, rather than a row that leads to an error.
   const showMoney = !!money.data || !money.isError;
+  const { done, ready, refetch: refetchDone } = useDone();
   const [shareOpen, setShareOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const frame = useFrame();
@@ -46,7 +50,7 @@ export default function Me() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([groups.refetch(), friends.refetch(), requests.refetch(), money.refetch()]);
+    await Promise.all([groups.refetch(), friends.refetch(), requests.refetch(), money.refetch(), refetchDone()]);
     setRefreshing(false);
   };
 
@@ -93,13 +97,13 @@ export default function Me() {
           </Card>
         ) : null}
 
-        {showMoney || owner ? (
-          <Card style={{ marginTop: spacing.md, paddingVertical: spacing.xs }}>
-            {showMoney ? <ListRow icon="credit-card" title="Økonomi" subtitle={money.data ? moneyLine(money.data) : 'Hvem som skylder hva, og hva planene koster'} chevron onPress={() => router.push('/okonomi')} /> : null}
-            {showMoney && owner ? <Divider /> : null}
-            {owner ? <ListRow icon="bar-chart-2" title="Statistikk" subtitle="Bare du ser denne" chevron onPress={() => router.push('/statistikk')} /> : null}
-          </Card>
-        ) : null}
+        <Card style={{ marginTop: spacing.md, paddingVertical: spacing.xs }}>
+          {showMoney ? <ListRow icon="credit-card" title="Økonomi" subtitle={money.data ? moneyLine(money.data) : 'Hvem som skylder hva, og hva planene koster'} chevron onPress={() => router.push('/okonomi')} /> : null}
+          {showMoney ? <Divider /> : null}
+          <ListRow icon="check-circle" title="Gjort" subtitle={ready ? doneLine(done, today()) : 'Det du har gjort, og noe nytt å prøve'} chevron onPress={() => router.push('/gjort')} />
+          {owner ? <Divider /> : null}
+          {owner ? <ListRow icon="bar-chart-2" title="Statistikk" subtitle="Bare du ser denne" chevron onPress={() => router.push('/statistikk')} /> : null}
+        </Card>
 
         <SectionHeader title="Mine gjenger" action={list.length ? 'Ny gjeng' : undefined} onAction={() => router.push('/group/new')} style={{ marginTop: spacing.xxl }} />
         {groups.isError && !groups.data ? (

@@ -14,11 +14,14 @@ import { ACTIVITY_TYPES } from '@/lib/activities';
 import { costLabel, ideaCover, peopleLabel, placeLabel, whenLabel, type Idea } from '@/lib/catalog';
 import { thumb } from '@/lib/categories';
 import { today } from '@/lib/dates';
+import { foodKey, ideaKey, placeKey } from '@/lib/done';
 import { placesForIdea, type CatalogPlace, type PlaceActivityId } from '@/lib/placeCatalog';
 import { HAS_MOUSE } from '@/lib/pointer';
 import { restaurantsForIdea, type Restaurant } from '@/lib/restaurantCatalog';
 import { gutter, radius, spacing, useColors } from '@/theme';
+import { DoneRow } from './DoneMark';
 import { Heart } from './IdeaCard';
+import type { UseDone } from './useDone';
 
 /** So many places are named here; the rest are one tap away. */
 const PLACES = 3;
@@ -27,7 +30,7 @@ const PLACES = 3;
  * One activity: what it is, what it takes, and the way to a plan — with a gang (everyone in it is
  * invited) or with whoever you choose later. When there are places to do it, some of them.
  */
-export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, onPlaces, onRestaurant, onRestaurants, favorite, onFavorite }: { idea: Idea | null; visible: boolean; onClose: () => void; onClosed?: () => void; onStart: (idea: Idea, group: Group | null) => void; onPlace: (place: CatalogPlace, wanted: PlaceActivityId[]) => void; /** All of them. */ onPlaces: (wanted: PlaceActivityId[]) => void; onRestaurant: (restaurant: Restaurant) => void; onRestaurants: (title: string) => void; favorite: boolean; onFavorite: (idea: Idea) => void }) {
+export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, onPlaces, onRestaurant, onRestaurants, done, favorite, onFavorite }: { idea: Idea | null; visible: boolean; onClose: () => void; onClosed?: () => void; onStart: (idea: Idea, group: Group | null) => void; onPlace: (place: CatalogPlace, wanted: PlaceActivityId[]) => void; /** All of them. */ onPlaces: (wanted: PlaceActivityId[]) => void; onRestaurant: (restaurant: Restaurant) => void; onRestaurants: (title: string) => void; done: UseDone; favorite: boolean; onFavorite: (idea: Idea) => void }) {
   const colors = useColors();
   const groups = useGroups();
   const gangs = groups.data ?? [];
@@ -70,6 +73,7 @@ export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, 
               </Text>
             </View>
           ) : null}
+          <DoneRow item={ideaKey(idea)} name={idea.title} state={done} style={{ marginTop: spacing.lg }} />
           {gangs.length ? (
             <View style={{ marginTop: spacing.xl }}>
               <Text variant="headline" style={{ marginBottom: spacing.sm }}>
@@ -89,7 +93,7 @@ export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, 
               {places.slice(0, PLACES).map((p, i) => (
                 <View key={p.id}>
                   {i ? <Divider /> : null}
-                  <PlaceRow place={p} wanted={activities} onPress={() => onPlace(p, activities)} />
+                  <PlaceRow place={p} been={done.done.has(placeKey(p))} wanted={activities} onPress={() => onPlace(p, activities)} />
                 </View>
               ))}
             </View>
@@ -100,7 +104,7 @@ export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, 
               {restaurants.slice(0, PLACES).map((r, i) => (
                 <View key={r.id}>
                   {i ? <Divider /> : null}
-                  <RestaurantRow restaurant={r} onPress={() => onRestaurant(r)} />
+                  <RestaurantRow restaurant={r} been={done.done.has(foodKey(r))} onPress={() => onRestaurant(r)} />
                 </View>
               ))}
             </View>

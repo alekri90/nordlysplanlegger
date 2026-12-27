@@ -7,9 +7,10 @@ import { fitsNow, ideaCover, shortLine, whenLabel, type Idea } from '@/lib/catal
 import { thumb } from '@/lib/categories';
 import { parseISODate, today } from '@/lib/dates';
 import { fonts, radius, spacing, useColors } from '@/theme';
+import { DoneBadge } from './DoneMark';
 
 /** An activity as a picture with its name, and a heart. The picture and the heart are siblings (never a button inside a button). */
-export function IdeaCard({ idea, onOpen, favorite, onFavorite, style }: { idea: Idea; onOpen: (idea: Idea) => void; favorite: boolean; onFavorite: (idea: Idea) => void; style?: StyleProp<ViewStyle> }) {
+export function IdeaCard({ idea, onOpen, done, favorite, onFavorite, style }: { idea: Idea; onOpen: (idea: Idea) => void; /** You have done it. */ done: boolean; favorite: boolean; onFavorite: (idea: Idea) => void; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   // Outside its season the card says when, so nobody plans a beach day in January by mistake.
   const wait = fitsNow(idea, parseISODate(today())) ? null : whenLabel(idea);
@@ -20,7 +21,7 @@ export function IdeaCard({ idea, onOpen, favorite, onFavorite, style }: { idea: 
         onPress={() => onOpen(idea)}
         scaleTo={0.97}
         accessibilityRole="button"
-        accessibilityLabel={[idea.title, idea.hook, line, wait].filter(Boolean).join('. ')}
+        accessibilityLabel={[idea.title, done && 'Du har gjort dette', idea.hook, line, wait].filter(Boolean).join('. ')}
         accessibilityHint="Åpner aktiviteten"
         style={{ flex: 1, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surfaceMuted, justifyContent: 'flex-end' }}
       >
@@ -35,6 +36,7 @@ export function IdeaCard({ idea, onOpen, favorite, onFavorite, style }: { idea: 
           </Text>
         </View>
       </PressableScale>
+      {done ? <DoneBadge style={{ position: 'absolute', top: 13, left: spacing.md }} /> : null}
       <Heart on={favorite} title={idea.title} onPress={() => onFavorite(idea)} style={{ position: 'absolute', top: 2, right: 2 }} />
     </View>
   );

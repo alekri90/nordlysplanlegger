@@ -303,8 +303,9 @@ export function ideasOfTheDay(today: Date): Idea[] {
 
 // --- Finding ------------------------------------------------------------------
 
-export type FilterId = 'tonight' | 'free' | 'home' | 'outside' | 'town' | 'two' | 'many';
+export type FilterId = 'tonight' | 'free' | 'home' | 'outside' | 'town' | 'two' | 'many' | 'new';
 export const FILTERS: { id: FilterId; label: string }[] = [
+  { id: 'new', label: 'Bare nytt for meg' },
   { id: 'tonight', label: 'I kveld' },
   { id: 'free', label: 'Gratis' },
   { id: 'home', label: 'Hjemme' },
@@ -324,12 +325,14 @@ const passes: Record<FilterId, (i: Idea) => boolean> = {
   town: (i) => i.where.includes('town'),
   two: (i) => i.people[0] <= 2,
   many: (i) => i.people[1] === null || i.people[1] >= 12,
+  // Depends on who is looking: findIdeas is told what they have done.
+  new: () => true,
 };
 
 const plain = (s: string) => s.toLowerCase().trim();
 
-/** Search and filters together. Titles that start with the words first, then what fits now. */
-export function findIdeas({ query = '', filters = [], theme, today }: { query?: string; filters?: FilterId[]; theme?: ThemeId | null; today: Date }): Idea[] {
+/** Search and filters together. Titles that start with the words first, then what fits now. `isDone`: for «Bare nytt for meg». */
+export function findIdeas({ query = '', filters = [], theme, today, isDone }: { query?: string; filters?: FilterId[]; theme?: ThemeId | null; today: Date; isDone?: (i: Idea) => boolean }): Idea[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
   const places = filters.filter((f) => PLACES.includes(f));
   const others = filters.filter((f) => !PLACES.includes(f));
@@ -337,6 +340,7 @@ export function findIdeas({ query = '', filters = [], theme, today }: { query?: 
     if (theme && i.theme !== theme) return false;
     if (places.length && !places.some((f) => passes[f](i))) return false;
     if (!others.every((f) => passes[f](i))) return false;
+    if (filters.includes('new') && isDone?.(i)) return false;
     // «I kveld» is about now; the rest of the year only when it isn't asked for.
     if (filters.includes('tonight') && !fitsNow(i, today)) return false;
     if (!words.length) return true;

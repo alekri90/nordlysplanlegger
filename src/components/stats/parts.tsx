@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Card, Chip, Icon, PressableScale, Tag, Text } from '@/components/ui';
+import { Button, Card, Chip, Divider, Icon, PressableScale, Tag, Text } from '@/components/ui';
 import type { OwnerStats } from '@/data/types';
 import { num, weekNumber, weekSpan } from '@/lib/stats';
 import { radius, shadows, spacing, useColors } from '@/theme';
@@ -152,5 +152,22 @@ export function Weeks({ weeks }: { weeks: OwnerStats['weeks'] }) {
         })}
       </View>
     </>
+  );
+}
+
+/** With lines between, and the rest behind a button when there are many. */
+export function Rows<T>({ items, shown: few = 6, render }: { items: T[]; shown?: number; render: (item: T) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  const shown = all || items.length <= few + 1 ? items : items.slice(0, few);
+  return (
+    <View>
+      {shown.map((x, i) => (
+        <View key={i}>
+          {i ? <Divider /> : null}
+          {render(x)}
+        </View>
+      ))}
+      {shown.length < items.length ? <Button title={`Vis alle ${items.length}`} variant="secondary" size="md" onPress={() => setAll(true)} style={{ marginTop: spacing.sm }} /> : null}
+    </View>
   );
 }

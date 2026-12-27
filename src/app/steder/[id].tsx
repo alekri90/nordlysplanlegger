@@ -3,6 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { DoneRow } from '@/components/discover/DoneMark';
+import { useDone } from '@/components/discover/useDone';
 import { Fact, Heading, host, Note } from '@/components/festival/Bits';
 import { Chips } from '@/components/festival/ChoiceFields';
 import { PlanLinks } from '@/components/festival/PlanViews';
@@ -11,6 +13,7 @@ import { activityCover } from '@/components/places/covers';
 import { BottomBar, Button, Card, Chip, EmptyState, Header, IconButton, PageTitle, Screen, ScreenScroll, Tag, Text, useToast } from '@/components/ui';
 import { usePlaceCatalog } from '@/data/places';
 import { formatDayMonth, today } from '@/lib/dates';
+import { placeKey } from '@/lib/done';
 import { openMaps } from '@/lib/maps';
 import { activitiesText, activityAt, BOOKING_TEXT, opensAgain, placeActivity, placePlan, placePrice, placeTitle, placeWhere, seasonLabel, sizeText, type CatalogPlace, type PlaceActivityId } from '@/lib/placeCatalog';
 import { useCreateDraft } from '@/state/createDraft';
@@ -33,6 +36,7 @@ export default function PlacePage() {
 function PlaceView({ place: p, asked }: { place: CatalogPlace; asked?: PlaceActivityId }) {
   const colors = useColors();
   const toast = useToast();
+  const done = useDone();
   const [activity, setActivity] = useState<PlaceActivityId>(activityAt(p, asked ? [asked] : []));
   const closed = opensAgain(p, today());
   const season = seasonLabel(p);
@@ -48,6 +52,7 @@ function PlaceView({ place: p, asked }: { place: CatalogPlace; asked?: PlaceActi
       <ScreenScroll bottomInset={130}>
         <Image source={{ uri: activityCover(activity) }} style={{ width: '100%', aspectRatio: 1.9, borderRadius: radius.lg, backgroundColor: colors.surfaceMuted, marginBottom: spacing.lg }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors />
         <PageTitle title={p.name} subtitle={p.note || activitiesText(p, 6)} style={{ marginBottom: spacing.lg }} />
+        <DoneRow place item={placeKey(p)} name={p.name} state={done} style={{ marginBottom: spacing.lg }} />
         <View style={{ gap: spacing.md }}>
           {p.activities.length > 1 ? (
             <Card style={{ gap: spacing.md }}>

@@ -15,12 +15,12 @@ import { activityCover } from './covers';
 export const openPlace = (p: CatalogPlace, wanted?: PlaceActivityId[]) => router.push({ pathname: '/steder/[id]', params: { id: p.id, ...(wanted?.length && { hva: activityAt(p, wanted) }) } });
 
 /** A place in a list: what it is called, what you can do there, where, what it costs, and when it opens if it is closed for the season. */
-export function PlaceRow({ place: p, wanted, onPress }: { place: CatalogPlace; /** What they are looking for: the picture is of that. */ wanted?: PlaceActivityId[]; onPress: () => void }) {
+export function PlaceRow({ place: p, been, wanted, onPress }: { place: CatalogPlace; /** You have been there. */ been: boolean; /** What they are looking for: the picture is of that. */ wanted?: PlaceActivityId[]; onPress: () => void }) {
   const colors = useColors();
   const notice = seasonNotice(p, today());
   const facts = [p.town, placePrice(p)].filter(Boolean).join(' · ');
   return (
-    <PressableScale onPress={onPress} scaleTo={0.985} accessibilityRole="button" accessibilityLabel={[p.name, activitiesText(p), facts, notice].filter(Boolean).join('. ')} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 64 }}>
+    <PressableScale onPress={onPress} scaleTo={0.985} accessibilityRole="button" accessibilityLabel={[p.name, been && 'Du har vært her', activitiesText(p), facts, notice].filter(Boolean).join('. ')} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 64 }}>
       <Image source={{ uri: thumb(activityCover(activityAt(p, wanted)), 160) }} style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.surfaceMuted }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />
       <View style={{ flex: 1, gap: 1 }}>
         <Text variant="callout">{p.name}</Text>
@@ -30,6 +30,7 @@ export function PlaceRow({ place: p, wanted, onPress }: { place: CatalogPlace; /
         <Text variant="footnote" color="textSecondary">
           {facts}
         </Text>
+        {been ? <Tag label="Vært her" icon="check" /> : null}
         {notice ? <Tag label={notice} tone="warning" /> : null}
       </View>
       <Icon name="chevron-right" size={18} color="textTertiary" />
