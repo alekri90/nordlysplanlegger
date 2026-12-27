@@ -44,6 +44,8 @@ export default function Me() {
   const ideas = useIdeas();
   const { done, ready, failed, refetch: refetchDone } = ideas.done;
   const [tab, setTab] = useState<'gangs' | 'done' | 'money'>('gangs');
+  /** The gangs come in one by one when Meg opens, not each time you are back on their tab. */
+  const [moved, setMoved] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const frame = useFrame();
@@ -66,7 +68,10 @@ export default function Me() {
       <View style={{ marginTop: spacing.lg, marginBottom: spacing.lg, maxWidth: wide ? 460 : undefined }}>
         <PillTabs
           value={tab}
-          onChange={setTab}
+          onChange={(to) => {
+            setTab(to);
+            setMoved(true);
+          }}
           items={[
             { id: 'gangs', label: gangsLabel(groups.data?.length) },
             { id: 'done', label: 'Gjort' },
@@ -74,7 +79,7 @@ export default function Me() {
           ]}
         />
       </View>
-      {tab === 'gangs' ? <Gangs groups={groups} list={list} /> : tab === 'done' ? <DoneTab ideas={ideas} groups={groups.data} /> : <MoneyTab money={money} />}
+      {tab === 'gangs' ? <Gangs groups={groups} list={list} still={moved} /> : tab === 'done' ? <DoneTab ideas={ideas} groups={groups.data} /> : <MoneyTab money={money} />}
     </>
   );
 
@@ -100,7 +105,7 @@ export default function Me() {
 }
 
 /** The gangs with room to be seen, and the way to one more. */
-function Gangs({ groups, list }: { groups: ReturnType<typeof useGroups>; list: Group[] }) {
+function Gangs({ groups, list, still }: { groups: ReturnType<typeof useGroups>; list: Group[]; still: boolean }) {
   const me = useMe();
   const prefillFromGroup = useCreateDraft((s) => s.prefillFromGroup);
   const frame = useFrame();
@@ -120,7 +125,7 @@ function Gangs({ groups, list }: { groups: ReturnType<typeof useGroups>; list: G
     <View style={{ gap: spacing.lg }}>
       <View style={twoAcross ? { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg } : { gap: spacing.lg }}>
         {list.slice(0, GANGS_LIMIT).map((g, i) => (
-          <Animated.View key={g.id} entering={FadeInDown.delay(Math.min(i, 5) * 50).duration(320)} style={twoAcross ? { flexBasis: '45%', flexGrow: 1, maxWidth: '50%' } : null}>
+          <Animated.View key={g.id} entering={still ? undefined : FadeInDown.delay(Math.min(i, 5) * 50).duration(320)} style={twoAcross ? { flexBasis: '45%', flexGrow: 1, maxWidth: '50%' } : null}>
             <GangTile
               group={g}
               onPress={() => router.push(`/group/${g.id}`)}

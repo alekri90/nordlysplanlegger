@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button, Card, Chip, Divider, Icon, PressableScale, Tag, Text } from '@/components/ui';
 import type { OwnerStats } from '@/data/types';
 import { num, weekNumber, weekSpan } from '@/lib/stats';
 import { radius, shadows, spacing, useColors } from '@/theme';
+
+const WEB = Platform.OS === 'web';
 
 /** One number with what it is, and how it goes lately. */
 export function Tile({ label, value, note, good, style }: { label: string; value: number | string; note: string; /** Green: something that is yours. */ good?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -19,7 +21,8 @@ export function Tile({ label, value, note, good, style }: { label: string; value
       <Text variant="footnote" color="textSecondary">
         {label}
       </Text>
-      <Text variant="title1" color={good ? 'successOnSoft' : 'text'}>
+      {/* «12 345 kr» is one word: it is made smaller where it doesn't fit. A browser can't do that by itself. */}
+      <Text variant={WEB && shown.length > 7 ? 'title2' : 'title1'} color={good ? 'successOnSoft' : 'text'} {...(WEB ? null : { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>
         {shown}
       </Text>
       <Text variant="caption" color="textSecondary">

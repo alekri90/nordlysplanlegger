@@ -14,7 +14,7 @@ export interface UseDone {
   /** Signed in, and what was ticked before is read: a tap can be saved. */
   canMark: boolean;
   toggle: (key: DoneKey) => void;
-  /** The plans and the ticks are read. Until then nothing is ticked. */
+  /** The plans and the ticks are read. Until then the plans tick nothing. */
   ready: boolean;
   /** They couldn't be read. */
   failed: boolean;

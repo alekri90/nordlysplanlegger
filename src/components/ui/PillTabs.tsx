@@ -29,7 +29,8 @@ export function PillTabs<T extends string>({ items, value, onChange }: { items: 
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={i.says ?? i.label}
-            style={[{ flex: 1, minHeight: 44, paddingHorizontal: 6, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }, on ? [{ backgroundColor: dark ? colors.borderStrong : colors.surface }, shadows.sm] : null]}
+            // The long ones get more of the room: on a narrow phone with large text they need it.
+            style={[{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 44, paddingHorizontal: 6, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }, on ? [{ backgroundColor: dark ? colors.borderStrong : colors.surface }, shadows.sm] : null]}
           >
             <Text variant="callout" color={on ? 'text' : 'textSecondary'} numberOfLines={1} maxFontSizeMultiplier={1.25} style={{ flexShrink: 1 }}>
               {i.label}
