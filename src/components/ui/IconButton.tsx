@@ -10,8 +10,8 @@ type Props = {
   icon: IconName;
   onPress?: () => void;
   accessibilityLabel: string;
-  /** `glass` sits on top of photos. */
-  variant?: 'plain' | 'surface' | 'glass';
+  /** `glass` and `white` sit on top of photos. */
+  variant?: 'plain' | 'surface' | 'glass' | 'white';
   size?: number;
   badge?: number | boolean;
   style?: StyleProp<ViewStyle>;
@@ -20,7 +20,7 @@ type Props = {
 /** Round icon button with a 44pt+ touch target. */
 export function IconButton({ icon, onPress, accessibilityLabel, variant = 'plain', size = 44, badge, style }: Props) {
   const colors = useColors();
-  const tint = variant === 'glass' ? '#FFFFFF' : colors.text;
+  const tint = variant === 'glass' ? '#FFFFFF' : variant === 'white' ? '#16120F' : colors.text;
   const content = (
     <>
       <Icon name={icon} size={variant === 'plain' ? 22 : 20} tint={tint} />
@@ -65,7 +65,7 @@ export function IconButton({ icon, onPress, accessibilityLabel, variant = 'plain
           alignItems: 'center',
           justifyContent: 'center',
           overflow: variant === 'glass' ? 'hidden' : 'visible',
-          backgroundColor: variant === 'surface' ? colors.surface : variant === 'glass' ? 'rgba(0,0,0,0.25)' : 'transparent',
+          backgroundColor: variant === 'surface' ? colors.surface : variant === 'glass' ? 'rgba(0,0,0,0.25)' : variant === 'white' ? '#FFFFFF' : 'transparent',
           borderWidth: variant === 'surface' ? 1 : 0,
           borderColor: colors.border,
         },

@@ -1,25 +1,22 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 
-import { Face, MoneyRow, Months } from '@/components/money/parts';
+import { Claim, count, Face, MoneyRow, Months, NoMoney, openEvent, peopleNote, TO_PLAN, whenOf } from '@/components/money/parts';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
 import { Bar, Line, Rows, StatCard, Tile } from '@/components/stats/parts';
-import { Card, Chip, EmptyState, ErrorState, Header, Icon, Screen, SectionHeader, Skeleton, Text } from '@/components/ui';
+import { Card, Chip, ErrorState, Header, Icon, Screen, SectionHeader, Skeleton, Text } from '@/components/ui';
 import { useMyMoney } from '@/data/hooks';
 import type { CategoryId } from '@/data/types';
 import { CATEGORIES } from '@/lib/categories';
 import { today } from '@/lib/dates';
-import { dayText, kr, overview, spending, spendingYears, type MoneyWith, type MyMoney, type OpenMoney, type OpenSide, type PlannedMoney } from '@/lib/myMoney';
+import { hasMoney, kr, overview, spending, spendingYears, type MoneyWith, type MyMoney, type OpenSide, type PlannedMoney } from '@/lib/myMoney';
 import { biggest, duration } from '@/lib/stats';
 import { useSession } from '@/state/session';
 import { gutter, radius, spacing, useColors } from '@/theme';
 
-const openEvent = (eventId: string) => router.push({ pathname: '/event/[id]', params: { id: eventId } });
 const first = (name: string) => name.split(' ')[0];
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const TO_PLAN = 'Åpner planen';
 
 /** «Økonomi»: what I owe, what I am owed, and what the plans have cost me. Only my own; the paying happens on each plan. */
 export default function MoneyPage() {
@@ -47,10 +44,10 @@ export default function MoneyPage() {
         refreshControl={wide ? undefined : <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
       >
         {m ? (
-          m.open.length || m.costs.some((c) => c.mineOre || c.outOre) ? (
+          hasMoney(m) ? (
             <Content money={m} columns={frame.columns} />
           ) : (
-            <EmptyState icon="credit-card" title="Ingen penger å holde styr på" body="Når en plan har en pris, billetter eller utlegg, ser du her hva du skylder, hva du har til gode og hva det kostet deg." />
+            <NoMoney />
           )
         ) : q.isError ? (
           <ErrorState onRetry={() => q.refetch()} />
@@ -72,8 +69,8 @@ function Content({ money, columns }: { money: MyMoney; columns: boolean }) {
   const open = (
     <View style={{ gap: spacing.lg }}>
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <Tile label="Du skylder" value={kr(o.owe.totalOre)} note={o.owe.people.length ? `til ${count(o.owe.people.length, 'person', 'personer')}` : 'Ingenting'} />
-        <Tile label="Du har til gode" value={kr(o.owed.totalOre)} note={o.owed.people.length ? `fra ${count(o.owed.people.length, 'person', 'personer')}` : 'Ingenting'} />
+        <Tile label="Du skylder" value={kr(o.owe.totalOre)} note={peopleNote('til', o.owe)} />
+        <Tile label="Du har til gode" value={kr(o.owed.totalOre)} note={peopleNote('fra', o.owed)} />
       </View>
       {settled ? (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -112,17 +109,10 @@ function Content({ money, columns }: { money: MyMoney; columns: boolean }) {
   );
 }
 
-const whenOf = (date: string | null) => dayText(date, today());
-
 const plannedText = (p: PlannedMoney) => {
   const who = p.rows.length === 1 ? first(p.rows[0].person.name) : `${p.rows.length} personer`;
   return `${whenOf(p.date)} · ${p.owedOre >= p.oweOre ? `Du får av ${who}` : `Du betaler ${who}`}`;
 };
-
-/** One claim by itself: who, for what and how much. */
-function Claim({ row }: { row: OpenMoney }) {
-  return <MoneyRow leading={<Face person={row.person} />} title={row.person.name} subtitle={`${row.title} · ${whenOf(row.date)}`} amount={kr(row.amountOre)} onPress={() => openEvent(row.eventId)} hint={TO_PLAN} />;
-}
 
 /** One way: each person once, with the plans it is for. */
 function Side({ title, note, side }: { title: string; note: string; side: OpenSide }) {

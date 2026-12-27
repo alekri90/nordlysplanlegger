@@ -86,7 +86,8 @@ export interface Done {
 /** Over, and you were there: you arranged it or said you were coming. An invitation without an answer is not something you did. */
 function wasThere(e: PlannerEvent, meId: string | undefined, today: string): string | null {
   const day = lastDay(e);
-  if (!meId || !day || e.status === 'cancelled' || (e.status !== 'completed' && day >= today)) return null;
+  // Also when it is marked completed: a festival is, after its first day.
+  if (!meId || !day || e.status === 'cancelled' || day >= today) return null;
   const me = e.members.find((m) => m.userId === meId);
   const there = me ? me.status !== 'declined' && (me.role === 'organizer' || me.status === 'attending') : e.organizer.id === meId;
   return there ? day : null;
@@ -149,17 +150,6 @@ export function doneByYear(plans: DonePlan[]): { year: number; plans: DonePlan[]
     years.set(year, [...(years.get(year) ?? []), p]);
   }
   return [...years].sort((a, b) => b[0] - a[0]).map(([year, list]) => ({ year, plans: list }));
-}
-
-/** «12 ganger i år»: the row on Meg. */
-export function doneLine(done: Pick<Done, 'plans' | 'marked'>, today: string): string {
-  const latest = doneByYear(done.plans)[0];
-  if (latest) {
-    const ago = Number(today.slice(0, 4)) - latest.year;
-    const n = latest.plans.length;
-    return `${n === 1 ? '1 gang' : `${n} ganger`} i ${ago === 0 ? 'år' : ago === 1 ? 'fjor' : latest.year}`;
-  }
-  return done.marked.length ? `${done.marked.length} huket av` : 'Det du har gjort, og noe nytt å prøve';
 }
 
 /** «Sist 12. des.», with the year when it isn't this one. */

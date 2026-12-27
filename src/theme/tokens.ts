@@ -66,6 +66,8 @@ export type ColorTokens = {
   textOnInk: string;
   success: string;
   successSoft: string;
+  /** Text in green, on the soft one or on the page: `success` itself is for icons. */
+  successOnSoft: string;
   warning: string;
   /** Behind a quiet «watch this» mark, and the text on it. */
   warningSoft: string;
@@ -106,6 +108,7 @@ export const lightColors: ColorTokens = {
   textOnInk: '#FFFFFF',
   success: palette.green500,
   successSoft: palette.green50,
+  successOnSoft: '#17744C',
   warning: palette.amber500,
   warningSoft: '#FFF1D6',
   warningOnSoft: '#7A4F00',
@@ -143,6 +146,7 @@ export const darkColors: ColorTokens = {
   textOnInk: palette.night950,
   success: '#3CC48A',
   successSoft: '#15291F',
+  successOnSoft: '#5FD6A3',
   warning: palette.amber500,
   warningSoft: '#33260F',
   warningOnSoft: '#F3C66B',

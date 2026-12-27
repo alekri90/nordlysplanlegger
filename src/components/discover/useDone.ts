@@ -14,8 +14,10 @@ export interface UseDone {
   /** Signed in, and what was ticked before is read: a tap can be saved. */
   canMark: boolean;
   toggle: (key: DoneKey) => void;
-  /** The plans and the ticks are read (or can't be). */
+  /** The plans and the ticks are read. Until then nothing is ticked. */
   ready: boolean;
+  /** They couldn't be read. */
+  failed: boolean;
   refetch: () => Promise<unknown>;
 }
 
@@ -29,16 +31,18 @@ export function useDone(): UseDone {
   const set = useSetDone();
   const toast = useToast();
   const day = today();
-  // The ticks can't be read: what the plans say still stands.
-  const done = useMemo(() => whatIsDone({ events: events.data ?? [], meId: me?.id, marks: marks.data ?? {}, places, restaurants, today: day }), [events.data, me?.id, marks.data, places, restaurants, day]);
+  // Without the ticks a «not done after all» would be forgotten, and what it took away shown as done.
+  const ready = !!events.data && !!marks.data;
+  const done = useMemo(() => whatIsDone({ events: ready ? events.data! : [], meId: me?.id, marks: marks.data ?? {}, places, restaurants, today: day }), [ready, events.data, me?.id, marks.data, places, restaurants, day]);
   return {
     done,
-    canMark: !!me && !!marks.data && !!events.data,
+    canMark: !!me && ready,
     toggle: (key) => {
       haptics.light();
       set.mutate({ item: key, done: done.tap(key) }, { onError: (e) => toast({ message: e instanceof Error ? e.message : 'Kunne ikke lagre', tone: 'error' }) });
     },
-    ready: !events.isLoading && !marks.isLoading,
+    ready,
+    failed: !ready && (events.isError || marks.isError),
     refetch: () => Promise.all([events.refetch(), marks.refetch()]),
   };
 }

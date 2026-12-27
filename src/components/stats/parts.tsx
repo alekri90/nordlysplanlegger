@@ -7,19 +7,21 @@ import { num, weekNumber, weekSpan } from '@/lib/stats';
 import { radius, shadows, spacing, useColors } from '@/theme';
 
 /** One number with what it is, and how it goes lately. */
-export function Tile({ label, value, note, style }: { label: string; value: number | string; note: string; style?: StyleProp<ViewStyle> }) {
+export function Tile({ label, value, note, good, style }: { label: string; value: number | string; note: string; /** Green: something that is yours. */ good?: boolean; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const shown = typeof value === 'string' ? value : num(value);
   return (
     <View
       accessible
       accessibilityLabel={`${label}: ${shown}. ${note}`}
-      style={[{ flexGrow: 1, flexBasis: '45%', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: spacing.lg, gap: 2 }, shadows.sm, style]}
+      style={[{ flexGrow: 1, flexBasis: '45%', borderRadius: radius.lg, borderWidth: 1, borderColor: good ? colors.successSoft : colors.border, backgroundColor: good ? colors.successSoft : colors.surface, padding: spacing.lg, gap: 2 }, shadows.sm, style]}
     >
       <Text variant="footnote" color="textSecondary">
         {label}
       </Text>
-      <Text variant="title1">{shown}</Text>
+      <Text variant="title1" color={good ? 'successOnSoft' : 'text'}>
+        {shown}
+      </Text>
       <Text variant="caption" color="textSecondary">
         {note}
       </Text>

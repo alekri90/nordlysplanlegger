@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import type { DoneMarks, PlannerEvent } from '../../data/types';
 import { CATALOG, FILTERS, findIdeas, ideaByTitle } from '../catalog.ts';
-import { COLLECTION, doneByYear, doneLine, foodKey, ideaKey, ideaOfPlan, lastText, placeKey, tried, whatIsDone, type DoneKey } from '../done.ts';
+import { COLLECTION, doneByYear, foodKey, ideaKey, ideaOfPlan, lastText, placeKey, tried, whatIsDone, type DoneKey } from '../done.ts';
 import { placePlan, placesForIdea, readPlaces, type CatalogPlace } from '../placeCatalog.ts';
 import { readRestaurants, restaurantPlan } from '../restaurantCatalog.ts';
 
@@ -69,6 +69,12 @@ test('a holiday is over on its last day', () => {
   assert.equal(see([trip], {}, { today: '2026-12-29' }).last(ideaKey('Ferie')), '2026-12-28');
 });
 
+test('a festival is over on its last day, though it is marked completed after the first', () => {
+  const festival = plan('Sommerbris', '2026-07-10', { activityType: 'festival', endDate: '2026-07-12' } as Over);
+  for (const today of ['2026-07-11', '2026-07-12']) assert.equal(see([festival], {}, { today }).size, 0, today);
+  assert.equal(see([festival], {}, { today: '2026-07-13' }).last(ideaKey('Festival')), '2026-07-12');
+});
+
 test('a plan made from a place or a restaurant ticks it, and no other with nearly the same name', () => {
   const p = places.find((x) => x.activities[0] === 'gokart')!;
   const r = restaurants[0];
@@ -131,15 +137,9 @@ test('what is ticked by hand: the last first, and what is gone from the lists is
   assert.equal(done.has('place:revet'), false);
 });
 
-test('by year, the last first, and the line on Meg', () => {
+test('by year, the last first', () => {
   const list = see([plan('A', '2025-05-01'), plan('B', '2026-03-01'), plan('C', '2026-10-01')]);
   assert.deepEqual(doneByYear(list.plans).map((y) => [y.year, y.plans.map((p) => p.event.title)]), [[2026, ['C', 'B']], [2025, ['A']]]);
-  assert.equal(doneLine(list, TODAY), '2 ganger i år');
-  assert.equal(doneLine(list, '2027-01-02'), '2 ganger i fjor');
-  assert.equal(doneLine(list, '2029-01-02'), '2 ganger i 2026');
-  assert.equal(doneLine(see([plan('A', '2026-05-01')]), TODAY), '1 gang i år');
-  assert.equal(doneLine(see([], { 'idea:bowling': { done: true, at: at('2026-12-01') } }), TODAY), '1 huket av');
-  assert.equal(doneLine(see([]), TODAY), 'Det du har gjort, og noe nytt å prøve');
   assert.equal(lastText('2026-12-12', TODAY), 'Sist 12. desember');
   assert.equal(lastText('2025-12-12', TODAY), 'Sist 12. desember 2025');
 });

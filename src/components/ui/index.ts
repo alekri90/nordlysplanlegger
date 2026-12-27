@@ -9,6 +9,7 @@ export { Input } from './Input';
 export { BottomBar, Divider, Header, InlineActions, PageTitle, ProgressDots, Screen, ScreenScroll, SectionHeader } from './Layout';
 export { LinkedText } from './LinkedText';
 export { ListRow, Radio, Toggle } from './ListRow';
+export { PillTabs, type PillTab } from './PillTabs';
 export { PressableScale } from './Pressable';
 export { Sheet } from './Sheet';
 export { EmptyState, ErrorState, EventListSkeleton, PageSkeleton, Skeleton } from './States';
