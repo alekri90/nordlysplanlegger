@@ -15,6 +15,10 @@ const PHOTOS: Partial<Record<PlaceActivityId, string>> = {
   dogsled: '1647591413270-469a0393da0c', // a team of dogs on the plateau
   riding: '1779454199925-c0af273cefe3', // two riders on a forest path
   science: '1764253340521-c920fd89a66e', // a globe in a dark hall
+  forest: '1752230446597-a5b08f8647e4', // a path through the forest
+  waterfall: '1661367978113-e7b939e4e04d', // a waterfall between the rocks
+  waffles: '1565011723615-24fb1ac908f8', // waffles with cream and jam
+  trail_cafe: '1578633701951-3a2a5318e2f0', // coffee and a bun
 };
 
 /** Our own pictures of the activity, never the place's: the same one as in the plan that is made from it. */

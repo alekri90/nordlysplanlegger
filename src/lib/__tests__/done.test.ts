@@ -4,9 +4,10 @@ import { test } from 'node:test';
 
 import type { DoneMarks, PlannerEvent } from '../../data/types';
 import { CATALOG, FILTERS, findIdeas, ideaByTitle } from '../catalog.ts';
-import { COLLECTION, doneByYear, foodKey, ideaKey, ideaOfPlan, lastText, placeKey, tried, whatIsDone, type DoneKey } from '../done.ts';
+import { COLLECTION, doneByYear, foodKey, ideaKey, ideaOfPlan, lastPlan, lastText, placeKey, routeProgress, tried, whatIsDone, type DoneKey } from '../done.ts';
 import { placePlan, placesForIdea, readPlaces, type CatalogPlace } from '../placeCatalog.ts';
 import { readRestaurants, restaurantPlan } from '../restaurantCatalog.ts';
+import { routeList, ROUTE_LISTS, routesOn } from '../routes.ts';
 
 const file = (name: string) => JSON.parse(readFileSync(new URL(`../../../public/data/${name}`, import.meta.url), 'utf8'));
 const { places } = readPlaces(file('places-v1.json'))!;
@@ -167,4 +168,49 @@ test('«Bare nytt for meg» leaves out what is done, together with the words and
   assert.ok(!findIdeas({ today, query: 'gokart', filters: ['new'], isDone }).some((i) => i.title === 'Gokart'));
   assert.ok(!findIdeas({ today, filters: ['new', 'home'], isDone }).some((i) => i.title === 'Filmkveld'));
   assert.equal(FILTERS[0].id, 'new');
+});
+
+test('the steps for a walk are for more than the mountains', () => {
+  const idea = (title: string) => ideaOfPlan({ title, activityType: 'hike' })?.title ?? null;
+  assert.equal(idea('Opp på Napen'), 'Fjelltur');
+  assert.equal(idea('Dagsturhytte'), 'Dagsturhytte');
+  for (const title of ['Kysttur', 'Skogstur', 'Fossetur', 'Via ferrata på Knaben', 'Kysttur med gutta']) assert.equal(idea(title), null, title);
+});
+
+test('one route is not the whole list: the idea is done when all of them are', () => {
+  for (const list of ROUTE_LISTS.filter((l) => l.idea)) {
+    const routes = routesOn(list, places);
+    const tick = (some: CatalogPlace[]) => see([], Object.fromEntries(some.map((p) => [placeKey(p), { done: true, at: at('2026-12-01') }])));
+    assert.equal(tick(routes.slice(1)).has(ideaKey(list.idea!)), false, list.id);
+    assert.equal(tick(routes).has(ideaKey(list.idea!)), true, list.id);
+    assert.equal(tick(routes.slice(1)).size, routes.length - 1, list.id);
+  }
+  const first = plan('Via ferrata', '2026-08-01', { activityType: 'hike' });
+  assert.deepEqual([see([first]).has(ideaKey('Via ferrata')), see([first]).plans.length], [false, 1]);
+});
+
+test('how far you have come, what is next, and who you did it with', () => {
+  const list = routeList('via-ferrata');
+  const routes = routesOn(list, places);
+  const [a, b, c, d] = routes;
+  const went = (p: CatalogPlace, date: string, groupId: string | null) => {
+    const { title, kit, place } = placePlan(p, 'via_ferrata');
+    return plan(title, date, { activityType: kit, groupId, location: { name: place } } as unknown as Over);
+  };
+  const none = routeProgress(list, places, see([]), '2027-06-01');
+  assert.deepEqual([none.done, none.routes.length, none.gangs], [0, routes.length, []]);
+  assert.ok(none.next);
+
+  const done = see([went(a, '2026-06-01', 'kort'), went(b, '2026-07-01', 'kort'), went(b, '2026-08-01', 'gutta'), went(c, '2026-08-02', null)], { [placeKey(d)]: { done: true, at: at('2026-12-01') } });
+  const progress = routeProgress(list, places, done, '2027-06-01');
+  assert.equal(progress.done, 4, 'the same route twice counts once, and a tap counts too');
+  assert.deepEqual(progress.gangs, [{ groupId: 'kort', done: 2 }, { groupId: 'gutta', done: 1 }]);
+  assert.ok(![a, b, c, d].includes(progress.next!));
+  assert.deepEqual([lastPlan(done, placeKey(b))?.date, lastPlan(done, placeKey(d))], ['2026-08-01', undefined]);
+
+  // «Not done after all» takes it from the gang as well.
+  const back = routeProgress(list, places, see([went(a, '2026-06-01', 'kort')], { [placeKey(a)]: { done: false, at: at('2026-12-01') } }), '2027-06-01');
+  assert.deepEqual([back.done, back.gangs], [0, []]);
+  const all = see([], Object.fromEntries(routes.map((p) => [placeKey(p), { done: true, at: at('2026-12-01') }])));
+  assert.deepEqual([routeProgress(list, places, all, '2027-06-01').done, routeProgress(list, places, all, '2027-06-01').next], [routes.length, null]);
 });

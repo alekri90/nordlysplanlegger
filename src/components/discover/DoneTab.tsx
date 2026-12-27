@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { Note } from '@/components/festival/Bits';
 import { activityCover } from '@/components/places/covers';
 import { openPlace } from '@/components/places/PlaceViews';
+import { RouteLinks } from '@/components/places/RouteList';
 import { restaurantCover } from '@/components/restaurants/covers';
 import { openRestaurant } from '@/components/restaurants/RestaurantViews';
 import { Rows } from '@/components/stats/parts';
@@ -62,6 +63,11 @@ export function DoneTab({ ideas, groups }: { ideas: Ideas; groups: Group[] | und
           ))}
         </View>
         <Button title="Finn noe nytt" variant="secondary" size="md" icon="compass" onPress={() => router.push({ pathname: '/ideas/[list]', params: { list: 'alle', nytt: '1' } })} accessibilityHint="Alle ideene du ikke har gjort" />
+      </Card>
+
+      <Card style={{ gap: spacing.xs }}>
+        <Text variant="headline">Ut på tur</Text>
+        <RouteLinks state={ideas.done} />
       </Card>
 
       {doneByYear(done.plans).map(({ year, plans }) => (

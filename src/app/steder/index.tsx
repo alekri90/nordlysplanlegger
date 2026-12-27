@@ -6,6 +6,7 @@ import { Shelf } from '@/components/discover/Shelf';
 import { useDone } from '@/components/discover/useDone';
 import { PlaceAndTime } from '@/components/festival/PlaceAndTime';
 import { ActivityCard, openPlace, PlaceRow } from '@/components/places/PlaceViews';
+import { openRoutes, RouteCard, RouteLinks } from '@/components/places/RouteList';
 import { Button, Card, Chip, Divider, Header, Input, PageTitle, Screen, ScreenScroll, SectionHeader, Text } from '@/components/ui';
 import { usePlaceCatalog } from '@/data/places';
 import { formatDayMonth, today } from '@/lib/dates';
@@ -13,6 +14,7 @@ import { placeKey } from '@/lib/done';
 import { townsIn } from '@/lib/happenings';
 import { activitiesIn, inSeasonNow, PLACE_GROUPS, placeActivity, placesInOrder, placesWith, searchPlaces, type PlaceActivityId, type PlaceGroupId } from '@/lib/placeCatalog';
 import { oneParam } from '@/lib/oneParam';
+import { listOfActivity, routeList } from '@/lib/routes';
 import { usePaged } from '@/lib/usePaged';
 import { spacing } from '@/theme';
 
@@ -21,20 +23,21 @@ const PAGE = 40;
 
 /** Where to do it in Agder: by activity first, then everything that fits what is chosen. */
 export default function Places() {
-  const params = useLocalSearchParams<{ q?: string; hva?: string; nytt?: string }>();
+  const params = useLocalSearchParams<{ q?: string; hva?: string; gruppe?: string; nytt?: string }>();
   const { places: all, updated } = usePlaceCatalog();
   const day = today();
   const asked = (oneParam(params.hva) ?? '').split(',').map((id) => placeActivity(id)).filter((a) => a !== undefined);
   const [query, setQuery] = useState(oneParam(params.q) ?? '');
   const [town, setTown] = useState<string[]>([]);
-  const [group, setGroup] = useState<PlaceGroupId | null>(asked[0]?.group ?? null);
+  const [group, setGroup] = useState<PlaceGroupId | null>(asked[0]?.group ?? PLACE_GROUPS.find((g) => g.id === oneParam(params.gruppe))?.id ?? null);
   /** One of them or several, all in that group. */
   const [activities, setActivities] = useState<PlaceActivityId[]>(asked.map((a) => a.id));
   /** Without those that are closed for the season. */
   const [open, setOpen] = useState(false);
   /** Without those you have been to. */
   const [fresh, setFresh] = useState(oneParam(params.nytt) === '1');
-  const { done } = useDone();
+  const state = useDone();
+  const { done } = state;
   const anyBeen = useMemo(() => all.some((p) => done.has(placeKey(p))), [all, done]);
 
   const typed = query.trim();
@@ -52,6 +55,8 @@ export default function Places() {
   const counts = activitiesIn(near);
   const narrowed = !!typed || !!town.length || !!group || open || fresh;
   const choose = (id: PlaceActivityId) => {
+    const own = listOfActivity(id);
+    if (own) return openRoutes(own.id);
     setGroup(placeActivity(id)!.group);
     setActivities([id]);
   };
@@ -67,7 +72,7 @@ export default function Places() {
     <Screen>
       <Header />
       <ScreenScroll bottomInset={spacing.huge}>
-        <PageTitle title="Steder i Agder" subtitle={`Gokart, bowling, badstue og mye mer. Foreløpig oversikt, oppdatert ${formatDayMonth(updated)} ${updated.slice(0, 4)}.`} style={{ marginBottom: spacing.lg }} />
+        <PageTitle title="Steder i Agder" subtitle={`Gokart, badstue, turer og mye mer. Foreløpig oversikt, oppdatert ${formatDayMonth(updated)} ${updated.slice(0, 4)}.`} style={{ marginBottom: spacing.lg }} />
         <View style={{ gap: spacing.md }}>
           <Input icon="search" value={query} onChangeText={setQuery} placeholder="Søk etter sted eller aktivitet" clearable accessibilityLabel="Søk etter sted eller aktivitet" returnKeyType="search" />
           <PlaceAndTime towns={townsIn(all)} town={town} onTown={setTown} hits={list.length}>
@@ -93,17 +98,24 @@ export default function Places() {
               ))}
             </View>
           ) : null}
+          {group === 'tour' && !activities.length && !typed ? (
+            <Card style={{ paddingVertical: spacing.sm }}>
+              <RouteLinks state={state} />
+            </Card>
+          ) : null}
         </View>
 
         {narrowed
           ? null
           : PLACE_GROUPS.map((g) => (
               <Shelf key={g.id} title={g.label} action="Se alle" onAction={() => setGroup(g.id)} style={{ marginTop: spacing.xl }}>
+                {g.id === 'tour' ? <RouteCard list={routeList('turer')} state={state} /> : null}
                 {counts
                   .filter((x) => x.activity.group === g.id && x.activity.id !== 'other')
-                  .map((x) => (
-                    <ActivityCard key={x.activity.id} activity={x.activity} count={x.count} onPress={() => choose(x.activity.id)} />
-                  ))}
+                  .map((x) => {
+                    const own = listOfActivity(x.activity.id);
+                    return own ? <RouteCard key={x.activity.id} list={own} state={state} /> : <ActivityCard key={x.activity.id} activity={x.activity} count={x.count} onPress={() => choose(x.activity.id)} />;
+                  })}
               </Shelf>
             ))}
 

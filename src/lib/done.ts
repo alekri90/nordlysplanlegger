@@ -2,8 +2,9 @@ import type { DoneMarks, PlannerEvent } from '../data/types';
 // Relative with .ts so the unit tests (plain Node) can load this file too.
 import { CATALOG, ideaByTitle, type Idea } from './catalog.ts';
 import { formatDayMonth, toISODate } from './dates.ts';
-import { ACTIVITIES, placeTitle, type CatalogPlace } from './placeCatalog.ts';
+import { ACTIVITIES, placeTitle, type CatalogPlace, type PlaceActivity } from './placeCatalog.ts';
 import type { Restaurant } from './restaurantCatalog.ts';
+import { listOfIdea, nextRoute, ROUTE_LISTS, routesOn, type RouteList } from './routes.ts';
 import { lastDay } from './trip.ts';
 
 /**
@@ -48,7 +49,9 @@ export function ideaOfPlan(e: Pick<PlannerEvent, 'title' | 'activityType'>): Ide
   // The steps for a racket are for tennis, badminton and squash as well.
   if (OTHER.has(name) || !e.activityType || e.activityType === 'racket') return null;
   const same = CATALOG.filter((i) => i.kit === e.activityType);
-  return same.length === 1 ? same[0] : null;
+  if (same.length !== 1) return null;
+  // «Via ferrata på Knaben» has the steps of a walk in the mountains, and is something else.
+  return ACTIVITIES.some((a: PlaceActivity) => a.kit === e.activityType && a.plan !== same[0].title && name.includes(slug(a.plan))) ? null : same[0];
 }
 
 /** By the name a plan for it gets as its place. Two with the same name: neither, as nobody can tell which it was. */
@@ -65,6 +68,8 @@ export interface DonePlan {
   event: PlannerEvent;
   /** Its last day. */
   date: string;
+  /** What it ticks. */
+  keys: DoneKey[];
 }
 /** Ticked by you, without a plan here. */
 export type MarkedThing = { key: DoneKey } & ({ kind: 'idea'; idea: Idea } | { kind: 'place'; place: CatalogPlace } | { kind: 'food'; restaurant: Restaurant });
@@ -110,12 +115,13 @@ export function whatIsDone({ events, meId, marks, places, restaurants, today }: 
     if (!date) continue;
     const idea = ideaOfPlan(event);
     const where = event.location?.name ? slug(event.location.name) : '';
-    const keys = [idea && ideaKey(idea), placeNamed.get(where), foodNamed.get(where)].filter((k): k is DoneKey => !!k);
+    // One route is not all of them: the idea waits for the rest (below).
+    const keys = [idea && !listOfIdea(idea.title) && ideaKey(idea), placeNamed.get(where), foodNamed.get(where)].filter((k): k is DoneKey => !!k);
     const real = keys.filter((k) => !takenBack(k, date));
     for (const k of keys) if (!real.includes(k)) hidden.add(k);
     // Everything it was is taken back: then the plan isn't something they did either.
     if (keys.length && !real.length) continue;
-    plans.push({ event, date });
+    plans.push({ event, date, keys: real });
     for (const k of real) if ((last.get(k) ?? '') < date) last.set(k, date);
   }
   plans.sort((a, b) => b.date.localeCompare(a.date) || b.event.createdAt.localeCompare(a.event.createdAt));
@@ -132,6 +138,10 @@ export function whatIsDone({ events, meId, marks, places, restaurants, today }: 
     else if (restaurant) marked.push({ key, kind: 'food', restaurant });
   }
   const all = new Set<DoneKey>([...last.keys(), ...marked.map((m) => m.key)]);
+  for (const list of ROUTE_LISTS) {
+    const routes = routesOn(list, places);
+    if (list.idea && routes.length && routes.every((p) => all.has(placeKey(p)))) all.add(ideaKey(list.idea));
+  }
   return {
     has: (key) => all.has(key),
     size: all.size,
@@ -141,6 +151,31 @@ export function whatIsDone({ events, meId, marks, places, restaurants, today }: 
     marked,
   };
 }
+
+export interface RouteProgress {
+  routes: CatalogPlace[];
+  done: number;
+  /** What to do next. Null when all of it is done. */
+  next: CatalogPlace | null;
+  /** The gangs you have done some of it with, going by finished plans: the one with the most first. */
+  gangs: { groupId: string; done: number }[];
+}
+/** How far you have come on one of the lists in routes.ts. */
+export function routeProgress(list: RouteList, places: CatalogPlace[], done: Pick<Done, 'has' | 'plans'>, today: string): RouteProgress {
+  const routes = routesOn(list, places);
+  const keys = new Set<DoneKey>(routes.map(placeKey));
+  const gangs = new Map<string, Set<DoneKey>>();
+  for (const { event, keys: ticked } of done.plans)
+    for (const k of ticked) if (event.groupId && keys.has(k)) gangs.set(event.groupId, (gangs.get(event.groupId) ?? new Set()).add(k));
+  return {
+    routes,
+    done: routes.filter((p) => done.has(placeKey(p))).length,
+    next: nextRoute(routes, (p) => done.has(placeKey(p)), today),
+    gangs: [...gangs].map(([groupId, ticked]) => ({ groupId, done: ticked.size })).sort((a, b) => b.done - a.done),
+  };
+}
+/** The last finished plan that ticked it: when it was, and who with. */
+export const lastPlan = (done: Pick<Done, 'plans'>, key: DoneKey): DonePlan | undefined => done.plans.find((p) => p.keys.includes(key));
 
 /** The plans, a year at a time. */
 export function doneByYear(plans: DonePlan[]): { year: number; plans: DonePlan[] }[] {

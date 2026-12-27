@@ -13,6 +13,7 @@ import { useIdeas, useToday } from '@/components/discover/useIdeas';
 import { ArtistRow, FestivalCard, FestivalRow, openFestival } from '@/components/festival/CatalogViews';
 import { ConcertRow, openConcert } from '@/components/festival/ConcertViews';
 import { ActivityCard, openPlace, PlaceRow } from '@/components/places/PlaceViews';
+import { RouteCard, RouteLink } from '@/components/places/RouteList';
 import { KitchenCard, openRestaurant, RestaurantRow } from '@/components/restaurants/RestaurantViews';
 import { useFrame } from '@/components/shell/frame';
 import { Button, Card, Divider, Icon, Input, PressableScale, Screen, SectionHeader, Text } from '@/components/ui';
@@ -31,6 +32,7 @@ import { artistsAt, festivalArtists, searchArtists, searchFestivals } from '@/li
 import { groupPhoto, INSPIRATION_GROUPS } from '@/lib/inspiration';
 import { activitiesIn, opensAgain, placesInOrder, searchPlaces, type PlaceActivityId } from '@/lib/placeCatalog';
 import { inOrder, kitchensAsked, kitchensIn, searchRestaurants } from '@/lib/restaurantCatalog';
+import { ROUTE_LISTS, searchLists } from '@/lib/routes';
 import { earlierPlans } from '@/lib/tempting';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
@@ -41,6 +43,9 @@ const HITS = 4;
 
 /** What there are places for that comes first on the shelf, unless all of it is closed for the season. */
 const OUT: PlaceActivityId[] = ['gokart', 'bowling', 'sauna', 'climbing', 'escape_room', 'waterpark', 'paintball', 'ski', 'climbing_park', 'paddling', 'padel', 'minigolf', 'trampoline', 'skating'];
+
+/** After the lists of routes on the shelf for walks, all year: a path is never closed. */
+const WALKS: PlaceActivityId[] = ['waffles', 'coast', 'waterfall', 'summit', 'forest', 'trail_cafe', 'coast_stay'];
 
 /** Colleagues and the holidays are among the themes above already. */
 const COMPANY = INSPIRATION_GROUPS.filter((g) => g.id !== 'colleagues' && g.id !== 'holidays');
@@ -96,6 +101,12 @@ export default function Discover() {
     const all = activitiesIn(places);
     return OUT.filter((id) => open.has(id)).map((id) => all.find((x) => x.activity.id === id)!).slice(0, 10);
   }, [places]);
+
+  const walks = useMemo(() => {
+    const all = activitiesIn(places);
+    return WALKS.map((id) => all.find((x) => x.activity.id === id)).filter((x) => x !== undefined);
+  }, [places]);
+  const listHits = useMemo(() => (query.trim().length < 3 || ideasOnly ? [] : searchLists(query)), [query, ideasOnly]);
 
   // So do the restaurants, and to a kitchen: «thai», «pizza».
   const { restaurants } = useRestaurantCatalog();
@@ -182,6 +193,12 @@ export default function Discover() {
               {placeHits.length ? (
                 <View style={{ marginBottom: spacing.xl }}>
                   <SectionHeader title="Steder i Agder" action={placeHits.length > HITS ? `Se alle ${placeHits.length}` : undefined} onAction={placeHits.length > HITS ? () => router.push({ pathname: '/steder', params: { q: query.trim(), ...(fresh && { nytt: '1' }) } }) : undefined} />
+                  {listHits.map((l) => (
+                    <View key={l.id}>
+                      <RouteLink list={l} state={ideas.done} />
+                      <Divider />
+                    </View>
+                  ))}
                   {placeHits.slice(0, HITS).map((p, i) => (
                     <View key={p.id}>
                       {i ? <Divider /> : null}
@@ -261,6 +278,15 @@ export default function Discover() {
 
             <Shelf title="Steder i Agder" subtitle="Hvor dere kan gjøre det, med pris og lenke." action={`Se alle ${places.length}`} onAction={() => router.push('/steder')}>
               {outings.map((x) => (
+                <ActivityCard key={x.activity.id} activity={x.activity} count={x.count} onPress={() => router.push({ pathname: '/steder', params: { hva: x.activity.id } })} />
+              ))}
+            </Shelf>
+
+            <Shelf title="Ut på tur i Agder" subtitle="Turer, hytter og vafler. Huk av etter hvert." action="Se alle" onAction={() => router.push({ pathname: '/steder', params: { gruppe: 'tour' } })}>
+              {ROUTE_LISTS.map((l) => (
+                <RouteCard key={l.id} list={l} state={ideas.done} />
+              ))}
+              {walks.map((x) => (
                 <ActivityCard key={x.activity.id} activity={x.activity} count={x.count} onPress={() => router.push({ pathname: '/steder', params: { hva: x.activity.id } })} />
               ))}
             </Shelf>

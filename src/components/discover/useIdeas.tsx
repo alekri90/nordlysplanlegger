@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 
 import { openPlace } from '@/components/places/PlaceViews';
+import { openRoutes } from '@/components/places/RouteList';
 import { openRestaurant } from '@/components/restaurants/RestaurantViews';
 import type { Group } from '@/data/types';
 import type { Idea } from '@/lib/catalog';
@@ -75,6 +76,10 @@ export function useIdeas() {
         }}
         onPlaces={(wanted) => {
           next.current = () => router.push({ pathname: '/steder', params: { hva: wanted.join(',') } });
+          setOpen(false);
+        }}
+        onRoutes={(id) => {
+          next.current = () => openRoutes(id);
           setOpen(false);
         }}
         onRestaurant={(r) => {
