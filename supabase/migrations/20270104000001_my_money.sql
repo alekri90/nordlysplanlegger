@@ -11,7 +11,8 @@
 --            before that said the app didn't deal with the money.
 -- «costs» is one row per plan with a date since 1 January last year:
 --   mine_ore  my own share of the price (also when it is paid at the venue), the tickets and the expenses
---   out_ore   what I laid out, for myself and the others
+--   out_ore   what I laid out, for myself and the others. The price only from 12 December 2026 (or when it was asked for):
+--             before that nobody marked it as paid back here, and it would look as if the money never came.
 --   back_ore  what I have got back of it
 -- Cancelled plans are in neither.
 set local lock_timeout = '5s';
@@ -91,7 +92,8 @@ begin
              + case when s.shared > 0 then coalesce(round(s.shared * expense_weight((s.seat).id)
                  / nullif((select sum(expense_weight(m.id)) from event_members m where m.event_id = (s.plan).id), 0)), 0) else 0 end)::bigint,
            'out_ore', (s.paid + case when (s.plan).organizer_id = v_me then s.tickets
-             + case when s.payers > 0 and price_to_organizer(s.plan) then
+             + case when s.payers > 0 and price_to_organizer(s.plan)
+                 and (coalesce((s.plan).end_date, (s.plan).selected_date) >= date '2026-12-12' or (s.plan).payments_collected_at is not null) then
                  case when (s.plan).price_mode = 'split' then (s.plan).price_ore else (s.plan).price_ore::bigint * s.payers end else 0 end else 0 end)::bigint,
            'back_ore', ((select coalesce(sum(p.amount_ore), 0) from event_payments p where p.to_member = (s.seat).id and p.event_id = (s.plan).id and p.paid_at is not null)
              + (select coalesce(sum(d.amount_ore), 0) from event_settlements d where d.to_member = (s.seat).id and d.event_id = (s.plan).id)
