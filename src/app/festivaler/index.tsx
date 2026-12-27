@@ -13,6 +13,7 @@ import { GENRES, searchConcerts, type Genre } from '@/lib/concertCatalog';
 import { formatDayMonth, monthTitle } from '@/lib/dates';
 import { artistsAt, FESTIVAL_KINDS, searchArtists, searchFestivals, type FestivalKind } from '@/lib/festivalCatalog';
 import { ANY_TIME, inPeriod, isAnyTime, monthsIn, townsIn, type Happening, type Period } from '@/lib/happenings';
+import { oneParam } from '@/lib/oneParam';
 import { usePaged } from '@/lib/usePaged';
 import { spacing } from '@/theme';
 
@@ -33,8 +34,8 @@ export default function Happenings() {
   const [period, setPeriod] = useState<Period>(ANY_TIME);
   /** Only those I or my friends have tapped. */
   const [ours, setOurs] = useState(false);
-  const [tab, setTab] = useState<Tab>(TAB_OF[params.vis ?? ''] ?? 'festivals');
-  const [query, setQuery] = useState(params.q ?? '');
+  const [tab, setTab] = useState<Tab>(TAB_OF[oneParam(params.vis) ?? ''] ?? 'festivals');
+  const [query, setQuery] = useState(oneParam(params.q) ?? '');
   const [kind, setKind] = useState<FestivalKind | null>(null);
   const [genre, setGenre] = useState<Genre | null>(null);
 

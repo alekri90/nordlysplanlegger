@@ -19,6 +19,7 @@ import { eventInviteMessage, inviteMessage } from '@/lib/share';
 import { eventDateLine, firstName } from '@/lib/eventText';
 import { useCreateDraft } from '@/state/createDraft';
 import { useLeaveCreate } from '@/state/leaveCreate';
+import { useRestaurantPicks } from '@/state/restaurantPicks';
 import { motion, radius, spacing, useColors } from '@/theme';
 
 /** Sent! Says who has been told; the link is for whoever is left. */
@@ -50,6 +51,7 @@ export default function CreateSent() {
   // The plan is out: empty it now, so going back can neither keep it as a draft nor send it twice.
   useEffect(() => {
     resetDraft();
+    useRestaurantPicks.getState().clear();
   }, [resetDraft]);
 
   // Android's back button does what the swipe can't here: on to the event, not back into the flow.

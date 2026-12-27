@@ -6,7 +6,7 @@ import { Fact, Heading, host, Note } from '@/components/festival/Bits';
 import { PlanLinks } from '@/components/festival/PlanViews';
 import { shareHappening } from '@/components/festival/shareHappening';
 import { restaurantCover } from '@/components/restaurants/covers';
-import { openRestaurant, RestaurantRow, usePick } from '@/components/restaurants/RestaurantViews';
+import { openRestaurant, RestaurantRow, usePick, useVote } from '@/components/restaurants/RestaurantViews';
 import { BottomBar, Button, Card, Divider, EmptyState, Header, IconButton, PageTitle, Screen, ScreenScroll, Tag, Text, useToast } from '@/components/ui';
 import { useRestaurantCatalog } from '@/data/restaurants';
 import { formatDayMonth, today } from '@/lib/dates';
@@ -36,6 +36,7 @@ function RestaurantView({ restaurant: r, all }: { restaurant: Restaurant; all: R
   const toast = useToast();
   const day = today();
   const { picked, toggle } = usePick(r);
+  const { chosen, vote } = useVote(all);
   const closed = opensAgain(r, day);
   const season = seasonLabel(r);
   const level = levelOf(r);
@@ -102,7 +103,13 @@ function RestaurantView({ restaurant: r, all }: { restaurant: Restaurant; all: R
       </ScreenScroll>
       <BottomBar>
         <Button variant="secondary" size="md" icon={picked ? 'check' : 'plus'} title={picked ? 'Med i avstemningen' : 'Ta med i avstemning'} onPress={toggle} accessibilityHint="Velg to eller flere, så kan gjengen stemme" />
-        <Button variant="ink" title="Lag plan" onPress={plan} accessibilityHint={`Planlegg et besøk på ${r.name} med gjengen`} />
+        {!picked ? (
+          <Button variant="ink" title="Lag plan" onPress={plan} accessibilityHint={`Planlegg et besøk på ${r.name} med gjengen`} />
+        ) : chosen.length > 1 ? (
+          <Button variant="ink" title={`La gjengen stemme over ${chosen.length}`} onPress={vote} accessibilityHint="Lager en plan der gjestene stemmer over hvor dere skal spise" />
+        ) : (
+          <Button variant="ink" title="Finn én til å stemme over" onPress={() => router.dismissTo('/spisesteder')} accessibilityHint="Åpner lista over spisesteder" />
+        )}
       </BottomBar>
     </Screen>
   );

@@ -1,21 +1,19 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Shelf } from '@/components/discover/Shelf';
 import { Link, Note } from '@/components/festival/Bits';
 import { PlaceAndTime } from '@/components/festival/PlaceAndTime';
-import { kitchenCover } from '@/components/restaurants/covers';
-import { KitchenCard, openRestaurant, PraisedCard, RestaurantRow } from '@/components/restaurants/RestaurantViews';
+import { KitchenCard, openRestaurant, PraisedCard, RestaurantRow, useVote } from '@/components/restaurants/RestaurantViews';
 import { WishSheet } from '@/components/restaurants/WishSheet';
 import { BottomBar, Button, Card, Chip, Divider, Header, Input, PageTitle, Screen, ScreenScroll, SectionHeader, Text } from '@/components/ui';
 import { useRestaurantCatalog } from '@/data/restaurants';
 import { formatDayMonth, today } from '@/lib/dates';
 import { HAS_MOUSE } from '@/lib/pointer';
-import { chooseWhere, fits, inOrder, kitchen, kitchensAsked, kitchensIn, NO_WISHES, praise, readKind, readKitchens, readMeal, restaurantPlan, searchRestaurants, whereIn, wishCount, type KitchenId, type Restaurant, type Wishes } from '@/lib/restaurantCatalog';
+import { chooseWhere, fits, inOrder, kitchen, kitchensAsked, kitchensIn, NO_WISHES, praise, readKind, readKitchens, readMeal, searchRestaurants, whereIn, wishCount, type KitchenId, type Restaurant, type Wishes } from '@/lib/restaurantCatalog';
+import { oneParam } from '@/lib/oneParam';
 import { usePaged } from '@/lib/usePaged';
-import { useCreateDraft } from '@/state/createDraft';
-import { useRestaurantPicks } from '@/state/restaurantPicks';
 import { gutter, spacing } from '@/theme';
 
 /** So many rows at a time. */
@@ -26,10 +24,10 @@ export default function Restaurants() {
   const params = useLocalSearchParams<{ q?: string; kjokken?: string; maltid?: string; slag?: string; anbefalt?: string }>();
   const { restaurants: all, updated } = useRestaurantCatalog();
   const day = today();
-  const [query, setQuery] = useState(params.q ?? '');
+  const [query, setQuery] = useState(oneParam(params.q) ?? '');
   const [wishes, setWishes] = useState<Wishes>(() => {
-    const [meal, kind] = [readMeal(params.maltid), readKind(params.slag)];
-    return { ...NO_WISHES, kitchens: readKitchens(params.kjokken), meals: meal ? [meal] : [], kinds: kind ? [kind] : [], praised: params.anbefalt === '1' };
+    const [meal, kind] = [readMeal(oneParam(params.maltid)), readKind(oneParam(params.slag))];
+    return { ...NO_WISHES, kitchens: readKitchens(oneParam(params.kjokken)), meals: meal ? [meal] : [], kinds: kind ? [kind] : [], praised: oneParam(params.anbefalt) === '1' };
   });
   const [choosing, setChoosing] = useState(false);
 
@@ -123,14 +121,8 @@ export default function Restaurants() {
 
 /** Those they have picked out, and the way to a plan where the guests vote. */
 function Picked({ all }: { all: Restaurant[] }) {
-  const { ids, clear } = useRestaurantPicks();
-  const chosen = ids.map((id) => all.find((r) => r.id === id)).filter((r) => r !== undefined);
+  const { chosen, vote, clear } = useVote(all);
   if (!chosen.length) return null;
-  const vote = () => {
-    useCreateDraft.getState().startFromRestaurants(restaurantPlan(chosen), kitchenCover(chosen[0].kitchens[0]));
-    router.push('/create/when');
-    clear();
-  };
   return (
     <BottomBar>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>

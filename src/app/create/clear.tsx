@@ -12,6 +12,7 @@ import { haptics } from '@/lib/haptics';
 import { useCreateDraft } from '@/state/createDraft';
 import { useLeaveCreate } from '@/state/leaveCreate';
 import { countPlanStep } from '@/state/planSteps';
+import { useRestaurantPicks } from '@/state/restaurantPicks';
 import { forgetSentDraft } from '@/state/savedDraft';
 import { useIsSetUp, useIsSignedIn } from '@/state/session';
 import { spacing } from '@/theme';
@@ -76,6 +77,7 @@ export default function CreateClear() {
       countPlanStep('sent');
       forgetSentDraft(draft);
       draft.reset();
+      useRestaurantPicks.getState().clear();
       void leave({ pathname: '/avklaring/[id]', params: { id: r.id, fresh: '1' } });
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });

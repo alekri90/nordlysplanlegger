@@ -10,6 +10,7 @@ import { usePlaceCatalog } from '@/data/places';
 import { formatDayMonth, today } from '@/lib/dates';
 import { townsIn } from '@/lib/happenings';
 import { activitiesIn, inSeasonNow, PLACE_GROUPS, placeActivity, placesInOrder, placesWith, searchPlaces, type PlaceActivityId, type PlaceGroupId } from '@/lib/placeCatalog';
+import { oneParam } from '@/lib/oneParam';
 import { usePaged } from '@/lib/usePaged';
 import { spacing } from '@/theme';
 
@@ -21,8 +22,8 @@ export default function Places() {
   const params = useLocalSearchParams<{ q?: string; hva?: string }>();
   const { places: all, updated } = usePlaceCatalog();
   const day = today();
-  const asked = (params.hva ?? '').split(',').map((id) => placeActivity(id)).filter((a) => a !== undefined);
-  const [query, setQuery] = useState(params.q ?? '');
+  const asked = (oneParam(params.hva) ?? '').split(',').map((id) => placeActivity(id)).filter((a) => a !== undefined);
+  const [query, setQuery] = useState(oneParam(params.q) ?? '');
   const [town, setTown] = useState<string[]>([]);
   const [group, setGroup] = useState<PlaceGroupId | null>(asked[0]?.group ?? null);
   /** One of them or several, all in that group. */
@@ -78,11 +79,10 @@ export default function Places() {
           </PlaceAndTime>
           {group ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-              {counts
-                .filter((x) => x.activity.group === group)
-                .map((x) => (
-                  <Chip key={x.activity.id} label={`${x.activity.label} ${x.count}`} selected={activities.includes(x.activity.id)} onPress={() => setActivities(activities.includes(x.activity.id) ? activities.filter((a) => a !== x.activity.id) : [...activities, x.activity.id])} />
-                ))}
+              {/* Those chosen stay, also when there is none of them where they are looking. */}
+              {[...counts.filter((x) => x.activity.group === group), ...activities.filter((id) => !counts.some((x) => x.activity.id === id)).map((id) => ({ activity: placeActivity(id)!, count: 0 }))].map((x) => (
+                <Chip key={x.activity.id} label={`${x.activity.label} ${x.count}`} selected={activities.includes(x.activity.id)} onPress={() => setActivities(activities.includes(x.activity.id) ? activities.filter((a) => a !== x.activity.id) : [...activities, x.activity.id])} />
+              ))}
             </View>
           ) : null}
         </View>

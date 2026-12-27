@@ -7,7 +7,8 @@ import { Icon, PressableScale, Tag, Text, useToast } from '@/components/ui';
 import { thumb } from '@/lib/categories';
 import { today } from '@/lib/dates';
 import { seasonNotice } from '@/lib/placeCatalog';
-import { kitchen, kitchensText, levelOf, MAX_VOTE, mentionShort, praise, type KitchenId, type Restaurant } from '@/lib/restaurantCatalog';
+import { kitchen, kitchensText, levelOf, MAX_VOTE, mentionShort, praise, restaurantPlan, type KitchenId, type Restaurant } from '@/lib/restaurantCatalog';
+import { useCreateDraft } from '@/state/createDraft';
 import { useRestaurantPicks } from '@/state/restaurantPicks';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -27,6 +28,17 @@ export function usePick(r: Pick<Restaurant, 'id'>) {
       else toggle(r.id);
     },
   };
+}
+
+/** Those picked out, and the way to a plan where the guests vote. They stay picked until that plan is sent, for whoever goes back. */
+export function useVote(all: Restaurant[]) {
+  const { ids, clear } = useRestaurantPicks();
+  const chosen = ids.map((id) => all.find((r) => r.id === id)).filter((r) => r !== undefined);
+  const vote = () => {
+    useCreateDraft.getState().startFromRestaurants(restaurantPlan(chosen), kitchenCover(chosen[0].kitchens[0]));
+    router.push('/create/when');
+  };
+  return { chosen, vote, clear };
 }
 
 /** A restaurant in a list: what it is known for, what it costs, where it is, and who recommends it. `pick`: with a + for the vote. */

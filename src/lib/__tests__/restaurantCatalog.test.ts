@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 
 import { ideaByTitle } from '../catalog.ts';
 import { linkParts } from '../linkParts.ts';
+import { oneParam } from '../oneParam.ts';
 import {
   chooseWhere,
   FEATURES,
@@ -245,5 +246,13 @@ describe('a plan', () => {
     assert.equal(plan.places.length, MAX_VOTE);
     assert.deepEqual(linkParts(plan.details).filter((x) => x.url).length, MAX_VOTE);
     assert.equal(restaurantPlan([spot(), spot({ id: 'b', kind: 'cafe', meals: [] })]).title, 'Restaurantbesøk');
+  });
+});
+
+describe('an address with the same word twice', () => {
+  it('counts the first one', () => {
+    assert.equal(oneParam(['pizza', 'sushi']), 'pizza');
+    assert.equal(oneParam('pizza'), 'pizza');
+    assert.equal(oneParam(undefined), undefined);
   });
 });
