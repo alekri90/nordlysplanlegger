@@ -4,7 +4,7 @@ import { CATALOG, ideaByTitle, type Idea } from './catalog.ts';
 import { formatDayMonth, toISODate } from './dates.ts';
 import { ACTIVITIES, placeTitle, type CatalogPlace, type PlaceActivity } from './placeCatalog.ts';
 import type { Restaurant } from './restaurantCatalog.ts';
-import { listOfIdea, nextRoute, ROUTE_LISTS, routesOn, type RouteList } from './routes.ts';
+import { listOfIdea, nextRoute, ROUTE_LISTS, routeParts, routesOn, type RouteList } from './routes.ts';
 import { lastDay } from './trip.ts';
 
 /**
@@ -162,7 +162,8 @@ export interface RouteProgress {
 }
 /** How far you have come on one of the lists in routes.ts. */
 export function routeProgress(list: RouteList, places: CatalogPlace[], done: Pick<Done, 'has' | 'plans'>, today: string): RouteProgress {
-  const routes = routesOn(list, places);
+  const parts = routeParts(list, places);
+  const routes = parts.flatMap((p) => p.routes);
   const keys = new Set<DoneKey>(routes.map(placeKey));
   const gangs = new Map<string, Set<DoneKey>>();
   for (const { event, keys: ticked } of done.plans)
@@ -170,7 +171,7 @@ export function routeProgress(list: RouteList, places: CatalogPlace[], done: Pic
   return {
     routes,
     done: routes.filter((p) => done.has(placeKey(p))).length,
-    next: nextRoute(routes, (p) => done.has(placeKey(p)), today),
+    next: nextRoute(parts, (p) => done.has(placeKey(p)), today),
     gangs: [...gangs].map(([groupId, ticked]) => ({ groupId, done: ticked.size })).sort((a, b) => b.done - a.done),
   };
 }

@@ -110,9 +110,10 @@ export function routeParts(list: RouteList, places: CatalogPlace[]): RoutePart[]
 /** All of it, in the order it is shown. */
 export const routesOn = (list: RouteList, places: CatalogPlace[]): CatalogPlace[] => routeParts(list, places).flatMap((p) => p.routes);
 
-/** The first one left, and rather one that can be done at this time of the year. */
-export const nextRoute = (routes: CatalogPlace[], isDone: (p: CatalogPlace) => boolean, today: string): CatalogPlace | null => {
-  const left = routes.filter((p) => !isDone(p));
+/** The first one left, and rather one that can be done at this time of the year. The very first is always among the easiest, also when only harder ones are open. */
+export const nextRoute = (parts: RoutePart[], isDone: (p: CatalogPlace) => boolean, today: string): CatalogPlace | null => {
+  const routes = parts.flatMap((p) => p.routes);
+  const left = routes.some(isDone) ? routes.filter((p) => !isDone(p)) : (parts[0]?.routes ?? []);
   return left.find((p) => inSeasonNow(p, today)) ?? left[0] ?? null;
 };
 

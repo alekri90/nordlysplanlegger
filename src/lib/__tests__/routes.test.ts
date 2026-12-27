@@ -59,9 +59,10 @@ describe('a list', () => {
     assert.deepEqual(['lett', 'hytta', 'toppen'].map((id) => listOfPlace(places.find((p) => p.id === id)!)?.id), ['via-ferrata', 'dagsturhytter', 'turer']);
   });
 
-  it('proposes the easiest one left that can be done now, or else the easiest one left', () => {
-    const next = (today: string, ...done: string[]) => nextRoute(routesOn(list, places), (p) => done.includes(p.id), today)?.id ?? null;
-    assert.deepEqual([next('2027-06-01'), next('2027-06-01', 'lett'), next('2026-12-27'), next('2026-12-27', 'ekstra', 'ukjent'), next('2026-12-27', 'lett', 'hard', 'ekstra', 'ukjent')], ['lett', 'ekstra', 'ekstra', 'lett', null]);
+  it('proposes the easiest one left that can be done now, or else the easiest one left, and never a hard one to begin with', () => {
+    const next = (today: string, ...done: string[]) => nextRoute(routeParts(list, places), (p) => done.includes(p.id), today)?.id ?? null;
+    assert.deepEqual([next('2027-06-01'), next('2027-06-01', 'lett'), next('2026-12-27'), next('2026-12-27', 'hard'), next('2026-12-27', 'ekstra', 'ukjent'), next('2026-12-27', 'lett', 'hard', 'ekstra', 'ukjent')], ['lett', 'ekstra', 'lett', 'ekstra', 'lett', null]);
+    assert.equal(nextRoute([], () => false, '2026-12-27'), null);
   });
 
   it('is found by the other words for it', () => {
