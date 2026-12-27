@@ -175,5 +175,14 @@ export function createDemoCinema(d: DemoCinemaDeps) {
     },
   };
 
-  return { methods, answering };
+  /** Booked tickets and when, for «Økonomi». */
+  const booked = (e: PlannerEvent) => ({
+    at: bookings.get(e.id)?.at ?? null,
+    tickets: e.members.flatMap((m) => {
+      const t = tickets.get(m.id);
+      return t?.amountOre ? [{ memberId: m.id, amountOre: t.amountOre, paidAt: t.paidAt, confirmedAt: t.confirmedAt }] : [];
+    }),
+  });
+
+  return { methods, answering, booked };
 }

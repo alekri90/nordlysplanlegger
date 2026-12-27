@@ -184,6 +184,21 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     } catch {
       // No nyttårsaften in this demo state.
     }
+    // What has been: Marius bought the food for the card evening, and I the Sunday roast.
+    for (const [id, bought] of Object.entries({
+      'ev-poker-past': [['Marius', 'Pizza og snacks', 120000]],
+      'ev-family-past': [['', 'Lammestek', 96000]],
+    } as Record<string, [string, string, number][]>)) {
+      try {
+        const e = d.findEvent(id);
+        expenses.set(
+          id,
+          bought.map(([who, label, amountOre], i) => ({ id: `x-${id}-${i}`, paidBy: e.members.find((m) => (who ? m.person.name.startsWith(who) : m.userId === d.meId()))!.id, label, amountOre })),
+        );
+      } catch {
+        // Not in this demo state.
+      }
+    }
   }
 
   const findPoll = (id: string) => {
@@ -461,5 +476,6 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       seed();
       return (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre }));
     },
+    settledOf: (eventId: string) => settled.get(eventId) ?? [],
   });
 }

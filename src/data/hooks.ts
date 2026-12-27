@@ -948,6 +948,12 @@ export function usePayPhone(ref: KitRef, enabled = true) {
   return useQuery({ queryKey: ['payments', 'phone', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getPayPhone(ref), enabled: enabled && !!(ref.eventId || ref.token), retry: false });
 }
 
+/** «Økonomi». Its key is under the payments', so whatever is paid, laid out or asked for shows here too. */
+export function useMyMoney() {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: ['payments', 'mine'], queryFn: () => repo.getMyMoney(), enabled: signedIn });
+}
+
 export function usePaymentActions(ref: KitRef) {
   const qc = useQueryClient();
   const done = () => Promise.all([qc.invalidateQueries({ queryKey: ['payments'] }), qc.invalidateQueries({ queryKey: ['expenses'] })]);
@@ -966,7 +972,7 @@ export function useCinema(ref: KitRef, enabled = true) {
 
 export function useCinemaActions(ref: KitRef) {
   const qc = useQueryClient();
-  const done = () => qc.invalidateQueries({ queryKey: ['cinema'] });
+  const done = () => Promise.all([qc.invalidateQueries({ queryKey: ['cinema'] }), qc.invalidateQueries({ queryKey: ['payments', 'mine'] })]);
   return {
     ticket: useMutation({ mutationFn: (input: CinemaAction) => repo.cinemaTicket(ref, input), onSuccess: done }),
     book: useMutation({ mutationFn: ({ eventId, payPhone }: { eventId: string; payPhone: string }) => repo.cinemaBook(eventId, payPhone), onSuccess: () => invalidateAll(qc) }),

@@ -7086,5 +7086,151 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
   });
 }
 
+// --- 20270104000001: «Økonomi» on Meg ---
+console.log('\nØkonomi: hva jeg skylder, har til gode og har brukt');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const [vera, tor, siv, ute] = [
+    await newUser('vera.penger@example.com', { display_name: 'Vera Penger', username: 'verapenger' }),
+    await newUser('tor.penger@example.com', { display_name: 'Tor Penger', username: 'torpenger' }),
+    await newUser('siv.penger@example.com', { display_name: 'Siv Penger', username: 'sivpenger' }),
+    await newUser('ute.penger@example.com', { display_name: 'Ute Penger', username: 'utepenger' }),
+  ];
+  for (const u of [tor, siv]) await q("insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')", [vera, u]);
+  const money = async (u) => (await asUser(u, 'select get_my_money() m'))[0].m;
+  /** [kind, to me, name, kroner, said to be paid], for one plan. */
+  const open = async (u, ev) => (await money(u)).open.filter((o) => o.event_id === ev).map((o) => [o.kind, o.to_me, o.name, o.amount_ore / 100, !!o.paid_at]).sort();
+  const cost = async (u, ev) => { const c = (await money(u)).costs.find((x) => x.event_id === ev); return c ? [c.mine_ore / 100, c.out_ore / 100, c.back_ore / 100] : null; };
+  /** A plan of Vera's three days ago (or `ago`), where everyone came. */
+  const plan = async (title, ago = 3, set = '') => {
+    const [{ r }] = await asUser(vera, 'select create_event($1) r', [{ title, category: 'dinner', date_mode: 'fixed', fixed_date: '2087-05-01', member_user_ids: [tor, siv] }]);
+    await q("update event_members set status = 'attending' where event_id = $1", [r.event_id]);
+    await q(`update events set selected_date = (now() at time zone 'Europe/Oslo')::date - $2::int ${set} where id = $1`, [r.event_id, ago]);
+    return r.event_id;
+  };
+  const seat = async (ev, u) => (await q('select id from event_members where event_id = $1 and user_id = $2', [ev, u]))[0].id;
+  // The plan part starts on 12 December 2026, and these tests also run before and after it: far ahead is always inside.
+  const ahead = (ev) => q("update events set selected_date = date '2087-05-01' where id = $1", [ev]);
+  // Costs start on 1 January last year, so three days ago is always inside.
+
+  const ev = await plan('Hytte', 3, ", price_ore = 90000, price_mode = 'split'");
+  await asUser(tor, "select event_expense($1, 'add', $2)", [ev, { label: 'Mat', amount_ore: 30000 }]);
+
+  await check('before «Krev inn» it is only expected, and each one sees their own', async () => {
+    await ahead(ev);
+    // 300 each for the cabin and 100 for the food Tor bought: Tor owes 100, Siv 400.
+    assert.deepEqual(await open(vera, ev), [['plan', true, 'Siv Penger', 400, false], ['plan', true, 'Tor Penger', 100, false]]);
+    assert.deepEqual(await open(tor, ev), [['plan', false, 'Vera Penger', 100, false]]);
+    assert.deepEqual(await open(siv, ev), [['plan', false, 'Vera Penger', 400, false]]);
+    const [mine, theirs] = [(await money(vera)).open[0], (await money(siv)).open[0]];
+    assert.deepEqual([mine.can_collect, theirs.can_collect, theirs.person, theirs.title], [true, false, vera, 'Hytte']);
+    await q("update events set selected_date = (now() at time zone 'Europe/Oslo')::date - 3 where id = $1", [ev]);
+  });
+
+  await check('asked for: the claims once, and not what the plan would have asked for as well', async () => {
+    await asUser(vera, 'select collect_event_payments($1)', [ev]);
+    await ahead(ev);
+    assert.deepEqual(await open(vera, ev), [['payment', true, 'Siv Penger', 400, false], ['payment', true, 'Tor Penger', 100, false]]);
+    await q("update events set selected_date = (now() at time zone 'Europe/Oslo')::date - 3 where id = $1", [ev]);
+    assert.deepEqual(await open(siv, ev), [['payment', false, 'Vera Penger', 400, false]]);
+  });
+
+  await check('a co-host sees their own money, not what the others owe', async () => {
+    await as(vera);
+    await q('update event_members set is_cohost = true where event_id = $1 and user_id = $2', [ev, tor]);
+    assert.deepEqual(await open(tor, ev), [['payment', false, 'Vera Penger', 100, false]]);
+    assert.deepEqual(await money(ute), { open: [], costs: [], pay_minutes: null });
+    await as(vera);
+    await q('update event_members set is_cohost = false where event_id = $1 and user_id = $2', [ev, tor]);
+  });
+
+  await check('my own share is what I spent; what I laid out and got back stand for themselves', async () => {
+    assert.deepEqual(await cost(vera, ev), [400, 900, 0], '300 for the cabin and 100 for food, and she paid the cabin');
+    assert.deepEqual(await cost(tor, ev), [400, 300, 0]);
+    assert.deepEqual(await cost(siv, ev), [400, 0, 0]);
+  });
+
+  await check('said to be paid waits for a yes, and then it is gone', async () => {
+    const id = (await money(siv)).open.find((o) => o.event_id === ev).id;
+    await asUser(siv, "select event_payment($1, 'paid', $2)", [ev, { payment_id: id }]);
+    assert.deepEqual(await open(siv, ev), [['payment', false, 'Vera Penger', 400, true]]);
+    assert.deepEqual(await cost(vera, ev), [400, 900, 400]);
+    await asUser(vera, "select event_payment($1, 'confirm', $2)", [ev, { payment_id: id }]);
+    assert.deepEqual(await open(siv, ev), []);
+    assert.deepEqual(await open(vera, ev), [['payment', true, 'Tor Penger', 100, false]]);
+    assert.equal((await money(siv)).pay_minutes, null, 'one payment says nothing about what is usual');
+  });
+
+  await check('a price paid at the venue is spent, but owed to nobody', async () => {
+    const padel = await plan('Padel', 2, ", price_ore = 15000, price_mode = 'per_person'");
+    assert.deepEqual([await open(vera, padel), await open(siv, padel)], [[], []]);
+    assert.deepEqual([await cost(vera, padel), await cost(siv, padel)], [[150, 0, 0], [150, 0, 0]]);
+    await as(vera);
+    await q('update event_members set pays_share = false where id = $1', [await seat(padel, siv)]);
+    assert.deepEqual(await cost(siv, padel), [0, 0, 0], 'someone who doesn’t pay a share');
+    await q("update events set status = 'cancelled' where id = $1", [padel]);
+    assert.equal(await cost(vera, padel), null, 'a cancelled plan cost nothing');
+  });
+
+  await check('plans from before the app dealt with money are left alone', async () => {
+    const old = await plan('Gammel', 3, ", price_ore = 90000, price_mode = 'split'");
+    await q("update events set selected_date = '2026-12-11' where id = $1", [old]);
+    assert.deepEqual(await open(siv, old), []);
+    assert.deepEqual([await cost(vera, old), await cost(siv, old)], [[300, 0, 0], [300, 0, 0]], 'spent, but not shown as money that never came back');
+    await q("update events set payments_collected_at = now() where id = $1", [old]);
+    assert.deepEqual(await cost(vera, old), [300, 900, 0], 'asked for after all');
+    await q("update events set payments_collected_at = null where id = $1", [old]);
+    await q("update events set selected_date = '2026-12-12' where id = $1", [old]);
+    assert.deepEqual(await cost(vera, old), [300, 900, 0]);
+    assert.deepEqual(await open(siv, old), [['plan', false, 'Vera Penger', 300, false]]);
+    await q("update events set status = 'cancelled' where id = $1", [old]);
+    assert.deepEqual(await open(siv, old), []);
+  });
+
+  await check('Kino: each ticket is owed to the owner, and the owner’s own to nobody', async () => {
+    const kino = await plan('Film', 1, ", activity_type = 'cinema', price_ore = 16000, price_mode = 'per_person'");
+    assert.deepEqual([await open(siv, kino), await cost(siv, kino)], [[], [0, 0, 0]], 'nothing until the tickets are booked');
+    await asUser(vera, "select cinema_book($1, '91234567')", [kino]);
+    assert.deepEqual(await open(vera, kino), [['ticket', true, 'Siv Penger', 160, false], ['ticket', true, 'Tor Penger', 160, false]]);
+    assert.deepEqual(await open(tor, kino), [['ticket', false, 'Vera Penger', 160, false]]);
+    assert.deepEqual([await cost(vera, kino), await cost(tor, kino)], [[160, 480, 0], [160, 0, 0]]);
+    await asUser(tor, "select cinema_ticket($1, 'paid')", [kino]);
+    assert.deepEqual([await open(tor, kino), await cost(vera, kino)], [[['ticket', false, 'Vera Penger', 160, true]], [160, 480, 160]]);
+    await asUser(vera, "select cinema_ticket($1, 'confirm', $2)", [kino, { member_id: await seat(kino, tor) }]);
+    assert.deepEqual(await open(tor, kino), []);
+    // No longer coming, but the ticket is bought.
+    await asUser(vera, "select set_member_answer($1, 'declined')", [await seat(kino, siv)]);
+    assert.deepEqual([(await open(siv, kino)).length, await cost(siv, kino)], [1, [160, 0, 0]]);
+  });
+
+  await check('who laid something out and stayed at home has it counted as laid out, not spent', async () => {
+    const fest = await plan('Fest', 4);
+    await asUser(tor, "select event_expense($1, 'add', $2)", [fest, { label: 'Brus', amount_ore: 20000 }]);
+    await q("update event_members set status = 'declined' where id = $1", [await seat(fest, tor)]);
+    assert.deepEqual([await cost(tor, fest), await cost(siv, fest)], [[0, 200, 0], [100, 0, 0]]);
+    const [t, s] = [await seat(fest, tor), await seat(fest, siv)];
+    await asUser(siv, "select event_expense($1, 'settle', $2)", [fest, { from: s, to: t, amount_ore: 10000 }]);
+    assert.deepEqual(await cost(tor, fest), [0, 200, 100], '«Betalt» on Utlegg is money back');
+  });
+
+  await check('how long I usually take is said from three payments on', async () => {
+    const ids = await q('select id from event_payments where from_member = $1', [await seat(ev, siv)]);
+    await q("update event_payments set paid_at = created_at + interval '60 minutes' where id = $1", [ids[0].id]);
+    for (const [title, minutes] of [['To', 30], ['Tre', 600]]) {
+      const x = await plan(title, 3, ", price_ore = 30000, price_mode = 'split'");
+      await asUser(vera, 'select collect_event_payments($1)', [x]);
+      await q("update event_payments set paid_at = created_at + make_interval(mins => $2) where from_member = $1", [await seat(x, siv), minutes]);
+    }
+    assert.equal(Number((await money(siv)).pay_minutes), 60);
+  });
+
+  await check('no phone numbers, and nobody without an account gets an answer', async () => {
+    await asUser(vera, "insert into profile_phones (user_id, phone, discoverable) values ($1, '+4798765432', false)", [vera]);
+    for (const u of [tor, siv]) assert.ok(!JSON.stringify(await money(u)).includes('98765432'));
+    await assert.rejects(asAnon('select get_my_money()'), /permission denied/);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
