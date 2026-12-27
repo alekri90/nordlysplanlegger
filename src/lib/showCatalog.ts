@@ -165,7 +165,7 @@ const priceRange = (s: Pick<CatalogShow, 'ore' | 'oreTo'>) => (s.ore !== null &&
 export const showPrice = (s: Pick<CatalogShow, 'ore' | 'oreTo'>): string | null => (s.ore === null ? null : s.ore === 0 && !s.oreTo ? 'Gratis' : (priceRange(s) ?? `Fra ${formatKr(s.ore)}`));
 
 /** What people type, besides the name and the place. */
-const ALSO: Record<ShowKind, string> = {
+export const SHOW_WORDS: Record<ShowKind, string> = {
   theatre: 'teater forestilling skuespill',
   musical: 'musikal revy forestilling show',
   comedy: 'standup stand-up humor komiker show',
@@ -177,7 +177,7 @@ const ALSO: Record<ShowKind, string> = {
 };
 export function searchShows(shows: CatalogShow[], query: string): CatalogShow[] {
   const typed = wordsIn(query);
-  return typed.length ? shows.filter((s) => finds(typed, s.title, s.venue, s.town, ALSO[s.kind], s.sport && SPORTS[s.sport])) : shows;
+  return typed.length ? shows.filter((s) => finds(typed, s.title, s.venue, s.town, SHOW_WORDS[s.kind], s.sport && SPORTS[s.sport])) : shows;
 }
 
 /** What a plan for one evening of it starts with. */

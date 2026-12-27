@@ -31,10 +31,12 @@ export function suggestedDay(events: PlannerEvent[], meId: string | undefined, t
 /** The plans of the gang: made from it, or with most of it in. */
 export const plansOf = (group: Group, events: PlannerEvent[]) => events.filter((e) => e.status !== 'cancelled' && (e.groupId === group.id || includesGang(e, group)));
 
+const placesOf = (events: PlannerEvent[]) => events.map((e) => [e.location?.name, e.location?.address].filter(Boolean).join(', '));
+/** Where your own plans usually are. Kristiansand when nothing says. */
+export const usualTown = (events: PlannerEvent[]): Town => townOf(placesOf(events)) ?? 'Kristiansand';
 /** Where they usually meet, going by their plans, then by your own. Kristiansand when nothing says. */
 export const homeTown = (group: Group, events: PlannerEvent[]): Town => {
-  const places = (list: PlannerEvent[]) => list.map((e) => [e.location?.name, e.location?.address].filter(Boolean).join(', '));
-  return townOf(places(plansOf(group, events))) ?? townOf(places(events)) ?? 'Kristiansand';
+  return townOf(placesOf(plansOf(group, events))) ?? usualTown(events);
 };
 
 export type SuggestionKind = 'walk' | 'dated' | 'home' | 'inside';

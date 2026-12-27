@@ -5,12 +5,14 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { ActivitySuggestions } from '@/components/create/ActivitySuggestions';
 import { ChooseTogether } from '@/components/create/ChooseTogether';
+import { ChosenActivity } from '@/components/create/ChosenActivity';
 import { CoverPicker } from '@/components/create/CoverPicker';
+import { PickedCard, PlanHits } from '@/components/create/PlanHits';
 import { StepHeader, TRIP_CREATE_STEPS } from '@/components/create/StepHeader';
 import { BottomBar, Button, Card, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, Sheet, Text } from '@/components/ui';
 import { useEvents } from '@/data/hooks';
+import { activityType } from '@/lib/activities';
 import { coverOptionsFor, defaultCoverFor, thumb } from '@/lib/categories';
 import { formatLong, today } from '@/lib/dates';
 import { savedDraftLine } from '@/lib/savedDraft';
@@ -24,8 +26,8 @@ import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
- * Step 1 — what are we doing. One big field; inspiration and «Gjenta» are a tap away, and four
- * pictures that fit the name (the rest behind «Se flere bilder»).
+ * Step 1 — what are we doing. One big field, and what we know from Oppdag that fits while they write;
+ * inspiration and «Gjenta» are a tap away, and four pictures that fit the name (the rest behind «Se flere bilder»).
  */
 export default function CreateWhat() {
   const colors = useColors();
@@ -33,7 +35,10 @@ export default function CreateWhat() {
   const me = useMe();
   const valid = draft.title.trim().length > 0;
   // Not for a plan that exists, and not when an activity with its own steps is chosen.
-  const canChoose = draft.source !== 'event' && !draft.activityType;
+  const activity = activityType(draft.activityType);
+  // A place they have changed since then is their own.
+  const picked = draft.picked?.place === draft.placeName ? draft.picked : null;
+  const canChoose = draft.source !== 'event' && !draft.activityType && !picked;
 
   // «Gjenta et tidligere arrangement»: same picture, place and people as last time.
   const events = useEvents();
@@ -44,6 +49,18 @@ export default function CreateWhat() {
   // A plan left halfway (closed app, reload, signing in): offered when starting a new one from scratch.
   const offer = useSavedDraftOffer();
   const leftHalfway = offer.saved ? savedDraftLine(offer.saved, new Date()) : null;
+
+  // What is known already isn't asked for: with a day and a time only who is left.
+  const dated = draft.datePreset && !!draft.fixedDate;
+  const next = draft.trip
+    ? { title: 'Neste', to: '/create/trip' as const }
+    : draft.festival
+      ? { title: 'Neste', to: '/create/festival' as const }
+      : dated && draft.suggested && draft.startTime
+        ? { title: 'Velg hvem som skal være med', to: '/create/who' as const }
+        : dated
+          ? { title: `Velg klokkeslett · ${formatLong(draft.fixedDate!)}`, to: '/create/fixed' as const }
+          : { title: 'Velg dato og tid', to: '/create/when' as const };
 
   // Four pictures that fit; the chosen one is always among them.
   const options = coverOptionsFor(draft.title, draft.category, draft.activityType);
@@ -91,15 +108,19 @@ export default function CreateWhat() {
           returnKeyType="done"
           autoCapitalize="sentences"
           accessibilityLabel="Hva skal dere gjøre?"
-          {...onEnter(() => router.push('/create/when'), valid && draft.source === 'new' && !draft.activityType && !draft.datePreset)}
+          {...onEnter(() => router.push(next.to), valid)}
         />
         {draft.choose ? (
           <ChooseTogether ideas={draft.choose} onChange={(choose) => draft.set({ choose })} onRemove={() => draft.set({ choose: null, ...(draft.title === OPEN_TITLE && { title: '' }) })} />
-        ) : draft.source !== 'event' ? (
-          <ActivitySuggestions text={draft.title} chosen={draft.activityType} onChoose={draft.chooseActivity} onFestival={draft.chooseFestival} />
-        ) : null}
+        ) : picked ? (
+          <PickedCard picked={picked} cover={draft.coverImageUrl} />
+        ) : activity && draft.source !== 'event' ? (
+          <ChosenActivity activity={activity} onRemove={() => draft.chooseActivity(null)} />
+        ) : (
+          <PlanHits text={draft.title} />
+        )}
 
-        {draft.choose ? null : (
+        {draft.choose || picked ? null : (
           <View style={{ marginTop: spacing.sm }}>
             {canChoose ? (
               <LinkRow
@@ -152,15 +173,7 @@ export default function CreateWhat() {
         </Animated.View>
       </ScreenScroll>
       <BottomBar>
-        {draft.trip ? (
-          <Button title="Neste" disabled={!valid} onPress={() => router.push('/create/trip')} />
-        ) : draft.festival ? (
-          <Button title="Neste" disabled={!valid} onPress={() => router.push('/create/festival')} />
-        ) : draft.datePreset && draft.fixedDate ? (
-          <Button title={`Velg klokkeslett · ${formatLong(draft.fixedDate)}`} disabled={!valid} onPress={() => router.push('/create/fixed')} />
-        ) : (
-          <Button title="Velg dato og tid" disabled={!valid} onPress={() => router.push('/create/when')} />
-        )}
+        <Button title={next.title} disabled={!valid} onPress={() => router.push(next.to)} />
       </BottomBar>
 
       {/* The full picker as before: every theme, its photos, and your own. */}

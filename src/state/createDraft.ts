@@ -6,7 +6,8 @@ import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import type { ConcertPlan } from '@/lib/concertCatalog';
 import type { SuggestionPlan } from '@/lib/gangSuggestion';
-import type { ShowPlan } from '@/lib/showCatalog';
+import { asBefore, eveningPatch, kitOf, pickPatch, unpicked, type Picked, type Pickable } from '@/lib/planSearch';
+import type { CatalogShow, ShowDate, ShowPlan } from '@/lib/showCatalog';
 import type { PlacePlan } from '@/lib/placeCatalog';
 import type { RestaurantPlan } from '@/lib/restaurantCatalog';
 import { today, weekday } from '@/lib/dates';
@@ -113,6 +114,8 @@ export type CreateDraft = {
   choose: ChooseIdea[] | null;
   /** From «Forslag til dere» or an evening in Oppdag: the last step says what it is and when, as nobody has filled it in on the way. */
   suggested: boolean;
+  /** A place, a table or an evening they chose while writing the name, and the plan as it was before. */
+  picked: Picked | null;
 };
 
 /** The festival's setup page (create/festival.tsx). The place is `placeName`, the time `startTime`. */
@@ -188,6 +191,11 @@ type Actions = {
   startFromPlace: (place: PlacePlan, coverImageUrl: string) => void;
   /** A restaurant from Oppdag, or several that the guests vote over. */
   startFromRestaurants: (plan: RestaurantPlan, coverImageUrl: string) => void;
+  /** Something from Oppdag, or an earlier plan, into the plan being made: who comes along, and a day from the calendar, stay. */
+  pick: (hit: Pickable, written: string, coverImageUrl: string, me?: string) => void;
+  /** Another evening of the show that was picked. */
+  pickEvening: (show: CatalogShow, at: ShowDate) => void;
+  unpick: () => void;
 };
 
 const initial = (): CreateDraft => ({
@@ -242,6 +250,7 @@ const initial = (): CreateDraft => ({
   festival: null,
   choose: null,
   suggested: false,
+  picked: null,
 });
 
 /** An empty plan: what «Planlegg noe» starts from. */
@@ -438,4 +447,16 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     get().startFromIdea({ title: p.title, kit: null, again: null });
     set({ ...(p.places.length > 1 ? { placeOptions: p.places } : { placeName: p.places[0] ?? '' }), details: p.details, coverImageUrl, coverTouched: true });
   },
+  pick: (hit, written, coverImageUrl, me) => {
+    get().unpick();
+    const draft = get();
+    const kit = kitOf(hit);
+    if (kit !== draft.activityType) get().chooseActivity(kit);
+    const patch = pickPatch(hit, get(), written, coverImageUrl, me);
+    const { kind } = hit;
+    const id = kind === 'place' ? hit.place.id : kind === 'food' ? hit.restaurant.id : kind === 'concert' ? hit.concert.id : kind === 'show' ? hit.show.id : hit.event.id;
+    set({ ...patch, picked: { kind, id, name: hit.title, title: patch.title ?? written, place: patch.placeName ?? '', before: asBefore(draft, patch) } });
+  },
+  pickEvening: (show, at) => set(eveningPatch(show, at)),
+  unpick: () => set(unpicked(get())),
 }));
