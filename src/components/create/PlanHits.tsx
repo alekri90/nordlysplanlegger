@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useDeferredValue, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import { Keyboard, Platform, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Chips } from '@/components/festival/ChoiceFields';
@@ -50,9 +50,9 @@ function coverOf(h: Hit): string {
 
 /** Everything in Oppdag, and what they have done before, that fits the name they are writing. */
 function usePlanHits(text: string): Hit[] {
-  const me = useMe();
+  const meId = useMe()?.id;
   const { source, groupId, datePreset, fixedDate, placeName, placeOptions } = useCreateDraft();
-  const events = useEvents().data ?? [];
+  const events = useEvents().data;
   const group = useGroup(groupId ?? undefined).data;
   const { town } = useMyTown();
   const { festivals } = useFestivalCatalog();
@@ -60,12 +60,18 @@ function usePlanHits(text: string): Hit[] {
   const { shows } = useShowCatalog();
   const { places } = usePlaceCatalog();
   const { restaurants } = useRestaurantCatalog();
-  const t = today();
-  if (source === 'event') return [];
-  // From a gang: what they have done, not what you have done with others.
-  const earlier = earlierPlans(groupId ? events.filter((e) => e.groupId === groupId) : events, me?.id, t, 50);
-  const home = town ?? (group ? homeTown(group, events) : usualTown(events));
-  return planHits({ text, today: t, home, day: datePreset ? fixedDate : null, placed: !!placeName || !!placeOptions, festivals, concerts, shows, places, restaurants, earlier }, new Date());
+  const placed = !!placeName || !!placeOptions;
+  const day = datePreset ? fixedDate : null;
+  const off = source === 'event';
+  // Only for a new text: the page is drawn for every letter before that.
+  return useMemo(() => {
+    if (off) return [];
+    const all = events ?? [];
+    // From a gang: what they have done, not what you have done with others.
+    const earlier = earlierPlans(groupId ? all.filter((e) => e.groupId === groupId) : all, meId, today(), 50);
+    const home = town ?? (group ? homeTown(group, all) : usualTown(all));
+    return planHits({ text, today: today(), home, day, placed, festivals, concerts, shows, places, restaurants, earlier }, new Date());
+  }, [text, off, events, group, groupId, meId, town, day, placed, festivals, concerts, shows, places, restaurants]);
 }
 
 /**
@@ -85,6 +91,8 @@ export function PlanHits({ text, only, onPicked, empty = null }: { text: string;
 
   const choose = (h: Hit) => {
     haptics.light();
+    // What was chosen, and the way on, are under the keyboard.
+    if (Platform.OS !== 'web') Keyboard.dismiss();
     const draft = useCreateDraft.getState();
     if (h.kind === 'kit') {
       // From the page with ideas: the name comes along.
@@ -112,7 +120,7 @@ export function PlanHits({ text, only, onPicked, empty = null }: { text: string;
                 <Text variant="callout" numberOfLines={1}>
                   {h.title}
                 </Text>
-                <Text variant="footnote" color="textSecondary" numberOfLines={h.kind === 'kit' ? undefined : 2}>
+                <Text variant="footnote" color="textSecondary" numberOfLines={2}>
                   {h.line}
                 </Text>
               </View>

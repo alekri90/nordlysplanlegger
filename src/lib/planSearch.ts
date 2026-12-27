@@ -95,6 +95,7 @@ function read(text: string): Said {
   };
 }
 
+const firstSentence = (s: string) => s.split(/\.(\s|$)/)[0];
 const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const phrase = (s: string) => wordsIn(s).join(' ');
 const begins = (name: string, said: Said) => phrase(name).startsWith(said.words.join(' '));
@@ -336,7 +337,7 @@ export function planHits(q: PlanSearch, now: Date): Hit[] {
   const known = festivalHits(said, q);
   // «Ute» is no «utenlandstur».
   const kits = matchActivities(said.words.filter((w) => !SMALL.has(w)).join(' ')).filter((t) => t.id !== 'festival' || !festivalsInText(q.festivals, q.text).length);
-  const hits: Hit[] = [...(q.placed ? [] : known), ...kits.map((type): Hit => ({ kind: 'kit', key: `kit:${type.id}`, title: type.name, line: type.description, name: null, type }))];
+  const hits: Hit[] = [...(q.placed ? [] : known), ...kits.map((type): Hit => ({ kind: 'kit', key: `kit:${type.id}`, title: type.name, line: firstSentence(type.description), name: null, type }))];
   if (said.what.length) {
     // More than what it is: a name of their own.
     const own = said.words.length > said.what.length + said.towns.length;
