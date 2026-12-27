@@ -20,7 +20,7 @@ import { AvatarStack, BottomBar, Button, Card, Divider, Icon, Input, ListRow, Pa
 import { useCreateActivityPlan, useSetActivityDetails, useCreateEvent, useCreateEventSeries, useCreateFestival, useCreateTrip, useGroups, useInviteSuggestions, useSaveVenue } from '@/data/hooks';
 import { holidayItems, kitActivity, pollClosesAt, roleActivity, sortProgram } from '@/lib/activities';
 import type { Group, Person } from '@/data/types';
-import { periodLabelFor } from '@/lib/dates';
+import { formatLong, periodLabelFor } from '@/lib/dates';
 import { priceToOrganizer } from '@/lib/payments';
 import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
@@ -380,6 +380,24 @@ export default function CreateWho() {
           title={type ? 'Deltagere' : 'Hvem skal være med?'}
           subtitle={type ? `Forespørselen til ${type.role.definite} sendes uansett. Velg om deltagerne skal inviteres nå eller senere.` : draft.clearance ? 'Velg nå eller senere. Ingen blir invitert før dagene er avklart.' : undefined}
         />
+
+        {draft.suggested && draft.dateMode === 'fixed' && draft.fixedDate ? (
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.xl }}>
+            <Icon name="calendar" size={18} color="primary" />
+            <View style={{ flex: 1 }}>
+              <Text variant="headline">{draft.title}</Text>
+              <Text variant="footnote" color="textSecondary">
+                {[formatLong(draft.fixedDate), draft.timeHint === 'exact' && draft.startTime && `kl. ${draft.startTime}`].filter(Boolean).join(' ')}
+              </Text>
+              {draft.placeName ? (
+                <Text variant="footnote" color="textSecondary">
+                  {draft.placeName}
+                </Text>
+              ) : null}
+            </View>
+            <Button title="Endre" size="sm" variant="secondary" fullWidth={false} onPress={() => router.push('/create/fixed')} accessibilityLabel="Endre dag, tid eller sted" />
+          </Card>
+        ) : null}
 
         {type ? (
           <View style={{ marginBottom: spacing.xl }}>

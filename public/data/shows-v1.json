@@ -1,0 +1,2322 @@
+{
+  "version": 1,
+  "updated": "2026-12-27",
+  "shows": [
+    {
+      "id": "baldrian-og-musa-kakemann-dukkemann-teateret-2026",
+      "title": "Baldrian og Musa: Kakemann – Dukkemann",
+      "about": "Dukketeater om kakemenn og juleforberedelser",
+      "venue": "Teateret, Intimscenen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2026-12-28", "time": "13:30" },
+        { "date": "2026-12-29", "time": "13:30" },
+        { "date": "2026-12-30", "time": "13:30" }
+      ],
+      "url": "https://www.teateret.no/event/baldrian-og-musa---kakemann---dukkemann",
+      "source": "https://www.teateret.no/event/baldrian-og-musa---kakemann---dukkemann",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "seldas-lab-verdens-beste-fysikkshow-kilden-2027",
+      "title": "Seldas Lab: Verdens beste fysikkshow",
+      "about": "Eksperimenter med Selda Ekiz fra NRK",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-01-09", "time": "16:00" }
+      ],
+      "kr": 100,
+      "url": "https://kilden.com/program/51797-seldas-lab-verdens-beste-fysikkshow/",
+      "source": "https://kilden.com/program/51797-seldas-lab-verdens-beste-fysikkshow/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "baldrian-og-musa-pa-tur-kilden-2027",
+      "title": "Baldrian og Musa: På tur",
+      "about": "Dukketeater der fantasien bestemmer",
+      "venue": "Kilden, Dansesalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-01-16", "time": "11:00" },
+        { "date": "2027-01-16", "time": "12:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51787-pa-tur-baldrian-og-musa-dukketeater/",
+      "source": "https://kilden.com/program/51787-pa-tur-baldrian-og-musa-dukketeater/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "dyrene-i-hakkebakkeskogen-kilden-2027",
+      "title": "Dyrene i Hakkebakkeskogen",
+      "about": "Egners fortelling med alle sangene",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-01-16", "time": "13:00" },
+        { "date": "2027-01-16", "time": "15:30" },
+        { "date": "2027-01-16", "time": "18:00" }
+      ],
+      "kr": 335,
+      "krTo": 495,
+      "url": "https://kilden.com/program/46917-dyrene-i-hakkebakkeskogen/",
+      "source": "https://kilden.com/program/46917-dyrene-i-hakkebakkeskogen/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "improtorsdag-teateret-2027",
+      "title": "ImproTorsdag",
+      "about": "KrsImpro finner på alt mens du ser på",
+      "venue": "Teateret, Intimscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-01-21", "time": "20:00" },
+        { "date": "2027-02-18", "time": "20:00" },
+        { "date": "2027-03-04", "time": "20:00" },
+        { "date": "2027-04-08", "time": "20:00" },
+        { "date": "2027-05-20", "time": "20:00" },
+        { "date": "2027-06-17", "time": "20:00" }
+      ],
+      "url": "https://www.teateret.no/event/improtorsdag---pa-teateret",
+      "source": "https://www.teateret.no/event/improtorsdag---pa-teateret",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "dora-thorhallsdottir-fokk-arendal-2027",
+      "title": "Dora Thorhallsdottir: FØKK",
+      "about": "Humor om å bli ferdig med å være flink og grei",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-01-22", "time": "19:00" }
+      ],
+      "kr": 475,
+      "krTo": 510,
+      "url": "https://www.arendalkulturhus.no/program/dora-thorhallsdottir-fokk/",
+      "source": "https://www.arendalkulturhus.no/program/dora-thorhallsdottir-fokk/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "nils-ingar-aadne-tenk-det-kilden-2027",
+      "title": "Nils-Ingar Aadne: Tenk det",
+      "about": "Standup",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-01-22", "time": "19:00" }
+      ],
+      "kr": 495,
+      "url": "https://kilden.com/program/49036-nils-ingar-aadne-tenk-det/",
+      "source": "https://kilden.com/program/49036-nils-ingar-aadne-tenk-det/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "nyt-norge-kilden-2027",
+      "title": "Nyt Norge",
+      "about": "Figurteater om dem som vasker, bygger og plukker bær for oss",
+      "venue": "Kilden, Intimsalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-01-22", "time": "19:30", "soldOut": true },
+        { "date": "2027-01-26", "time": "19:30" },
+        { "date": "2027-01-27", "time": "19:30" },
+        { "date": "2027-01-28", "time": "19:30" },
+        { "date": "2027-01-29", "time": "19:30" },
+        { "date": "2027-02-02", "time": "12:00" },
+        { "date": "2027-02-03", "time": "19:30" },
+        { "date": "2027-02-04", "time": "19:30" },
+        { "date": "2027-02-05", "time": "19:30" },
+        { "date": "2027-02-06", "time": "19:30" },
+        { "date": "2027-02-09", "time": "12:00" },
+        { "date": "2027-02-10", "time": "19:30" },
+        { "date": "2027-02-11", "time": "19:30" },
+        { "date": "2027-02-12", "time": "19:30" },
+        { "date": "2027-02-16", "time": "19:30" },
+        { "date": "2027-02-17", "time": "19:30" },
+        { "date": "2027-02-18", "time": "19:30" },
+        { "date": "2027-02-19", "time": "19:30" },
+        { "date": "2027-02-20", "time": "19:30" },
+        { "date": "2027-02-23", "time": "19:30" },
+        { "date": "2027-02-24", "time": "19:30" },
+        { "date": "2027-02-25", "time": "19:30" },
+        { "date": "2027-02-26", "time": "19:30" }
+      ],
+      "kr": 200,
+      "krTo": 350,
+      "url": "https://kilden.com/program/50992-nyt-norge/",
+      "source": "https://kilden.com/program/50992-nyt-norge/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "we-will-rock-you-kilden-2027",
+      "title": "We Will Rock You",
+      "about": "Queen-musikalen på turné",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "musical",
+      "dates": [
+        { "date": "2027-01-22", "time": "21:00" },
+        { "date": "2027-01-23", "time": "16:00" },
+        { "date": "2027-01-23", "time": "20:00" }
+      ],
+      "kr": 415,
+      "krTo": 875,
+      "url": "https://kilden.com/program/49017-we-will-rock-you/",
+      "source": "https://kilden.com/program/49017-we-will-rock-you/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "baldrian-og-musa-pa-tur-teateret-2027",
+      "title": "Baldrian og Musa: På tur",
+      "about": "Dukketeater der fantasien bestemmer",
+      "venue": "Teateret, Intimscenen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-01-23", "time": "13:30" },
+        { "date": "2027-03-20", "time": "13:30" },
+        { "date": "2027-05-22", "time": "13:30" }
+      ],
+      "url": "https://www.teateret.no/event/baldrian-og-musa---pa-tur",
+      "source": "https://www.teateret.no/event/baldrian-og-musa---pa-tur",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "barneimpro-kilden-2027",
+      "title": "Barneimpro",
+      "about": "Barna bestemmer hva historien handler om",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-01-23", "time": "11:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51904-barneimpro/",
+      "source": "https://kilden.com/program/51904-barneimpro/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "mor-therese-restefest-mandal-2027",
+      "title": "Mor Therese: Restefest",
+      "about": "Soloshow om livet som alenemor",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-01-23", "time": "19:00" }
+      ],
+      "kr": 475,
+      "url": "https://www.buenkulturhus.no/forestilling/therese-alvseike-restefest",
+      "source": "https://www.buenkulturhus.no/forestilling/therese-alvseike-restefest",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "romeo-og-julie-teateret-2027",
+      "title": "Romeo og Julie",
+      "about": "Ballett med Grand Kyiv Ballet",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-01-24", "time": "18:00" }
+      ],
+      "url": "https://www.teateret.no/event/romeo-og-julie---grand-kyiv-ballet",
+      "source": "https://www.teateret.no/event/romeo-og-julie---grand-kyiv-ballet",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "fargespill-livsvev-teateret-2027",
+      "title": "Fargespill: Livsvev",
+      "about": "Barn og unge med musikk og dans fra hele verden",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "other",
+      "dates": [
+        { "date": "2027-01-29", "time": "18:30" }
+      ],
+      "url": "https://www.teateret.no/event/fargespill-kristiansand-presenterer-livsvev",
+      "source": "https://www.teateret.no/event/fargespill-kristiansand-presenterer-livsvev",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "granerevyen-2027-hva-var-det-vi-sa-arendal-2027",
+      "title": "Granerevyen 2027: Hva var det vi sa …",
+      "about": "Årets revy om stort og smått i Arendal",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "musical",
+      "dates": [
+        { "date": "2027-01-29", "time": "21:00" },
+        { "date": "2027-01-30", "time": "16:00" },
+        { "date": "2027-01-30", "time": "20:00" }
+      ],
+      "kr": 350,
+      "krTo": 400,
+      "url": "https://www.arendalkulturhus.no/program/granerevyen-2027-hva-var-det-vi-sa/",
+      "source": "https://www.arendalkulturhus.no/program/granerevyen-2027-hva-var-det-vi-sa/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "skammens-diskotek-teateret-2027",
+      "title": "Skammens Diskotek",
+      "about": "90-tallsfest med DJ Reform94",
+      "venue": "Teateret, Biscenen",
+      "town": "Kristiansand",
+      "kind": "other",
+      "dates": [
+        { "date": "2027-01-29", "time": "21:00" }
+      ],
+      "url": "https://www.teateret.no/event/skammens-diskotek",
+      "source": "https://www.teateret.no/event/skammens-diskotek",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "baldrian-og-musa-passe-hatt-kilden-2027",
+      "title": "Baldrian og Musa: Passe hatt",
+      "about": "Dukketeater om en mann og en mus som bor sammen",
+      "venue": "Kilden, Dansesalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-01-30", "time": "12:00" },
+        { "date": "2027-01-30", "time": "13:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51786-passe-hatt-baldrian-og-musa-dukketeater/",
+      "source": "https://kilden.com/program/51786-passe-hatt-baldrian-og-musa-dukketeater/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "barneimpro-mandal-2027",
+      "title": "Barneimpro",
+      "about": "Barna bestemmer hva historien handler om",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-01-31", "time": "15:00" }
+      ],
+      "kr": 0,
+      "url": "https://www.buenkulturhus.no/forestilling/barnebuen",
+      "source": "https://www.buenkulturhus.no/forestilling/barnebuen",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "john-hammersmark-det-kan-alltid-bli-verre-arendal-2027",
+      "title": "John Hammersmark: Det kan alltid bli verre",
+      "about": "Om frykt, vaner og det å tåle motgang",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-02-02", "time": "19:00" }
+      ],
+      "kr": 475,
+      "krTo": 535,
+      "url": "https://www.arendalkulturhus.no/program/john-hammersmark-det-kan-alltid-bli-verre-2027/",
+      "source": "https://www.arendalkulturhus.no/program/john-hammersmark-det-kan-alltid-bli-verre-2027/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "evig-ung-arendal-2027",
+      "title": "Evig Ung",
+      "about": "Musikalsk komedie om pensjonerte skuespillere på gamlehjem",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-04", "time": "19:00" }
+      ],
+      "kr": 750,
+      "krTo": 830,
+      "url": "https://www.arendalkulturhus.no/program/evig-ung/",
+      "source": "https://www.arendalkulturhus.no/program/evig-ung/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "skamvittigheten-teateret-2027",
+      "title": "Skamvittigheten",
+      "about": "Kristin Nordvoll Mork om klimaskam og dårlig samvittighet",
+      "venue": "Teateret, Biscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-04", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/skamvittigheten",
+      "source": "https://www.teateret.no/event/skamvittigheten",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "evig-ung-kilden-2027",
+      "title": "Evig Ung",
+      "about": "Musikalsk komedie om pensjonerte skuespillere på gamlehjem",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-05", "time": "18:30" },
+        { "date": "2027-02-06", "time": "16:30" }
+      ],
+      "kr": 695,
+      "krTo": 830,
+      "url": "https://kilden.com/program/51229-evig-ung/",
+      "source": "https://kilden.com/program/51229-evig-ung/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "luftrommet-over-ukraina-kilden-2027",
+      "title": "Luftrommet over Ukraina",
+      "about": "Skuespill av Geir Gulliksen",
+      "venue": "Kilden, Multisalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-02-05", "time": "18:00" },
+        { "date": "2027-02-09", "time": "18:00" },
+        { "date": "2027-02-10", "time": "18:00" },
+        { "date": "2027-02-11", "time": "18:00" },
+        { "date": "2027-02-12", "time": "18:00" },
+        { "date": "2027-02-13", "time": "18:00" },
+        { "date": "2027-02-16", "time": "12:00" },
+        { "date": "2027-02-17", "time": "18:00" },
+        { "date": "2027-02-18", "time": "18:00" },
+        { "date": "2027-02-19", "time": "18:00" },
+        { "date": "2027-02-20", "time": "18:00" },
+        { "date": "2027-02-23", "time": "18:00" },
+        { "date": "2027-02-24", "time": "18:00" },
+        { "date": "2027-02-25", "time": "18:00" },
+        { "date": "2027-03-02", "time": "18:00" },
+        { "date": "2027-03-03", "time": "18:00" },
+        { "date": "2027-03-04", "time": "18:00" }
+      ],
+      "kr": 200,
+      "krTo": 350,
+      "url": "https://kilden.com/program/50993-luftrommet-over-ukraina/",
+      "source": "https://kilden.com/program/50993-luftrommet-over-ukraina/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "baldrian-og-musa-skrinet-med-det-rare-i-teateret-2027",
+      "title": "Baldrian og Musa: Skrinet med det rare i",
+      "about": "De to lager sitt eget dukketeater, og blir redde selv",
+      "venue": "Teateret, Intimscenen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-02-06", "time": "13:30" },
+        { "date": "2027-04-03", "time": "13:30" }
+      ],
+      "url": "https://www.teateret.no/event/baldrian-og-musa---skrinet-med-det-rare-i",
+      "source": "https://www.teateret.no/event/baldrian-og-musa---skrinet-med-det-rare-i",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "bingo-loco-krslive-2027",
+      "title": "Bingo Loco",
+      "about": "Bingo med musikk, dans og voksenhumor",
+      "venue": "KRS Live",
+      "town": "Kristiansand",
+      "kind": "other",
+      "dates": [
+        { "date": "2027-02-06", "time": "19:00" }
+      ],
+      "age": 20,
+      "url": "https://www.krslive.no/arrangement/bingo-loco-2",
+      "source": "https://www.krslive.no/arrangement/bingo-loco-2",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "captain-frodos-magiske-sirkus-kilden-2027",
+      "title": "Captain Frodos Magiske Sirkus",
+      "about": "Trylling, sirkus og tivoli",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-02-06", "time": "12:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51818-captain-frodos-magiske-sirkus/",
+      "source": "https://kilden.com/program/51818-captain-frodos-magiske-sirkus/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "verdens-beste-show-3-teateret-2027",
+      "title": "Verdens Beste show 3",
+      "about": "Tre komikere med sketsjer, sang og dans",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-06", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/verdens-beste-show-3",
+      "source": "https://www.teateret.no/event/verdens-beste-show-3",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "magiske-fredrik-arendal-2027",
+      "title": "Magiske Fredrik",
+      "about": "Om en gutt som savner farfar og vil lære å trylle",
+      "venue": "Arendal kulturhus, Lille Torungen",
+      "town": "Arendal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-02-13", "time": "14:00" }
+      ],
+      "kr": 50,
+      "url": "https://www.arendalkulturhus.no/program/magiske-fredrik/",
+      "source": "https://www.arendalkulturhus.no/program/magiske-fredrik/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "martha-leivestad-faen-da-martha-kilden-2027",
+      "title": "Martha Leivestad: Faen då, Martha!",
+      "about": "Soloshow",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-13", "time": "19:00" }
+      ],
+      "kr": 540,
+      "url": "https://kilden.com/program/51557-faen-da-martha-et-soloshow-av-og-med-martha-leivestad/",
+      "source": "https://kilden.com/program/51557-faen-da-martha-et-soloshow-av-og-med-martha-leivestad/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "swing-it-disney-kilden-2027",
+      "title": "Swing It Disney",
+      "about": "Disney-sanger som jazz fra 1920-tallet",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-02-13", "time": "12:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51899-swing-it-disney/",
+      "source": "https://kilden.com/program/51899-swing-it-disney/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "cabaret-nijinsky-kilden-2027",
+      "title": "Cabaret Nijinsky",
+      "about": "Om danseren Vaslav Nijinsky, med Grusomhetens Teater",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-02-16", "time": "19:00" }
+      ],
+      "kr": 375,
+      "url": "https://kilden.com/program/52102-grusomhetens-teater-cabaret-nijinsky/",
+      "source": "https://kilden.com/program/52102-grusomhetens-teater-cabaret-nijinsky/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "are-sende-osen-vikingtiden-fra-aaaah-til-aaah-arendal-2027",
+      "title": "Are Sende Osen: Vikingtiden fra aaaah til åååh",
+      "about": "Fakta og sladder fra vikingtiden, fortalt med humor",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-02-18", "time": "19:00" }
+      ],
+      "kr": 375,
+      "krTo": 420,
+      "url": "https://www.arendalkulturhus.no/program/are-sende-osen/",
+      "source": "https://www.arendalkulturhus.no/program/are-sende-osen/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "sivert-eimhjellen-med-alle-odds-arendal-2027",
+      "title": "Sivert Eimhjellen: Med alle odds",
+      "about": "Soloshow om fiaskoer og store ambisjoner",
+      "venue": "Arendal kulturhus, Lille Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-18", "time": "19:00" }
+      ],
+      "kr": 350,
+      "url": "https://www.arendalkulturhus.no/program/sivert-eimhjellen-med-alle-odds/",
+      "source": "https://www.arendalkulturhus.no/program/sivert-eimhjellen-med-alle-odds/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "sivert-eimhjellen-med-alle-odds-teateret-2027",
+      "title": "Sivert Eimhjellen: Med alle odds",
+      "about": "Soloshow om fiaskoer og store ambisjoner",
+      "venue": "Teateret, Biscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-19", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/med-alle-odds---et-soloshow-av-sivert-eimhjellen",
+      "source": "https://www.teateret.no/event/med-alle-odds---et-soloshow-av-sivert-eimhjellen",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "baldrian-og-musa-luft-og-kjaerlighet-teateret-2027",
+      "title": "Baldrian og Musa: Luft og kjærlighet",
+      "about": "Dukketeater om å lengte etter noen, og etter kake",
+      "venue": "Teateret, Intimscenen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-02-20", "time": "13:30" },
+        { "date": "2027-04-17", "time": "13:30" }
+      ],
+      "url": "https://www.teateret.no/event/baldrian-og-musa---luft-og-kjaerlighet",
+      "source": "https://www.teateret.no/event/baldrian-og-musa---luft-og-kjaerlighet",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "et-levende-eventyr-mandal-2027",
+      "title": "Et Levende Eventyr",
+      "about": "Eventyrstund på biblioteket, med lek og bevegelse",
+      "venue": "Buen kulturhus, Biblioteket",
+      "town": "Mandal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-02-20", "time": "12:00" },
+        { "date": "2027-04-24", "time": "12:00" }
+      ],
+      "kr": 0,
+      "url": "https://www.buenkulturhus.no/forestilling/et-levende-eventyr20.2.27",
+      "source": "https://www.buenkulturhus.no/forestilling/et-levende-eventyr20.2.27",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "halvor-johansson-verdens-verste-menneske-teateret-2027",
+      "title": "Halvor Johansson: Verdens verste menneske?",
+      "about": "Hans tredje soloshow",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-20", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/halvor-johansson---verdens-verste-menneske",
+      "source": "https://www.teateret.no/event/halvor-johansson---verdens-verste-menneske",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "humorgalla-arendal-2027",
+      "title": "Humorgalla",
+      "about": "Fire komikere på samme scene",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-20", "time": "20:00" }
+      ],
+      "kr": 425,
+      "krTo": 490,
+      "url": "https://www.arendalkulturhus.no/program/humorgalla/",
+      "source": "https://www.arendalkulturhus.no/program/humorgalla/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "humorgalla-latterlig-goy-kilden-2027",
+      "title": "Humorgalla: Latterlig gøy",
+      "about": "Anne-Kat. Hærland, Rune Andersen og flere",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-20", "time": "18:30" }
+      ],
+      "kr": 655,
+      "url": "https://kilden.com/program/49420-latterlig-goy/",
+      "source": "https://kilden.com/program/49420-latterlig-goy/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "magiens-verden-arendal-2027",
+      "title": "Magiens verden",
+      "about": "Trylleshow der publikum blir med",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-02-20", "time": "14:00" }
+      ],
+      "kr": 50,
+      "url": "https://www.arendalkulturhus.no/program/magiens-verden/",
+      "source": "https://www.arendalkulturhus.no/program/magiens-verden/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "urban-circus-kilden-2027",
+      "title": "Urban Circus",
+      "about": "To brødre med sjonglering og sprell",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-02-20", "time": "13:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51819-urban-circus-showbrodrene-mathias-benjamin/",
+      "source": "https://kilden.com/program/51819-urban-circus-showbrodrene-mathias-benjamin/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "svanesjoen-kilden-2027",
+      "title": "Svanesjøen",
+      "about": "Ballett med Etoile Ballet",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-02-23", "time": "19:00" }
+      ],
+      "kr": 595,
+      "krTo": 795,
+      "url": "https://kilden.com/program/51073-svanesjoen/",
+      "source": "https://kilden.com/program/51073-svanesjoen/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "pratagraf-arendal-2027",
+      "title": "Pratagraf",
+      "about": "To komikere på barkrakk og et improviserende band",
+      "venue": "Arendal kulturhus, Lille Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-25", "time": "20:00" }
+      ],
+      "kr": 150,
+      "krTo": 350,
+      "url": "https://www.arendalkulturhus.no/program/pratagraf/",
+      "source": "https://www.arendalkulturhus.no/program/pratagraf/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "night-of-famous-musicals-2-0-kilden-2027",
+      "title": "Night of Famous Musicals 2.0",
+      "about": "Kjente sanger fra de store musikalene",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "musical",
+      "dates": [
+        { "date": "2027-02-26", "time": "19:30" }
+      ],
+      "kr": 760,
+      "krTo": 810,
+      "url": "https://kilden.com/program/47038-night-of-famous-musicals-2-0/",
+      "source": "https://kilden.com/program/47038-night-of-famous-musicals-2-0/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "baldrian-og-musa-luft-og-kjaerlighet-kilden-2027",
+      "title": "Baldrian og Musa: Luft og kjærlighet",
+      "about": "Dukketeater om å lengte etter noen, og etter kake",
+      "venue": "Kilden, Dansesalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-02-27", "time": "13:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51781-luft-og-kjaerlighet-baldrian-og-musa/",
+      "source": "https://kilden.com/program/51781-luft-og-kjaerlighet-baldrian-og-musa/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "dr-bergland-pa-dod-og-liv-kilden-2027",
+      "title": "Dr. Bergland: På død og liv",
+      "about": "Standup",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-27", "time": "19:00" }
+      ],
+      "kr": 435,
+      "krTo": 530,
+      "url": "https://kilden.com/program/51831-dr-bergland-pa-dod-og-liv/",
+      "source": "https://kilden.com/program/51831-dr-bergland-pa-dod-og-liv/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "moen-a-le-av-mandal-2027",
+      "title": "Moen å le av",
+      "about": "Kjetil F. Moen med sitt første soloshow, om livet som småbarnspappa",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-02-27", "time": "19:00" }
+      ],
+      "kr": 350,
+      "url": "https://www.buenkulturhus.no/forestilling/moen-a-le-av",
+      "source": "https://www.buenkulturhus.no/forestilling/moen-a-le-av",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "to-eldre-menn-kilden-2027",
+      "title": "To eldre menn",
+      "about": "Espen Beranek Holm og Morten Lorentzen om å bli usynlig med årene",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-03-02", "time": "12:00" }
+      ],
+      "kr": 125,
+      "url": "https://kilden.com/program/51994-to-eldre-menn/",
+      "source": "https://kilden.com/program/51994-to-eldre-menn/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "eirik-newth-universets-utrolige-hemmeligheter-teateret-2027",
+      "title": "Eirik Newth: Universets utrolige hemmeligheter",
+      "about": "To timer om det store der ute",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-03-04", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/universets-utrolige-hemmeligheter---med-eirik-newth",
+      "source": "https://www.teateret.no/event/universets-utrolige-hemmeligheter---med-eirik-newth",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "ingeborg-senneset-var-det-adhd-det-var-arendal-2027",
+      "title": "Ingeborg Senneset: Var det ADHD det var?",
+      "about": "Om å få svar som voksen",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-03-04", "time": "19:00" }
+      ],
+      "kr": 320,
+      "krTo": 350,
+      "url": "https://www.arendalkulturhus.no/program/ingeborg-senneset-var-det-adhd-det-var/",
+      "source": "https://www.arendalkulturhus.no/program/ingeborg-senneset-var-det-adhd-det-var/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "dagsrevyen-russerevyen-i-mandal-mandal-2027",
+      "title": "Dagsrevyen: russerevyen i Mandal",
+      "about": "Mandalsrussens egen revy",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "musical",
+      "dates": [
+        { "date": "2027-03-05", "time": "19:00" },
+        { "date": "2027-03-06", "time": "15:00" },
+        { "date": "2027-03-06", "time": "18:00" },
+        { "date": "2027-03-07", "time": "15:00" },
+        { "date": "2027-03-07", "time": "18:00" }
+      ],
+      "kr": 350,
+      "url": "https://www.buenkulturhus.no/forestilling/russerevyen-2027-dagsrevyen",
+      "source": "https://www.buenkulturhus.no/forestilling/russerevyen-2027-dagsrevyen",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "alt-gar-til-helvete-teateret-2027",
+      "title": "Alt går til helvete!",
+      "about": "Humorshow om å stå i møkka med stil",
+      "venue": "Teateret, Biscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-03-06", "time": "21:00" }
+      ],
+      "url": "https://www.teateret.no/event/alt-gar-til-helvete---et-humorshow-om-a-sta-i-mokka-med-stil",
+      "source": "https://www.teateret.no/event/alt-gar-til-helvete---et-humorshow-om-a-sta-i-mokka-med-stil",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "baldrian-og-musa-passe-hatt-teateret-2027",
+      "title": "Baldrian og Musa: Passe hatt",
+      "about": "Dukketeater om en mann og en mus som bor sammen",
+      "venue": "Teateret, Intimscenen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-03-06", "time": "13:30" },
+        { "date": "2027-05-08", "time": "13:30" }
+      ],
+      "url": "https://www.teateret.no/event/baldrian-og-musa---passe-hatt",
+      "source": "https://www.teateret.no/event/baldrian-og-musa---passe-hatt",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "bestevenner-kilden-2027",
+      "title": "Bestevenner",
+      "about": "Teaterkonsert om vennskap, av Lars Vik",
+      "venue": "Kilden, Dansesalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-03-06", "time": "13:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51827-bestevenner/",
+      "source": "https://kilden.com/program/51827-bestevenner/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "vagusnerven-kroppens-skjulte-superkraft-teateret-2027",
+      "title": "Vagusnerven: Kroppens skjulte superkraft",
+      "about": "Om søvn, energi og roligere nerver",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-03-10", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/vagusnerven---kroppens-skjulte-superkraft",
+      "source": "https://www.teateret.no/event/vagusnerven---kroppens-skjulte-superkraft",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "henrik-fladseth-balletak-pa-bransjen-arendal-2027",
+      "title": "Henrik Fladseth: Balletak på bransjen",
+      "about": "Nytt standupshow",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-03-11", "time": "21:00" }
+      ],
+      "kr": 425,
+      "url": "https://www.arendalkulturhus.no/program/henrik-fladseth-balletak-pa-bransjen/",
+      "source": "https://www.arendalkulturhus.no/program/henrik-fladseth-balletak-pa-bransjen/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "henrik-fladseth-balletak-pa-bransjen-krslive-2027",
+      "title": "Henrik Fladseth: Balletak på bransjen",
+      "about": "Nytt standupshow",
+      "venue": "KRS Live",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-03-12", "time": "21:00" }
+      ],
+      "age": 18,
+      "url": "https://www.krslive.no/arrangement/balletak-pa-bransjen",
+      "source": "https://www.krslive.no/arrangement/balletak-pa-bransjen",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kristian-valen-bare-visvas-kilden-2027",
+      "title": "Kristian Valen: Bare VisVas",
+      "about": "Imitasjoner og musikk i et helt nytt show",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-03-12", "time": "18:30" },
+        { "date": "2027-03-12", "time": "21:00" }
+      ],
+      "kr": 530,
+      "krTo": 630,
+      "url": "https://kilden.com/program/45128-kristian-valen-bare-visvas/",
+      "source": "https://kilden.com/program/45128-kristian-valen-bare-visvas/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "baldrian-og-musa-skrinet-med-det-rare-i-kilden-2027",
+      "title": "Baldrian og Musa: Skrinet med det rare i",
+      "about": "De to lager sitt eget dukketeater, og blir redde selv",
+      "venue": "Kilden, Dansesalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-03-13", "time": "13:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51903-skrinet-med-det-rare-i-baldrian-og-musa-dukketeater/",
+      "source": "https://kilden.com/program/51903-skrinet-med-det-rare-i-baldrian-og-musa-dukketeater/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "mor-therese-restefest-teateret-2027",
+      "title": "Mor Therese: Restefest",
+      "about": "Soloshow om livet som alenemor",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-03-13", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/restefest---et-humorshow",
+      "source": "https://www.teateret.no/event/restefest---et-humorshow",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "they-didn-t-know-teateret-2027",
+      "title": "They Didn't Know",
+      "about": "Påskefortellingen med gospel og teater",
+      "venue": "Teateret, Biscenen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-03-14", "time": "17:30" },
+        { "date": "2027-03-14", "time": "20:00" }
+      ],
+      "url": "https://www.teateret.no/event/they-didn-t-know",
+      "source": "https://www.teateret.no/event/they-didn-t-know",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kare-conradi-peer-gynt-kilden-2027",
+      "title": "Kåre Conradi: Peer Gynt",
+      "about": "Hele Ibsens stykke med én skuespiller",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-03-17", "time": "12:00" },
+        { "date": "2027-03-17", "time": "14:00" }
+      ],
+      "kr": 225,
+      "url": "https://kilden.com/program/46647-peer-gynt-med-kare-conradi/",
+      "source": "https://kilden.com/program/46647-peer-gynt-med-kare-conradi/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "bzz-bzz-dada-da-bee-kilden-2027",
+      "title": "Bzz Bzz DADA dA bee",
+      "about": "Dans og musikk om bienes liv",
+      "venue": "Kilden, Multisalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-03-20", "time": "13:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51829-bzz-bzz-dada-da-bee/",
+      "source": "https://kilden.com/program/51829-bzz-bzz-dada-da-bee/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "negative-nils-i-karibien-arendal-2027",
+      "title": "Negative Nils i Karibien",
+      "about": "To barn på egen hånd på en strand i Karibien",
+      "venue": "Arendal kulturhus, Lille Torungen",
+      "town": "Arendal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-03-20", "time": "14:00" }
+      ],
+      "kr": 50,
+      "url": "https://www.arendalkulturhus.no/program/negative-nils-i-karibien/",
+      "source": "https://www.arendalkulturhus.no/program/negative-nils-i-karibien/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kakejazz-kilden-2027",
+      "title": "Kakejazz",
+      "about": "Familien Grytebust baker kake og må redde en jazzkveld. Riksteatret",
+      "venue": "Kilden, Multisalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-03-31", "time": "18:00" }
+      ],
+      "kr": 256,
+      "krTo": 315,
+      "url": "https://kilden.com/program/47582-riksteatret-kakejazz/",
+      "source": "https://kilden.com/program/47582-riksteatret-kakejazz/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kakejazz-arendal-2027",
+      "title": "Kakejazz",
+      "about": "Familien Grytebust baker kake og må redde en jazzkveld. Riksteatret",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-04-01", "time": "18:00" }
+      ],
+      "kr": 261,
+      "krTo": 325,
+      "url": "https://www.arendalkulturhus.no/program/riksteatret-kakejazz/",
+      "source": "https://www.arendalkulturhus.no/program/riksteatret-kakejazz/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "den-store-musikalfesten-kilden-2027",
+      "title": "Den store musikalfesten",
+      "about": "Sanger fra 15 år med musikaler på Kilden",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "musical",
+      "dates": [
+        { "date": "2027-04-02", "time": "19:30" },
+        { "date": "2027-04-03", "time": "17:00" },
+        { "date": "2027-04-03", "time": "20:00" },
+        { "date": "2027-04-09", "time": "19:30" },
+        { "date": "2027-04-10", "time": "17:00" },
+        { "date": "2027-04-10", "time": "20:00" }
+      ],
+      "kr": 445,
+      "krTo": 595,
+      "url": "https://kilden.com/program/52693-den-store-musikalfesten/",
+      "source": "https://kilden.com/program/52693-den-store-musikalfesten/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "laser-kiwi-everybody-knows-kilden-2027",
+      "title": "Laser Kiwi: Everybody Knows",
+      "about": "Sirkus og komedie",
+      "venue": "Kilden, Multisalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-04-02", "time": "21:00" }
+      ],
+      "kr": 175,
+      "krTo": 325,
+      "url": "https://kilden.com/program/52798-laser-kiwi-everybody-knows/",
+      "source": "https://kilden.com/program/52798-laser-kiwi-everybody-knows/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "sans-kilden-2027",
+      "title": "Sans",
+      "about": "Dans for barn, om lyd og kropp",
+      "venue": "Kilden, Multisalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-04-03", "time": "13:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/51902-sans/",
+      "source": "https://kilden.com/program/51902-sans/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "jon-reichelt-talekraft-teateret-2027",
+      "title": "Jon Reichelt: Tålekraft",
+      "about": "Om å stå støtt når livet vakler",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-04-06", "time": "19:00" },
+        { "date": "2027-10-20", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/talekraft---foredrag-med-jon-reichelt",
+      "source": "https://www.teateret.no/event/talekraft---foredrag-med-jon-reichelt",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kathrine-aspaas-vag-a-vaer-feiltastisk-teateret-2027",
+      "title": "Kathrine Aspaas: Våg å vær feiltastisk",
+      "about": "Om å feile og ha det fint likevel, med musikk",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-04-07", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/vag-a-vaer-feiltastisk---med-kathrine-aspaas",
+      "source": "https://www.teateret.no/event/vag-a-vaer-feiltastisk---med-kathrine-aspaas",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "finn-tre-feil-kilden-2027",
+      "title": "Finn tre feil",
+      "about": "Pernille Sørensen, Live Nelvik og Kristine Riis om alt som er litt feil",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-04-09", "time": "19:00" },
+        { "date": "2027-04-10", "time": "19:00" }
+      ],
+      "kr": 525,
+      "krTo": 590,
+      "url": "https://kilden.com/program/49038-finn-tre-feil/",
+      "source": "https://kilden.com/program/49038-finn-tre-feil/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "fokk-et-vekkelsesmote-mandal-2027",
+      "title": "FØKK: Et vekkelsesmøte",
+      "about": "Dora Thorhallsdottir om å bli ferdig med å være flink og grei",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-04-09", "time": "19:00" }
+      ],
+      "kr": 485,
+      "url": "https://www.buenkulturhus.no/forestilling/fkk-et-vekkelsesmte",
+      "source": "https://www.buenkulturhus.no/forestilling/fkk-et-vekkelsesmte",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "stormen-kilden-2027",
+      "title": "Stormen",
+      "about": "Shakespeares eventyr om en trollmann, en øy og en storm",
+      "venue": "Kilden, Intimsalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-04-09", "time": "19:30", "soldOut": true },
+        { "date": "2027-04-10", "time": "19:30" },
+        { "date": "2027-04-13", "time": "19:30" },
+        { "date": "2027-04-14", "time": "19:30" },
+        { "date": "2027-04-15", "time": "19:30" },
+        { "date": "2027-04-16", "time": "19:30" },
+        { "date": "2027-04-20", "time": "12:00" },
+        { "date": "2027-04-21", "time": "19:30" },
+        { "date": "2027-04-22", "time": "19:30" },
+        { "date": "2027-04-23", "time": "19:30" },
+        { "date": "2027-04-27", "time": "19:30" },
+        { "date": "2027-04-28", "time": "19:30" },
+        { "date": "2027-04-29", "time": "19:30" },
+        { "date": "2027-04-30", "time": "19:30" },
+        { "date": "2027-05-04", "time": "19:30" },
+        { "date": "2027-05-05", "time": "19:30" },
+        { "date": "2027-05-07", "time": "19:30" },
+        { "date": "2027-05-08", "time": "19:30" }
+      ],
+      "kr": 200,
+      "krTo": 350,
+      "url": "https://kilden.com/program/50994-stormen/",
+      "source": "https://kilden.com/program/50994-stormen/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "bzz-bzz-dada-da-bee-mandal-2027",
+      "title": "Bzz Bzz DADA dA bee",
+      "about": "Dans og musikk om bienes liv, fra fire år",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-04-11", "time": "15:00" }
+      ],
+      "kr": 0,
+      "url": "https://www.buenkulturhus.no/forestilling/barnebuen-bzz-bzz-dada-da-bee",
+      "source": "https://www.buenkulturhus.no/forestilling/barnebuen-bzz-bzz-dada-da-bee",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "rent-arendal-2027",
+      "title": "RENT",
+      "about": "Rockemusikal om unge kunstnere i New York på 80-tallet",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "musical",
+      "dates": [
+        { "date": "2027-04-15", "time": "19:30" },
+        { "date": "2027-04-16", "time": "19:30" },
+        { "date": "2027-04-17", "time": "19:30" }
+      ],
+      "kr": 355,
+      "krTo": 405,
+      "url": "https://www.arendalkulturhus.no/program/rent-kjaerlighet-mot-og-livet-akkurat-na/",
+      "source": "https://www.arendalkulturhus.no/program/rent-kjaerlighet-mot-og-livet-akkurat-na/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "henrik-elvestad-og-steinar-sagen-100-ars-erfaring-mandal-2027",
+      "title": "Henrik Elvestad og Steinar Sagen: 100 års erfaring",
+      "about": "To komikere fra radio og tv på scenen sammen",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-04-16", "time": "19:00" }
+      ],
+      "kr": 550,
+      "url": "https://www.buenkulturhus.no/forestilling/100-ars-erfaring-med-henrik-elvestad-og-steinar-sagen",
+      "source": "https://www.buenkulturhus.no/forestilling/100-ars-erfaring-med-henrik-elvestad-og-steinar-sagen",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "forever-kilden-2027",
+      "title": "Forever",
+      "about": "Maskespill om en familie, uten ord. Kulunka Teatro fra Baskerland",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-04-20", "time": "20:00" }
+      ],
+      "kr": 275,
+      "krTo": 395,
+      "url": "https://kilden.com/program/52801-forever/",
+      "source": "https://kilden.com/program/52801-forever/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "frost-musikkshow-pa-is-arendal-2027",
+      "title": "Frost: musikkshow på is",
+      "about": "Sangere, kunstløpere og akrobater med sangene fra filmene",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-04-20", "time": "17:00" }
+      ],
+      "kr": 800,
+      "url": "https://www.arendalkulturhus.no/program/frost-musikkshow-pa-is/",
+      "source": "https://www.arendalkulturhus.no/program/frost-musikkshow-pa-is/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "jeg-tror-jeg-elsker-deg-nora-teateret-2027",
+      "title": "Jeg tror jeg elsker deg, Nora",
+      "about": "Nora Svenningsen med sitt første soloshow",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-04-22", "time": "21:00" }
+      ],
+      "url": "https://www.teateret.no/event/jeg-tror-jeg-elsker-deg-nora",
+      "source": "https://www.teateret.no/event/jeg-tror-jeg-elsker-deg-nora",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "alice-i-eventyrland-arendal-2027",
+      "title": "Alice i Eventyrland",
+      "about": "Alice følger en stresset kanin inn i en merkelig verden",
+      "venue": "Arendal kulturhus, Lille Torungen",
+      "town": "Arendal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-04-23", "time": "17:00" },
+        { "date": "2027-04-24", "time": "16:00" },
+        { "date": "2027-04-25", "time": "13:00" }
+      ],
+      "kr": 150,
+      "krTo": 295,
+      "url": "https://www.arendalkulturhus.no/program/alice-i-eventyrland/",
+      "source": "https://www.arendalkulturhus.no/program/alice-i-eventyrland/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "finn-tre-feil-arendal-2027",
+      "title": "Finn tre feil",
+      "about": "Pernille Sørensen, Live Nelvik og Kristine Riis om alt som er litt feil",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-04-23", "time": "19:00" }
+      ],
+      "kr": 500,
+      "krTo": 590,
+      "url": "https://www.arendalkulturhus.no/program/finn-tre-feil/",
+      "source": "https://www.arendalkulturhus.no/program/finn-tre-feil/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "henrik-farley-alle-folelsene-teateret-2027",
+      "title": "Henrik Farley: Alle følelsene",
+      "about": "Standup fra glede til frykt",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-04-24", "time": "21:00" }
+      ],
+      "url": "https://www.teateret.no/event/henrik-farley---alle-folelsene",
+      "source": "https://www.teateret.no/event/henrik-farley---alle-folelsene",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "superbandet-en-hyllest-til-knutsen-og-ludvigsen-kilden-2027",
+      "title": "Superbandet: en hyllest til Knutsen og Ludvigsen",
+      "about": "Familiekonsert om de to i tunnelen, fra to år",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-04-24", "time": "12:00" }
+      ],
+      "kr": 50,
+      "url": "https://kilden.com/program/46987-superbandet-en-hyllest-til-knutsen-og-ludvigsen/",
+      "source": "https://kilden.com/program/46987-superbandet-en-hyllest-til-knutsen-og-ludvigsen/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "dag-otto-lauritzen-mitt-liv-i-21-etapper-teateret-2027",
+      "title": "Dag Otto Lauritzen: Mitt liv i 21 etapper",
+      "about": "Om motgang og seire på og av sykkelen",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-04-26", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/mitt-liv-i-21-etapper-med-dag-otto-lauritzen",
+      "source": "https://www.teateret.no/event/mitt-liv-i-21-etapper-med-dag-otto-lauritzen",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "nasjonalballettens-mesteraften-kilden-2027",
+      "title": "Nasjonalballettens Mesteraften",
+      "about": "Nasjonalballetten med Kristiansand Symfoniorkester",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-04-29", "time": "18:00" },
+        { "date": "2027-04-30", "time": "18:00" }
+      ],
+      "kr": 430,
+      "krTo": 630,
+      "url": "https://kilden.com/program/45985-nasjonalballettens-mesteraften/",
+      "source": "https://kilden.com/program/45985-nasjonalballettens-mesteraften/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kjaerlighetsbrev-kilden-2027",
+      "title": "Kjærlighetsbrev",
+      "about": "To mennesker og brevene mellom dem gjennom et helt liv",
+      "venue": "Kilden, Multisalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-04-30", "time": "19:00" },
+        { "date": "2027-05-04", "time": "19:00" },
+        { "date": "2027-05-05", "time": "19:00" },
+        { "date": "2027-05-07", "time": "19:00" },
+        { "date": "2027-05-08", "time": "13:00" },
+        { "date": "2027-05-08", "time": "18:00" },
+        { "date": "2027-05-11", "time": "12:00" },
+        { "date": "2027-05-11", "time": "19:00" },
+        { "date": "2027-05-12", "time": "19:00" },
+        { "date": "2027-05-13", "time": "19:00" },
+        { "date": "2027-05-14", "time": "19:00" },
+        { "date": "2027-05-18", "time": "12:00" },
+        { "date": "2027-05-18", "time": "19:00" },
+        { "date": "2027-05-19", "time": "19:00" },
+        { "date": "2027-05-20", "time": "19:00" },
+        { "date": "2027-05-21", "time": "19:00" },
+        { "date": "2027-05-22", "time": "13:00" },
+        { "date": "2027-05-22", "time": "18:00" },
+        { "date": "2027-05-25", "time": "19:00" },
+        { "date": "2027-05-26", "time": "19:00" },
+        { "date": "2027-05-27", "time": "19:00" },
+        { "date": "2027-05-28", "time": "19:00" },
+        { "date": "2027-05-29", "time": "13:00" },
+        { "date": "2027-05-29", "time": "18:00" }
+      ],
+      "kr": 200,
+      "krTo": 350,
+      "url": "https://kilden.com/program/50996-kjaerlighetsbrev/",
+      "source": "https://kilden.com/program/50996-kjaerlighetsbrev/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "karius-og-baktus-arendal-2027",
+      "title": "Karius og Baktus",
+      "about": "Egners tanntroll, med sanger du kan synge med på",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-05-02", "time": "14:00" }
+      ],
+      "kr": 295,
+      "url": "https://www.arendalkulturhus.no/program/karius-og-baktus/",
+      "source": "https://www.arendalkulturhus.no/program/karius-og-baktus/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "harald-eia-det-store-vi-teateret-2027",
+      "title": "Harald Eia: Det store vi",
+      "about": "Om hvorfor vi blir rørt sammen",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-05-03", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/det-store-vi---harald-eia",
+      "source": "https://www.teateret.no/event/det-store-vi---harald-eia",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "russland-var-dystre-natid-arendal-2027",
+      "title": "Russland – vår dystre nåtid",
+      "about": "En kveld med Hans-Wilhelm Steinfeld",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-05-03", "time": "19:00" }
+      ],
+      "kr": 413,
+      "krTo": 455,
+      "url": "https://www.arendalkulturhus.no/program/russland-var-dystre-natid/",
+      "source": "https://www.arendalkulturhus.no/program/russland-var-dystre-natid/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "den-store-humorkvelden-krslive-2027",
+      "title": "Den store humorkvelden",
+      "about": "Dag Sørås, Hans Magne Skard, Espen Abrahamsen og Kjetil Moen",
+      "venue": "KRS Live",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-05-07", "time": "21:00" }
+      ],
+      "age": 18,
+      "url": "https://www.krslive.no/arrangement/den-store-humorkvelden",
+      "source": "https://www.krslive.no/arrangement/den-store-humorkvelden",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "menneskehjernen-farlig-og-fantastisk-teateret-2027",
+      "title": "Menneskehjernen: Farlig og fantastisk",
+      "about": "Hjernelege Marte Roa Syvertsen om hva som gjør oss til mennesker",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-05-13", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/menneskehjernen---farlig-og-fantastisk",
+      "source": "https://www.teateret.no/event/menneskehjernen---farlig-og-fantastisk",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "hamlet-kilden-2027",
+      "title": "Hamlet",
+      "about": "Shakespeare på tegnspråk med Teater Manu",
+      "venue": "Kilden, Intimsalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-05-19", "time": "18:30" }
+      ],
+      "kr": 200,
+      "krTo": 325,
+      "url": "https://kilden.com/program/51455-hamlet-teater-manu/",
+      "source": "https://kilden.com/program/51455-hamlet-teater-manu/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "1984-dub-arendal-2027",
+      "title": "1984 dub",
+      "about": "Orwells roman flyttet til algoritmenes tid. Riksteatret",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-05-21", "time": "19:00" }
+      ],
+      "kr": 190,
+      "krTo": 530,
+      "url": "https://www.arendalkulturhus.no/program/riksteatret-1984-dub/",
+      "source": "https://www.arendalkulturhus.no/program/riksteatret-1984-dub/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "1984-dub-mandal-2027",
+      "title": "1984 dub",
+      "about": "Orwells roman flyttet til algoritmenes tid. Riksteatret",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-05-22", "time": "18:00" }
+      ],
+      "kr": 515,
+      "url": "https://www.buenkulturhus.no/forestilling/riksteatret-1984-dub",
+      "source": "https://www.buenkulturhus.no/forestilling/riksteatret-1984-dub",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "den-deprimerte-klovnen-kilden-2027",
+      "title": "Den deprimerte klovnen",
+      "about": "Figurteater om en klovn som går tom",
+      "venue": "Kilden, Intimsalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-05-25", "time": "12:00" },
+        { "date": "2027-05-26", "time": "18:30" },
+        { "date": "2027-05-27", "time": "18:30" },
+        { "date": "2027-05-28", "time": "18:30" },
+        { "date": "2027-05-29", "time": "18:30" }
+      ],
+      "kr": 125,
+      "krTo": 325,
+      "url": "https://kilden.com/program/51968-den-deprimerte-klovnen/",
+      "source": "https://kilden.com/program/51968-den-deprimerte-klovnen/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "erika-fatland-ukraina-en-vinterreise-teateret-2027",
+      "title": "Erika Fatland: Ukraina – en vinterreise",
+      "about": "Om livet nær fronten",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-05-27", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/ukraina---en-vinterreise",
+      "source": "https://www.teateret.no/event/ukraina---en-vinterreise",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "matilda-the-musical-arendal-2027",
+      "title": "Matilda The Musical",
+      "about": "Roald Dahls Matilda, med barn og unge fra Arendal på scenen",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "musical",
+      "dates": [
+        { "date": "2027-05-28", "time": "18:00" },
+        { "date": "2027-05-29", "time": "18:00" }
+      ],
+      "kr": 100,
+      "krTo": 335,
+      "url": "https://www.arendalkulturhus.no/program/roald-dahls-matilda-the-musical/",
+      "source": "https://www.arendalkulturhus.no/program/roald-dahls-matilda-the-musical/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "barbereren-i-sevilla-kilden-2027",
+      "title": "Barbereren i Sevilla",
+      "about": "Rossinis komiske opera, med Kristiansand Symfoniorkester",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-05-29", "time": "19:00" },
+        { "date": "2027-06-01", "time": "19:00" },
+        { "date": "2027-06-03", "time": "19:00" },
+        { "date": "2027-06-05", "time": "19:00" }
+      ],
+      "kr": 200,
+      "krTo": 675,
+      "url": "https://kilden.com/program/45988-barbereren-i-sevilla/",
+      "source": "https://kilden.com/program/45988-barbereren-i-sevilla/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "noe-magisk-er-pa-vei-teateret-2027",
+      "title": "Noe magisk er på vei",
+      "about": "Movement Danseskole med dans fra filmer og musikaler",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-05-30", "time": "13:00" },
+        { "date": "2027-05-30", "time": "17:00" }
+      ],
+      "url": "https://www.teateret.no/event/noe-magisk-er-pa-vei",
+      "source": "https://www.teateret.no/event/noe-magisk-er-pa-vei",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "nasjonalballetten-danser-kylian-kilden-2027",
+      "title": "Nasjonalballetten danser Kylián",
+      "about": "Dans av Jiří Kylián",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-06-17", "time": "19:00" }
+      ],
+      "kr": 630,
+      "url": "https://kilden.com/program/52007-nasjonalballetten-danser-kylian/",
+      "source": "https://kilden.com/program/52007-nasjonalballetten-danser-kylian/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kauk-arendal-2027",
+      "title": "Kauk",
+      "about": "Dans av og med Magnus Myhr",
+      "venue": "Arendal kulturhus, Lille Torungen",
+      "town": "Arendal",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-06-19", "time": "18:00" }
+      ],
+      "kr": 75,
+      "krTo": 150,
+      "url": "https://www.arendalkulturhus.no/program/kauk/",
+      "source": "https://www.arendalkulturhus.no/program/kauk/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "mette-prinsesse-pa-evig-prove-teateret-2027",
+      "title": "Mette, prinsesse på evig prøve",
+      "about": "Hun får endelig fortelle historien sin selv",
+      "venue": "Teateret, Biscenen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-07-23", "time": "20:30" },
+        { "date": "2027-07-24", "time": "20:30" }
+      ],
+      "url": "https://www.teateret.no/event/mette-prinsesse-pa-evig-prove",
+      "source": "https://www.teateret.no/event/mette-prinsesse-pa-evig-prove",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "presidentinnene-kilden-2027",
+      "title": "Presidentinnene",
+      "about": "Tre kvinner, store drømmer og svart humor",
+      "venue": "Kilden, Intimsalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-08-06", "time": "19:00" },
+        { "date": "2027-08-07", "time": "18:00" },
+        { "date": "2027-08-10", "time": "19:00" },
+        { "date": "2027-08-11", "time": "19:00" },
+        { "date": "2027-08-12", "time": "19:00" },
+        { "date": "2027-08-13", "time": "19:00" },
+        { "date": "2027-08-14", "time": "14:00" },
+        { "date": "2027-08-17", "time": "19:00" },
+        { "date": "2027-08-18", "time": "19:00" },
+        { "date": "2027-08-19", "time": "19:00" },
+        { "date": "2027-08-20", "time": "19:00" },
+        { "date": "2027-08-21", "time": "18:00" },
+        { "date": "2027-08-24", "time": "12:00" },
+        { "date": "2027-08-25", "time": "19:00" }
+      ],
+      "kr": 150,
+      "krTo": 350,
+      "url": "https://kilden.com/program/47874-presidentinnene/",
+      "source": "https://kilden.com/program/47874-presidentinnene/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "urban-circus-mandal-2027",
+      "title": "Urban Circus",
+      "about": "To brødre med sjonglering og sprell, ute ved elva under Skalldyrfestivalen",
+      "venue": "Buen kulturhus, brygga",
+      "town": "Mandal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-08-15", "time": "13:00" }
+      ],
+      "kr": 0,
+      "url": "https://www.buenkulturhus.no/forestilling/barnebuen-x-skalldyrfestivalen-urban-circus",
+      "source": "https://www.buenkulturhus.no/forestilling/barnebuen-x-skalldyrfestivalen-urban-circus",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "fokk-et-vekkelsesmote-kilden-2027",
+      "title": "FØKK: Et vekkelsesmøte",
+      "about": "Dora Thorhallsdottir om å bli ferdig med å være flink og grei",
+      "venue": "Kilden, Multisalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-08-26", "time": "19:00" }
+      ],
+      "kr": 510,
+      "url": "https://kilden.com/program/51790-fokk-et-vekkelsesmote/",
+      "source": "https://kilden.com/program/51790-fokk-et-vekkelsesmote/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "inger-lise-hope-at-the-music-teateret-2027",
+      "title": "Inger Lise Hope: At the Music",
+      "about": "Historien bak stemmen, fortalt med sang og band",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "other",
+      "dates": [
+        { "date": "2027-09-10", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/lise-hope---at-the-music---historien-bak-stemmen",
+      "source": "https://www.teateret.no/event/lise-hope---at-the-music---historien-bak-stemmen",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "lille-eyolf-kilden-2027",
+      "title": "Lille Eyolf",
+      "about": "Ibsens drama om et ekteskap og en sønn",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-09-10", "time": "19:00" },
+        { "date": "2027-09-14", "time": "19:00" },
+        { "date": "2027-09-15", "time": "12:00" },
+        { "date": "2027-09-16", "time": "19:00" },
+        { "date": "2027-09-17", "time": "19:00" },
+        { "date": "2027-09-18", "time": "18:00" },
+        { "date": "2027-09-21", "time": "19:00" },
+        { "date": "2027-09-22", "time": "19:00" },
+        { "date": "2027-09-23", "time": "19:00" },
+        { "date": "2027-09-24", "time": "19:00" },
+        { "date": "2027-09-25", "time": "18:00" },
+        { "date": "2027-09-28", "time": "19:00" },
+        { "date": "2027-09-29", "time": "19:00" },
+        { "date": "2027-09-30", "time": "19:00" },
+        { "date": "2027-10-01", "time": "19:00" },
+        { "date": "2027-10-05", "time": "19:00" },
+        { "date": "2027-10-06", "time": "19:00" },
+        { "date": "2027-10-07", "time": "19:00" },
+        { "date": "2027-10-08", "time": "19:00" },
+        { "date": "2027-10-09", "time": "18:00" }
+      ],
+      "kr": 200,
+      "krTo": 500,
+      "url": "https://kilden.com/program/51253-lille-eyolf/",
+      "source": "https://kilden.com/program/51253-lille-eyolf/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "halvor-johansson-verdens-verste-menneske-arendal-2027",
+      "title": "Halvor Johansson: Verdens verste menneske?",
+      "about": "Nytt soloshow",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-09-11", "time": "19:00" }
+      ],
+      "kr": 350,
+      "krTo": 450,
+      "url": "https://www.arendalkulturhus.no/program/halvor-johansson-verdens-verste-menneske/",
+      "source": "https://www.arendalkulturhus.no/program/halvor-johansson-verdens-verste-menneske/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "verdilose-menn-arendal-2027",
+      "title": "Verdiløse menn",
+      "about": "Jokke-musikalen, med musikere som spilte i bandet hans",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "musical",
+      "dates": [
+        { "date": "2027-09-17", "time": "19:00" }
+      ],
+      "kr": 795,
+      "url": "https://www.arendalkulturhus.no/program/verdilose-menn/",
+      "source": "https://www.arendalkulturhus.no/program/verdilose-menn/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "verdilose-menn-kilden-2027",
+      "title": "Verdiløse menn",
+      "about": "Jokke-musikalen",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "musical",
+      "dates": [
+        { "date": "2027-09-18", "time": "19:30" }
+      ],
+      "kr": 785,
+      "url": "https://kilden.com/program/49357-verdilose-menn-2027/",
+      "source": "https://kilden.com/program/49357-verdilose-menn-2027/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "bildet-av-dorian-gray-kilden-2027",
+      "title": "Bildet av Dorian Gray",
+      "about": "Oscar Wildes roman på scenen",
+      "venue": "Kilden, Dansesalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-10-01", "time": "19:30", "soldOut": true },
+        { "date": "2027-10-05", "time": "19:30" },
+        { "date": "2027-10-06", "time": "19:30" },
+        { "date": "2027-10-07", "time": "19:30" },
+        { "date": "2027-10-08", "time": "19:30" },
+        { "date": "2027-10-12", "time": "12:00" },
+        { "date": "2027-10-13", "time": "19:30" },
+        { "date": "2027-10-14", "time": "19:30" },
+        { "date": "2027-10-15", "time": "19:30" },
+        { "date": "2027-10-20", "time": "19:30" },
+        { "date": "2027-10-21", "time": "19:30" },
+        { "date": "2027-10-22", "time": "19:30" },
+        { "date": "2027-10-23", "time": "19:30" },
+        { "date": "2027-10-27", "time": "19:30" },
+        { "date": "2027-10-28", "time": "19:30" },
+        { "date": "2027-10-29", "time": "19:30" },
+        { "date": "2027-10-30", "time": "19:30" },
+        { "date": "2027-11-02", "time": "19:30" },
+        { "date": "2027-11-03", "time": "19:30" },
+        { "date": "2027-11-04", "time": "19:30" }
+      ],
+      "kr": 200,
+      "krTo": 275,
+      "url": "https://kilden.com/program/51251-bildet-av-dorian-gray/",
+      "source": "https://kilden.com/program/51251-bildet-av-dorian-gray/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "prima-facie-arendal-2027",
+      "title": "Prima Facie",
+      "about": "Om en forsvarsadvokat som selv havner på den andre siden. Riksteatret",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-10-13", "time": "19:00" }
+      ],
+      "kr": 190,
+      "krTo": 510,
+      "url": "https://www.arendalkulturhus.no/program/riksteatret-prima-facie/",
+      "source": "https://www.arendalkulturhus.no/program/riksteatret-prima-facie/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "tusvik-tonne-dobbeltmoralens-voktere-arendal-2027",
+      "title": "Tusvik & Tønne: Dobbeltmoralens voktere",
+      "about": "Podkasten fyller 15 år og tar det ut på scenen",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-10-14", "time": "19:00" }
+      ],
+      "kr": 680,
+      "url": "https://www.arendalkulturhus.no/program/tusvik-tonne-15-ar/",
+      "source": "https://www.arendalkulturhus.no/program/tusvik-tonne-15-ar/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kristian-valen-bare-visvas-mandal-2027",
+      "title": "Kristian Valen: Bare VisVas",
+      "about": "Imitasjoner og musikk i et helt nytt show",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-10-15", "time": "19:00" }
+      ],
+      "kr": 625,
+      "url": "https://www.buenkulturhus.no/forestilling/kristian-valen-bare-visvas",
+      "source": "https://www.buenkulturhus.no/forestilling/kristian-valen-bare-visvas",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "prima-facie-kilden-2027",
+      "title": "Prima Facie",
+      "about": "Om en forsvarsadvokat som selv havner på den andre siden. Riksteatret",
+      "venue": "Kilden, Multisalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-10-15", "time": "18:30" }
+      ],
+      "kr": 185,
+      "krTo": 495,
+      "url": "https://kilden.com/program/52117-riksteatret-prima-facie/",
+      "source": "https://kilden.com/program/52117-riksteatret-prima-facie/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "prima-facie-mandal-2027",
+      "title": "Prima Facie",
+      "about": "Om en forsvarsadvokat som selv havner på den andre siden. Riksteatret",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-10-16", "time": "18:00" }
+      ],
+      "url": "https://www.buenkulturhus.no/forestilling/riksteatret-prima-pacie",
+      "source": "https://www.buenkulturhus.no/forestilling/riksteatret-prima-pacie",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "tusvik-tonne-dobbeltmoralens-voktere-kilden-2027",
+      "title": "Tusvik & Tønne: Dobbeltmoralens voktere",
+      "about": "Podkasten fyller 15 år og tar det ut på scenen",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-10-16", "time": "19:00" }
+      ],
+      "kr": 715,
+      "url": "https://kilden.com/program/52608-tusvik-tonne-15-ar-dobbeltmoralens-voktere/",
+      "source": "https://kilden.com/program/52608-tusvik-tonne-15-ar-dobbeltmoralens-voktere/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "jon-reichelt-talekraft-arendal-2027",
+      "title": "Jon Reichelt: Tålekraft",
+      "about": "Om å stå støtt når livet vakler",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-10-19", "time": "19:00" }
+      ],
+      "kr": 480,
+      "krTo": 530,
+      "url": "https://www.arendalkulturhus.no/program/jon-reichelt-talekraft/",
+      "source": "https://www.arendalkulturhus.no/program/jon-reichelt-talekraft/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "karius-og-baktus-teateret-2027",
+      "title": "Karius og Baktus",
+      "about": "Egners tanntroll i ny drakt, fra to–tre år",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-10-23", "time": "13:00" },
+        { "date": "2027-10-23", "time": "14:30" }
+      ],
+      "url": "https://www.teateret.no/event/karius-og-baktus---av-thorbjorn-egner",
+      "source": "https://www.teateret.no/event/karius-og-baktus---av-thorbjorn-egner",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "pinocchio-arendal-2027",
+      "title": "Pinocchio",
+      "about": "Eventyret om tredukken, med sang, dans og humor",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-10-24", "time": "14:00" }
+      ],
+      "kr": 315,
+      "krTo": 350,
+      "url": "https://www.arendalkulturhus.no/program/pinocchio/",
+      "source": "https://www.arendalkulturhus.no/program/pinocchio/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kaveh-rashidi-landet-som-ble-for-friskt-kilden-2027",
+      "title": "Kaveh Rashidi: Landet som ble for friskt",
+      "about": "Om jakten på bedre helse, og hva den koster",
+      "venue": "Kilden, Multisalen",
+      "town": "Kristiansand",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-10-26", "time": "20:00" }
+      ],
+      "kr": 395,
+      "url": "https://kilden.com/program/52734-kaveh-rashidi-landet-som-ble-for-friskt/",
+      "source": "https://kilden.com/program/52734-kaveh-rashidi-landet-som-ble-for-friskt/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kaveh-rashidi-landet-som-ble-for-friskt-arendal-2027",
+      "title": "Kaveh Rashidi: Landet som ble for friskt",
+      "about": "Om jakten på bedre helse, og hva den koster",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "talk",
+      "dates": [
+        { "date": "2027-10-27", "time": "18:00" }
+      ],
+      "kr": 390,
+      "url": "https://www.arendalkulturhus.no/program/kaveh-rashidi-landet-som-ble-for-friskt/",
+      "source": "https://www.arendalkulturhus.no/program/kaveh-rashidi-landet-som-ble-for-friskt/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "fredrik-fornes-mitt-liv-som-ansatt-teateret-2027",
+      "title": "Fredrik Fornes: Mitt liv som ansatt",
+      "about": "Standup om livet på kontoret",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-10-29", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/fredrik-fornes---mitt-liv-som-ansatt",
+      "source": "https://www.teateret.no/event/fredrik-fornes---mitt-liv-som-ansatt",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "iselin-guttormsen-kommer-arendal-2027",
+      "title": "Iselin Guttormsen: Kommer!",
+      "about": "Soloshow om kvinners lyst gjennom historien",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-10-29", "time": "18:30" }
+      ],
+      "kr": 590,
+      "url": "https://www.arendalkulturhus.no/program/iselin-guttormsen-kommer/",
+      "source": "https://www.arendalkulturhus.no/program/iselin-guttormsen-kommer/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "kvinnen-og-den-svarte-fuglen-kilden-2027",
+      "title": "Kvinnen og den svarte fuglen",
+      "about": "Skuespill av Nini Roll Anker",
+      "venue": "Kilden, Intimsalen",
+      "town": "Kristiansand",
+      "kind": "theatre",
+      "dates": [
+        { "date": "2027-10-29", "time": "18:00", "soldOut": true },
+        { "date": "2027-11-02", "time": "18:00" },
+        { "date": "2027-11-03", "time": "18:00" },
+        { "date": "2027-11-04", "time": "18:00" },
+        { "date": "2027-11-09", "time": "12:00" },
+        { "date": "2027-11-10", "time": "18:00" },
+        { "date": "2027-11-11", "time": "18:00" },
+        { "date": "2027-11-12", "time": "18:00" },
+        { "date": "2027-11-18", "time": "18:00" },
+        { "date": "2027-11-19", "time": "18:00" },
+        { "date": "2027-11-20", "time": "18:00" },
+        { "date": "2027-11-24", "time": "18:00" },
+        { "date": "2027-11-25", "time": "18:00" },
+        { "date": "2027-11-26", "time": "18:00" },
+        { "date": "2027-11-30", "time": "18:00" },
+        { "date": "2027-12-01", "time": "18:00" },
+        { "date": "2027-12-02", "time": "18:00" },
+        { "date": "2027-12-03", "time": "18:00" }
+      ],
+      "kr": 200,
+      "krTo": 350,
+      "url": "https://kilden.com/program/51252-kvinnen-og-den-svarte-fuglen/",
+      "source": "https://kilden.com/program/51252-kvinnen-og-den-svarte-fuglen/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "iselin-guttormsen-kilden-2027",
+      "title": "Iselin Guttormsen",
+      "about": "Nytt soloshow",
+      "venue": "Kilden, Konsertsalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-10-30", "time": "18:30" }
+      ],
+      "kr": 585,
+      "url": "https://kilden.com/program/48932-iselin-guttormsen/",
+      "source": "https://kilden.com/program/48932-iselin-guttormsen/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "iselin-guttormsen-kommer-mandal-2027",
+      "title": "Iselin Guttormsen: Kommer!",
+      "about": "Soloshow om kvinners lyst gjennom historien",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-10-31", "time": "19:00" }
+      ],
+      "kr": 575,
+      "url": "https://www.buenkulturhus.no/forestilling/iselin-guttormsen-kommer",
+      "source": "https://www.buenkulturhus.no/forestilling/iselin-guttormsen-kommer",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "giselle-teateret-2027",
+      "title": "Giselle",
+      "about": "Ballett med Grand Kyiv Ballet",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-11-04", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/giselle---grand-kyiv-ballet",
+      "source": "https://www.teateret.no/event/giselle---grand-kyiv-ballet",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "christine-koht-koht-hap-og-glede-kilden-2027",
+      "title": "Christine Koht: Koht, håp og glede",
+      "about": "Nytt show",
+      "venue": "Kilden, Multisalen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-11-05", "time": "18:00" }
+      ],
+      "kr": 535,
+      "url": "https://kilden.com/program/51236-koht-hap-og-glede-christine-koht/",
+      "source": "https://kilden.com/program/51236-koht-hap-og-glede-christine-koht/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "svanesjoen-symphony-of-lights-mandal-2027",
+      "title": "Svanesjøen: Symphony of Lights",
+      "about": "Balletten med lysende kostymer",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-11-05", "time": "19:00" }
+      ],
+      "kr": 605,
+      "url": "https://www.buenkulturhus.no/forestilling/svanesjen-symphony-of-lights",
+      "source": "https://www.buenkulturhus.no/forestilling/svanesjen-symphony-of-lights",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "klangbein-mandal-2027",
+      "title": "Klangbein",
+      "about": "To venner, en trompet og en klarinett",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-11-07", "time": "15:00" }
+      ],
+      "kr": 0,
+      "url": "https://www.buenkulturhus.no/forestilling/barnebuen-klangbein",
+      "source": "https://www.buenkulturhus.no/forestilling/barnebuen-klangbein",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "svanesjoen-symphony-of-lights-teateret-2027",
+      "title": "Svanesjøen: Symphony of Lights",
+      "about": "Grand Kyiv Ballet, med lysende kostymer",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-11-18", "time": "18:00" }
+      ],
+      "url": "https://www.teateret.no/event/svanesjoen---symphony-of-lights---grand-kyiv-ballet",
+      "source": "https://www.teateret.no/event/svanesjoen---symphony-of-lights---grand-kyiv-ballet",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "erlend-osnes-fire-bokstaver-arendal-2027",
+      "title": "Erlend Osnes: Fire bokstaver",
+      "about": "Nytt soloshow fra komikeren fra Bodø",
+      "venue": "Arendal kulturhus, Store Torungen",
+      "town": "Arendal",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-11-19", "time": "19:00" }
+      ],
+      "kr": 405,
+      "krTo": 475,
+      "url": "https://www.arendalkulturhus.no/program/erlend-osnes-fire-bokstaver-2027/",
+      "source": "https://www.arendalkulturhus.no/program/erlend-osnes-fire-bokstaver-2027/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "narnia-loven-heksa-og-klesskapet-kilden-2027",
+      "title": "Narnia: Løven, heksa og klesskapet",
+      "about": "Familieteater etter boka til C.S. Lewis",
+      "venue": "Kilden, Teater- og operasalen",
+      "town": "Kristiansand",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-11-19", "time": "17:30" },
+        { "date": "2027-11-20", "time": "17:30" },
+        { "date": "2027-11-23", "time": "17:30" },
+        { "date": "2027-11-24", "time": "17:30" },
+        { "date": "2027-11-26", "time": "17:30" },
+        { "date": "2027-11-27", "time": "17:30" },
+        { "date": "2027-12-01", "time": "17:30" },
+        { "date": "2027-12-02", "time": "17:30" },
+        { "date": "2027-12-03", "time": "17:30" },
+        { "date": "2027-12-04", "time": "14:00" },
+        { "date": "2027-12-04", "time": "17:30" },
+        { "date": "2027-12-08", "time": "17:30" },
+        { "date": "2027-12-09", "time": "17:30" },
+        { "date": "2027-12-10", "time": "17:30" },
+        { "date": "2027-12-11", "time": "14:00" },
+        { "date": "2027-12-11", "time": "17:30" },
+        { "date": "2027-12-15", "time": "17:30" },
+        { "date": "2027-12-16", "time": "17:30" },
+        { "date": "2027-12-17", "time": "17:30" },
+        { "date": "2027-12-18", "time": "14:00" },
+        { "date": "2027-12-18", "time": "17:30" },
+        { "date": "2027-12-20", "time": "17:30" },
+        { "date": "2027-12-21", "time": "17:30" }
+      ],
+      "kr": 200,
+      "krTo": 500,
+      "url": "https://kilden.com/program/51275-legenden-om-narnia-loven-heksa-og-klesskapet/",
+      "source": "https://kilden.com/program/51275-legenden-om-narnia-loven-heksa-og-klesskapet/",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "erlend-osnes-fire-bokstaver-teateret-2027",
+      "title": "Erlend Osnes: Fire bokstaver",
+      "about": "Nytt soloshow fra komikeren fra Bodø",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "comedy",
+      "dates": [
+        { "date": "2027-11-20", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/erlend-osnes---fire-bokstaver",
+      "source": "https://www.teateret.no/event/erlend-osnes---fire-bokstaver",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "notteknekkeren-teateret-2027",
+      "title": "Nøtteknekkeren",
+      "about": "Juleballetten, danset av Movement Danseskole",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-11-28", "time": "13:00" },
+        { "date": "2027-11-28", "time": "17:00" }
+      ],
+      "url": "https://www.teateret.no/event/notteknekkeren---vinterens-vakreste-eventyr---av-movement-danseskole",
+      "source": "https://www.teateret.no/event/notteknekkeren---vinterens-vakreste-eventyr---av-movement-danseskole",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "noen-ma-avlyse-julen-mandal-2027",
+      "title": "Noen må avlyse julen!",
+      "about": "Om Evas første jul uten farmor",
+      "venue": "Buen kulturhus, Storsalen",
+      "town": "Mandal",
+      "kind": "kids",
+      "dates": [
+        { "date": "2027-12-05", "time": "15:00" }
+      ],
+      "kr": 0,
+      "url": "https://www.buenkulturhus.no/forestilling/barnebuen-noen-ma-avlyse-julen",
+      "source": "https://www.buenkulturhus.no/forestilling/barnebuen-noen-ma-avlyse-julen",
+      "checked": "2026-12-27"
+    },
+    {
+      "id": "notteknekkeren-symphony-of-lights-teateret-2027",
+      "title": "Nøtteknekkeren: Symphony of Lights",
+      "about": "Grand Kyiv Ballet, med lysende kostymer",
+      "venue": "Teateret, Hovedscenen",
+      "town": "Kristiansand",
+      "kind": "opera_dance",
+      "dates": [
+        { "date": "2027-12-17", "time": "19:00" }
+      ],
+      "url": "https://www.teateret.no/event/notteknekkeren---symphony-of-lights---grand-kyiv-ballet",
+      "source": "https://www.teateret.no/event/notteknekkeren---symphony-of-lights---grand-kyiv-ballet",
+      "checked": "2026-12-27"
+    }
+  ]
+}

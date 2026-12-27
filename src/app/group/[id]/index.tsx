@@ -6,6 +6,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Missing } from '@/components/Missing';
 import { EventHero } from '@/components/event/EventHero';
 import { groupNextLine } from '@/components/group/GroupCard';
+import { GangSuggestion } from '@/components/group/GangSuggestion';
 import { GroupFriendsCard } from '@/components/group/GroupFriendsCard';
 import { GroupInviteCard } from '@/components/group/GroupInviteCard';
 import { GroupJoinRequests } from '@/components/group/GroupJoinRequests';
@@ -173,6 +174,8 @@ export default function GroupScreen() {
               </View>
             </Card>
           </Animated.View>
+
+          <GangSuggestion group={g} title="Forslag til dere" style={{ marginTop: spacing.md }} />
 
           {lastTime && !g.nextEvent ? (
             <Animated.View entering={FadeInDown.delay(60).duration(320)}>
