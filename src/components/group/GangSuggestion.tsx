@@ -45,6 +45,9 @@ function coverOf(s: Suggestion): string {
 /** Its own page. An idea has none: what there is to say is on the card. */
 const opener = (s: Suggestion): (() => void) | undefined => (s.what === 'place' ? () => openPlace(s.place, [s.activity]) : s.what === 'concert' ? () => openConcert(s.concert) : s.what === 'show' ? () => openShow(s.show, s.at.date) : undefined);
 
+/** On a computer a card as wide as the page would be all picture. */
+const WIDTH = { width: '100%', maxWidth: 560 } as const;
+
 type Props = { group: Group; /** «Forslag til dere» on the gang's own page, its name elsewhere. */ title: string; style?: StyleProp<ViewStyle> };
 
 /**
@@ -75,9 +78,12 @@ function Suggest({ group, title, style, events, meId }: Props & { events: Planne
   const [choosing, setChoosing] = useState(false);
 
   const list = useMemo(() => gangSuggestions({ group, events, done, date, home, weather, places, concerts, shows }), [group, events, done, date, home, weather, places, concerts, shows]);
+  const s = list.length ? list[n % list.length] : null;
+  // The walk may be a town away, and then so is the weather.
+  const place = s?.kind === 'walk' && s.town ? s.town : home;
+  const there = useForecast(mine.loaded ? place : null).days?.find((d) => d.date === date) ?? null;
   // Not before everything is in: a suggestion that turns into another one is no suggestion.
-  if (!mine.loaded || !forecast.settled || (!ready && !failed)) return <Skeleton height={300} rounded={radius.xl} style={style} />;
-  const s = list[n % list.length];
+  if (!mine.loaded || !forecast.settled || (!ready && !failed)) return <Skeleton height={300} rounded={radius.xl} style={[WIDTH, style]} />;
   if (!s) return null;
 
   const use = () => {
@@ -86,13 +92,15 @@ function Suggest({ group, title, style, events, meId }: Props & { events: Planne
     router.push(s.time ? '/create/who' : '/create/fixed');
   };
   const open = opener(s);
+  // Only where it is a reason: for a walk, and for staying in when it is bad.
+  const says = there && (s.kind === 'walk' || (s.kind === 'inside' && !goodOutside(there))) ? there : null;
   const arranges = whoArranges(group, events);
   const turn = !arranges ? null : arranges.id === meId ? 'Du har laget de tre siste planene.' : `${firstName(arranges.name)} har laget de tre siste planene. Din tur?`;
   const vote = () => router.push({ pathname: '/poll/new', params: { groupId: group.id, options: JSON.stringify([...new Set(list.map((x) => x.title))].slice(0, 4)) } });
   const when = `${formatLong(s.date)}${s.time ? ` kl. ${s.time}` : ''}`;
 
   return (
-    <View style={style}>
+    <View style={[WIDTH, style]}>
       <Card style={{ padding: 0, overflow: 'hidden' }}>
         <Animated.View key={s.key} entering={FadeIn.duration(220)}>
           <PressableScale onPress={open} disabled={!open} scaleTo={0.985} accessibilityRole={open ? 'button' : undefined} accessibilityLabel={`${title}: ${s.title}. ${when}. ${s.facts}`} accessibilityHint={open ? 'Åpner siden med mer om det' : undefined}>
@@ -114,7 +122,7 @@ function Suggest({ group, title, style, events, meId }: Props & { events: Planne
             </View>
           </PressableScale>
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.xs }}>
-            {weather && s.kind !== 'home' ? <Reason icon={goodOutside(weather) ? 'sun' : 'cloud-drizzle'} text={`${weatherText(weather)} i ${home}`} /> : null}
+            {says ? <Reason icon={goodOutside(says) ? 'sun' : 'cloud-drizzle'} text={`${weatherText(says)} i ${place}`} /> : null}
             {s.what === 'place' ? <Reason icon="compass" text="Dere har ikke hatt en plan her før" /> : null}
             {s.kind === 'inside' ? <Reason icon="clock" text="Sjekk åpningstidene før dere sender" /> : null}
             {turn ? <Reason icon="repeat" text={turn} /> : null}
@@ -129,7 +137,7 @@ function Suggest({ group, title, style, events, meId }: Props & { events: Planne
           </View>
         </View>
       </Card>
-      {weather && s.kind !== 'home' ? (
+      {says ? (
         <PressableScale onPress={() => Linking.openURL(WEATHER_LICENCE)} accessibilityRole="link" style={{ paddingVertical: spacing.sm }}>
           <Text variant="caption" color="textTertiary">
             {WEATHER_CREDIT}
