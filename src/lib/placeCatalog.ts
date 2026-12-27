@@ -13,9 +13,10 @@ import { formatKr } from './price.ts';
  * catalog.ts has the activities, and no names or prices. The two meet in ACTIVITIES below.
  */
 
-export type PlaceGroupId = 'speed' | 'games' | 'active' | 'water' | 'nature' | 'culture';
+export type PlaceGroupId = 'speed' | 'tour' | 'games' | 'active' | 'water' | 'nature' | 'culture';
 export const PLACE_GROUPS: { id: PlaceGroupId; label: string }[] = [
   { id: 'speed', label: 'Fart og spenning' },
+  { id: 'tour', label: 'Turer' },
   { id: 'games', label: 'Spill og moro' },
   { id: 'water', label: 'Bad og båt' },
   { id: 'active', label: 'Ball og trening' },
@@ -35,6 +36,8 @@ interface Activity {
   ideas?: string[];
   /** Other words people search for. */
   also?: string;
+  /** Somewhere to walk: it is never closed, so its page says how far and how steep instead of hours and prices. */
+  walk?: true;
 }
 
 /** The ids are the ones in the file. New ones go in here first: an app that doesn't know an activity leaves it out. */
@@ -49,6 +52,16 @@ export const ACTIVITIES = [
   { id: 'archery', label: 'Bueskyting', group: 'speed', plan: 'Bueskyting', also: 'pil og bue' },
   { id: 'amusement', label: 'Fornøyelsespark', group: 'speed', plan: 'Fornøyelsespark', also: 'tivoli karuseller' },
   { id: 'trampoline', label: 'Trampolinepark', group: 'speed', plan: 'Trampolinepark', ideas: ['Trampolinepark'], also: 'hoppe hopping' },
+
+  { id: 'via_ferrata', label: 'Via ferrata', group: 'tour', plan: 'Via ferrata', kit: 'hike', ideas: ['Via ferrata'], also: 'klatresti klatring klettersteig jernvei' },
+  { id: 'day_hut', label: 'Dagsturhytter', group: 'tour', plan: 'Dagsturhytte', kit: 'hike', ideas: ['Dagsturhytte'], also: 'dagsturhytta turhytte hytte tur gåtur fottur', walk: true },
+  { id: 'summit', label: 'Fjell og utsikt', group: 'tour', plan: 'Fjelltur', kit: 'hike', ideas: ['Fjelltur'], also: 'topptur topp tur gåtur fottur utsiktspunkt', walk: true },
+  { id: 'coast', label: 'Kyst og øyer', group: 'tour', plan: 'Kysttur', kit: 'hike', ideas: ['Søndagstur'], also: 'kyststi tur gåtur fottur øy fyr', walk: true },
+  { id: 'forest', label: 'Skog og lette turer', group: 'tour', plan: 'Skogstur', kit: 'hike', ideas: ['Søndagstur', 'Gåtur'], also: 'tur turvei fottur rundtur', walk: true },
+  { id: 'waterfall', label: 'Fosser og jettegryter', group: 'tour', plan: 'Fossetur', kit: 'hike', also: 'foss jettegryte tur gåtur fottur naturfenomen', walk: true },
+  { id: 'waffles', label: 'Vaffelbuer', group: 'tour', plan: 'Vaffeltur', ideas: ['Vaffeltur'], also: 'vaffelbu vaffel vafler vaffelstue turkafé kafé søndagskafé tur' },
+  { id: 'trail_cafe', label: 'Turkafeer', group: 'tour', plan: 'Tur til kafé', ideas: ['Vaffeltur'], also: 'turkafé kafé sommerkafé tur øy' },
+  { id: 'coast_stay', label: 'Sov på fyr og øy', group: 'tour', plan: 'Hyttetur', ideas: ['Hyttetur'], also: 'fyr fyrtårn overnatting kystledhytte hytte øy' },
 
   { id: 'bowling', label: 'Bowling', group: 'games', plan: 'Bowling', ideas: ['Bowling'] },
   { id: 'shuffleboard', label: 'Shuffleboard', group: 'games', plan: 'Shuffleboard', ideas: ['Shuffleboard'] },
@@ -89,6 +102,7 @@ export const ACTIVITIES = [
   { id: 'cinema', label: 'Kino', group: 'culture', plan: 'Kinotur', kit: 'cinema', ideas: ['Kinotur'], also: 'film' },
   { id: 'museum', label: 'Museum', group: 'culture', plan: 'Museumsdag', ideas: ['Museumsdag'], also: 'galleri kunst utstilling fyr' },
   { id: 'science', label: 'Vitensenter', group: 'culture', plan: 'Vitensenter', ideas: ['Museumsdag'], also: 'vitenskap' },
+  { id: 'theatre', label: 'Teater og konserthus', group: 'culture', plan: 'Teaterkveld', ideas: ['Teaterkveld'], also: 'forestilling konsert orkester musikal scene' },
   { id: 'workshop', label: 'Kurs og verksted', group: 'culture', plan: 'Kurs', ideas: ['Keramikkurs', 'Dansekurs'], also: 'keramikk male matkurs' },
 
   { id: 'other', label: 'Annet', group: 'games', plan: 'Utflukt' },
@@ -104,6 +118,24 @@ export const placeActivity = (id: string | undefined | null): PlaceActivity | un
 export type PricePer = 'person' | 'hour' | 'day' | 'group';
 /** Just turn up, book first, or only for a group that has booked. */
 export type Booking = 'drop_in' | 'book' | 'group';
+
+export type Grade = 'easy' | 'medium' | 'hard' | 'expert';
+export const GRADES: Record<Grade, string> = { easy: 'Lett', medium: 'Middels', hard: 'Krevende', expert: 'Ekstra krevende' };
+
+/** A walk or a climb: how far, how steep and how long. */
+export interface Trip {
+  /** All of it, down again as well, unless it is one way. */
+  km: number | null;
+  /** Round, there and back, or one way. */
+  way: 'round' | 'back' | 'one' | null;
+  /** Metres up. */
+  up: number | null;
+  /** The least and the most it takes, in minutes. */
+  mins: [number, number] | null;
+  grade: Grade | null;
+  /** Via ferrata: booked with a guide, or by yourselves as well. */
+  guide: 'must' | 'free' | null;
+}
 
 export interface CatalogPlace {
   id: string;
@@ -126,6 +158,10 @@ export interface CatalogPlace {
   booking: Booking | null;
   min: number | null;
   max: number | null;
+  /** Null for what isn't a walk or a climb. */
+  trip: Trip | null;
+  /** Why this is one of the walks to do first: «Høyest i Agder». Empty for the others. */
+  top: string;
   note: string;
   /** Where to read more, see when it is open and book. */
   url: string;
@@ -152,6 +188,19 @@ export function monthsOpen(x: unknown): [number, number] | null {
   return isMonth(from) && isMonth(to) ? [from, to] : null;
 }
 
+function readTrip(raw: Record<string, unknown>): Trip | null {
+  const [least, most] = Array.isArray(raw.mins) ? raw.mins.map(count) : [count(raw.mins), count(raw.mins)];
+  const trip: Trip = {
+    km: typeof raw.km === 'number' && Number.isFinite(raw.km) && raw.km > 0 ? raw.km : null,
+    way: (['round', 'back', 'one'] as const).find((w) => w === raw.way) ?? null,
+    up: count(raw.up),
+    mins: least && most && least <= most ? [least, most] : null,
+    grade: (Object.keys(GRADES) as Grade[]).find((g) => g === raw.grade) ?? null,
+    guide: (['must', 'free'] as const).find((g) => g === raw.guide) ?? null,
+  };
+  return Object.values(trip).some((v) => v !== null) ? trip : null;
+}
+
 function readPlace(raw: unknown): CatalogPlace | null {
   if (!isObject(raw)) return null;
   const [id, name, town, url] = [raw.id, raw.name, raw.town, raw.url].map(text);
@@ -173,6 +222,8 @@ function readPlace(raw: unknown): CatalogPlace | null {
     booking: (['drop_in', 'book', 'group'] as const).find((b) => b === raw.booking) ?? null,
     min: count(raw.min),
     max: count(raw.max),
+    trip: readTrip(raw),
+    top: text(raw.top),
     note: text(raw.note),
     url,
     source: isWeb(text(raw.source)) ? text(raw.source) : url,
@@ -198,6 +249,10 @@ export const newestPlaces = <T extends { updated: string }>(bundled: T, live: T 
 // --- The time of year ----------------------------------------------------------
 
 type Season = Pick<CatalogPlace, 'months' | 'askSeason'>;
+/** The restaurants have no activities. */
+type Seasonal = Season & { activities?: PlaceActivityId[] };
+/** Somewhere to walk. */
+export const isWalk = (p: { activities?: PlaceActivityId[] }) => !!p.activities && !!BY_ID.get(p.activities[0])?.walk;
 /** Known to be open at this time of the year. The hours are on the place's own page. */
 export function inSeasonNow(p: Season, today: string): boolean {
   if (!p.months) return !p.askSeason;
@@ -213,16 +268,17 @@ export function seasonLabel(p: Season): string | null {
   const said = from === to ? month(from) : `${month(from)}–${month(to)}`;
   return said.charAt(0).toUpperCase() + said.slice(1);
 }
-/** «Åpner i mai», when it is closed for the season. */
-export const opensAgain = (p: Season, today: string) => (p.months && !inSeasonNow(p, today) ? `Åpner i ${month(p.months[0])}` : null);
+/** «Åpner i mai», when it is closed for the season. A path is never closed: «Best fra mai». */
+export const opensAgain = (p: Seasonal, today: string) => (p.months && !inSeasonNow(p, today) ? `${isWalk(p) ? 'Best fra' : 'Åpner i'} ${month(p.months[0])}` : null);
 /** What a list says about the time of year: «Åpner i mai», or that they have to look. */
-export const seasonNotice = (p: Season, today: string) => opensAgain(p, today) ?? (p.askSeason ? 'Sjekk sesongen' : null);
+export const seasonNotice = (p: Seasonal, today: string) => opensAgain(p, today) ?? (p.askSeason ? 'Sjekk sesongen' : null);
 
 // --- What it says --------------------------------------------------------------
 
-/** «Bowling, shuffleboard og minigolf» */
+/** «Bowling, shuffleboard og minigolf». One walk is «Fjelltur», not the whole «Fjell og utsikt». */
 export function activitiesText(p: Pick<CatalogPlace, 'activities'>, max = 3): string {
-  const said = p.activities.filter((a) => a !== 'other' || p.activities.length === 1).map((a, i) => (i ? lower(BY_ID.get(a)!.label) : BY_ID.get(a)!.label));
+  const one = ({ group, plan, label }: PlaceActivity) => (group === 'tour' ? plan : label);
+  const said = p.activities.filter((a) => a !== 'other' || p.activities.length === 1).map((a, i) => (i ? lower(one(BY_ID.get(a)!)) : one(BY_ID.get(a)!)));
   if (said.length > max) return `${said.slice(0, max - 1).join(', ')} og ${said.length - max + 1} ting til`;
   // «Kajakk, kano og SUP» has an «og» of its own: only commas then.
   const and = said.some((s) => s.includes(' og ')) ? ', ' : ' og ';
@@ -235,6 +291,13 @@ const PER: Record<PricePer, string> = { person: '', hour: ' timen', day: ' dagen
 /** «Gratis», «Fra 150 kr», «Fra 400 kr timen». Null when the price isn't known. */
 export const placePrice = (p: Pick<CatalogPlace, 'ore' | 'per'>): string | null => (p.ore === null ? null : p.ore === 0 ? 'Gratis' : `Fra ${formatKr(p.ore)}${PER[p.per]}`);
 
+/** Under the name in a list: where, how far or how long, and what it costs. A number and what it counts stay on the same line. */
+export const factLine = (p: CatalogPlace): string =>
+  [p.town, tripLine(p), !isWalk(p) && placePrice(p)]
+    .filter(Boolean)
+    .join(' · ')
+    .replace(/(\d) (?=[a-zæøå\d])/g, '$1\u00a0');
+
 export const BOOKING_TEXT: Record<Booking, string> = { drop_in: 'Bare å møte opp', book: 'Må bestilles på forhånd', group: 'Bare for grupper som har bestilt' };
 /** «Minst 6», «Høyst 8», «2–6 stykker» */
 export const sizeText = (p: Pick<CatalogPlace, 'min' | 'max'>): string | null =>
@@ -244,6 +307,24 @@ export const sizeText = (p: Pick<CatalogPlace, 'min' | 'max'>): string | null =>
 export const placeWhere = (p: Pick<CatalogPlace, 'address' | 'town'>) => (!p.address ? p.town : p.address.includes(p.town) ? p.address : `${p.address}, ${p.town}`);
 /** «Bowling1, Kristiansand», and «Mandal kino» as it is. */
 export const placeTitle = (p: Pick<CatalogPlace, 'name' | 'town'>) => (wordsIn(p.name).includes(p.town.toLowerCase()) ? p.name : `${p.name}, ${p.town}`);
+
+const decimal = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
+/** «6,3 km», «5,2 km én vei» */
+export const kmText = (t: Trip): string | null => (t.km === null ? null : `${decimal(t.km)} km${t.way === 'one' ? ' én vei' : ''}`);
+/** «Rundtur på 6,3 km», «8,9 km tur og retur» */
+export const wayText = (t: Trip): string | null => (t.km === null ? null : t.way === 'round' ? `Rundtur på ${decimal(t.km)} km` : t.way === 'back' ? `${decimal(t.km)} km tur og retur` : kmText(t));
+/** «40 min», «1 time og 30 min», «1,5–2 timer» */
+export function timeText({ mins }: Pick<Trip, 'mins'>): string | null {
+  if (!mins) return null;
+  const [least, most] = mins;
+  if (least !== most) return most <= 60 ? `${least}–${most} min` : `${decimal(least / 60)}–${decimal(most / 60)} timer`;
+  const [h, min] = [Math.floor(most / 60), most % 60];
+  return [h ? `${h} ${h === 1 ? 'time' : 'timer'}` : null, min ? `${min} min` : null].filter(Boolean).join(' og ');
+}
+/** «Krevende». The easiest via ferrata routes are only said to be for beginners and families: climbing is never called easy. */
+export const gradeText = ({ trip, activities }: Pick<CatalogPlace, 'trip' | 'activities'>): string | null => (!trip?.grade ? null : trip.grade === 'easy' && activities.includes('via_ferrata') ? 'For nybegynnere' : GRADES[trip.grade]);
+/** For a line in a list: «6,3 km · 3 timer · Krevende» */
+export const tripLine = (p: Pick<CatalogPlace, 'trip' | 'activities'>): string => (p.trip ? [kmText(p.trip), timeText(p.trip), gradeText(p)].filter(Boolean).join(' · ') : '');
 
 // --- Finding one ---------------------------------------------------------------
 
@@ -276,6 +357,17 @@ export function searchPlaces(places: CatalogPlace[], query: string): CatalogPlac
 
 // --- A plan --------------------------------------------------------------------
 
+/** What has to be in the bag. */
+const GEAR: Partial<Record<PlaceActivityId, string>> = { via_ferrata: 'Sele, via ferrata-slynge, hjelm, hansker og gode sko', day_hut: 'Ved til ovnen, matpakke og drikke' };
+/** What the steps for a walk have a field for: activities.ts, `hike`. */
+const hikeFields = (p: CatalogPlace, activity: PlaceActivityId): Record<string, string> => {
+  const gear = GEAR[activity];
+  const { km, up, grade } = p.trip ?? {};
+  // Those the steps have to choose between: activities.ts.
+  const level = [GRADES.easy, GRADES.medium, GRADES.hard].find((x) => x === (grade === 'expert' ? GRADES.hard : gradeText(p)));
+  return { goal: p.name.slice(0, 80), ...(km && { distance: decimal(km) }), ...(up && { climb: String(up) }), ...(level && { level }), ...(gear && { gear }) };
+};
+
 /** What a plan for a place starts with: the activity, where, and the link. The price differs by age and time, so it isn't in the sum. */
 export const placePlan = (p: CatalogPlace, activity: PlaceActivityId) => {
   const a = BY_ID.get(p.activities.includes(activity) ? activity : p.activities[0])!;
@@ -283,8 +375,10 @@ export const placePlan = (p: CatalogPlace, activity: PlaceActivityId) => {
   return {
     title: a.id === 'other' ? p.name.slice(0, 80) : a.plan,
     kit: a.kit ?? null,
+    /** For the steps of the kit. */
+    fields: a.kit === 'hike' ? hikeFields(p, a.id) : {},
     place: placeTitle(p).slice(0, 80),
-    details: `${[price && `${price}${p.priceNote ? ` (${lower(p.priceNote).replace(/\.$/, '')})` : ''}.`, p.booking && p.booking !== 'drop_in' ? 'Må bestilles.' : null, 'Åpningstider og mer:'].filter(Boolean).join(' ')} ${p.url}`,
+    details: `${[price && !a.walk && `${price}${p.priceNote ? ` (${lower(p.priceNote).replace(/\.$/, '')})` : ''}.`, p.booking && p.booking !== 'drop_in' ? 'Må bestilles.' : null, a.walk ? 'Kart og beskrivelse:' : 'Åpningstider og mer:'].filter(Boolean).join(' ')} ${p.url}`,
   };
 };
 export type PlacePlan = ReturnType<typeof placePlan>;

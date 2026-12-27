@@ -397,7 +397,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     set({ ...initial(), title: c.title, category: 'concert', coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: c.date, datePreset: true, timeHint: c.time ? 'exact' : 'any', startTime: c.time, placeName: c.place, details: c.details, price: c.price, memberIds }),
   startFromPlace: (p, coverImageUrl) => {
     get().startFromIdea({ title: p.title, kit: p.kit, again: null });
-    set({ placeName: p.place, details: p.details, coverImageUrl, coverTouched: true });
+    set({ activityDetails: { ...get().activityDetails, ...p.fields }, placeName: p.place, details: p.details, coverImageUrl, coverTouched: true });
   },
   startFromRestaurants: (p, coverImageUrl) => {
     get().startFromIdea({ title: p.title, kit: null, again: null });

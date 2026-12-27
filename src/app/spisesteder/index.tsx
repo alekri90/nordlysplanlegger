@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Shelf } from '@/components/discover/Shelf';
+import { useDone } from '@/components/discover/useDone';
 import { Link, Note } from '@/components/festival/Bits';
 import { PlaceAndTime } from '@/components/festival/PlaceAndTime';
 import { KitchenCard, openRestaurant, PraisedCard, RestaurantRow, useVote } from '@/components/restaurants/RestaurantViews';
@@ -10,6 +11,7 @@ import { WishSheet } from '@/components/restaurants/WishSheet';
 import { BottomBar, Button, Card, Chip, Divider, Header, Input, PageTitle, Screen, ScreenScroll, SectionHeader, Text } from '@/components/ui';
 import { useRestaurantCatalog } from '@/data/restaurants';
 import { formatDayMonth, today } from '@/lib/dates';
+import { foodKey } from '@/lib/done';
 import { HAS_MOUSE } from '@/lib/pointer';
 import { chooseWhere, fits, inOrder, kitchen, kitchensAsked, kitchensIn, NO_WISHES, praise, readKind, readKitchens, readMeal, searchRestaurants, whereIn, wishCount, type KitchenId, type Restaurant, type Wishes } from '@/lib/restaurantCatalog';
 import { oneParam } from '@/lib/oneParam';
@@ -21,7 +23,7 @@ const PAGE = 40;
 
 /** Where to eat, from Mandal to Arendal: by kitchen, place, price and what matters to the group, and a vote between those they pick out. */
 export default function Restaurants() {
-  const params = useLocalSearchParams<{ q?: string; kjokken?: string; maltid?: string; slag?: string; anbefalt?: string }>();
+  const params = useLocalSearchParams<{ q?: string; kjokken?: string; maltid?: string; slag?: string; anbefalt?: string; nytt?: string }>();
   const { restaurants: all, updated } = useRestaurantCatalog();
   const day = today();
   const [query, setQuery] = useState(oneParam(params.q) ?? '');
@@ -30,27 +32,32 @@ export default function Restaurants() {
     return { ...NO_WISHES, kitchens: readKitchens(oneParam(params.kjokken)), meals: meal ? [meal] : [], kinds: kind ? [kind] : [], praised: oneParam(params.anbefalt) === '1' };
   });
   const [choosing, setChoosing] = useState(false);
+  /** Without those you have been to. */
+  const [fresh, setFresh] = useState(oneParam(params.nytt) === '1');
+  const { done } = useDone();
+  const anyBeen = useMemo(() => all.some((r) => done.has(foodKey(r))), [all, done]);
 
   const typed = query.trim();
   /** Everything that fits but for the kitchen: that is what the kitchens are counted in. */
   const near = useMemo(() => {
-    const open = all.filter((r) => fits(r, { ...wishes, kitchens: [] }, day));
+    const open = all.filter((r) => fits(r, { ...wishes, kitchens: [] }, day) && (!fresh || !done.has(foodKey(r))));
     return typed ? searchRestaurants(open, typed) : open;
-  }, [all, wishes, typed, day]);
+  }, [all, wishes, fresh, done, typed, day]);
   const list = useMemo(() => {
     const kitchens = [...wishes.kitchens, ...kitchensAsked(typed)];
     return inOrder(near.filter((r) => fits(r, wishes, day)), { kitchens, meals: wishes.meals }, day);
   }, [near, wishes, typed, day]);
-  const rows = usePaged(list, PAGE, typed + JSON.stringify(wishes));
+  const rows = usePaged(list, PAGE, typed + fresh + JSON.stringify(wishes));
 
   const { towns, areas } = useMemo(() => whereIn(all), [all]);
   const praised = useMemo(() => inOrder(all.filter((r) => praise(r, day).length), NO_WISHES, day), [all, day]);
-  const narrowed = !!typed || !!wishes.where.length || !!wishes.kitchens.length || wishes.praised || wishCount(wishes) > 0;
+  const narrowed = !!typed || !!wishes.where.length || !!wishes.kitchens.length || wishes.praised || fresh || wishCount(wishes) > 0;
   const more = wishCount(wishes);
   const chooseKitchen = (id: KitchenId) => setWishes((w) => ({ ...w, kitchens: w.kitchens.includes(id) ? w.kitchens.filter((k) => k !== id) : [...w.kitchens, id] }));
   const showAll = () => {
     setQuery('');
     setWishes(NO_WISHES);
+    setFresh(false);
   };
   return (
     <Screen>
@@ -61,6 +68,7 @@ export default function Restaurants() {
           <Input icon="search" value={query} onChangeText={setQuery} placeholder="Navn, kjøkken eller sted" clearable accessibilityLabel="Søk etter navn, kjøkken eller sted" returnKeyType="search" />
           <PlaceAndTime towns={towns} areas={areas} town={wishes.where} onTown={(next) => setWishes((w) => ({ ...w, where: chooseWhere(w.where, next, areas) }))} hits={list.length}>
             {praised.length ? <Chip label="Anbefalt" icon="star" selected={wishes.praised} onPress={() => setWishes((w) => ({ ...w, praised: !w.praised }))} accessibilityHint="Bare steder som er anbefalt av andre" /> : null}
+            {anyBeen || fresh ? <Chip label="Bare nytt for meg" selected={fresh} onPress={() => setFresh(!fresh)} accessibilityHint="Skjuler stedene du har vært på" /> : null}
             <Chip label={more ? `Filter (${more})` : 'Filter'} icon="sliders" selected={more > 0} onPress={() => setChoosing(true)} accessibilityHint="Måltid, pris, hva slags sted og hva det må ha" />
           </PlaceAndTime>
           {narrowed ? (
@@ -98,7 +106,7 @@ export default function Restaurants() {
           {rows.shown.map((r, i) => (
             <View key={r.id}>
               {i ? <Divider /> : null}
-              <RestaurantRow restaurant={r} onPress={() => openRestaurant(r)} pick />
+              <RestaurantRow restaurant={r} been={done.has(foodKey(r))} onPress={() => openRestaurant(r)} pick />
             </View>
           ))}
           {rows.more ? <Button title="Vis flere" variant="secondary" size="md" onPress={rows.more} style={{ marginTop: spacing.md }} /> : null}

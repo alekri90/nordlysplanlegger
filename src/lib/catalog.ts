@@ -106,6 +106,8 @@ export const CATALOG: Idea[] = [
   { title: 'Søndagstur', theme: 'nature', hook: 'Lett sekk, god tid og samme sti som sist', where: ['outside'], cost: 0, people: [2, 12], also: 'tur i skogen skogstur' },
   { title: 'Gåtur', theme: 'nature', hook: 'Ingen plan. Bare gå, og snakk dere ferdige.', where: ['outside'], cost: 0, people: [2, 4], tonight: true, also: 'spasertur' },
   { title: 'Fjelltur', theme: 'nature', hook: 'Merket sti, matpakke og utsikt på toppen', where: ['trip'], cost: 0, people: [2, 10], when: months(5, 10), kit: 'hike' },
+  { title: 'Dagsturhytte', theme: 'nature', hook: 'Fyr i ovnen, finn fram matpakka og bla i en bok', where: ['outside', 'trip'], cost: 0, people: [2, 8], also: 'dagsturhytta tur i skogen turhytte' },
+  { title: 'Vaffeltur', theme: 'nature', hook: 'Gå til noen som steker, og spis vaflene ute', where: ['outside'], cost: 1, people: [2, 10], also: 'vaffelbu vafler turkafé søndagstur' },
   { title: 'Bålkveld', theme: 'nature', hook: 'Ved, pølser og en god stein å sitte på', where: ['outside'], cost: 0, people: [3, 12], when: days([9, 16], [4, 14]), also: 'bål bålkos' },
   { title: 'Kveldstur', theme: 'nature', hook: 'Hodelykt på, og en kjent sti i mørket', where: ['outside'], cost: 0, people: [2, 8], tonight: true, when: months(10, 3) },
   { title: 'Nordlysjakt', theme: 'nature', hook: 'Klar himmel, varme klær og kakao på termosen', where: ['outside', 'trip'], cost: 0, people: [2, 8], when: months(9, 3) },
@@ -148,6 +150,7 @@ export const CATALOG: Idea[] = [
   { title: 'Trampolinepark', theme: 'move', hook: 'En time i lufta, og alle er ti år igjen', where: ['town'], cost: 2, people: [3, 12] },
   { title: 'Svømmehall', theme: 'move', hook: 'Noen lengder først, så varmebassenget', where: ['town'], cost: 1, people: [2, 8], also: 'svømming basseng bading' },
   { title: 'Klatrepark', theme: 'move', hook: 'Sele på, og videre fra tre til tre', where: ['outside'], cost: 2, people: [2, 10], when: months(5, 9), also: 'klatring zipline' },
+  { title: 'Via ferrata', theme: 'move', hook: 'Klatresti med stålvaier, jerntrinn og luft under føttene', where: ['trip'], cost: 2, people: [2, 8], when: months(4, 10), also: 'klatring klatresti' },
   { title: 'Golftur', theme: 'move', hook: 'Frisk luft, grønn plen og noen baller mindre', where: ['outside'], cost: 2, people: [2, 4], when: months(4, 10) },
   { title: 'Yogakveld', theme: 'move', hook: 'Rull ut mattene, og senk skuldrene', where: ['home', 'town'], cost: 0, people: [2, 10], tonight: true },
   { title: 'Trening sammen', theme: 'move', hook: 'Har dere en avtale, så møter dere opp', where: ['town', 'outside'], cost: 0, people: [2, 6], tonight: true, also: 'styrke treningsøkt' },
@@ -303,8 +306,9 @@ export function ideasOfTheDay(today: Date): Idea[] {
 
 // --- Finding ------------------------------------------------------------------
 
-export type FilterId = 'tonight' | 'free' | 'home' | 'outside' | 'town' | 'two' | 'many';
+export type FilterId = 'tonight' | 'free' | 'home' | 'outside' | 'town' | 'two' | 'many' | 'new';
 export const FILTERS: { id: FilterId; label: string }[] = [
+  { id: 'new', label: 'Bare nytt for meg' },
   { id: 'tonight', label: 'I kveld' },
   { id: 'free', label: 'Gratis' },
   { id: 'home', label: 'Hjemme' },
@@ -324,12 +328,14 @@ const passes: Record<FilterId, (i: Idea) => boolean> = {
   town: (i) => i.where.includes('town'),
   two: (i) => i.people[0] <= 2,
   many: (i) => i.people[1] === null || i.people[1] >= 12,
+  // Depends on who is looking: findIdeas is told what they have done.
+  new: () => true,
 };
 
 const plain = (s: string) => s.toLowerCase().trim();
 
-/** Search and filters together. Titles that start with the words first, then what fits now. */
-export function findIdeas({ query = '', filters = [], theme, today }: { query?: string; filters?: FilterId[]; theme?: ThemeId | null; today: Date }): Idea[] {
+/** Search and filters together. Titles that start with the words first, then what fits now. `isDone`: for «Bare nytt for meg». */
+export function findIdeas({ query = '', filters = [], theme, today, isDone }: { query?: string; filters?: FilterId[]; theme?: ThemeId | null; today: Date; isDone?: (i: Idea) => boolean }): Idea[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
   const places = filters.filter((f) => PLACES.includes(f));
   const others = filters.filter((f) => !PLACES.includes(f));
@@ -337,6 +343,7 @@ export function findIdeas({ query = '', filters = [], theme, today }: { query?: 
     if (theme && i.theme !== theme) return false;
     if (places.length && !places.some((f) => passes[f](i))) return false;
     if (!others.every((f) => passes[f](i))) return false;
+    if (filters.includes('new') && isDone?.(i)) return false;
     // «I kveld» is about now; the rest of the year only when it isn't asked for.
     if (filters.includes('tonight') && !fitsNow(i, today)) return false;
     if (!words.length) return true;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { dayText, kr, moneyLine, overview, spending, spendingYears, type MyMoney, type OpenMoney, type PlanCost } from '../myMoney.ts';
+import { dayText, hasMoney, kr, moneyLine, overview, spending, spendingYears, waitsForMe, type MyMoney, type OpenMoney, type PlanCost } from '../myMoney.ts';
 
 let n = 0;
 const row = (name: string, amount: number, more: Partial<OpenMoney> = {}): OpenMoney => ({
@@ -61,6 +61,24 @@ describe('the line on Meg', () => {
     assert.equal(moneyLine(money([row('Kari', 50, { kind: 'plan' })])), 'Ingenting å betale nå');
     assert.equal(moneyLine(money([], [cost('2026-12-01', 100)])), 'Alt er gjort opp');
     assert.equal(moneyLine(money([], [cost('2026-12-01', 0)])), 'Hvem som skylder hva, og hva planene koster');
+  });
+
+  it('the dot on Meg: you owe someone, or are asked whether the money has come', () => {
+    const waits = (...open: OpenMoney[]) => waitsForMe(money(open));
+    const paidAt = '2026-12-20T10:00:00Z';
+    assert.equal(waits(row('Kari', 350)), true);
+    assert.equal(waits(row('Ola', 50, { toMe: true, paidAt })), true);
+    assert.equal(waits(row('Ola', 50, { toMe: true })), false, 'they owe me');
+    assert.equal(waits(row('Kari', 50, { paidAt })), false, 'paid, and waiting for them');
+    assert.equal(waits(row('Kari', 50, { kind: 'plan' })), false, 'not asked for yet');
+    assert.equal(waits(), false);
+  });
+
+  it('something to show: a claim, or a plan that cost something', () => {
+    assert.equal(hasMoney(money([])), false);
+    assert.equal(hasMoney(money([], [cost('2026-12-01', 0)])), false);
+    assert.equal(hasMoney(money([], [cost('2026-12-01', 100)])), true);
+    assert.equal(hasMoney(money([row('Kari', 50, { kind: 'plan' })])), true);
   });
 });
 

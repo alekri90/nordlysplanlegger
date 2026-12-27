@@ -26,16 +26,22 @@ import {
   searchPlaces,
   seasonLabel,
   sizeText,
+  isWalk,
+  timeText,
+  tripLine,
+  wayText,
   type CatalogPlace,
   type PlaceActivity,
+  factLine,
 } from '../placeCatalog.ts';
+import { ROUTE_LISTS } from '../routes.ts';
 
 type Raw = Record<string, unknown> & { id: string; name: string; town: string; activities: string[]; url: string };
 const file = JSON.parse(readFileSync(new URL('../../../public/data/places-v1.json', import.meta.url), 'utf8')) as { version: number; updated: string; places: Raw[] };
 const all = readPlaces(file)!.places;
 /** The towns and villages the filter may show: one name each, the same as for the festivals and the concerts. */
 const TOWNS = ['Risør', 'Gjerstad', 'Vegårshei', 'Tvedestrand', 'Åmli', 'Arendal', 'Froland', 'Grimstad', 'Lillesand', 'Birkenes', 'Iveland', 'Evje', 'Bygland', 'Valle', 'Hovden', 'Bykle', 'Kristiansand', 'Vennesla', 'Mandal', 'Lindesnes', 'Marnardal', 'Åseral', 'Lyngdal', 'Hægebostad', 'Farsund', 'Kvinesdal', 'Flekkefjord', 'Sirdal'];
-const KEYS = ['id', 'name', 'town', 'address', 'activities', 'months', 'season', 'kr', 'per', 'priceNote', 'age', 'booking', 'min', 'max', 'note', 'url', 'source', 'checked'];
+const KEYS = ['id', 'name', 'town', 'address', 'activities', 'months', 'season', 'kr', 'per', 'priceNote', 'age', 'booking', 'min', 'max', 'km', 'way', 'up', 'mins', 'grade', 'guide', 'top', 'note', 'url', 'source', 'checked'];
 
 /** As with the festivals: what is in the file goes straight to phones, so a mistake in it has to stop here. */
 describe('the file with places', () => {
@@ -54,6 +60,10 @@ describe('the file with places', () => {
       assert.equal(p.booking, raw.booking ?? null, `${raw.id}: booking`);
       assert.equal(p.min, raw.min ?? null, `${raw.id}: min`);
       assert.equal(p.max, raw.max ?? null, `${raw.id}: max`);
+      const { km, way, up, mins, grade, guide } = raw as Record<string, unknown>;
+      const trip = { km: km ?? null, way: way ?? null, up: up ?? null, mins: mins === undefined ? null : Array.isArray(mins) ? mins : [mins, mins], grade: grade ?? null, guide: guide ?? null };
+      assert.deepEqual(p.trip ?? { km: null, way: null, up: null, mins: null, grade: null, guide: null }, trip, `${raw.id}: the walk`);
+      assert.equal(p.top, raw.top ?? '', `${raw.id}: top`);
       assert.equal(p.source, raw.source, `${raw.id}: source`);
       assert.equal(p.checked, raw.checked, `${raw.id}: checked`);
     }
@@ -67,6 +77,9 @@ describe('the file with places', () => {
       assert.ok(p.note.length <= 160 && p.priceNote.length <= 100, `${p.id}: ${p.note.length} and ${p.priceNote.length} characters`);
       assert.ok(!/!|&amp;|&#/.test(`${p.name}${p.note}${p.priceNote}${p.address}`), p.id);
       if (p.note) assert.match(p.note, /^[A-ZÆØÅ0-9«].*\.$/, `${p.id}: ${p.note}`);
+      assert.ok(p.top.length <= 60 && !/[.!]$/.test(p.top), `${p.id}: ${p.top}`);
+      // A page of its own has this address: steder/turer.tsx.
+      assert.ok(!ROUTE_LISTS.some((l) => l.id === p.id), p.id);
       if (p.priceNote) assert.ok(p.ore !== null, `${p.id}: a note on a price that isn't there`);
       assert.ok(!p.address.includes(p.town) || p.address.startsWith(p.town), `${p.id}: the town is added to «${p.address}»`);
       assert.ok(p.checked <= file.updated, `${p.id}: checked`);
@@ -74,6 +87,18 @@ describe('the file with places', () => {
       assert.ok(!names.has(key), key);
       names.add(key);
     }
+  });
+
+  it('has figures on the walks that can be true', () => {
+    for (const p of all.filter((x) => x.trip)) {
+      const { km, way, up, mins } = p.trip!;
+      assert.ok(isWalk(p) || p.activities.includes('via_ferrata'), `${p.id}: figures, but nowhere to walk`);
+      assert.ok(way === null || km !== null, `${p.id}: which way, but not how far`);
+      // Between one and seven kilometres an hour, breaks and all, and never steeper than a wall.
+      if (km && mins) assert.ok(km / (mins[1] / 60) >= 0.5 && km / (mins[0] / 60) <= 7, `${p.id}: ${km} km in ${mins} minutes`);
+      if (km && up && isWalk(p)) assert.ok(up / (km * 1000) < 0.5, `${p.id}: ${up} metres up in ${km} km`);
+    }
+    for (const p of all.filter((x) => x.top)) assert.ok(isWalk(p) && p.trip?.grade, `${p.id}: one to do first, without a grade`);
   });
 
   it('gives a plan that fits in one, with a link that can be tapped', () => {
@@ -196,10 +221,50 @@ describe('finding one', () => {
 describe('a plan from a place', () => {
   it('has the activity, the place and the link, and no sum', () => {
     const plan = placePlan(place({ priceNote: 'En bane, for alle som spiller.', booking: 'book' }), 'bowling');
-    assert.deepEqual({ ...plan, details: plan.details.replace(/ /g, ' ') }, { title: 'Bowling', kit: null, place: 'Bowlinghuset, Mandal', details: 'Fra 300 kr timen (en bane, for alle som spiller). Må bestilles. Åpningstider og mer: https://eksempel.no/bowling' });
+    assert.deepEqual({ ...plan, details: plan.details.replace(/ /g, ' ') }, { title: 'Bowling', kit: null, fields: {}, place: 'Bowlinghuset, Mandal', details: 'Fra 300 kr timen (en bane, for alle som spiller). Må bestilles. Åpningstider og mer: https://eksempel.no/bowling' });
     assert.equal(placePlan(place({ kr: undefined }), 'billiards').details, 'Åpningstider og mer: https://eksempel.no/bowling');
     assert.deepEqual([placePlan(place({ activities: ['padel'] }), 'padel').kit, placePlan(place({ activities: ['cinema'] }), 'cinema').kit, placePlan(place({ activities: ['sauna'] }), 'sauna').kit], ['racket', 'cinema', null]);
     // Something without a word of its own is called what the place is called.
     assert.equal(placePlan(place({ activities: ['other'] }), 'other').title, 'Bowlinghuset');
+  });
+});
+
+describe('a walk', () => {
+  const walk = (over: Record<string, unknown> = {}) => place({ activities: ['summit'], kr: undefined, per: undefined, km: 6.3, way: 'back', up: 429, mins: 180, grade: 'hard', months: [4, 10], url: 'https://eksempel.no/tur', ...over });
+
+  it('says how far, how long and how steep', () => {
+    assert.equal(tripLine(walk()), '6,3 km · 3 timer · Krevende');
+    assert.equal(tripLine(walk({ way: 'one', mins: 90, grade: 'expert' })), '6,3 km én vei · 1 time og 30 min · Ekstra krevende');
+    assert.equal(tripLine(place()), '');
+    assert.equal(factLine(walk({ town: 'Valle', mins: 90 })), 'Valle · 6,3\u00a0km · 1\u00a0time og 30\u00a0min · Krevende');
+    assert.equal(tripLine(place({ activities: ['via_ferrata'], mins: 120, grade: 'easy' })), '2 timer · For nybegynnere');
+    assert.equal(placePlan(place({ activities: ['via_ferrata'], grade: 'easy' }), 'via_ferrata').fields.level, undefined);
+    assert.deepEqual([walk({ way: 'round', km: 4 }), walk(), walk({ way: 'one' }), walk({ km: undefined, way: undefined })].map((p) => wayText(p.trip!)), ['Rundtur på 4 km', '6,3 km tur og retur', '6,3 km én vei', null]);
+    assert.deepEqual([40, 60, 120, [20, 30], [90, 120], [180, 300]].map((mins) => timeText(walk({ mins }).trip!)), ['40 min', '1 time', '2 timer', '20–30 min', '1,5–2 timer', '3–5 timer']);
+  });
+
+  it('leaves out figures it does not understand', () => {
+    assert.deepEqual(walk({ km: '6', way: 'opp', up: -3, mins: [90, 20], grade: 'svart', guide: 'kanskje' }).trip, null);
+    assert.deepEqual(walk({ km: 0, up: 1.5, mins: 'lenge' }).trip, { km: null, way: 'back', up: null, mins: null, grade: 'hard', guide: null });
+  });
+
+  it('is never closed, only better at some times of the year', () => {
+    assert.deepEqual([seasonNotice(walk(), '2026-12-27'), seasonNotice(walk(), '2027-05-01')], ['Best fra april', null]);
+    assert.equal(seasonNotice(place({ activities: ['via_ferrata'], months: [5, 10] }), '2026-12-27'), 'Åpner i mai');
+  });
+
+  it('fills in the steps for a walk, and names no price or opening hours', () => {
+    const plan = placePlan(walk({ kr: 0 }), 'summit');
+    assert.deepEqual(plan, { title: 'Fjelltur', kit: 'hike', fields: { goal: 'Bowlinghuset', distance: '6,3', climb: '429', level: 'Krevende' }, place: 'Bowlinghuset, Mandal', details: 'Kart og beskrivelse: https://eksempel.no/tur' });
+    // Every field is one the steps have.
+    const hike = ACTIVITY_TYPES.hike as unknown as { kit: { fields: { key: string; options?: string[] }[] } };
+    const climb = placePlan(place({ activities: ['via_ferrata'], grade: 'expert' }), 'via_ferrata');
+    assert.deepEqual([climb.title, climb.kit, climb.fields.level], ['Via ferrata', 'hike', 'Krevende']);
+    assert.match(climb.fields.gear, /slynge, hjelm/);
+    for (const [k, v] of [...Object.entries(plan.fields), ...Object.entries(climb.fields)]) {
+      const field = hike.kit.fields.find((f) => f.key === k);
+      assert.ok(field && (!field.options || field.options.includes(v)), k);
+    }
+    assert.equal(activitiesText(walk({ activities: ['summit', 'coast'] })), 'Fjelltur og kysttur');
   });
 });

@@ -836,6 +836,30 @@ export const ACTIVITY_PHOTOS: PhotoSet[] = [
     ],
   },
   {
+    id: 'viaFerrata',
+    keywords: ['via ferrata'],
+    photos: [
+      '1545212586-f25d3631b77f', // climbers on a steel cable up a wall
+      '1543688531-7b682a374768', // on the iron steps
+      '1543688531-441b5e0d2004', // clipped to the cable
+      '1697564677699-807b4c63fdd0', // high up on the rock
+    ],
+  },
+  {
+    id: 'dayHut',
+    keywords: ['dagsturhytte'],
+    photos: [
+      '1698601275932-6f9bd7150097', // a small cabin with a turf roof on the heath
+    ],
+  },
+  {
+    id: 'waffleWalk',
+    keywords: ['vaffeltur'],
+    photos: [
+      '1752230446597-a5b08f8647e4', // a path through the forest
+    ],
+  },
+  {
     id: 'hike',
     keywords: ['fjelltur', 'topptur'],
     photos: [

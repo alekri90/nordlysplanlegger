@@ -82,6 +82,7 @@ import type { ISODate, ActivityDetailsData, BringItemInput, CategoryId, EventKit
   TripSetup,
   TripSuggestAction,
   CatalogInterest,
+  DoneMarks,
   InterestStatus,
 } from './types';
 
@@ -395,6 +396,10 @@ export interface Repository {
   listInterest(): Promise<CatalogInterest>;
   /** «Interessert», «Jeg skal», or neither. */
   setInterest(item: string, status: InterestStatus | null): Promise<void>;
+  /** What you have ticked as done in Oppdag. Only you see it. */
+  listDone(): Promise<DoneMarks>;
+  /** Done, not done, or null: nothing said, and your finished plans decide. */
+  setDone(item: string, done: boolean | null): Promise<void>;
   /** Realtime: incoming requests and accepted friendships. */
   subscribeToFriends(onChange: () => void): () => void;
 

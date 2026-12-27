@@ -13,6 +13,7 @@ import { useIdeas, useToday } from '@/components/discover/useIdeas';
 import { ArtistRow, FestivalCard, FestivalRow, openFestival } from '@/components/festival/CatalogViews';
 import { ConcertRow, openConcert } from '@/components/festival/ConcertViews';
 import { ActivityCard, openPlace, PlaceRow } from '@/components/places/PlaceViews';
+import { RouteCard, RouteLink } from '@/components/places/RouteList';
 import { KitchenCard, openRestaurant, RestaurantRow } from '@/components/restaurants/RestaurantViews';
 import { useFrame } from '@/components/shell/frame';
 import { Button, Card, Divider, Icon, Input, PressableScale, Screen, SectionHeader, Text } from '@/components/ui';
@@ -25,11 +26,13 @@ import type { PlannerEvent } from '@/data/types';
 import { CATALOG, findIdeas, ideaByTitle, ideaCover, ideasOfTheDay, rightNow, THEMES, tonight, type FilterId, type Idea } from '@/lib/catalog';
 import { thumb } from '@/lib/categories';
 import { formatDayMonth, today } from '@/lib/dates';
+import { foodKey, ideaKey, placeKey } from '@/lib/done';
 import { searchConcerts } from '@/lib/concertCatalog';
 import { artistsAt, festivalArtists, searchArtists, searchFestivals } from '@/lib/festivalCatalog';
 import { groupPhoto, INSPIRATION_GROUPS } from '@/lib/inspiration';
 import { activitiesIn, opensAgain, placesInOrder, searchPlaces, type PlaceActivityId } from '@/lib/placeCatalog';
 import { inOrder, kitchensAsked, kitchensIn, searchRestaurants } from '@/lib/restaurantCatalog';
+import { ROUTE_LISTS, searchLists } from '@/lib/routes';
 import { earlierPlans } from '@/lib/tempting';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
@@ -40,6 +43,9 @@ const HITS = 4;
 
 /** What there are places for that comes first on the shelf, unless all of it is closed for the season. */
 const OUT: PlaceActivityId[] = ['gokart', 'bowling', 'sauna', 'climbing', 'escape_room', 'waterpark', 'paintball', 'ski', 'climbing_park', 'paddling', 'padel', 'minigolf', 'trampoline', 'skating'];
+
+/** After the lists of routes on the shelf for walks, all year: a path is never closed. */
+const WALKS: PlaceActivityId[] = ['waffles', 'coast', 'waterfall', 'summit', 'forest', 'trail_cafe', 'coast_stay'];
 
 /** Colleagues and the holidays are among the themes above already. */
 const COMPANY = INSPIRATION_GROUPS.filter((g) => g.id !== 'colleagues' && g.id !== 'holidays');
@@ -59,13 +65,17 @@ export default function Discover() {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<FilterId[]>([]);
   const searching = !!query.trim() || filters.length > 0;
+  const { done } = ideas.done;
+  /** «Bare nytt for meg» goes for the places as well; the other choices are about the ideas. */
+  const fresh = filters.includes('new');
+  const ideasOnly = filters.some((f) => f !== 'new');
 
   const daily = useMemo(() => ideasOfTheDay(day), [day]);
   // The idea of the day is not on the shelves below it as well.
   const now = useMemo(() => rightNow(day, 11).filter((i) => i !== daily[0]), [day, daily]);
   const evening = useMemo(() => tonight(day, 9).filter((i) => i !== daily[0]), [day, daily]);
   const again = useMemo(() => earlierPlans(events.data ?? [], me?.id, today(), 8), [events.data, me?.id]);
-  const found = useMemo(() => (searching ? findIdeas({ query, filters, today: day }) : []), [searching, query, filters, day]);
+  const found = useMemo(() => (searching ? findIdeas({ query, filters, today: day, isDone: (i) => done.has(ideaKey(i)) }) : []), [searching, query, filters, day, done]);
 
   // Festivals, concerts and who plays there answer to a name or a place, not to «I kveld» or «Gratis».
   const { festivals } = useFestivalCatalog();
@@ -73,31 +83,37 @@ export default function Discover() {
   const interest = useInterest().data;
   const festivalHits = useMemo(() => {
     const q = query.trim();
-    if (q.length < 3 || filters.length) return null;
+    if (q.length < 3 || ideasOnly) return null;
     const hits = { festivals: searchFestivals(festivals, q), concerts: searchConcerts(concerts, q) };
     // A concert is found by who plays there: only those at the festivals are left.
     const artists = searchArtists(artistsAt(festivals), q);
     return hits.festivals.length || hits.concerts.length || artists.length ? { ...hits, artists } : null;
-  }, [query, filters, festivals, concerts]);
+  }, [query, ideasOnly, festivals, concerts]);
 
   // Places answer to a name, a town or what you can do there.
   const { places } = usePlaceCatalog();
   const placeHits = useMemo(() => {
     const q = query.trim();
-    return q.length < 3 || filters.length ? [] : placesInOrder(searchPlaces(places, q), today());
-  }, [query, filters, places]);
+    return q.length < 3 || ideasOnly ? [] : placesInOrder(searchPlaces(places, q).filter((p) => !fresh || !done.has(placeKey(p))), today());
+  }, [query, ideasOnly, fresh, done, places]);
   const outings = useMemo(() => {
     const open = new Set(activitiesIn(places.filter((p) => !opensAgain(p, today()))).map((x) => x.activity.id));
     const all = activitiesIn(places);
     return OUT.filter((id) => open.has(id)).map((id) => all.find((x) => x.activity.id === id)!).slice(0, 10);
   }, [places]);
 
+  const walks = useMemo(() => {
+    const all = activitiesIn(places);
+    return WALKS.map((id) => all.find((x) => x.activity.id === id)).filter((x) => x !== undefined);
+  }, [places]);
+  const listHits = useMemo(() => (query.trim().length < 3 || ideasOnly ? [] : searchLists(query)), [query, ideasOnly]);
+
   // So do the restaurants, and to a kitchen: «thai», «pizza».
   const { restaurants } = useRestaurantCatalog();
   const restaurantHits = useMemo(() => {
     const q = query.trim();
-    return q.length < 3 || filters.length ? [] : inOrder(searchRestaurants(restaurants, q), { kitchens: kitchensAsked(q), meals: [] }, today());
-  }, [query, filters, restaurants]);
+    return q.length < 3 || ideasOnly ? [] : inOrder(searchRestaurants(restaurants, q).filter((r) => !fresh || !done.has(foodKey(r))), { kitchens: kitchensAsked(q), meals: [] }, today());
+  }, [query, ideasOnly, fresh, done, restaurants]);
   const kitchens = useMemo(() => kitchensIn(restaurants).slice(0, 10), [restaurants]);
 
   // Where friends are going comes first, then what is next.
@@ -113,7 +129,7 @@ export default function Discover() {
     return all.filter((c, i) => all.findIndex((x) => x.title === c.title && x.venue === c.venue) === i).slice(0, HITS);
   }, [concerts, interest]);
 
-  const card = (i: Idea) => <IdeaCard key={i.title} idea={i} onOpen={ideas.show} favorite={ideas.isFavorite(i)} onFavorite={ideas.toggleFavorite} />;
+  const card = (i: Idea) => <IdeaCard key={i.title} idea={i} onOpen={ideas.show} done={ideas.isDone(i)} favorite={ideas.isFavorite(i)} onFavorite={ideas.toggleFavorite} />;
   const planOwn = () => {
     const title = query.trim().replace(/^./, (c) => c.toUpperCase());
     useCreateDraft.getState().startFromIdea({ title, kit: null, again: null }, me?.id);
@@ -135,7 +151,7 @@ export default function Discover() {
         </Text>
       </View>
       <Input icon="search" placeholder="Søk etter aktivitet, mat eller artist" value={query} onChangeText={setQuery} clearable accessibilityLabel="Søk etter aktivitet, sted, restaurant, festival, konsert eller artist" returnKeyType="search" />
-      <Filters chosen={filters} onChange={setFilters} />
+      <Filters chosen={filters} onChange={setFilters} anyDone={done.size > 0} />
     </View>
   );
 
@@ -145,6 +161,7 @@ export default function Discover() {
         <IdeaGrid
           ideas={found}
           onOpen={ideas.show}
+          isDone={ideas.isDone}
           isFavorite={ideas.isFavorite}
           onFavorite={ideas.toggleFavorite}
           header={
@@ -175,22 +192,28 @@ export default function Discover() {
               ) : null}
               {placeHits.length ? (
                 <View style={{ marginBottom: spacing.xl }}>
-                  <SectionHeader title="Steder i Agder" action={placeHits.length > HITS ? `Se alle ${placeHits.length}` : undefined} onAction={placeHits.length > HITS ? () => router.push({ pathname: '/steder', params: { q: query.trim() } }) : undefined} />
+                  <SectionHeader title="Steder i Agder" action={placeHits.length > HITS ? `Se alle ${placeHits.length}` : undefined} onAction={placeHits.length > HITS ? () => router.push({ pathname: '/steder', params: { q: query.trim(), ...(fresh && { nytt: '1' }) } }) : undefined} />
+                  {listHits.map((l) => (
+                    <View key={l.id}>
+                      <RouteLink list={l} state={ideas.done} />
+                      <Divider />
+                    </View>
+                  ))}
                   {placeHits.slice(0, HITS).map((p, i) => (
                     <View key={p.id}>
                       {i ? <Divider /> : null}
-                      <PlaceRow place={p} onPress={() => openPlace(p)} />
+                      <PlaceRow place={p} been={done.has(placeKey(p))} onPress={() => openPlace(p)} />
                     </View>
                   ))}
                 </View>
               ) : null}
               {restaurantHits.length ? (
                 <View style={{ marginBottom: spacing.xl }}>
-                  <SectionHeader title="Spisesteder" action={restaurantHits.length > HITS ? `Se alle ${restaurantHits.length}` : undefined} onAction={restaurantHits.length > HITS ? () => router.push({ pathname: '/spisesteder', params: { q: query.trim() } }) : undefined} />
+                  <SectionHeader title="Spisesteder" action={restaurantHits.length > HITS ? `Se alle ${restaurantHits.length}` : undefined} onAction={restaurantHits.length > HITS ? () => router.push({ pathname: '/spisesteder', params: { q: query.trim(), ...(fresh && { nytt: '1' }) } }) : undefined} />
                   {restaurantHits.slice(0, HITS).map((r, i) => (
                     <View key={r.id}>
                       {i ? <Divider /> : null}
-                      <RestaurantRow restaurant={r} onPress={() => openRestaurant(r)} />
+                      <RestaurantRow restaurant={r} been={done.has(foodKey(r))} onPress={() => openRestaurant(r)} />
                     </View>
                   ))}
                 </View>
@@ -209,11 +232,11 @@ export default function Discover() {
           }
           empty={festivalHits || placeHits.length || restaurantHits.length ? null : (
             <Card muted style={{ gap: spacing.md }}>
-              <Text variant="headline">{query.trim() ? `Vi har ikke «${query.trim()}» ennå` : 'Ingen treff med alt dette'}</Text>
+              <Text variant="headline">{fresh && query.trim() ? `Ikke noe nytt på «${query.trim()}»` : query.trim() ? `Vi har ikke «${query.trim()}» ennå` : 'Ingen treff med alt dette'}</Text>
               <Text variant="subhead" color="textSecondary">
-                {query.trim() ? 'Det betyr ikke at dere ikke kan gjøre det.' : 'Ta bort ett valg, så dukker det opp mer.'}
+                {fresh && query.trim() ? 'Det du har gjort, er skjult.' : query.trim() ? 'Det betyr ikke at dere ikke kan gjøre det.' : 'Ta bort ett valg, så dukker det opp mer.'}
               </Text>
-              {query.trim() ? <Button title={`Planlegg «${query.trim()}»`} variant="ink" size="md" onPress={planOwn} /> : <Button title="Nullstill" variant="secondary" size="md" onPress={() => setFilters([])} />}
+              {fresh && query.trim() ? <Button title="Vis det også" variant="secondary" size="md" onPress={() => setFilters(filters.filter((f) => f !== 'new'))} /> : query.trim() ? <Button title={`Planlegg «${query.trim()}»`} variant="ink" size="md" onPress={planOwn} /> : <Button title="Nullstill" variant="secondary" size="md" onPress={() => setFilters([])} />}
             </Card>
           )}
         />
@@ -227,6 +250,7 @@ export default function Discover() {
       <IdeaGrid
         ideas={[]}
         onOpen={ideas.show}
+        isDone={ideas.isDone}
         isFavorite={ideas.isFavorite}
         onFavorite={ideas.toggleFavorite}
         header={
@@ -254,6 +278,15 @@ export default function Discover() {
 
             <Shelf title="Steder i Agder" subtitle="Hvor dere kan gjøre det, med pris og lenke." action={`Se alle ${places.length}`} onAction={() => router.push('/steder')}>
               {outings.map((x) => (
+                <ActivityCard key={x.activity.id} activity={x.activity} count={x.count} onPress={() => router.push({ pathname: '/steder', params: { hva: x.activity.id } })} />
+              ))}
+            </Shelf>
+
+            <Shelf title="Ut på tur i Agder" subtitle="Turer, hytter og vafler. Huk av etter hvert." action="Se alle" onAction={() => router.push({ pathname: '/steder', params: { gruppe: 'tour' } })}>
+              {ROUTE_LISTS.map((l) => (
+                <RouteCard key={l.id} list={l} state={ideas.done} />
+              ))}
+              {walks.map((x) => (
                 <ActivityCard key={x.activity.id} activity={x.activity} count={x.count} onPress={() => router.push({ pathname: '/steder', params: { hva: x.activity.id } })} />
               ))}
             </Shelf>

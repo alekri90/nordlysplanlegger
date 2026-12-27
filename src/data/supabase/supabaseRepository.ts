@@ -55,6 +55,7 @@ import type { ActivityDetailsData, BringCategory, EventKit,
   GroupJoinRequest,
   VisibleGroup,
   CatalogInterest,
+  DoneMarks,
   InterestStatus,
 } from '../types';
 import { getSupabase } from './client';
@@ -1738,6 +1739,17 @@ export const supabaseRepository: Repository = {
 
   async setInterest(item, status) {
     const { error } = await getSupabase().rpc('set_interest', { p_item: item, p_status: status });
+    fail(error);
+  },
+
+  async listDone() {
+    const { data, error } = await getSupabase().rpc('list_done');
+    fail(error);
+    return data as DoneMarks;
+  },
+
+  async setDone(item, done) {
+    const { error } = await getSupabase().rpc('set_done', { p_item: item, p_done: done });
     fail(error);
   },
 

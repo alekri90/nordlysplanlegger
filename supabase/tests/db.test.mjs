@@ -7086,6 +7086,53 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
   });
 }
 
+// --- 20270105000001: «Gjort» in Oppdag, seen by nobody else ---
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const [anna, bo] = [await newUser('anna.gjort@example.com', { display_name: 'Anna Gjort', username: 'annagjort' }), await newUser('bo.gjort@example.com', { display_name: 'Bo Gjort', username: 'bogjort' })];
+  const set = (u, item, done) => asUser(u, 'select set_done($1, $2)', [item, done]);
+  const list = async (u) => (await asUser(u, 'select list_done() r'))[0].r;
+  const said = async (u) => Object.fromEntries(Object.entries(await list(u)).map(([k, v]) => [k, v.done]));
+
+  await check('done, not done after all, or nothing said; a friend sees none of it', async () => {
+    await q("insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')", [anna, bo]);
+    await set(anna, 'idea:gokart', true);
+    await set(anna, 'place:a-b-1', true);
+    await set(anna, 'food:x', false);
+    assert.deepEqual(await said(anna), { 'idea:gokart': true, 'place:a-b-1': true, 'food:x': false });
+    assert.deepEqual(await list(bo), {});
+    // The time is from the last tap: «not done» is about the plans until then.
+    await q("update catalog_done set marked_at = now() - interval '1 year' where user_id = $1", [anna]);
+    await set(anna, 'idea:gokart', false);
+    const now = await list(anna);
+    assert.ok(Date.now() - Date.parse(now['idea:gokart'].at) < 60_000 && Date.now() - Date.parse(now['food:x'].at) > 300 * 86_400_000);
+    await set(anna, 'idea:gokart', null);
+    await set(anna, 'idea:never', null);
+    assert.deepEqual(await said(anna), { 'place:a-b-1': true, 'food:x': false });
+  });
+
+  await check('only a key from the lists is taken, and not without end', async () => {
+    for (const item of ['gokart', 'idea:', 'idea:Gokart', 'idea:a b', 'other:gokart', `idea:${'x'.repeat(81)}`, 'idea:a\nplace:b', null]) await assert.rejects(set(anna, item, true), /done_invalid/, String(item));
+    await q("insert into catalog_done (user_id, item_id, done) select $1, 'idea:n-' || n, true from generate_series(1, 1998) n", [anna]);
+    await assert.rejects(set(anna, 'idea:en-til', true), /done_too_many/);
+    await set(anna, 'idea:n-1', false);
+    await set(anna, 'idea:n-2', null);
+    await set(anna, 'idea:en-til', true);
+  });
+
+  await check('the table is shut, a visitor gets nothing, and it goes with the account', async () => {
+    await assert.rejects(asUser(anna, 'select * from catalog_done'), /permission denied/);
+    await assert.rejects(asUser(anna, "insert into catalog_done (user_id, item_id, done) values (auth.uid(), 'idea:x', true)"), /permission denied/);
+    await assert.rejects(asAnon('select list_done()'), /permission denied/);
+    await assert.rejects(asAnon("select set_done('idea:gokart', true)"), /permission denied/);
+    await set(bo, 'idea:gokart', true);
+    await q('delete from auth.users where id = $1', [anna]);
+    assert.deepEqual((await q('select user_id, item_id from catalog_done')).map((r) => [r.user_id, r.item_id]), [[bo, 'idea:gokart']]);
+    await q('delete from auth.users where id = $1', [bo]);
+  });
+}
+
 // --- 20270104000001: «Økonomi» on Meg ---
 console.log('\nØkonomi: hva jeg skylder, har til gode og har brukt');
 {

@@ -131,7 +131,12 @@ export function dayText(date: string | null, today: string): string {
   return `${Number(day)}.\u00a0${MONTHS_SHORT[Number(month) - 1]}${year === today.slice(0, 4) ? '' : `\u00a0${year}`}`;
 }
 
-/** The line under «Økonomi» on Meg. */
+/** Something to show: a claim, or a plan that cost something. */
+export const hasMoney = (m: MyMoney) => m.open.length > 0 || m.costs.some((c) => c.mineOre || c.outOre);
+/** You owe someone, or are asked whether the money has come. */
+export const waitsForMe = (m: MyMoney) => m.open.some((r) => r.kind !== 'plan' && (r.toMe ? !!r.paidAt : !r.paidAt));
+
+/** What a screen reader says about «Økonomi» on Meg. */
 export function moneyLine(m: MyMoney): string {
   const o = overview(m.open);
   // Both fit on one line on a small phone.

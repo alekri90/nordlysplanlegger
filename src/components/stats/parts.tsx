@@ -1,25 +1,30 @@
 import { useState, type ReactNode } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Card, Chip, Icon, PressableScale, Tag, Text } from '@/components/ui';
+import { Button, Card, Chip, Divider, Icon, PressableScale, Tag, Text } from '@/components/ui';
 import type { OwnerStats } from '@/data/types';
 import { num, weekNumber, weekSpan } from '@/lib/stats';
 import { radius, shadows, spacing, useColors } from '@/theme';
 
+const WEB = Platform.OS === 'web';
+
 /** One number with what it is, and how it goes lately. */
-export function Tile({ label, value, note, style }: { label: string; value: number | string; note: string; style?: StyleProp<ViewStyle> }) {
+export function Tile({ label, value, note, good, style }: { label: string; value: number | string; note: string; /** Green: something that is yours. */ good?: boolean; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const shown = typeof value === 'string' ? value : num(value);
   return (
     <View
       accessible
       accessibilityLabel={`${label}: ${shown}. ${note}`}
-      style={[{ flexGrow: 1, flexBasis: '45%', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: spacing.lg, gap: 2 }, shadows.sm, style]}
+      style={[{ flexGrow: 1, flexBasis: '45%', borderRadius: radius.lg, borderWidth: 1, borderColor: good ? colors.successSoft : colors.border, backgroundColor: good ? colors.successSoft : colors.surface, padding: spacing.lg, gap: 2 }, shadows.sm, style]}
     >
       <Text variant="footnote" color="textSecondary">
         {label}
       </Text>
-      <Text variant="title1">{shown}</Text>
+      {/* «12 345 kr» is one word: it is made smaller where it doesn't fit. A browser can't do that by itself. */}
+      <Text variant={WEB && shown.length > 7 ? 'title2' : 'title1'} color={good ? 'successOnSoft' : 'text'} {...(WEB ? null : { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>
+        {shown}
+      </Text>
       <Text variant="caption" color="textSecondary">
         {note}
       </Text>
@@ -152,5 +157,22 @@ export function Weeks({ weeks }: { weeks: OwnerStats['weeks'] }) {
         })}
       </View>
     </>
+  );
+}
+
+/** With lines between, and the rest behind a button when there are many. */
+export function Rows<T>({ items, shown: few = 6, render }: { items: T[]; shown?: number; render: (item: T) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  const shown = all || items.length <= few + 1 ? items : items.slice(0, few);
+  return (
+    <View>
+      {shown.map((x, i) => (
+        <View key={i}>
+          {i ? <Divider /> : null}
+          {render(x)}
+        </View>
+      ))}
+      {shown.length < items.length ? <Button title={`Vis alle ${items.length}`} variant="secondary" size="md" onPress={() => setAll(true)} style={{ marginTop: spacing.sm }} /> : null}
+    </View>
   );
 }

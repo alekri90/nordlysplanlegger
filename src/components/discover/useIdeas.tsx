@@ -2,15 +2,18 @@ import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 
 import { openPlace } from '@/components/places/PlaceViews';
+import { openRoutes } from '@/components/places/RouteList';
 import { openRestaurant } from '@/components/restaurants/RestaurantViews';
 import type { Group } from '@/data/types';
 import type { Idea } from '@/lib/catalog';
 import { parseISODate, today } from '@/lib/dates';
+import { ideaKey } from '@/lib/done';
 import { ideaParams } from '@/lib/restaurantCatalog';
 import { useCreateDraft } from '@/state/createDraft';
 import { useFavorites } from '@/state/ideaFavorites';
 import { useMe } from '@/state/session';
 import { IdeaSheet } from './IdeaSheet';
+import { useDone } from './useDone';
 import { VoteSheet } from './VoteSheet';
 
 /** Midnight today, the same object until the day changes. */
@@ -19,10 +22,11 @@ export function useToday(): Date {
   return useMemo(() => parseISODate(t), [t]);
 }
 
-/** What the pages with activities share: opening one, the hearts, starting a plan and letting a gang vote. */
+/** What the pages with activities share: opening one, the hearts, what you have done, starting a plan and letting a gang vote. */
 export function useIdeas() {
   const me = useMe();
   const favorites = useFavorites();
+  const state = useDone();
   const [idea, setIdea] = useState<Idea | null>(null);
   const [open, setOpen] = useState(false);
   const [voting, setVoting] = useState(false);
@@ -53,6 +57,7 @@ export function useIdeas() {
   };
   const isFavorite = (i: Idea) => favorites.titles.includes(i.title);
   const toggleFavorite = (i: Idea) => favorites.toggle(i.title);
+  const isDone = (i: Idea) => state.done.has(ideaKey(i));
 
   const sheets = (
     <>
@@ -73,6 +78,10 @@ export function useIdeas() {
           next.current = () => router.push({ pathname: '/steder', params: { hva: wanted.join(',') } });
           setOpen(false);
         }}
+        onRoutes={(id) => {
+          next.current = () => openRoutes(id);
+          setOpen(false);
+        }}
         onRestaurant={(r) => {
           next.current = () => openRestaurant(r);
           setOpen(false);
@@ -81,6 +90,7 @@ export function useIdeas() {
           next.current = () => router.push({ pathname: '/spisesteder', params: ideaParams(title) });
           setOpen(false);
         }}
+        done={state}
         favorite={!!idea && isFavorite(idea)}
         onFavorite={toggleFavorite}
       />
@@ -100,5 +110,5 @@ export function useIdeas() {
     next.current = null;
     setVoting(true);
   };
-  return { show, start, isFavorite, toggleFavorite, favorites: favorites.ideas, vote, sheets };
+  return { show, start, done: state, isDone, isFavorite, toggleFavorite, favorites: favorites.ideas, vote, sheets };
 }

@@ -36,9 +36,10 @@ import type {
   GroupJoinRequest,
   VisibleGroup,
   CatalogInterest,
+  DoneMarks,
   InterestStatus,
 } from '../types';
-import { createSeed, DEMO_INTERESTS, FESTIVAL_ID, ME, NEW_YEAR_ID, PEOPLE, seedFestivalAnswers, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
+import { createSeed, DEMO_DONE, DEMO_INTERESTS, FESTIVAL_ID, ME, NEW_YEAR_ID, PEOPLE, seedFestivalAnswers, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
 
 /**
  * In-memory implementation used when no backend is configured.
@@ -141,6 +142,8 @@ function friendIds(id: string): string[] {
 
 /** «Interessert» and «Jeg skal» in Oppdag, by person. */
 const interests = new Map<string, Record<string, InterestStatus>>(DEMO_INTERESTS);
+/** «Gjort» in Oppdag, by person. */
+const doneMarks = new Map<string, DoneMarks>(DEMO_DONE.map(([id, days]) => [id, Object.fromEntries(Object.entries(days).map(([item, ago]) => [item, { done: true, at: new Date(Date.now() - ago * 86_400_000).toISOString() }]))]));
 const isFriend = (a: string, b: string) => findFriendship(a, b)?.status === 'accepted';
 const mutualFriends = (a: string, b: string) => friendIds(a).filter((x) => friendIds(b).includes(x));
 const userMemberIds = (g: Group) => g.members.filter((m) => !m.isGuest).map((m) => m.id);
@@ -2175,6 +2178,17 @@ export const demoRepository: Repository = {
     await wait(120);
     const { [item]: _was, ...rest } = interests.get(meId()) ?? {};
     interests.set(meId(), status ? { ...rest, [item]: status } : rest);
+  },
+
+  async listDone() {
+    await wait(120);
+    return clone(doneMarks.get(meId()) ?? {});
+  },
+
+  async setDone(item, done) {
+    await wait(120);
+    const { [item]: _was, ...rest } = doneMarks.get(meId()) ?? {};
+    doneMarks.set(meId(), done === null ? rest : { ...rest, [item]: { done, at: new Date().toISOString() } });
   },
 
   async listFriendRequests() {

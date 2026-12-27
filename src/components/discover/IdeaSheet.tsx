@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 
 import { GroupBubble } from '@/components/group/GroupBubble';
 import { PlaceRow } from '@/components/places/PlaceViews';
+import { RouteLink } from '@/components/places/RouteList';
 import { RestaurantRow } from '@/components/restaurants/RestaurantViews';
 import { Button, Divider, Icon, SectionHeader, Sheet, Text, type IconName } from '@/components/ui';
 import { useGroups } from '@/data/hooks';
@@ -14,11 +15,15 @@ import { ACTIVITY_TYPES } from '@/lib/activities';
 import { costLabel, ideaCover, peopleLabel, placeLabel, whenLabel, type Idea } from '@/lib/catalog';
 import { thumb } from '@/lib/categories';
 import { today } from '@/lib/dates';
+import { foodKey, ideaKey, placeKey } from '@/lib/done';
 import { placesForIdea, type CatalogPlace, type PlaceActivityId } from '@/lib/placeCatalog';
 import { HAS_MOUSE } from '@/lib/pointer';
 import { restaurantsForIdea, type Restaurant } from '@/lib/restaurantCatalog';
+import { listOfIdea, type RouteListId } from '@/lib/routes';
 import { gutter, radius, spacing, useColors } from '@/theme';
+import { DoneRow } from './DoneMark';
 import { Heart } from './IdeaCard';
+import type { UseDone } from './useDone';
 
 /** So many places are named here; the rest are one tap away. */
 const PLACES = 3;
@@ -27,7 +32,7 @@ const PLACES = 3;
  * One activity: what it is, what it takes, and the way to a plan — with a gang (everyone in it is
  * invited) or with whoever you choose later. When there are places to do it, some of them.
  */
-export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, onPlaces, onRestaurant, onRestaurants, favorite, onFavorite }: { idea: Idea | null; visible: boolean; onClose: () => void; onClosed?: () => void; onStart: (idea: Idea, group: Group | null) => void; onPlace: (place: CatalogPlace, wanted: PlaceActivityId[]) => void; /** All of them. */ onPlaces: (wanted: PlaceActivityId[]) => void; onRestaurant: (restaurant: Restaurant) => void; onRestaurants: (title: string) => void; favorite: boolean; onFavorite: (idea: Idea) => void }) {
+export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, onPlaces, onRoutes, onRestaurant, onRestaurants, done, favorite, onFavorite }: { idea: Idea | null; visible: boolean; onClose: () => void; onClosed?: () => void; onStart: (idea: Idea, group: Group | null) => void; onPlace: (place: CatalogPlace, wanted: PlaceActivityId[]) => void; /** All of them. */ onPlaces: (wanted: PlaceActivityId[]) => void; /** The page of an activity that is a list of its own. */ onRoutes: (id: RouteListId) => void; onRestaurant: (restaurant: Restaurant) => void; onRestaurants: (title: string) => void; done: UseDone; favorite: boolean; onFavorite: (idea: Idea) => void }) {
   const colors = useColors();
   const groups = useGroups();
   const gangs = groups.data ?? [];
@@ -36,6 +41,7 @@ export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, 
   const { places, activities } = useMemo(() => placesForIdea(allPlaces, idea?.title ?? '', day), [allPlaces, idea, day]);
   const { restaurants: allRestaurants } = useRestaurantCatalog();
   const restaurants = useMemo(() => restaurantsForIdea(allRestaurants, idea?.title ?? '', day), [allRestaurants, idea, day]);
+  const list = idea ? listOfIdea(idea.title) : undefined;
   const facts: { icon: IconName; text: string }[] = idea
     ? [
         { icon: 'map-pin', text: placeLabel(idea) },
@@ -70,6 +76,13 @@ export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, 
               </Text>
             </View>
           ) : null}
+          {list ? (
+            <View style={{ marginTop: spacing.md }}>
+              <RouteLink list={list} state={done} onPress={() => onRoutes(list.id)} />
+            </View>
+          ) : (
+            <DoneRow item={ideaKey(idea)} name={idea.title} state={done} style={{ marginTop: spacing.lg }} />
+          )}
           {gangs.length ? (
             <View style={{ marginTop: spacing.xl }}>
               <Text variant="headline" style={{ marginBottom: spacing.sm }}>
@@ -85,11 +98,11 @@ export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, 
           <Button title={gangs.length ? 'Velg folk senere' : 'Finn en dag'} variant={gangs.length ? 'secondary' : 'primary'} icon="calendar" onPress={() => onStart(idea, null)} style={{ marginTop: spacing.xl }} />
           {places.length ? (
             <View style={{ marginTop: spacing.xl }}>
-              <SectionHeader title="Steder i Agder" action={places.length > PLACES ? `Se alle ${places.length}` : undefined} onAction={places.length > PLACES ? () => onPlaces(activities) : undefined} />
+              <SectionHeader title="Steder i Agder" action={places.length > PLACES ? `Se alle ${places.length}` : undefined} onAction={places.length > PLACES ? () => (list ? onRoutes(list.id) : onPlaces(activities)) : undefined} />
               {places.slice(0, PLACES).map((p, i) => (
                 <View key={p.id}>
                   {i ? <Divider /> : null}
-                  <PlaceRow place={p} wanted={activities} onPress={() => onPlace(p, activities)} />
+                  <PlaceRow place={p} been={done.done.has(placeKey(p))} wanted={activities} onPress={() => onPlace(p, activities)} />
                 </View>
               ))}
             </View>
@@ -100,7 +113,7 @@ export function IdeaSheet({ idea, visible, onClose, onClosed, onStart, onPlace, 
               {restaurants.slice(0, PLACES).map((r, i) => (
                 <View key={r.id}>
                   {i ? <Divider /> : null}
-                  <RestaurantRow restaurant={r} onPress={() => onRestaurant(r)} />
+                  <RestaurantRow restaurant={r} been={done.done.has(foodKey(r))} onPress={() => onRestaurant(r)} />
                 </View>
               ))}
             </View>
