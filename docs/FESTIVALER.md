@@ -1,6 +1,7 @@
 # Festivaler og konserter på Sørlandet: slik holdes oversikten ved like
 
-Oversikten i Oppdag er to filer. Rediger dem direkte.
+Oversikten i Oppdag er to filer. Rediger dem direkte. Stedene (gokart, bowling, svømmehaller) er en egen fil, se
+[STEDER.md](STEDER.md), og spisestedene en til, se [SPISESTEDER.md](SPISESTEDER.md).
 
 | Fil | Leses av | Voktes av |
 | --- | --- | --- |

@@ -36,7 +36,7 @@ export function inPeriod(h: Happening, p: Period): boolean {
 }
 
 /** Where there is something, the most first. */
-export function townsIn(list: Happening[]): { town: string; count: number }[] {
+export function townsIn(list: { town: string }[]): { town: string; count: number }[] {
   const by = new Map<string, number>();
   for (const h of list) by.set(h.town, (by.get(h.town) ?? 0) + 1);
   return [...by].map(([town, count]) => ({ town, count })).sort((a, b) => b.count - a.count || a.town.localeCompare(b.town, 'nb'));
