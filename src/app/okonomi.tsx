@@ -10,8 +10,8 @@ import { Button, Card, Chip, Divider, EmptyState, ErrorState, Header, Icon, Scre
 import { useMyMoney } from '@/data/hooks';
 import type { CategoryId } from '@/data/types';
 import { CATEGORIES } from '@/lib/categories';
-import { MONTHS_SHORT, today } from '@/lib/dates';
-import { kr, overview, spending, spendingYears, type MoneyWith, type MyMoney, type OpenMoney, type OpenSide, type PlannedMoney } from '@/lib/myMoney';
+import { today } from '@/lib/dates';
+import { dayText, kr, overview, spending, spendingYears, type MoneyWith, type MyMoney, type OpenMoney, type OpenSide, type PlannedMoney } from '@/lib/myMoney';
 import { biggest, duration } from '@/lib/stats';
 import { useSession } from '@/state/session';
 import { gutter, radius, spacing, useColors } from '@/theme';
@@ -112,8 +112,7 @@ function Content({ money, columns }: { money: MyMoney; columns: boolean }) {
   );
 }
 
-/** «8. nov», never split over two lines. */
-const whenOf = (date: string | null) => (date ? `${Number(date.slice(8))}.\u00a0${MONTHS_SHORT[Number(date.slice(5, 7)) - 1]}` : 'Dato ikke bestemt');
+const whenOf = (date: string | null) => dayText(date, today());
 
 const plannedText = (p: PlannedMoney) => {
   const who = p.rows.length === 1 ? first(p.rows[0].person.name) : `${p.rows.length} personer`;

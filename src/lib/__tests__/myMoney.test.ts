@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { kr, moneyLine, overview, spending, spendingYears, type MyMoney, type OpenMoney, type PlanCost } from '../myMoney.ts';
+import { dayText, kr, moneyLine, overview, spending, spendingYears, type MyMoney, type OpenMoney, type PlanCost } from '../myMoney.ts';
 
 let n = 0;
 const row = (name: string, amount: number, more: Partial<OpenMoney> = {}): OpenMoney => ({
@@ -94,6 +94,10 @@ describe('what the plans have cost', () => {
     assert.deepEqual(spendingYears(costs, '2026-12-27'), [2026, 2025]);
     assert.deepEqual(spendingYears([cost('2026-01-01', 0)], '2026-12-27'), []);
     assert.deepEqual([spending([], 2026, '2026-12-27').averageOre, spending([], 2026, '2026-12-27').dearest], [0, null]);
+  });
+
+  it('says the year only when it is another one', () => {
+    assert.deepEqual([dayText('2026-11-08', '2026-12-27'), dayText('2026-11-08', '2027-01-02'), dayText('2027-01-05', '2026-12-27'), dayText(null, '2026-12-27')].map(plain), ['8. nov', '8. nov 2026', '5. jan 2027', 'Dato ikke bestemt']);
   });
 
   it('shows whole kroner', () => {

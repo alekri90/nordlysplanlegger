@@ -5,6 +5,7 @@
  * What has been asked for is owed. What hasn't can still change, so it stands by itself and is never added to it. Nothing
  * is evened out between two people across plans: each payment is marked where it belongs, so both directions are shown.
  */
+import { MONTHS_SHORT } from './dates.ts';
 import { krInText } from './price.ts';
 
 /**
@@ -122,6 +123,13 @@ export function overview(open: OpenMoney[]): OpenOverview {
 
 /** Whole kroner: a third of a bill is not a number with decimals in an overview. */
 export const kr = (ore: number) => krInText(Math.round(ore / 100) * 100);
+
+/** «8. nov», and «8. nov 2025» for another year: a debt can be old. Never split over two lines. */
+export function dayText(date: string | null, today: string): string {
+  if (!date) return 'Dato ikke bestemt';
+  const [year, month, day] = date.split('-');
+  return `${Number(day)}.\u00a0${MONTHS_SHORT[Number(month) - 1]}${year === today.slice(0, 4) ? '' : `\u00a0${year}`}`;
+}
 
 /** The line under «Økonomi» on Meg. */
 export function moneyLine(m: MyMoney): string {
