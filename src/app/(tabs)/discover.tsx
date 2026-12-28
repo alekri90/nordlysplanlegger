@@ -12,6 +12,8 @@ import { Shelf } from '@/components/discover/Shelf';
 import { useIdeas, useToday } from '@/components/discover/useIdeas';
 import { ArtistRow, FestivalCard, FestivalRow, openFestival } from '@/components/festival/CatalogViews';
 import { ConcertRow, openConcert } from '@/components/festival/ConcertViews';
+import { ThingRow } from '@/components/festival/ShowViews';
+import { SuggestionForMyGang } from '@/components/group/GangSuggestion';
 import { ActivityCard, openPlace, PlaceRow } from '@/components/places/PlaceViews';
 import { RouteCard, RouteLink } from '@/components/places/RouteList';
 import { KitchenCard, openRestaurant, RestaurantRow } from '@/components/restaurants/RestaurantViews';
@@ -22,6 +24,7 @@ import { useFestivalCatalog } from '@/data/festivals';
 import { useEvents, useInterest } from '@/data/hooks';
 import { usePlaceCatalog } from '@/data/places';
 import { useRestaurantCatalog } from '@/data/restaurants';
+import { useShowCatalog } from '@/data/shows';
 import type { PlannerEvent } from '@/data/types';
 import { CATALOG, findIdeas, ideaByTitle, ideaCover, ideasOfTheDay, rightNow, THEMES, tonight, type FilterId, type Idea } from '@/lib/catalog';
 import { thumb } from '@/lib/categories';
@@ -33,7 +36,9 @@ import { groupPhoto, INSPIRATION_GROUPS } from '@/lib/inspiration';
 import { activitiesIn, opensAgain, placesInOrder, searchPlaces, type PlaceActivityId } from '@/lib/placeCatalog';
 import { inOrder, kitchensAsked, kitchensIn, searchRestaurants } from '@/lib/restaurantCatalog';
 import { ROUTE_LISTS, searchLists } from '@/lib/routes';
+import { searchShows } from '@/lib/showCatalog';
 import { earlierPlans } from '@/lib/tempting';
+import { highlights, shelfThings, showOnKind } from '@/lib/whatsOn';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
@@ -80,6 +85,7 @@ export default function Discover() {
   // Festivals, concerts and who plays there answer to a name or a place, not to «I kveld» or «Gratis».
   const { festivals } = useFestivalCatalog();
   const { concerts } = useConcertCatalog();
+  const { shows } = useShowCatalog();
   const interest = useInterest().data;
   const festivalHits = useMemo(() => {
     const q = query.trim();
@@ -122,12 +128,10 @@ export default function Discover() {
     return [...withFriends, ...festivals.filter((f) => f.start && festivalArtists(f).length && !withFriends.includes(f))].slice(0, 10);
   }, [festivals, interest]);
 
-  const nextConcerts = useMemo(() => {
-    const withFriends = concerts.filter((c) => interest?.friends[c.id]?.length);
-    // The same concert two evenings in a row is one line here.
-    const all = [...withFriends, ...concerts.filter((c) => !c.soldOut && !withFriends.includes(c))];
-    return all.filter((c, i) => all.findIndex((x) => x.title === c.title && x.venue === c.venue) === i).slice(0, HITS);
-  }, [concerts, interest]);
+  // The weekend, or the next one on a Sunday. Where friends are going is always among the few that are shown.
+  const on = useMemo(() => shelfThings({ festivals, concerts, shows }, today()), [festivals, concerts, shows]);
+  const onFew = useMemo(() => highlights(on.things, HITS, (t) => !!interest?.friends[t.id]?.length), [on, interest]);
+  const showHits = useMemo(() => (query.trim().length < 3 || ideasOnly ? [] : searchShows(shows, query)), [query, ideasOnly, shows]);
 
   const card = (i: Idea) => <IdeaCard key={i.title} idea={i} onOpen={ideas.show} done={ideas.isDone(i)} favorite={ideas.isFavorite(i)} onFavorite={ideas.toggleFavorite} />;
   const planOwn = () => {
@@ -190,6 +194,17 @@ export default function Discover() {
                   ))}
                 </View>
               ) : null}
+              {showHits.length ? (
+                <View style={{ marginBottom: spacing.xl }}>
+                  <SectionHeader title="Teater, show og kamper" action="Hva skjer" onAction={() => router.push('/skjer')} />
+                  {showHits.slice(0, HITS).map((s, i) => (
+                    <View key={s.id}>
+                      {i ? <Divider /> : null}
+                      <ThingRow thing={{ key: s.id, id: s.id, kind: showOnKind(s.kind), what: 'show', show: s, at: s.dates[0], date: s.dates[0].date, time: s.dates[0].time, town: s.town, title: s.title }} withDay friends={interest?.friends[s.id]} mine={interest?.mine[s.id]} />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
               {placeHits.length ? (
                 <View style={{ marginBottom: spacing.xl }}>
                   <SectionHeader title="Steder i Agder" action={placeHits.length > HITS ? `Se alle ${placeHits.length}` : undefined} onAction={placeHits.length > HITS ? () => router.push({ pathname: '/steder', params: { q: query.trim(), ...(fresh && { nytt: '1' }) } }) : undefined} />
@@ -230,7 +245,7 @@ export default function Discover() {
               ) : null}
             </>
           }
-          empty={festivalHits || placeHits.length || restaurantHits.length ? null : (
+          empty={festivalHits || showHits.length || placeHits.length || restaurantHits.length ? null : (
             <Card muted style={{ gap: spacing.md }}>
               <Text variant="headline">{fresh && query.trim() ? `Ikke noe nytt på «${query.trim()}»` : query.trim() ? `Vi har ikke «${query.trim()}» ennå` : 'Ingen treff med alt dette'}</Text>
               <Text variant="subhead" color="textSecondary">
@@ -258,23 +273,23 @@ export default function Discover() {
             {top}
             <IdeaOfTheDay ideas={daily} onOpen={ideas.show} onStart={(i) => ideas.start(i)} isFavorite={ideas.isFavorite} onFavorite={ideas.toggleFavorite} />
 
+            <SuggestionForMyGang style={{ marginTop: spacing.xxxl }} />
+
+            <View style={{ marginTop: spacing.xxxl }}>
+              <SectionHeader title={on.title} action={on.weekend && on.things.length > onFew.length ? `Se alle ${on.things.length}` : 'Se mer'} onAction={() => router.push('/skjer')} />
+              {onFew.map((t, i) => (
+                <View key={t.key}>
+                  {i ? <Divider /> : null}
+                  <ThingRow thing={t} withDay friends={interest?.friends[t.id]} mine={interest?.mine[t.id]} />
+                </View>
+              ))}
+            </View>
+
             <Shelf title="Festivaler på Sørlandet" subtitle="Datoer, program og artister. Foreløpig oversikt." action="Se alle" onAction={() => router.push('/festivaler')}>
               {shelf.map((f) => (
                 <FestivalCard key={f.id} festival={f} onPress={() => openFestival(f)} friends={interest?.friends[f.id]} />
               ))}
             </Shelf>
-
-            {nextConcerts.length ? (
-              <View style={{ marginTop: spacing.xxxl }}>
-                <SectionHeader title="Konserter fremover" action={`Se alle ${concerts.length}`} onAction={() => router.push('/festivaler?vis=konserter')} />
-                {nextConcerts.map((c, i) => (
-                  <View key={c.id}>
-                    {i ? <Divider /> : null}
-                    <ConcertRow concert={c} onPress={() => openConcert(c)} friends={interest?.friends[c.id]} mine={interest?.mine[c.id]} />
-                  </View>
-                ))}
-              </View>
-            ) : null}
 
             <Shelf title="Steder i Agder" subtitle="Hvor dere kan gjøre det, med pris og lenke." action={`Se alle ${places.length}`} onAction={() => router.push('/steder')}>
               {outings.map((x) => (

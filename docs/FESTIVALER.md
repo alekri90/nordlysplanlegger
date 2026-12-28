@@ -1,12 +1,13 @@
-# Festivaler og konserter på Sørlandet: slik holdes oversikten ved like
+# Festivaler, konserter og forestillinger på Sørlandet: slik holdes oversikten ved like
 
-Oversikten i Oppdag er to filer. Rediger dem direkte. Stedene (gokart, bowling, svømmehaller) er en egen fil, se
+Oversikten i Oppdag er tre filer, og «Hva skjer» viser dem samlet, dag for dag. Rediger dem direkte. Stedene (gokart, bowling, svømmehaller) er en egen fil, se
 [STEDER.md](STEDER.md), og spisestedene en til, se [SPISESTEDER.md](SPISESTEDER.md).
 
 | Fil | Leses av | Voktes av |
 | --- | --- | --- |
 | [`public/data/festivals-v1.json`](../public/data/festivals-v1.json) | [`festivalCatalog.ts`](../src/lib/festivalCatalog.ts) | [`festivalCatalog.test.ts`](../src/lib/__tests__/festivalCatalog.test.ts) |
 | [`public/data/concerts-v1.json`](../public/data/concerts-v1.json) | [`concertCatalog.ts`](../src/lib/concertCatalog.ts) | [`concertCatalog.test.ts`](../src/lib/__tests__/concertCatalog.test.ts) |
+| [`public/data/shows-v1.json`](../public/data/shows-v1.json) (teater, standup, show og kamper) | [`showCatalog.ts`](../src/lib/showCatalog.ts) | [`showCatalog.test.ts`](../src/lib/__tests__/showCatalog.test.ts) |
 
 Filene følger med appen, og appen henter dem på nytt fra `samlegjengen.no/data/`. Det betyr at en endring når alle når den er
 slått sammen til `main`, uten ny appversjon. Derfor må alt i dem stemme.
@@ -20,7 +21,7 @@ slått sammen til `main`, uten ny appversjon. Derfor må alt i dem stemme.
    appen skjuler den selv. Gjett aldri en dato. Er den ikke ute, bruk `month` fra tidligere år.
 4. Søk etter nye festivaler i Agder: Kristiansand, Arendal, Grimstad, Lillesand, Risør, Tvedestrand, Mandal, Farsund,
    Flekkefjord, Lindesnes, Setesdal og de andre kommunene.
-5. Gå gjennom konsertene (se under).
+5. Gå gjennom konsertene, og så forestillingene og kampene (se under).
 6. Sett `checked` til dagens dato på dem du faktisk har lest på nytt, og `updated` øverst i hver fil du har gått gjennom, til
    dagens dato. Sjekk året: en fil med en `updated` fram i tid ser appen bort fra.
 7. Kjør `npm ci`, `npm test`, `npx tsc --noEmit` og `npx expo lint`.
@@ -32,7 +33,8 @@ slått sammen til `main`, uten ny appversjon. Derfor må alt i dem stemme.
 1. Les programmet til hvert konsertsted på nytt, og legg inn det som er nytt. Sjekk særlig utsolgt, pris og nytt tidspunkt på
    dem som er de neste to månedene.
 2. Ta med: levende musikk for publikum, også kor, kirkekonserter, barnekonserter, hyllestkonserter og utekonserter. Utelat:
-   teater, musikal (men konserter med musikalsanger er med), opera, stand-up, foredrag, dans, film, quiz, DJ-kvelder uten navn, kurs og alt som er en del av en festival.
+   teater, musikal (men konserter med musikalsanger er med), opera, stand-up, foredrag og dans (de skal i `shows-v1.json`), og
+   film, quiz, DJ-kvelder uten navn, kurs og alt som er en del av en festival.
 3. En konsert som er flyttet, beholder `id` og får ny `date`. En som er avlyst, tas ut.
 4. Konserter som er over, kan slettes etter en måned.
 
@@ -48,6 +50,34 @@ Lest i desember 2026, og verdt å begynne med:
 
 Ikke gått gjennom ennå: programmet til kulturhusene i Grimstad, Lillesand, Risør, Vennesla, Lyngdal, Farsund, Flekkefjord,
 Kvinesdal og Sirdal, og de fleste kirkene og jazzklubbene. Mange av dem viser programmet bare hos billettselgeren.
+
+### Forestillingene og kampene
+
+Alltid i `shows-v1.json`, aldri i konsertfilen: eldre apper leser den og kan ikke skille dem fra konserter.
+
+1. Én oppføring per oppsetning og sted, med alle kveldene i `dates`. Åpne siden til hver oppsetning: oversikten viser ofte bare
+   første kveld, og tid og ekstraforestillinger står på siden.
+2. Ta med: teater, musikal, revy, standup, show, opera, dans, barneforestillinger og foredrag for publikum. Utelat: konserter,
+   film, kurs, konferanser, møter, omvisninger og speed-dating.
+3. Kvelder som er over, trenger du ikke ta ut: appen skjuler dem. Oppsetninger som er ferdige, kan slettes etter en måned.
+4. Sjekk særlig utsolgt og nye kvelder på dem som er de neste to månedene. `soldOut` settes på kvelden, ikke på oppsetningen.
+5. Kamper: bare hjemmekamper i øverste divisjoner i Agder, og bare fra klubbenes egne sider. Kampstart flyttes ofte, så gå
+   gjennom hver kamp de neste seks ukene. Ikke les fotball.no: den tillater ikke roboter.
+   - [ØIF Arendal](https://oifarendal.no/kommende-kamper/): lista kommer fra et skript, så åpne siden i en vanlig nettleser. Bare
+     kampene i Sparebanken Norge Amfi er hjemme. [Billettsiden](https://billett.oifarendal.no/home) har de samme.
+   - [Start](https://www.ikstart.no/terminliste) og [Jerv](https://www.fkjerv.no/terminliste) hadde ikke lagt ut 2027 i desember
+     2026. Se etter dem hver gang.
+   - Kristiansand Topphåndball: vi fant ingen egen side. Kampen mot ØIF i Aquarama er fra ØIF sin liste.
+   - Vipers: `vipers.no` sender videre til en side som stenger roboter ute. La den være.
+   - Gimle Basket er fra Bergen, ikke herfra.
+
+Lest i desember 2026:
+
+- [Kilden](https://kilden.com/program/): alle kveldene ligger som `startDate` i siden til hver oppsetning. Vent minst ett sekund mellom sidene.
+- [Teateret](https://www.teateret.no/program): flere kvelder står under «Flere oppsett». «Utsolgt» ligger skjult på alle sidene, så
+  det sier ingenting. Prisen står bare hos billettselgeren.
+- [Arendal kulturhus](https://www.arendalkulturhus.no/program/): ber om ti sekunder mellom sidene.
+- [Buen kulturhus](https://www.buenkulturhus.no/programoversikt) i Mandal og [KRS Live](https://www.krslive.no/program).
 
 ## Regler
 
@@ -101,3 +131,18 @@ Kvinesdal og Sirdal, og de fleste kirkene og jazzklubbene. Mange av dem viser pr
 | `soldOut`, `age` | `true` når det er utsolgt, og aldersgrensen. |
 | `url`, `source` | Siden til konserten, og siden opplysningene er fra. Bare `https`. |
 | `checked` | Dagen den ble lest. |
+
+## Nøklene for forestillinger og kamper
+
+| Nøkkel | Betydning |
+| --- | --- |
+| `id` | `<tittel>-<sted>-<år>`, små bokstaver, tall og bindestrek, høyst 80 tegn. Ulik alle id-er i de andre filene. Endres aldri. |
+| `title` | Høyst 80 tegn, ikke bare store bokstaver. En kamp heter `Start – Brann`. |
+| `about` | Én kort setning med egne ord, høyst 90 tegn, uten punktum. Kan utelates. |
+| `venue`, `town` | Stedet og salen med komma mellom (`Kilden, Intimsalen`), og byen, skrevet som i [`towns.ts`](../src/lib/towns.ts). |
+| `kind` | `theatre`, `musical` (også revy), `comedy`, `opera_dance`, `kids`, `talk`, `match` eller `other`. |
+| `sport` | Bare for kamper: `football`, `handball`, `basketball`, `ice_hockey` eller `volleyball`. |
+| `dates` | Kveldene: `date`, `time` når den er kjent, og `soldOut: true` når den kvelden er utsolgt. |
+| `kr`, `krTo` | Som for konserter. `0` er gratis. |
+| `age`, `ageAdvised` | Aldersgrensen. `ageAdvised: true` når siden bare anbefaler den. Se etter den på hver side: det som har en, foreslås aldri for en gjeng. |
+| `url`, `source`, `checked` | Siden til oppsetningen, siden opplysningene er fra (bare `https`), og dagen den ble lest. |

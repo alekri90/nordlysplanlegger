@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { ImageCard } from '@/components/create/ImageCard';
+import { PlanHits } from '@/components/create/PlanHits';
 import { Header, Input, PageTitle, PressableScale, Screen, ScreenScroll, Text } from '@/components/ui';
 import { useEvents, useGroup } from '@/data/hooks';
 import { suggestCategory } from '@/lib/categories';
@@ -53,13 +54,13 @@ export default function Inspiration() {
   const results = useMemo(() => searchActivities(query), [query]);
   const activities = useMemo(() => (open ? activitiesFor(open.activities) : []), [open]);
 
+  // From «Se flere» on the home screen there's no step 1 underneath yet.
+  const toStep1 = () => (fra === 'hjem' ? router.replace('/create') : router.back());
   const pick = (a: Activity) => {
     // The activity's own picture, even if another one was chosen before.
     draft.set({ coverTouched: false });
     draft.setTitle(a.title);
-    // From «Se flere» on the home screen there's no step 1 underneath yet.
-    if (fra === 'hjem') router.replace('/create');
-    else router.back();
+    toStep1();
   };
 
   return (
@@ -70,20 +71,32 @@ export default function Inspiration() {
         <Input icon="search" placeholder="Søk etter aktiviteter" value={query} onChangeText={setQuery} clearable accessibilityLabel="Søk etter aktiviteter" returnKeyType="search" />
 
         {query.trim() ? (
-          results.length ? (
-            <Grid items={results} onPick={pick} />
-          ) : (
-            <Animated.View entering={FadeIn} style={{ marginTop: spacing.xl, gap: spacing.md }}>
-              <Text variant="body" color="textSecondary">
-                Ingen forslag for «{query.trim()}».
-              </Text>
-              <PressableScale onPress={() => pick({ title: query.trim().replace(/^./, (c) => c.toUpperCase()), category: 'hangout', cover: '', inSeason: false })} accessibilityRole="button">
-                <Text variant="callout" color="primary">
-                  Bruk «{query.trim()}» som navn
-                </Text>
-              </PressableScale>
-            </Animated.View>
-          )
+          <>
+            {/* The same as under the name on step 1: places, tables and what is on. The activities are the pictures below. */}
+            <PlanHits
+              text={query}
+              only={(h) => h.kind !== 'idea'}
+              onPicked={toStep1}
+              empty={
+                results.length ? null : (
+                  <Text variant="body" color="textSecondary" style={{ marginTop: spacing.xl }}>
+                    Ingen forslag for «{query.trim()}».
+                  </Text>
+                )
+              }
+            />
+            {results.length ? (
+              <Grid items={results} onPick={pick} />
+            ) : (
+              <Animated.View entering={FadeIn} style={{ marginTop: spacing.lg, gap: spacing.md }}>
+                <PressableScale onPress={() => pick({ title: query.trim().replace(/^./, (c) => c.toUpperCase()), category: 'hangout', cover: '', inSeason: false })} accessibilityRole="button">
+                  <Text variant="callout" color="primary">
+                    Bruk «{query.trim()}» som navn
+                  </Text>
+                </PressableScale>
+              </Animated.View>
+            )}
+          </>
         ) : open ? (
           <Grid items={activities} onPick={pick} />
         ) : (

@@ -5,6 +5,9 @@ import { activityType, defaultBlocks, defaultPolls, firstBring, kitActivity, nex
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import type { ConcertPlan } from '@/lib/concertCatalog';
+import type { SuggestionPlan } from '@/lib/gangSuggestion';
+import { changedBy, kitOf, otherEvening, pickPatch, unpicked, type Picked, type Pickable } from '@/lib/planSearch';
+import type { CatalogShow, ShowDate, ShowPlan } from '@/lib/showCatalog';
 import type { PlacePlan } from '@/lib/placeCatalog';
 import type { RestaurantPlan } from '@/lib/restaurantCatalog';
 import { today, weekday } from '@/lib/dates';
@@ -109,6 +112,10 @@ export type CreateDraft = {
   festival: FestivalDraft | null;
   /** «La gjengen velge» what to do: the ideas to begin with. Null when the organizer knows. */
   choose: ChooseIdea[] | null;
+  /** From «Forslag til dere» or an evening in Oppdag: the last step says what it is and when, as nobody has filled it in on the way. */
+  suggested: boolean;
+  /** A place, a table or an evening they chose while writing the name, and the plan as it was before. */
+  picked: Picked | null;
 };
 
 /** The festival's setup page (create/festival.tsx). The place is `placeName`, the time `startTime`. */
@@ -176,10 +183,19 @@ type Actions = {
   startFromFestival: (festival: FestivalPreset, coverImageUrl: string, /** Friends who want to go. */ memberIds?: string[]) => void;
   /** A concert from Oppdag: the day, the place and the tickets are set, so only who is left (and the time, when it isn't known). */
   startFromConcert: (concert: ConcertPlan, coverImageUrl: string, memberIds?: string[]) => void;
+  /** One evening of a show, or a match, from Oppdag: as with a concert. */
+  startFromShow: (show: ShowPlan, coverImageUrl: string, memberIds?: string[]) => void;
+  /** «Forslag til dere»: the gang, what, where and when, all in one. */
+  startFromSuggestion: (group: Group, plan: SuggestionPlan, coverImageUrl: string, me?: string) => void;
   /** A place from Oppdag: what to do and where are set. The day is what is left. */
   startFromPlace: (place: PlacePlan, coverImageUrl: string) => void;
   /** A restaurant from Oppdag, or several that the guests vote over. */
   startFromRestaurants: (plan: RestaurantPlan, coverImageUrl: string) => void;
+  /** Something from Oppdag, or an earlier plan, into the plan being made: who comes along, and a day from the calendar, stay. */
+  pick: (hit: Pickable, written: string, coverImageUrl: string, me?: string) => void;
+  /** Another evening of the show that was picked. */
+  pickEvening: (show: CatalogShow, at: ShowDate) => void;
+  unpick: () => void;
 };
 
 const initial = (): CreateDraft => ({
@@ -233,6 +249,8 @@ const initial = (): CreateDraft => ({
   trip: null,
   festival: null,
   choose: null,
+  suggested: false,
+  picked: null,
 });
 
 /** An empty plan: what «Planlegg noe» starts from. */
@@ -248,7 +266,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
   },
   set: (patch) => set(patch),
   chooseActivity: (id) => {
-    const { title: typed, coverTouched, coverImageUrl, maxParticipants, activityType: previousType } = get();
+    const { title: typed, coverTouched, coverImageUrl, maxParticipants, activityType: previousType, festival: previousFestival } = get();
     const type = activityType(id);
     // «bad» → Badstu: the name becomes «Badstu» (or «Badstu og kaldkulp»), not the search.
     const start = type ? startFromText(type, typed) : { title: null, fields: {} };
@@ -277,6 +295,8 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       repeat: { ...get().repeat, enabled: false },
       trip: type?.kind === 'kit' && type.kit.trip ? (get().trip ?? blankTrip()) : null,
       festival: type?.kind === 'kit' && type.kit.festival ? (get().festival ?? blankFestival()) : null,
+      // Where and when a festival was are its own.
+      ...(previousFestival?.presetId && previousType === 'festival' && type?.id !== 'festival' && { placeName: '', startTime: null, timeHint: 'evening' as const }),
       ...(preset && fromPreset(preset)),
       choose: null,
     });
@@ -394,7 +414,33 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     set({ coverImageUrl, coverTouched: true, memberIds });
   },
   startFromConcert: (c, coverImageUrl, memberIds = []) =>
-    set({ ...initial(), title: c.title, category: 'concert', coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: c.date, datePreset: true, timeHint: c.time ? 'exact' : 'any', startTime: c.time, placeName: c.place, details: c.details, price: c.price, memberIds }),
+    set({ ...initial(), title: c.title, category: 'concert', coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: c.date, datePreset: true, timeHint: c.time ? 'exact' : 'any', startTime: c.time, placeName: c.place, details: c.details, price: c.price, memberIds, suggested: true }),
+  startFromShow: (s, coverImageUrl, memberIds = []) =>
+    set({ ...initial(), title: s.title, category: s.category, coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: s.date, datePreset: true, timeHint: s.time ? 'exact' : 'any', startTime: s.time, placeName: s.place, details: s.details, price: s.price, memberIds, suggested: true }),
+  startFromSuggestion: (group, p, coverImageUrl, me) => {
+    get().prefillFromGroup(group, me);
+    get().setTitle(p.title);
+    if (p.kit) get().chooseActivity(p.kit);
+    set({
+      // Not the gang's usual time and days: a walk is not at eight in the evening.
+      title: p.title,
+      titleAuto: false,
+      ...(p.category && { category: p.category }),
+      activityDetails: { ...get().activityDetails, ...p.fields },
+      placeName: p.place,
+      details: p.details,
+      price: p.price,
+      coverImageUrl,
+      coverTouched: true,
+      dateMode: 'fixed',
+      fixedDate: p.date,
+      datePreset: true,
+      optionDates: [],
+      timeHint: p.time ? 'exact' : 'any',
+      startTime: p.time,
+      suggested: true,
+    });
+  },
   startFromPlace: (p, coverImageUrl) => {
     get().startFromIdea({ title: p.title, kit: p.kit, again: null });
     set({ activityDetails: { ...get().activityDetails, ...p.fields }, placeName: p.place, details: p.details, coverImageUrl, coverTouched: true });
@@ -402,5 +448,25 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
   startFromRestaurants: (p, coverImageUrl) => {
     get().startFromIdea({ title: p.title, kit: null, again: null });
     set({ ...(p.places.length > 1 ? { placeOptions: p.places } : { placeName: p.places[0] ?? '' }), details: p.details, coverImageUrl, coverTouched: true });
+  },
+  pick: (hit, written, coverImageUrl, me) => {
+    get().unpick();
+    const draft = get();
+    const kit = kitOf(hit);
+    if (kit !== draft.activityType) get().chooseActivity(kit);
+    // A day they came with stays, also when it is «Julaften» they do again.
+    if (draft.datePreset && !kitActivity(draft.activityType)?.kit.holiday) set({ dateMode: draft.dateMode, fixedDate: draft.fixedDate, datePreset: true, timeHint: draft.timeHint, startTime: draft.startTime });
+    const patch = pickPatch(hit, { ...draft, activityDetails: get().activityDetails }, written, coverImageUrl, me);
+    const { kind } = hit;
+    const id = kind === 'place' ? hit.place.id : kind === 'food' ? hit.restaurant.id : kind === 'concert' ? hit.concert.id : kind === 'show' ? hit.show.id : hit.event.id;
+    set(patch);
+    set({ picked: { kind, id, name: hit.title, title: patch.title ?? written, place: patch.placeName ?? '', ...changedBy(draft, get(), patch) } });
+  },
+  pickEvening: (show, at) => set(otherEvening(get(), show, at)),
+  unpick: () => {
+    const { title, picked } = get();
+    set(unpicked(get()));
+    // The picture follows the name they have written since then.
+    if (picked && title !== picked.title) get().setTitle(title);
   },
 }));
