@@ -23,6 +23,7 @@ import { configMissing } from '@/lib/config';
 import { usePendingGroupJoin } from '@/lib/pendingJoin';
 import { useCalendarSync } from '@/lib/calendarSync';
 import { useNotificationRouting, usePushRegistration } from '@/lib/push';
+import { useIconBadge } from '@/lib/useIconBadge';
 import { useWebPushRegistration } from '@/lib/webPush';
 import { useForgetDraftOnSignOut } from '@/state/savedDraft';
 import { useSession, useSessionBootstrap } from '@/state/session';
@@ -102,6 +103,7 @@ function AppStack() {
   useCalendarSync(useSession((s) => (s.status === 'signedIn' ? (s.profile?.id ?? null) : null)));
   const widgetUser = useSession((s) => (s.status === 'loading' ? undefined : s.status === 'signedIn' ? (s.profile?.id ?? null) : null));
   useWidgetSync(widgetUser);
+  useIconBadge(widgetUser);
   useLiveActivity(widgetUser);
   usePendingGroupJoin();
   useForgetDraftOnSignOut();

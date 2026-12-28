@@ -11,6 +11,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { appMessage, takesBadge, type Phone } from './message.ts';
 import { kindOf, mutedBy } from './preferences.ts';
 import { replyWithin, sendWithRetry, type Send } from './retry.ts';
 import { makeKeys, needsBrowser, sendToBrowsers, webMessage, type Keys, type Subscription } from './webpush.ts';
@@ -97,8 +98,8 @@ async function handle(n: NotificationRow): Promise<Response> {
 
 /** To the app where there is one, otherwise to the browser, and marks the notification pushed when somebody took it. */
 async function deliver(supabase: ReturnType<typeof createClient>, n: NotificationRow): Promise<Response> {
-  const { data: tokens } = await supabase.from('push_tokens').select('token, last_seen_at').eq('user_id', n.user_id);
-  const app = tokens?.length ? await toApp(supabase, n, tokens.map((t) => t.token as string)) : null;
+  const { data: tokens } = await supabase.from('push_tokens').select('token, platform, keeps_badge, last_seen_at').eq('user_id', n.user_id);
+  const app = tokens?.length ? await toApp(supabase, n, tokens as Phone[]) : null;
   // Pushed only when it was taken for at least one phone. A refused push stays unmarked, so the numbers
   // show what actually went out.
   const mark = () => supabase.from('notifications').update({ pushed_at: new Date().toISOString() }).eq('id', n.id);
@@ -128,19 +129,17 @@ async function toBrowser(supabase: ReturnType<typeof createClient>, n: Notificat
   return { sent: subs.length, accepted: result.accepted };
 }
 
+/** For the number on the icon. Null when it can't be read: the push goes out without one. */
+async function waitingInvitations(supabase: ReturnType<typeof createClient>, n: NotificationRow): Promise<number | null> {
+  const { data, error } = await supabase.rpc('waiting_invitations', { p_user_id: n.user_id });
+  if (error) console.error(`push-dispatch ${n.id} (${n.type}): could not count waiting invitations, sending without: ${error.message}`);
+  return typeof data === 'number' ? data : null;
+}
+
 /** To the app through Expo, with retries. */
-async function toApp(supabase: ReturnType<typeof createClient>, n: NotificationRow, tokens: string[]) {
-  const spontaneous = (n.data as { spontaneous?: boolean } | null)?.spontaneous === true;
-  const messages = tokens.map((token) => ({
-    to: token,
-    title: n.title,
-    body: n.body ?? undefined,
-    sound: 'default',
-    data: { ...(n.data ?? {}), notificationId: n.id },
-    channelId: spontaneous ? 'spontant' : 'default',
-    // «Hvem er gira?» can't wait: through Focus on iPhone, heads-up on Android.
-    ...(spontaneous && { priority: 'high', interruptionLevel: 'time-sensitive' }),
-  }));
+async function toApp(supabase: ReturnType<typeof createClient>, n: NotificationRow, phones: Phone[]) {
+  const waiting = phones.some(takesBadge) ? await waitingInvitations(supabase, n) : null;
+  const messages = phones.map((phone) => appMessage(n, phone, waiting));
 
   const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json' };
   const expoToken = Deno.env.get('EXPO_ACCESS_TOKEN');

@@ -188,6 +188,13 @@ på 7 uker». Maks én påminnelse per arrangement per 48 timer — nyttig, ikke
 
 På Android uten appen kan nettsiden selv vise varsler (Web Push): `public/sw.js` viser dem, `src/lib/webPush.ts` slår dem av og på, og `push-dispatch/webpush.ts` sender når ingen telefon med appen tar imot. Nøkkelparet lages av `push-dispatch` første gang migreringen `20270101000002_web_push` kjøres. Ny `push-dispatch` må derfor ut før migreringen.
 
+**Tallet på ikonet (iPhone)** er hvor mange invitasjoner som venter på svar, det samme som «Venter på svar fra deg» på Hjem. Regelen
+står i `src/lib/waitingInvitations.ts` og i `waiting_invitations()` i databasen, og databasetestene kjører de to mot hverandre.
+`push-dispatch` sender tallet med varselet, så det kommer også når appen er lukket, og `src/lib/useIconBadge.ios.ts` tar det bort når
+man har svart. Bare telefoner med `push_tokens.keeps_badge` får det: eldre apper kan ikke ta det bort igjen. Android lager sin egen
+prikk av uleste varsler, og der må tallet aldri settes: `expo-notifications` tar det bort ved å slette alle varslene fra appen.
+Rekkefølge ut: migreringen `20270106000001_icon_badge`, så `push-dispatch`, så appen.
+
 Appen ber om push-tillatelse først når det gir mening: rett etter at første invitasjon er sendt.
 
 ## 7. Kalender

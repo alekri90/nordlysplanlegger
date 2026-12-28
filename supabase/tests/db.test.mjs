@@ -7279,5 +7279,83 @@ console.log('\nØkonomi: hva jeg skylder, har til gode og har brukt');
   });
 }
 
+console.log('\nThe number on the icon');
+{
+  const { countWaiting } = await import('../../src/lib/waitingInvitations.ts');
+  const [vert, gjest] = [
+    await newUser('ikonvert@example.com', { display_name: 'Ivar Vert', username: 'ivarvert' }),
+    await newUser('ikongjest@example.com', { display_name: 'Gro Gjest', username: 'grogjest' }),
+  ];
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const waiting = async (u) => (await q('select waiting_invitations($1) n', [u]))[0].n;
+  const day = async (offset) => (await q(`select ((now() at time zone 'Europe/Oslo')::date + $1::int)::text d`, [offset]))[0].d;
+
+  await check('the database and the app count the same invitations', async () => {
+    const [before, today, after] = [await day(-1), await day(0), await day(1)];
+    const dates = [[null, null], [before, null], [before, before], [before, today], [before, after], [today, null], [after, null], [null, before]];
+    const seen = new Set();
+    // Straight into the tables: the rule has to hold for every combination, also those no function makes. Undone afterwards.
+    await db.exec('begin');
+    try {
+      await db.exec(`set local session_replication_role = 'replica'`);
+      for (const status of (await q(`select unnest(enum_range(null::event_status))::text s`)).map((r) => r.s)) {
+        for (const type of [null, 'quiz', 'trip', 'festival']) {
+          for (const [selected, end] of dates) {
+            for (const role of ['guest', 'organizer']) {
+              for (const answer of (await q(`select unnest(enum_range(null::invite_status))::text s`)).map((r) => r.s)) {
+                const [{ id }] = await q(
+                  `insert into events (organizer_id, title, category, cover_image_url, status, activity_type, selected_date, end_date) values ($1, 'Regel', 'other', '', $2, $3, $4, $5) returning id`,
+                  [vert, status, type, selected, end],
+                );
+                await q(`insert into event_members (event_id, user_id, role, status) values ($1, $2, $3, $4)`, [id, gjest, role, answer]);
+                const app = countWaiting([{ status, activityType: type, selectedDate: selected, endDate: end, members: [{ userId: gjest, role, status: answer }] }], gjest, today);
+                assert.equal(await waiting(gjest), app, JSON.stringify({ status, type, selected, end, role, answer }));
+                seen.add(app);
+                await q(`delete from events where id = $1`, [id]);
+                await q(`delete from event_members where event_id = $1`, [id]);
+              }
+            }
+          }
+        }
+      }
+    } finally {
+      await db.exec('rollback');
+    }
+    assert.deepEqual([...seen].sort(), [0, 1], 'both answers were tried');
+  });
+
+  await check('the number follows the invitations: up with each, down with the answer and with a cancellation', async () => {
+    await asUser(vert, 'select send_friend_request($1)', [gjest]);
+    await asUser(gjest, 'select send_friend_request($1)', [vert]);
+    const make = async (title) => (await asUser(vert, 'select create_event($1) r', [{ title, category: 'quiz', date_mode: 'fixed', fixed_date: '2099-05-05', time_hint: 'evening', member_user_ids: [gjest] }]))[0].r.event_id;
+    assert.equal(await waiting(gjest), 0);
+    const [quiz, bowling] = [await make('Quiz'), await make('Bowling')];
+    assert.deepEqual([await waiting(gjest), await waiting(vert)], [2, 0], 'the organizer has nothing to answer');
+    await q(`update event_members set status = 'attending', responded_at = now() where event_id = $1 and user_id = $2`, [quiz, gjest]);
+    assert.equal(await waiting(gjest), 1);
+    await asUser(vert, `update events set status = 'cancelled' where id = $1`, [bowling]);
+    assert.equal(await waiting(gjest), 0);
+  });
+
+  await check('only push-dispatch may ask how many wait', async () => {
+    for (const role of ['anon', 'authenticated']) {
+      assert.equal((await q(`select has_function_privilege($1, 'public.waiting_invitations(uuid)', 'execute') s`, [role]))[0].s, false, role);
+    }
+  });
+
+  await check('only a phone whose app takes the number away again is marked for one', async () => {
+    const token = 'ExponentPushToken[tall-paa-ikonet]';
+    const keeps = async () => (await q('select keeps_badge k from push_tokens where token = $1', [token]))[0].k;
+    await asUser(gjest, `select register_push_token(p_token => $1, p_platform => 'ios')`, [token]);
+    assert.equal(await keeps(), false, 'an app from before');
+    await asUser(gjest, `select register_push_token(p_token => $1, p_platform => 'ios', p_keeps_badge => true)`, [token]);
+    assert.equal(await keeps(), true, 'after the update');
+    await asUser(gjest, `select register_push_token(p_token => $1, p_platform => 'ios')`, [token]);
+    assert.equal(await keeps(), false, 'and back again');
+    assert.equal((await q(`select count(*)::int n from pg_proc where proname = 'register_push_token'`))[0].n, 1, 'one function, so no call fits two');
+    assert.equal((await q(`select has_function_privilege('anon', 'public.register_push_token(text, text, boolean)', 'execute') s`))[0].s, false);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
