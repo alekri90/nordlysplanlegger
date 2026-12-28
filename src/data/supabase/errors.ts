@@ -40,6 +40,9 @@ export function friendlyError(message: string) {
   if (message.includes('festival_full')) return 'Planen har en plassgrense, og det er ikke plass til flere. Spør arrangøren.';
   if (message.includes('festival_no_room')) return 'Det er ikke nok ledige plasser. Spør arrangøren om bordet kan utvides.';
   if (message.includes('festival_party_at_table')) return 'Du har meldt på den personen til bord. Ta vekk navnet der først, eller snakk med arrangøren.';
+  if (message.includes('companion_at_table')) return 'Den personen er påmeldt til bord, og må meldes av der først.';
+  if (message.includes('companion_no_room')) return 'Planen har en plassgrense, og det er ikke plass til flere.';
+  if (message.includes('companion_not_coming')) return 'Sett svaret til «Kommer» først';
   if (message.includes('festival_too_many')) return 'Du kan melde på opptil 9 andre';
   if (message.includes('festival_price_changed')) return 'Prisen er endret siden du åpnet siden. Se over, og meld deg på igjen.';
   if (message.includes('festival_deadline')) return 'Fristen for bordet er ute. Spør arrangøren om det er plass.';

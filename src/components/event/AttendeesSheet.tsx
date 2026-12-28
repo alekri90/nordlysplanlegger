@@ -1,11 +1,11 @@
 import { View, type GestureResponderEvent } from 'react-native';
 
 import { Avatar, Divider, Icon, PressableScale, Sheet, Tag, Text } from '@/components/ui';
-import { NO_PUSH_LABEL } from '@/lib/reach';
+import { reachWords, type Reach } from '@/lib/reach';
 import { spacing } from '@/theme';
-import { NoPushTag } from './NoPushSheet';
+import { ReachTags } from './NoPushSheet';
 
-export type Attendee = { id: string; name: string; avatarUrl?: string | null; tag?: string; /** A quiet line under the name: «Invitert av Maja». */ note?: string | null; /** Organizer side: «Får ikke varsler». */ noPush?: boolean };
+export type Attendee = { id: string; name: string; avatarUrl?: string | null; tag?: string; /** A quiet line under the name: «Invitert av Maja». */ note?: string | null; /** Organizer side: a guest, and whether notifications reach them. */ reach?: Reach };
 type PersonPress = (id: string, e: GestureResponderEvent) => void;
 type Actions = { onPress?: PersonPress; onLongPress?: PersonPress; canHold?: (id: string) => boolean };
 
@@ -91,7 +91,7 @@ function Row({ person, divider, onPress, onLongPress, canHold }: { person: Atten
         onLongPress={holds ? (e) => onLongPress!(person.id, e) : undefined}
         delayLongPress={350}
         disabled={!onPress}
-        accessibilityLabel={[person.name, person.tag, person.note, person.noPush ? NO_PUSH_LABEL.toLowerCase() : null].filter(Boolean).join(', ')}
+        accessibilityLabel={[person.name, person.tag, person.note, ...reachWords(person.reach)].filter(Boolean).join(', ')}
         accessibilityHint={holds ? 'Hold inne for å overstyre svaret, gjøre til medarrangør eller fjerne.' : undefined}
         accessibilityActions={holds ? [{ name: 'longpress', label: 'Flere valg' }] : undefined}
         onAccessibilityAction={(ev) => {
@@ -109,7 +109,7 @@ function Row({ person, divider, onPress, onLongPress, canHold }: { person: Atten
               {person.note}
             </Text>
           ) : null}
-          {person.noPush ? <NoPushTag /> : null}
+          <ReachTags reach={person.reach} />
         </View>
         {person.tag ? <Tag label={person.tag} /> : null}
       </PressableScale>

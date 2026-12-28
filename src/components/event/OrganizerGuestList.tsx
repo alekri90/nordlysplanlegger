@@ -8,11 +8,11 @@ import { firstName } from '@/lib/eventText';
 import { guestGroups } from '@/lib/guestGroups';
 import { invitedLine, inviters } from '@/lib/inviters';
 import { namesText } from '@/lib/planning';
-import { askState, NO_PUSH_LABEL } from '@/lib/reach';
+import { askState, reachNote, reachOf, reachWords } from '@/lib/reach';
 import { isTrip } from '@/lib/trip';
 import { spacing } from '@/theme';
 import { InviteMore } from './GuestList';
-import { NoPushTag } from './NoPushSheet';
+import { ReachTags } from './NoPushSheet';
 
 /** More than this many in a part: the first ones, then «Vis alle». */
 const FOLD_OVER = 6;
@@ -39,8 +39,8 @@ type Props = {
 };
 
 /**
- * The guest list for the organizer side: one row per person, so there is room for «Får ikke varsler» and
- * «Be om å invitere». Everyone else sees the pictures (GuestList).
+ * The guest list for the organizer side: one row per person, so there is room for «Gjest», «Får ikke varsler»
+ * and «Be om å invitere». Everyone else sees the pictures (GuestList).
  */
 export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, along, onInvite }: Props) {
   const g = guestGroups(e.members, true, isTrip(e) && e.status === 'draft');
@@ -59,6 +59,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
 
   const row = (m: EventMember) => {
     const silent = noPush.has(m.id);
+    const reach = reachOf(m, noPush, status);
     const holds = !!onLongPressMember && !!canHold?.(m);
     const state = askState(e, m, { meId, status });
     const notes = [
@@ -70,7 +71,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
       silent && m.status === 'waitlisted' ? 'Får ikke beskjed når det blir plass. Følg opp selv.' : null,
     ].filter(Boolean);
     const mine = !!m.userId && m.userId === meId;
-    const label = [m.person.name, mine ? 'deg' : null, m.role === 'organizer' ? 'arrangør' : null, silent ? NO_PUSH_LABEL.toLowerCase() : null, ...notes].filter(Boolean).join(', ');
+    const label = [m.person.name, mine ? 'deg' : null, m.role === 'organizer' ? 'arrangør' : null, ...reachWords(reach), ...notes].filter(Boolean).join(', ');
     return (
       <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <PressableScale
@@ -98,7 +99,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
                 </Text>
               ) : null}
             </Text>
-            {silent ? <NoPushTag /> : null}
+            <ReachTags reach={reach} />
             {notes.length ? (
               <Text variant="footnote" color="textSecondary">
                 {notes.join(' · ')}
@@ -128,6 +129,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
     );
   };
 
+  const note = reachNote(e.members.map((m) => reachOf(m, noPush, status)));
   return (
     <View>
       <Part title={interest ? 'Er med' : 'Kommer'} members={first(g.coming, noPush)} count={g.coming.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} />
@@ -135,11 +137,11 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
       <Part title={interest ? 'Ikke denne gangen' : 'Kan ikke'} members={g.notComing} row={row} />
       <Part title="Har sett, ikke svart" members={first(g.seen, noPush)} row={row} action={pendingAction} />
       <Part title="Har ikke sett ennå" members={first(g.unseen, noPush)} row={row} action={g.seen.length ? undefined : pendingAction} />
-      {e.members.some((m) => noPush.has(m.id)) ? (
+      {note ? (
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <Icon name="info" size={16} color="textSecondary" />
           <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
-            {NO_PUSH_LABEL} betyr at beskjeder og påminnelser fra appen ikke kommer fram. Følg dem opp selv, for eksempel ved å dele lenken på nytt.
+            {note}
           </Text>
         </View>
       ) : null}

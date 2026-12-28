@@ -67,7 +67,7 @@ const choicesRow = (c: Partial<FestivalChoices>) => ({
 export const festivalRow = (f: FestivalSetup) => ({ start_date: f.startDate, end_date: f.endDate, place: f.place, plan: f.plan, setup: choicesRow(f.choices), guests_can_invite: f.guestsCanInvite });
 
 /** Festival: the days, the tables and who sits there — the Supabase side. */
-export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' | 'festivalJoin' | 'festivalLeave' | 'festivalManage' | 'festivalPreAnswer' | 'festivalPre'> = {
+export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' | 'festivalCompanion' | 'festivalJoin' | 'festivalLeave' | 'festivalManage' | 'festivalPreAnswer' | 'festivalPre'> = {
   async getFestival(ref) {
     const { data, error } = await getSupabase().rpc('get_festival', await who(ref));
     fail(error);
@@ -168,6 +168,11 @@ export const festivalMethods: Pick<Repository, 'getFestival' | 'festivalAnswer' 
                 : await sb.rpc('festival_remind', on);
     fail(error);
     return typeof data === 'number' ? data : 0;
+  },
+
+  async festivalCompanion(memberId, { add, remove }) {
+    const { error } = await getSupabase().rpc('festival_companion', { p_member_id: memberId, p_add: add ?? null, p_remove: remove ?? null });
+    fail(error);
   },
 
   async festivalPreAnswer(ref, day, coming) {

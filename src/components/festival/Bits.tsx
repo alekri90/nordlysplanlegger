@@ -1,10 +1,10 @@
 import { View } from 'react-native';
 
-import { Icon, PressableScale, Text, type IconName } from '@/components/ui';
+import { Icon, IconButton, PressableScale, Text, type IconName } from '@/components/ui';
 import { spacing } from '@/theme';
 
 /** The top of each card in the festival plan. */
-export function Heading({ icon, title, action }: { icon: IconName; title: string; action?: { label: string; hint?: string; onPress: () => void } }) {
+export function Heading({ icon, title, action, settings }: { icon: IconName; title: string; action?: { label: string; hint?: string; onPress: () => void }; /** The gear in the corner. */ settings?: { label: string; onPress: () => void } }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
       <Icon name={icon} size={16} color="primary" />
@@ -12,7 +12,29 @@ export function Heading({ icon, title, action }: { icon: IconName; title: string
         {title}
       </Text>
       {action ? <Link label={action.label} hint={action.hint} onPress={action.onPress} /> : null}
+      {/* A full-size button that doesn't make the line any taller. */}
+      {settings ? <IconButton icon="settings" accessibilityLabel={settings.label} onPress={settings.onPress} style={{ margin: -spacing.md }} /> : null}
     </View>
+  );
+}
+
+/** Something that is shown or not, with a tick. */
+export function CheckRow({ title, note, checked, onChange }: { title: string; note?: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <PressableScale
+      onPress={() => onChange(!checked)}
+      scaleTo={0.985}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={note ? `${title}, ${note}` : title}
+      style={{ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}
+    >
+      <Icon name={checked ? 'check-square' : 'square'} size={24} color={checked ? 'primary' : 'textSecondary'} />
+      <View style={{ flex: 1 }}>
+        <Text variant="callout">{title}</Text>
+        {note ? <Note>{note}</Note> : null}
+      </View>
+    </PressableScale>
   );
 }
 

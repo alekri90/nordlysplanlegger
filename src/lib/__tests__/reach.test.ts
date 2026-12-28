@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventMember, EventMessage, EventPersonStatus, PlannerEvent } from '../../data/types.ts';
-import { announceState, announceText, announceTo, announceWaitLine, askState, eventAhead, firstNames, followUpMessage, freePlaces, namesLine, tellThemLine, toldNowLine, waitlistGate, waitlistGateText, withoutPush } from '../reach.ts';
+import { announceState, announceText, announceTo, announceWaitLine, askState, eventAhead, firstNames, followUpMessage, freePlaces, namesLine, reachNote, reachOf, reachWords, tellThemLine, toldNowLine, waitlistGate, waitlistGateText, withoutPush } from '../reach.ts';
 
 const NOW = new Date('2027-01-06T12:00:00');
 const person = (id: string, name: string, patch: Partial<EventMember> = {}): EventMember => ({
@@ -33,19 +33,39 @@ const event = (patch: Partial<PlannerEvent> = {}, members = [markus, nora, jonas
     ...patch,
   }) as PlannerEvent;
 const status = (over: Record<string, Partial<EventPersonStatus>> = {}): EventPersonStatus[] =>
-  ['markus', 'nora', 'jonas'].map((id) => ({ memberId: id, getsPush: id === 'markus', askedAt: null, ...over[id] }));
+  ['markus', 'nora', 'jonas'].map((id) => ({ memberId: id, getsPush: id === 'markus', hasApp: id === 'markus', askedAt: null, ...over[id] }));
 
 describe('who the organizer has to tell', () => {
   it('no account always; an account only when the server says so; never the organizer', () => {
     const e = event();
     assert.deepEqual([...withoutPush(e.members, status())].sort(), ['jonas', 'nora']);
     assert.deepEqual([...withoutPush(e.members)], ['jonas'], 'before the server has answered');
-    assert.deepEqual([...withoutPush(e.members, [{ memberId: 'org', getsPush: false, askedAt: null }])], ['jonas']);
+    assert.deepEqual([...withoutPush(e.members, [{ memberId: 'org', getsPush: false, hasApp: true, askedAt: null }])], ['jonas']);
   });
   it('names in one line', () => {
     assert.deepEqual([[], ['A'], ['A', 'B'], ['A', 'B', 'C'], ['A', 'B', 'C', 'D']].map(namesLine), ['', 'A', 'A og B', 'A, B og C', 'A, B og 2 til']);
     assert.equal(firstNames([nora, jonas]), 'Nora og Jonas');
     assert.equal(firstNames([person('x', '  ')]), 'Gjesten');
+  });
+});
+
+describe('the marks beside a name', () => {
+  const s = status({ nora: { hasApp: true } });
+  const none = withoutPush(event().members, s);
+  const of = (m: EventMember, st: EventPersonStatus[] | undefined = s) => reachOf(m, none, st);
+  it('a guest has no account; one with the app and notifications off is told apart', () => {
+    assert.deepEqual(of(jonas), { guest: true, silent: 'Får ikke varsler' });
+    assert.deepEqual(of(nora), { guest: false, silent: 'Har appen, varsler av' });
+    assert.deepEqual(of(nora, status()), { guest: false, silent: 'Får ikke varsler' }, 'only uses the website');
+    assert.deepEqual(of(markus), { guest: false, silent: null });
+    assert.deepEqual(of(event().members[0]), { guest: false, silent: null }, 'the organizer');
+    assert.deepEqual(reachOf(jonas, new Set(), undefined), { guest: true, silent: null }, 'a guest also when the plan is over');
+  });
+  it('for a screen reader, and explained under the list', () => {
+    assert.deepEqual([jonas, nora, markus].map((m) => reachWords(of(m)).join(', ')), ['gjest, får ikke varsler', 'har appen, varsler av', '']);
+    assert.equal(reachNote([of(markus)]), null);
+    assert.match(reachNote([of(markus), of(jonas)])!, /^Gjester er med uten å ha en konto i appen\. Når varsler ikke kommer fram, må du følge opp selv/);
+    assert.match(reachNote([of(nora)])!, /slå på varsler igjen under Innstillinger og Varsler\.$/);
   });
 });
 

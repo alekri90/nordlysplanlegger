@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Avatar, Button, Divider, Icon, Sheet, Text } from '@/components/ui';
+import { useEventPeopleStatus } from '@/data/hooks';
 import type { EventMember, PlannerEvent, RemindResult } from '@/data/types';
-import { firstNames } from '@/lib/reach';
+import { firstNames, reachOf } from '@/lib/reach';
 import { spacing, useColors } from '@/theme';
-import { NoPushTag } from './NoPushSheet';
+import { ReachTags } from './NoPushSheet';
 import { useMemberLink } from './useMemberLink';
 
 /** After «Minn på», when some of them can't be reached: who got it, and a link for each of the rest. */
@@ -18,6 +19,8 @@ export function RemindSheet({ event, result, onClose }: { event: PlannerEvent; /
   const reached = pick(shown?.reached);
   const recent = pick(shown?.recent);
   const unreached = pick(shown?.unreached);
+  const noPush = new Set(shown?.unreached ?? []);
+  const status = useEventPeopleStatus(event.id, !!result);
 
   return (
     <Sheet visible={!!result} onClose={onClose} title={reached.length ? 'Påminnelse sendt' : unreached.length === 1 ? 'Si fra selv' : 'Si fra til dem selv'} scroll>
@@ -43,7 +46,7 @@ export function RemindSheet({ event, result, onClose }: { event: PlannerEvent; /
               <Text variant="headline" numberOfLines={1}>
                 {m.person.name}
               </Text>
-              <NoPushTag />
+              <ReachTags reach={reachOf(m, noPush, status.data)} />
             </View>
             <View>
               <Button title="Del lenken" size="sm" variant="outline" accessibilityLabel={`Del lenken med ${m.person.name}`} loading={busy?.id === m.id} disabled={!!busy} onPress={() => send(m, 'more')} />

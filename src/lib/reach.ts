@@ -1,10 +1,13 @@
-// Who a notification can reach, and what follows from it: the mark «Får ikke varsler», the waiting list,
+// Who a notification can reach, and what follows from it: the marks in the guest list, the waiting list,
 // «Be om å invitere» and «Si fra om ledige plasser». Pure text and rules, no UI. The server has the same
 // rules and has the last word (migration 20261225000001).
 import type { EventMember, EventMessage, EventPersonStatus, PlannerEvent } from '../data/types';
 import { daysBetween, toISODate, WEEKDAYS, weekday } from './dates.ts';
 
 export const NO_PUSH_LABEL = 'Får ikke varsler';
+/** Has the app, but notifications are off on the phone: the one of them who can do something about it. */
+export const PUSH_OFF_LABEL = 'Har appen, varsler av';
+export const GUEST_LABEL = 'Gjest';
 
 const HOUR = 3_600_000;
 /** «Si fra om ledige plasser»: at most every other day per event. */
@@ -21,6 +24,34 @@ const first = (name: string) => name.trim().split(/\s+/)[0] || 'Gjesten';
 export function withoutPush(members: EventMember[], status?: EventPersonStatus[]): Set<string> {
   const no = new Set((status ?? []).filter((s) => !s.getsPush).map((s) => s.memberId));
   return new Set(members.filter((m) => m.role === 'guest' && (!m.userId || no.has(m.id))).map((m) => m.id));
+}
+
+/** What the organizer side is told about somebody, beside the name. */
+export interface Reach {
+  /** On the plan without an account. */
+  guest: boolean;
+  /** Notifications don't reach them, in a few words. Null when they do. */
+  silent: string | null;
+}
+
+export function reachOf(m: EventMember, noPush: Set<string>, status?: EventPersonStatus[]): Reach {
+  const off = !!m.userId && !!status?.find((s) => s.memberId === m.id)?.hasApp;
+  return { guest: m.role === 'guest' && !m.userId, silent: noPush.has(m.id) ? (off ? PUSH_OFF_LABEL : NO_PUSH_LABEL) : null };
+}
+
+/** The same for a screen reader: «gjest, får ikke varsler». */
+export const reachWords = (r: Reach | undefined): string[] => [r?.guest ? GUEST_LABEL.toLowerCase() : null, r?.silent ? r.silent.charAt(0).toLowerCase() + r.silent.slice(1) : null].filter((x): x is string => !!x);
+
+/** Under the guest list: what the marks in it mean, and what to do. Null when there are none. */
+export function reachNote(marks: Reach[]): string | null {
+  const guests = marks.some((r) => r.guest);
+  const silent = marks.some((r) => r.silent);
+  if (!guests && !silent) return null;
+  return [
+    guests ? 'Gjester er med uten å ha en konto i appen.' : null,
+    silent ? 'Når varsler ikke kommer fram, må du følge opp selv, for eksempel ved å dele lenken på nytt.' : null,
+    marks.some((r) => r.silent === PUSH_OFF_LABEL) ? 'De som har appen, kan slå på varsler igjen under Innstillinger og Varsler.' : null,
+  ].filter(Boolean).join(' ');
 }
 
 /** A set date that has not started. */

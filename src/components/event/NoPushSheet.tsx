@@ -2,30 +2,44 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Avatar, Button, ListRow, Sheet, Tag, Text } from '@/components/ui';
-import type { EventMember, PlannerEvent } from '@/data/types';
+import type { EventMember, EventPersonStatus, PlannerEvent } from '@/data/types';
 import { firstName } from '@/lib/eventText';
-import { NO_PUSH_LABEL } from '@/lib/reach';
+import { GUEST_LABEL, NO_PUSH_LABEL, PUSH_OFF_LABEL, reachOf, type Reach } from '@/lib/reach';
 import { spacing } from '@/theme';
+import { CompanyRow, type Company } from './CompanyRow';
 import { useMemberLink } from './useMemberLink';
 
-/** «Får ikke varsler»: one neutral mark, and never why. */
-export function NoPushTag() {
-  return <Tag label={NO_PUSH_LABEL} tone="warning" icon="bell-off" />;
+/** «Får ikke varsler», or «Har appen, varsler av» for the one who can turn them on. */
+export function NoPushTag({ label = NO_PUSH_LABEL }: { label?: string }) {
+  return <Tag label={label} tone="warning" icon="bell-off" />;
+}
+
+/** On the organizer's side, under the name: a guest without an account, and that notifications don't reach them. */
+export function ReachTags({ reach, center }: { reach?: Reach; center?: boolean }) {
+  if (!reach?.guest && !reach?.silent) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: center ? 'center' : 'flex-start' }}>
+      {reach.guest ? <Tag label={GUEST_LABEL} tone="primary" icon="user" /> : null}
+      {reach.silent ? <NoPushTag label={reach.silent} /> : null}
+    </View>
+  );
 }
 
 type Props = {
   event: PlannerEvent;
   /** Open while set. */
   member: EventMember | null;
+  status?: EventPersonStatus[];
   onClose: () => void;
   /** After it has closed: their profile, or the menu to set the answer, make co-host or remove. */
   onProfile: (m: EventMember) => void;
   onManage: (m: EventMember) => void;
+  company?: Company;
   canManage: (m: EventMember) => boolean;
 };
 
 /** The organizer taps someone notifications don't reach: tell them yourself, with their link. */
-export function NoPushSheet({ event, member, onClose, onProfile, onManage, canManage }: Props) {
+export function NoPushSheet({ event, member, status, onClose, onProfile, onManage, company, canManage }: Props) {
   // Kept while the sheet slides away.
   const [shown, setShown] = useState(member);
   if (member && member !== shown) setShown(member);
@@ -35,6 +49,8 @@ export function NoPushSheet({ event, member, onClose, onProfile, onManage, canMa
   const [copied, setCopied] = useState<string | null>(null);
   const m = shown;
   const name = m ? firstName(m.person.name) : '';
+  // Only ever open for somebody a notification doesn't reach.
+  const reach = m ? reachOf(m, new Set([m.id]), status) : undefined;
   const leave = (to: (m: EventMember) => void) => {
     setNext(() => to);
     onClose();
@@ -57,12 +73,12 @@ export function NoPushSheet({ event, member, onClose, onProfile, onManage, canMa
             <Text variant="title3" accessibilityRole="header">
               {m.person.name}
             </Text>
-            <View style={{ alignSelf: 'center' }}>
-              <NoPushTag />
-            </View>
+            <ReachTags reach={reach} center />
           </View>
           <Text variant="body" align="center">
-            {m.status === 'waitlisted'
+            {reach?.silent === PUSH_OFF_LABEL
+              ? `${name} har appen, men varsler er slått av på telefonen. Be ${name} slå dem på under Innstillinger og Varsler i appen, eller si fra selv.`
+              : m.status === 'waitlisted'
               ? `${name} står på venteliste, men får ikke beskjed fra appen når det blir plass. Da må du si fra selv.`
               : `Beskjeder og påminnelser fra appen kommer ikke fram til ${name}. Endrer du noe, si fra selv.`}
           </Text>
@@ -83,9 +99,10 @@ export function NoPushSheet({ event, member, onClose, onProfile, onManage, canMa
               Lenken er personlig for {name}. Bare du og medarrangørene ser den.
             </Text>
           ) : null}
-          {m.person.username || canManage(m) ? (
+          {m.person.username || company || canManage(m) ? (
             <View>
               {m.person.username ? <ListRow icon="user" title="Se profilen" onPress={() => leave(onProfile)} /> : null}
+              {company ? <CompanyRow company={company} member={m} onPress={() => leave(company.open)} /> : null}
               {canManage(m) ? <ListRow icon="more-horizontal" title="Endre svaret eller fjern" onPress={() => leave(onManage)} /> : null}
             </View>
           ) : null}

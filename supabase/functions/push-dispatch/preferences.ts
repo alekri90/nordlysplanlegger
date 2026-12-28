@@ -5,10 +5,11 @@
 // which the innsikt views use to tell «muted» from «not delivered». The test in supabase/tests/db.test.mjs
 // runs this file against that function for every type and kind, so the two cannot drift apart.
 
-export type PreferenceColumn = 'invites' | 'responses' | 'date_locked' | 'reminders' | 'group_nudges' | 'messages';
+export type PreferenceColumn = 'responses' | 'date_locked' | 'reminders' | 'group_nudges' | 'messages';
 
+// An invitation (`invited`) is not here, so it is always sent: only the phone's own setting can stop it (migration
+// 20270107000001). Earlier apps still show a switch for it and write notification_preferences.invites; nothing reads it.
 const BY_TYPE: Record<string, PreferenceColumn> = {
-  invited: 'invites',
   response_received: 'responses',
   all_can: 'responses',
   reminder_respond: 'reminders',
@@ -45,8 +46,8 @@ export const ALWAYS_SENT_KINDS: readonly string[] = [
 
 /** Kinds of event_updated that belong under another setting than «Datoer og endringer». */
 const BY_KIND: Record<string, PreferenceColumn> = {
-  // «Be om å invitere».
-  invite_nudge: 'invites',
+  // «Be om å invitere» is no invitation: it goes with the messages, like «Si fra om ledige plasser».
+  invite_nudge: 'messages',
 };
 
 /** The setting that can mute this notification, or null when it is always sent (or has no setting). */

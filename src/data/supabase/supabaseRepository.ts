@@ -982,7 +982,7 @@ export const supabaseRepository: Repository = {
   async getEventPeopleStatus(eventId) {
     const { data, error } = await getSupabase().rpc('event_people_status', { p_event_id: eventId });
     fail(error);
-    return (data as { member_id: string; gets_push: boolean; asked_at: string | null }[]).map((s) => ({ memberId: s.member_id, getsPush: s.gets_push, askedAt: s.asked_at }));
+    return (data as { member_id: string; gets_push: boolean; asked_at: string | null; has_app?: boolean }[]).map((s) => ({ memberId: s.member_id, getsPush: s.gets_push, hasApp: s.has_app === true, askedAt: s.asked_at }));
   },
 
   async askToInvite(memberId) {
@@ -1917,7 +1917,6 @@ export const supabaseRepository: Repository = {
     const userId = await requireUserId();
     const { data } = await getSupabase().from('notification_preferences').select('*').eq('user_id', userId).maybeSingle();
     const p: NotificationPreferences = {
-      invites: data?.invites ?? true,
       responses: data?.responses ?? true,
       yesResponses: data?.yes_responses ?? true,
       dateLocked: data?.date_locked ?? true,
@@ -1932,7 +1931,7 @@ export const supabaseRepository: Repository = {
     const userId = await requireUserId();
     const { error } = await getSupabase()
       .from('notification_preferences')
-      .update({ invites: p.invites, responses: p.responses, yes_responses: p.yesResponses, date_locked: p.dateLocked, messages: p.messages, reminders: p.reminders, group_nudges: p.groupNudges, updated_at: new Date().toISOString() })
+      .update({ responses: p.responses, yes_responses: p.yesResponses, date_locked: p.dateLocked, messages: p.messages, reminders: p.reminders, group_nudges: p.groupNudges, updated_at: new Date().toISOString() })
       .eq('user_id', userId);
     fail(error);
   },

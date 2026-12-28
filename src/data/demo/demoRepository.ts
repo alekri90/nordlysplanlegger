@@ -58,7 +58,7 @@ type DirectoryEntry = Person & { username: string; discoverability: Discoverabil
 type Account = { email: string; password: string | null; profile: Profile };
 
 let state: DemoState = createSeed();
-let prefs: NotificationPreferences = { invites: true, responses: true, yesResponses: true, dateLocked: true, messages: true, reminders: true, groupNudges: true };
+let prefs: NotificationPreferences = { responses: true, yesResponses: true, dateLocked: true, messages: true, reminders: true, groupNudges: true };
 /** Accounts created through sign-up in this session (Emma is always available). */
 let accounts: Account[] = [];
 /** «Spør om å bli med» on friends-visible groups. */
@@ -334,7 +334,9 @@ function demoPlacesTaken(e: PlannerEvent): number | null {
 
 /** Accounts that only use the website: «Får ikke varsler». */
 const websiteOnly = new Set(['u-nora']);
-const demoGetsPush = (m: EventMember) => !!m.userId && !websiteOnly.has(m.userId);
+/** Has the app, with notifications off. */
+const pushOff = new Set(['u-andreas']);
+const demoGetsPush = (m: EventMember) => !!m.userId && !websiteOnly.has(m.userId) && !pushOff.has(m.userId);
 /** When each member was last asked to invite someone (member id → time). */
 const askedAt = new Map<string, string>();
 
@@ -651,6 +653,7 @@ const cinema = createDemoCinema({
 });
 
 const festival = createDemoFestival({
+  eventOf: (memberId) => state.events.find((e) => e.members.some((m) => m.id === memberId)),
   wait: async (ms) => {
     await wait(ms);
   },
@@ -1170,7 +1173,7 @@ export const demoRepository: Repository = {
     await wait(100);
     return findEvent(eventId)
       .members.filter((m) => m.role === 'guest')
-      .map((m) => ({ memberId: m.id, getsPush: demoGetsPush(m), askedAt: askedAt.get(m.id) ?? null }));
+      .map((m) => ({ memberId: m.id, getsPush: demoGetsPush(m), hasApp: !!m.userId && !websiteOnly.has(m.userId), askedAt: askedAt.get(m.id) ?? null }));
   },
 
   async askToInvite(memberId) {

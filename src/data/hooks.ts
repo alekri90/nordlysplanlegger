@@ -1025,6 +1025,7 @@ export function useFestivalActions(ref: KitRef) {
   const all = () => invalidateAll(qc);
   return {
     answer: useMutation({ mutationFn: (input: FestivalAnswerInput) => repo.festivalAnswer(ref, input), onSettled: (_r, _e, input) => (input.party ? all() : done()) }),
+    companion: useMutation({ mutationFn: ({ memberId, ...change }: { memberId: string; add?: string; remove?: string }) => repo.festivalCompanion(memberId, change), onSettled: all }),
     join: useMutation({ mutationFn: ({ day, priceOre, companions }: { day: string; priceOre: number; companions: string[] }) => repo.festivalJoin(ref, day, priceOre, companions), onSettled: all }),
     leave: useMutation({ mutationFn: (day: string) => repo.festivalLeave(ref, day), onSettled: all }),
     manage: useMutation({ mutationFn: ({ eventId, input }: { eventId: string; input: FestivalManage }) => repo.festivalManage(eventId, input), onSettled: all }),

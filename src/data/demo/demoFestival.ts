@@ -15,6 +15,8 @@ export type DemoFestivalDeps = {
   meId: () => string;
   signedIn: () => boolean;
   findEvent: (id: string) => PlannerEvent;
+  /** The plan somebody's row is on. */
+  eventOf: (memberId: string) => PlannerEvent | undefined;
   kitResolve: (ref: KitRef) => { e: PlannerEvent; me: EventMember | undefined; org: boolean };
   createEvent: (input: CreateEventInput) => Promise<{ eventId: string; inviteToken: string; groupId?: string | null; guests: GuestInvite[] }>;
   notify: (userId: string, n: Omit<AppNotification, 'id' | 'createdAt'>) => void;
@@ -87,10 +89,10 @@ export function createDemoFestival(d: DemoFestivalDeps) {
   const seatedOf = (e: PlannerEvent, day: string) => headsOf(signedUp(e, day).filter((x) => x.a.seatOre !== null));
   const partyOf = (memberId: string) => parties.get(memberId) ?? [];
   const along = (e: PlannerEvent) => e.members.reduce((n, m) => n + (m.status === 'attending' ? partyOf(m.id).length : 0), 0);
+  const placesOf = (e: PlannerEvent) => e.members.filter((m) => m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || m.isCohost)).length + along(e);
   /** Not past the limit of the plan (festival_places in the database). */
   const checkPlaces = (e: PlannerEvent, more: number) => {
-    const taken = e.members.filter((m) => m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || m.isCohost)).length + along(e);
-    if (more > 0 && e.maxParticipants && taken + more > e.maxParticipants) fail('festival_full');
+    if (more > 0 && e.maxParticipants && placesOf(e) + more > e.maxParticipants) fail('festival_full');
   };
   const bound = (e: PlannerEvent, memberId: string, day?: string) =>
     [...answersOf(memberId)].some(([on, a]) => {
@@ -259,7 +261,7 @@ export function createDemoFestival(d: DemoFestivalDeps) {
     d.notify(e.organizer.id, { type: 'all_can', title: `Du må velge dag: ${e.title}`, body: votersOf(e).length ? 'Avstemningen ble uavgjort. Se hvem som kan når, og velg dag.' : 'Ingen har stemt ennå. Minn dem på det, eller velg dag selv.', url: `/event/${e.id}` });
   }
 
-  const methods: Pick<Repository, 'createFestival' | 'getFestival' | 'festivalAnswer' | 'festivalJoin' | 'festivalLeave' | 'festivalManage' | 'festivalPreAnswer' | 'festivalPre'> = {
+  const methods: Pick<Repository, 'createFestival' | 'getFestival' | 'festivalAnswer' | 'festivalCompanion' | 'festivalJoin' | 'festivalLeave' | 'festivalManage' | 'festivalPreAnswer' | 'festivalPre'> = {
     async createFestival(input: CreateEventInput, f: FestivalSetup) {
       if (!d.signedIn()) fail('not_authenticated');
       if (f.endDate < f.startDate || daysBetween(f.startDate, f.endDate) >= MAX_FESTIVAL_DAYS) fail('festival_bad_days');
@@ -386,6 +388,24 @@ export function createDemoFestival(d: DemoFestivalDeps) {
         parties.set(me.id, party);
         d.partyChanged(e);
       }
+    },
+
+    async festivalCompanion(memberId, { add, remove }) {
+      await d.wait(180);
+      const e = d.eventOf(memberId);
+      const m = e?.members.find((x) => x.id === memberId);
+      if (!e || !m) return fail('member_not_found');
+      if (e.organizer.id !== d.meId() && !e.members.some((x) => x.userId === d.meId() && x.isCohost)) fail('not_organizer');
+      if (m.status !== 'attending') fail('companion_not_coming');
+      const old = partyOf(m.id);
+      const i = remove === undefined ? -1 : old.indexOf(remove);
+      const party = tidy([...old.filter((_, j) => j !== i), ...(add === undefined ? [] : [add])]);
+      if (party.join('|') === old.join('|')) return;
+      if ([...answersOf(m.id).values()].some((a) => a.acceptedAt && a.companions.some((c) => old.includes(c) && !party.includes(c)))) fail('companion_at_table');
+      if (party.length > old.length && e.maxParticipants && placesOf(e) + party.length - old.length > e.maxParticipants) fail('companion_no_room');
+      parties.set(m.id, party);
+      d.partyChanged(e);
+      if (m.userId !== d.meId()) tell(m, e, party.length ? `${owner(e)} skrev at du kommer med ${namesText(party)}` : `${owner(e)} tok vekk dem du skulle komme med`, `${e.title}. Du kan endre det selv i planen.`);
     },
 
     async festivalJoin(ref, day, priceOre, companions) {

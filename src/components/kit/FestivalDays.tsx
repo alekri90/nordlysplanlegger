@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Heading, Link, Note } from '@/components/festival/Bits';
+import { CheckRow, Heading, Note } from '@/components/festival/Bits';
 import { Chips, DayChips, KindFields } from '@/components/festival/ChoiceFields';
 import { ActsLine, Bullet } from '@/components/festival/PlanViews';
-import { Button, Card, Chip, Divider, Icon, PressableScale, Sheet, Tag, Text } from '@/components/ui';
+import { Button, Card, Chip, Divider, Icon, ListRow, PressableScale, Sheet, Tag, Text } from '@/components/ui';
 import type { useFestivalActions } from '@/data/hooks';
 import type { FestivalDayView, FestivalManage, FestivalView, PlannerEvent } from '@/data/types';
 import { today } from '@/lib/dates';
 import { ableCount, allDaysLabel, dayName, daysText, dayTitle, FESTIVAL_WISHES, tableChoiceText, withCompanions, type FestivalPlan, type FestivalWish } from '@/lib/festival';
 import { kindChoice, VOTE_CHOICES, type TableKind } from '@/lib/festivalChoices';
 import { deadlineFor, formatDeadline, namesText } from '@/lib/planning';
+import { useFestivalBox } from '@/state/festivalBox';
 import { radius, spacing, useColors } from '@/theme';
 
 export type FestivalActions = ReturnType<typeof useFestivalActions>;
@@ -20,6 +21,10 @@ export type FestivalRun = (work: () => Promise<unknown>, done?: string | ((r: un
 export function wishLine(d: Pick<FestivalDayView, 'want' | 'can' | 'no'>): string {
   return [d.want ? `${d.want} vil` : null, d.can ? `${d.can} kan` : null, d.no ? `${d.no} kan ikke` : null].filter(Boolean).join(' · ') || 'Ingen har svart ennå';
 }
+
+/** What the sheet over the box is about. */
+type BoxSheet = 'settings' | 'decide' | 'vote';
+const SHEET_TITLES: Record<BoxSheet, string> = { settings: 'Innstillinger', decide: 'Hvilke dager skal dere?', vote: 'Når må de ha stemt?' };
 
 const voteOpen = (v: FestivalView) => !v.setup.decided && !!v.setup.voteUntil && new Date(v.setup.voteUntil) > new Date();
 
@@ -94,11 +99,13 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
   // Shown at once; gone when the answer is back from the server.
   const [wishes, setWishes] = useState<Record<string, FestivalWish>>({});
   const [table, setTable] = useState<boolean | null>(null);
-  const [names, setNames] = useState(v.organizer);
-  const [every, setEvery] = useState(false);
-  const [sheet, setSheet] = useState<'decide' | 'vote' | null>(null);
+  // Behind the gear, and remembered on this phone.
+  const box = useFestivalBox();
+  const names = box.names ?? v.organizer;
+  const every = box.everyDay;
+  const [sheet, setSheet] = useState<BoxSheet | null>(null);
   // The content stays while the sheet slides away.
-  const [last, setLast] = useState<'decide' | 'vote'>('decide');
+  const [last, setLast] = useState<BoxSheet>('settings');
   if (sheet && sheet !== last) setLast(sheet);
 
   const s = v.setup;
@@ -118,6 +125,10 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
   // With tables put out, the answer is to sign up (or not) for those.
   const asksTable = tables && !v.days.some((d) => d.tables);
   const voteOver = !decided && !!s.voteUntil && !voteOpen(v);
+  // What there is to set. Without any of it there is no gear.
+  const canHide = !one && known;
+  const canWiden = !one && !!decided && decided.length < all.length;
+  const gear = !compact && !one && (canHide || canWiden || owner);
 
   const answer = async (days: Record<string, FestivalWish>) => {
     setWishes((w) => ({ ...w, ...days }));
@@ -158,7 +169,7 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
         <Heading
           icon="calendar"
           title={decided && !one ? `Dere skal ${daysText(decided, all)}` : one ? dayTitle(all[0]) : `Hvilke dager vil ${we}?`}
-          action={owner && decided && !one ? { label: 'Endre', hint: 'Endre hvilke dager dere skal', onPress: () => setSheet('decide') } : undefined}
+          settings={gear ? { label: 'Innstillinger for dagene', onPress: () => setSheet('settings') } : undefined}
         />
         {note ? <Note>{note}</Note> : null}
         {!decided && s.voteUntil ? (
@@ -245,25 +256,25 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
       ) : null}
 
       {!compact && silent.length ? <Note>Har ikke valgt dag: {silent.join(', ')}</Note> : null}
-      {!compact && !one && (known || decided) ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xl, rowGap: spacing.xs }}>
-          {known ? <Link label={names ? 'Skjul navnene' : 'Se hvem som har svart hva'} onPress={() => setNames(!names)} /> : null}
-          {decided && decided.length < all.length ? <Link label={every ? 'Vis bare dagene dere skal' : 'Vis alle dagene'} onPress={() => setEvery(!every)} /> : null}
-        </View>
-      ) : null}
 
       {children}
-      {owner && !decided ? (
-        <View style={{ gap: spacing.md }}>
-          <Button title="Bestem dag" icon="check" variant={s.voters ? 'ink' : 'secondary'} size="md" onPress={() => setSheet('decide')} />
-          <View style={{ alignSelf: 'flex-start' }}>
-            <Link label={s.voteUntil && !voteOver ? 'Endre fristen for å stemme' : 'Sett frist for å stemme'} onPress={() => setSheet('vote')} />
-          </View>
-        </View>
-      ) : null}
-      {owner ? (
-        <Sheet visible={!!sheet} onClose={() => setSheet(null)} scroll title={last === 'decide' ? 'Hvilke dager skal dere?' : 'Når må de ha stemt?'}>
-          {last === 'decide' ? (
+      {owner && !decided ? <Button title="Bestem dag" icon="check" variant={s.voters ? 'ink' : 'secondary'} size="md" onPress={() => setSheet('decide')} /> : null}
+      {gear || owner ? (
+        <Sheet visible={!!sheet} onClose={() => setSheet(null)} scroll title={SHEET_TITLES[last]}>
+          {last === 'settings' ? (
+            <View>
+              {canHide ? <CheckRow title="Vis navnene" note="Hvem som har svart hva" checked={names} onChange={(on) => box.set({ names: on })} /> : null}
+              {canWiden ? <CheckRow title="Vis alle dagene" note="Også dem dere ikke skal på" checked={every} onChange={(on) => box.set({ everyDay: on })} /> : null}
+              {owner && (canHide || canWiden) ? <Divider /> : null}
+              {owner ? (
+                decided ? (
+                  <ListRow icon="calendar" title="Endre dagene" subtitle={`Dere skal ${daysText(decided, all)}`} chevron onPress={() => setSheet('decide')} />
+                ) : (
+                  <ListRow icon="clock" title="Frist for å stemme" subtitle={!s.voteUntil ? 'Ingen frist' : voteOver ? 'Fristen er ute' : formatDeadline(s.voteUntil).replace(/^./, (c) => c.toUpperCase())} chevron onPress={() => setSheet('vote')} />
+                )
+              ) : null}
+            </View>
+          ) : !owner ? null : last === 'decide' ? (
             <DecideForm
               key={`decide·${!!sheet}`}
               v={v}
