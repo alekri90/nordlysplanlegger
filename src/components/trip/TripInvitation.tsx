@@ -12,6 +12,7 @@ import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
+import { useAppFirst } from '@/components/event/useAppFirst';
 import { PaymentCard } from '@/components/payments/PaymentCard';
 import { PollCard } from '@/components/poll/PollCard';
 import { useFrame } from '@/components/shell/frame';
@@ -42,6 +43,8 @@ export function TripInvitation({ invite }: { invite: InviteView }) {
   const trip = useTrip(kitRef).data;
   const rsvp = useSubmitRsvp(invite.token);
   const polls = usePolls(kitRef);
+  // Someone with the app answers there, not as a guest here.
+  const app = useAppFirst(invite.token, invite.myResponse?.status);
   const [knownName, setKnownName] = useState<string | null>(null);
   useEffect(() => {
     getGuestName().then(setKnownName);
@@ -60,14 +63,16 @@ export function TripInvitation({ invite }: { invite: InviteView }) {
   const closed = e.status === 'completed' || e.status === 'cancelled';
   const asking = !!trip && !decided && !planning && !isOrganizer && !closed;
 
-  const questions = () => router.push({ pathname: '/i/[token]/ferie', params: { token: invite.token } });
+  const questions = () => app.first(() => router.push({ pathname: '/i/[token]/ferie', params: { token: invite.token } }));
   const no = () =>
-    confirmDecline(host, !!me, () => {
-      rsvp.mutate({ attending: false, name: knownName ?? undefined }, {
-        onSuccess: () => toast(`${host} har fått svaret`),
-        onError: (err) => toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' }),
-      });
-    });
+    app.first(() =>
+      confirmDecline(host, !!me, () => {
+        rsvp.mutate({ attending: false, name: knownName ?? undefined }, {
+          onSuccess: () => toast(`${host} har fått svaret`),
+          onError: (err) => toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' }),
+        });
+      }),
+    );
 
   const title = trip && !decided ? (planning || isOrganizer ? e.title : tripInviteTitle(e.title)) : e.title;
   const facts = trip ? [kindLabel(trip.kind), trip.place && !e.title.includes(trip.place) ? trip.place : null, trip.startDate ? daysText(trip.startDate, trip.endDate) : null].filter(Boolean).join(' · ') : '';
@@ -168,6 +173,7 @@ export function TripInvitation({ invite }: { invite: InviteView }) {
           ) : null}
         </Animated.View>
       </ScrollView>
+      {app.element}
     </View>
   );
 }
