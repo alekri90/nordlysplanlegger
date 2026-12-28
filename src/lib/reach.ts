@@ -48,7 +48,7 @@ export function reachNote(marks: Reach[]): string | null {
   const silent = marks.some((r) => r.silent);
   if (!guests && !silent) return null;
   return [
-    guests ? 'Gjester er med uten å ha en konto i appen.' : null,
+    guests ? '«Gjest» betyr at personen ikke har konto i appen.' : null,
     silent ? 'Når varsler ikke kommer fram, må du følge opp selv, for eksempel ved å dele lenken på nytt.' : null,
     marks.some((r) => r.silent === PUSH_OFF_LABEL) ? 'De som har appen, kan slå på varsler igjen under Innstillinger og Varsler.' : null,
   ].filter(Boolean).join(' ');

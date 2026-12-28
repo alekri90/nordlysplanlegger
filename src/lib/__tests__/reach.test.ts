@@ -64,7 +64,7 @@ describe('the marks beside a name', () => {
   it('for a screen reader, and explained under the list', () => {
     assert.deepEqual([jonas, nora, markus].map((m) => reachWords(of(m)).join(', ')), ['gjest, får ikke varsler', 'har appen, varsler av', '']);
     assert.equal(reachNote([of(markus)]), null);
-    assert.match(reachNote([of(markus), of(jonas)])!, /^Gjester er med uten å ha en konto i appen\. Når varsler ikke kommer fram, må du følge opp selv/);
+    assert.match(reachNote([of(markus), of(jonas)])!, /^«Gjest» betyr at personen ikke har konto i appen\. Når varsler ikke kommer fram, må du følge opp selv/);
     assert.match(reachNote([of(nora)])!, /slå på varsler igjen under Innstillinger og Varsler\.$/);
   });
 });
