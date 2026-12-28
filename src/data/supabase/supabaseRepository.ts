@@ -1939,7 +1939,12 @@ export const supabaseRepository: Repository = {
 
   async registerPushToken(token, platform) {
     // Through a function: a phone that was used by another account before is taken over (row security stops that here).
-    const { error } = await getSupabase().rpc('register_push_token', { p_token: token, p_platform: platform });
+    const { error } = await getSupabase().rpc('register_push_token', {
+      p_token: token,
+      p_platform: platform,
+      // This app takes the number off the icon again (useIconBadge.ios.ts), so a push may bring one.
+      p_keeps_badge: platform === 'ios',
+    });
     fail(error);
     await AsyncStorage.setItem(PUSH_TOKEN_KEY, token).catch(() => {});
   },

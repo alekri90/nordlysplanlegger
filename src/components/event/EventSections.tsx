@@ -11,6 +11,7 @@ import { thumb } from '@/lib/categories';
 import { today } from '@/lib/dates';
 import { eventDateLine } from '@/lib/eventText';
 import { lastDay } from '@/lib/trip';
+import { waitsForAnswer } from '@/lib/waitingInvitations';
 import { useCreateDraft } from '@/state/createDraft';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -36,7 +37,7 @@ export function splitEvents(events: PlannerEvent[], meId?: string) {
       past.push(e);
       continue;
     }
-    const unanswered = mine?.role === 'guest' && (mine.status === 'invited' || mine.status === 'opened');
+    const unanswered = waitsForAnswer(e, meId, t);
     if ((e.status === 'polling' || e.status === 'draft' || e.spontaneous) && unanswered) invitations.push(e);
     else if (e.status === 'polling' || e.status === 'draft') deciding.push(e);
     else {
