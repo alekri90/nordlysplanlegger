@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 
 import { useEvents } from '@/data/hooks';
 
+import { usePushPermission } from './push';
 import { countWaiting } from './waitingInvitations';
 
 /**
@@ -12,14 +13,16 @@ import { countWaiting } from './waitingInvitations';
  */
 export function useIconBadge(userId: string | null | undefined) {
   const events = useEvents();
+  const permission = usePushPermission();
   const ready = userId !== undefined && (!userId || events.isSuccess);
   const waiting = userId ? countWaiting(events.data ?? [], userId) : 0;
 
-  // Also when the count is the same as last time (`dataUpdatedAt`): a push may have changed the icon in between.
+  // Also when the count is the same as last time: a push may have changed the icon in between (`dataUpdatedAt`), and iOS takes
+  // no number before notifications are allowed (`permission`), which a new person does with the invitation already waiting.
   useEffect(() => {
     if (!ready) return;
     queue = queue.then(() => Notifications.setBadgeCountAsync(waiting)).catch(() => {});
-  }, [ready, waiting, events.dataUpdatedAt]);
+  }, [ready, waiting, permission, events.dataUpdatedAt]);
 }
 
 /** One at a time, so the newest number is the one that stays. */
