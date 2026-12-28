@@ -197,11 +197,13 @@ export interface EventMember {
   invitedBy?: string | null;
 }
 
-/** For the organizer side, per guest: a yes or no, never why. */
+/** For the organizer side, per guest. */
 export interface EventPersonStatus {
   memberId: string;
   /** A notification can reach their phone. */
   getsPush: boolean;
+  /** Uses the app. When a notification doesn't reach them as well, notifications are off on their phone. */
+  hasApp: boolean;
   /** When someone last asked them to invite («Be om å invitere»). */
   askedAt: string | null;
 }
@@ -710,12 +712,12 @@ export interface AppNotification {
   readAt?: string | null;
 }
 
+/** What can be switched off. Invitations, payments and cancellations are not here: they are always sent. */
 export interface NotificationPreferences {
-  invites: boolean;
   responses: boolean;
   /** «Kari er med» to the organizer when someone says yes to a set date. */
   yesResponses: boolean;
-  /** Dates and other changes to an event. Payments and cancellations are not under it: they are always sent. */
+  /** Dates and other changes to an event. */
   dateLocked: boolean;
   /** New messages in an event's chat. */
   messages: boolean;

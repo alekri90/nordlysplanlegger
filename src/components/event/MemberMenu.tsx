@@ -16,6 +16,8 @@ import { isTrip } from '@/lib/trip';
 import { profilePath } from '@/lib/username';
 import { motion, radius, shadows, spacing, useColors } from '@/theme';
 
+import { CompanyRow, type Company } from './CompanyRow';
+
 type Answer = 'attending' | 'declined' | 'invited';
 type Anchor = { x: number; y: number };
 
@@ -35,12 +37,14 @@ function statusLine(m: EventMember, planning: boolean) {
 }
 
 const WIDTH = 320;
+/** iOS can't put up a sheet while the menu is still going away (the screen freezes). The menu has no closing animation. */
+const GONE_MS = 250;
 
 /**
  * Hold inne på noen i gjestelisten: a small menu right where the finger is, for what an organizer
  * does with one person on this event — set their answer, make them co-organizer, take them off.
  */
-export function MemberMenu({ event: e, member, anchor, isOwner, told, onClose }: { event: PlannerEvent; member: EventMember | null; anchor: Anchor | null; isOwner: boolean; /** A notification reaches them. */ told: boolean; onClose: () => void }) {
+export function MemberMenu({ event: e, member, anchor, isOwner, told, company, onClose }: { event: PlannerEvent; member: EventMember | null; anchor: Anchor | null; isOwner: boolean; /** A notification reaches them. */ told: boolean; company?: Company; onClose: () => void }) {
   const colors = useColors();
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -185,6 +189,14 @@ export function MemberMenu({ event: e, member, anchor, isOwner, told, onClose }:
 
         <Divider />
         <View style={{ paddingHorizontal: spacing.sm }}>
+          <CompanyRow
+            company={company}
+            member={m}
+            onPress={() => {
+              close();
+              setTimeout(() => company?.open(m), GONE_MS);
+            }}
+          />
           {canCohost ? (
             <ListRow
               icon="star"
@@ -223,7 +235,7 @@ export function MemberMenu({ event: e, member, anchor, isOwner, told, onClose }:
  * Tapping someone on an event: their profile. Holding (organizers): the menu above, by the finger.
  * People without a profile page get the menu (organizers) or the quick person sheet on a tap.
  */
-export function useMemberActions(event: PlannerEvent, { meId, isOwner, canManage, noPush }: { meId?: string | null; isOwner: boolean; canManage: boolean; /** Member ids notifications don't reach. */ noPush: Set<string> }) {
+export function useMemberActions(event: PlannerEvent, { meId, isOwner, canManage, noPush, company }: { meId?: string | null; isOwner: boolean; canManage: boolean; /** Member ids notifications don't reach. */ noPush: Set<string>; company?: Company }) {
   const [menu, setMenu] = useState<{ member: EventMember; anchor: Anchor } | null>(null);
   const [sheet, setSheet] = useState<EventMember | null>(null);
 
@@ -247,7 +259,7 @@ export function useMemberActions(event: PlannerEvent, { meId, isOwner, canManage
   const live = menu ? (event.members.find((x) => x.id === menu.member.id) ?? null) : null;
   const element = (
     <>
-      <MemberMenu event={event} member={live} anchor={menu?.anchor ?? null} isOwner={isOwner} told={!!live?.userId && !noPush.has(live.id)} onClose={() => setMenu(null)} />
+      <MemberMenu event={event} member={live} anchor={menu?.anchor ?? null} isOwner={isOwner} told={!!live?.userId && !noPush.has(live.id)} company={company} onClose={() => setMenu(null)} />
       <PersonSheet person={sheet?.person ?? null} onClose={() => setSheet(null)} />
     </>
   );

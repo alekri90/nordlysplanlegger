@@ -7,7 +7,7 @@ export const LEGAL = {
   /** Shown as the contact address on both pages. Empty → the line is hidden. */
   contactEmail: 'alekri90@gmail.com',
   owner: 'Alexander Kristensen',
-  updated: '27. desember 2026',
+  updated: '28. desember 2026',
 };
 
 export type LegalSection = { title: string; paragraphs: string[] };
@@ -36,7 +36,7 @@ export const PRIVACY: LegalSection[] = [
       'Varsler: en anonym push-nøkkel for telefonen din og hvilke varsler du vil ha. Slår du på varsler i nettleseren på Android, lagrer vi adressen og nøklene nettleseren gir oss for å sende dem. Innholdet låses, så bare nettleseren din kan lese det. Slår du dem av eller logger ut, slettes de.',
       'Mobilnummer: hvis du legger det inn på profilen, er det Vipps-nummeret ditt i appen. Skylder noen deg penger for et arrangement (pris, utlegg eller kinobilletter), ser de nummeret, så de kan betale deg. Ellers vises det ikke for andre. Kommer du på noe der arrangøren legger ut, og appen ikke kan varsle deg, ber vi om mobilnummeret når du svarer. Bare arrangøren ser det, og bruker det til å be deg om pengene. Du kan endre det på invitasjonen. Det slettes 30 dager etter at alt er gjort opp, og senest etter ett år. Slår du på «Finn meg via nummeret», kan folk som har nummeret i kontaktene sine finne deg. Du kan endre eller slette nummeret under Profil.',
       'Ferier: hvor mange dere er, uker som ikke passer, hva dere har lyst på, hva dere kan bruke per person, forslag og stemmer, og når den er bestemt, hvilke dager dere er med og om dere har bestilt. De som er med, ser navn, antall, forslag, stemmer og dager. Hvem som ikke kan en uke, ser bare arrangørene. Hva du svarer om budsjett, ser ingen andre: når dere stemmer, sier appen bare om et forslag er innenfor det alle kan bruke, og bare når minst tre familier har svart. Den som har lenken, ser forslagene med fornavn, hvor dere skal og når.',
-      'Festival: hvilke dager du kan, om du vil ha plass ved bord, om du blir med på vorspiel, og navnene du skriver på dem du svarer for eller melder på bord. De som er med på planen, ser det. Navnene brukes bare til å telle og fordele plassene, og kobles aldri til en profil. Spør gjerne dem det gjelder først. Hvor vorspielet er, vises bare til dem som er med på planen.',
+      'Festival: hvilke dager du kan, om du vil ha plass ved bord, om du blir med på vorspiel, og navnene du skriver på dem du svarer for eller melder på bord. De som er med på planen, ser det. Arrangøren kan også skrive inn hvem du kommer med, og du kan endre det. Navnene brukes bare til å telle og fordele plassene, og kobles aldri til en profil. Spør gjerne dem det gjelder først. Hvor vorspielet er, vises bare til dem som er med på planen.',
       'Mat og allergier: det du skriver når en arrangør spør hva du ikke tåler eller spiser. Bare arrangørene ser det. Det er frivillig, og du kan endre eller slette det på arrangementet.',
       'Penger: pris, utlegg og hvem som skylder hvem på et arrangement, og om det er markert som betalt. Selve betalingen skjer i Vipps, og den ser vi ikke.',
       'Kontaktlisten: hvis du trykker «Finn venner fra kontaktene», leser appen telefonnumrene i kontaktlisten din og sjekker dem mot mobilnumrene på profilene. Vi lagrer ikke kontaktlisten, navn eller numre fra den – du får bare se hvem som allerede bruker appen. Vi teller hvor mange numre du sjekker per dag, så ingen kan prøve seg fram til andres numre.',
@@ -55,7 +55,7 @@ export const PRIVACY: LegalSection[] = [
       'Svarene dine på et arrangement, og hvem som inviterte deg, kan sees av arrangøren og de andre som er invitert til det samme arrangementet. Det samme gjelder bildene som deles der, inne i appen.',
       'Selve bildefilene (profilbilder, forsidebilder og bilder fra arrangementer) ligger på lange adresser som ikke krever innlogging. Adressen vises i appen til dem som får se bildet, i forhåndsvisningen når en invitasjon deles som lenke (forsidebildet), og på en offentlig profillenke (profilbildet, når innstillingen din er «Alle»). Den som har adressen kan åpne bildet, også uten å være invitert. Del derfor ikke bilder du ikke vil at andre skal kunne videresende.',
       'Når noen deler en invitasjon som lenke, viser forhåndsvisningen i meldingsappen navnet ditt som arrangør, tittelen, datoen når den er satt og forsidebildet til arrangementet (for en gjeng: navnet og bildet til gjengen). Det ser alle som får lenken, også de som ikke bruker appen. Svar og deltakerliste vises ikke der.',
-      'Arrangøren og medarrangørene ser om du har åpnet invitasjonen, og om varsler fra appen når deg, så de vet hvem de må si fra til selv. De ser bare ja eller nei, ikke hvorfor.',
+      'Arrangøren og medarrangørene ser om du har åpnet invitasjonen, om du er med uten konto, og om varsler fra appen når deg, så de vet hvem de må si fra til selv. Har du appen med varsler slått av, ser de det også. Det vet vi fordi appen din har vært logget inn de siste 60 dagene uten at telefonen tar imot varsler.',
     ],
   },
   {

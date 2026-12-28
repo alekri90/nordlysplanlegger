@@ -20,6 +20,8 @@ alter default privileges in schema public grant all on functions to anon, authen
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}',
   email_confirmed_at timestamptz default now(), last_sign_in_at timestamptz, created_at timestamptz default now(),
   confirmation_sent_at timestamptz, invited_at timestamptz);
+create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz default now(), refreshed_at timestamp, user_agent text);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
 create table storage.buckets (id text primary key, name text, public boolean);
@@ -3699,8 +3701,29 @@ console.log('\nInvitations, part two: who can be told, the waiting list, free pl
       assert.equal(rows.length, 5, 'every guest, not the organizer');
       assert.equal(by[(await rowOf(ev, markus)).id], true);
       assert.equal(by[(await rowOf(ev, nora)).id], false);
-      assert.deepEqual(Object.keys(rows[0]).sort(), ['asked_at', 'gets_push', 'member_id'], 'yes or no, no reason');
+      assert.deepEqual(Object.keys(rows[0]).sort(), ['asked_at', 'gets_push', 'has_app', 'member_id']);
     }
+  });
+
+  await check('has the app with notifications off: signed in on a phone lately, and no phone to send to', async () => {
+    const { ev } = await make();
+    const marks = async () => Object.fromEntries((await asU(org, `select * from event_people_status($1)`, [ev])).map((r) => [r.member_id, [r.gets_push, r.has_app]]));
+    const id = async (u) => (await rowOf(ev, u)).id;
+    const session = (u, agent, ago = '1 day', refreshed = null) => q(`insert into auth.sessions (user_id, user_agent, created_at, refreshed_at) values ($1, $2, now() - $3::interval, (now() - $4::interval) at time zone 'utc')`, [u, agent, ago, refreshed]);
+    await session(markus, 'NordlysPlanlegger/40 CFNetwork/3860.200.71 Darwin/25.1.0');
+    await session(sofie, 'okhttp/4.12.0', '200 days', '2 days');
+    await session(nora, 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1');
+    await session(co, 'okhttp/4.12.0', '200 days', '61 days');
+    const tokens = await q(`delete from push_tokens where user_id = any ($1) returning user_id, token, platform`, [[sofie, co]]);
+    const m = await marks();
+    assert.deepEqual([m[await id(markus)], m[await id(sofie)], m[await id(nora)], m[await id(co)]], [[true, true], [false, true], [false, false], [false, false]]);
+    const [{ id: jonas }] = await q(`select id from event_members where event_id = $1 and user_id is null`, [ev]);
+    assert.deepEqual(m[jonas], [false, false], 'a guest without an account');
+    // Not our table: when it is gone or changed, the rest of the list still works.
+    await db.exec('alter table auth.sessions rename to sessions_gone');
+    try { assert.deepEqual((await marks())[await id(markus)], [true, false]); } finally { await db.exec('alter table auth.sessions_gone rename to sessions'); }
+    for (const t of tokens) await q(`insert into push_tokens (user_id, token, platform) values ($1, $2, $3)`, [t.user_id, t.token, t.platform]);
+    await assert.rejects(asU(markus, `select has_app($1)`, [org]), /permission denied/);
   });
 
   await check('a phone follows the account that is signed in on it', async () => {
@@ -6386,6 +6409,82 @@ console.log('\nFestival: den som kommer sammen med noen, svarer, melder på og b
     assert.equal(await status(), 'attending');
     await q(`delete from event_members where id = $1`, [next]);
     await asUser(host, `update events set max_participants = null where id = $1`, [ev]);
+  });
+
+  await check('the organizer writes who somebody comes with: for a guest without the app, and for an account that is told once', async () => {
+    const add = (u, m, name) => asUser(u, `select festival_companion($1, p_add => $2)`, [m, name]);
+    const take = (u, m, name) => asUser(u, `select festival_companion($1, p_remove => $2)`, [m, name]);
+    const names = async (m) => (await q(`select party p from event_festival_members where member_id = $1`, [m]))[0]?.p ?? [];
+    const [{ r: made2 }] = await asUser(host, `select create_festival($1, $2) r`, [{ title: 'Følgefest', category: 'concert', time_hint: 'evening', member_user_ids: users.slice(0, 3), guest_names: ['Uten App'] }, { start_date: FRI, end_date: SAT, plan }]);
+    const pe = made2.event_id;
+    const on = async (u) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [pe, u]))[0].id;
+    const [{ id: g }] = await q(`select id from event_members where event_id = $1 and user_id is null`, [pe]);
+    const [a, b] = [await on(users[0]), await on(users[1])];
+    const news = () => q(`select title, body from notifications where event_id = $1 and user_id = $2 and data ->> 'kind' = 'company_set' order by created_at`, [pe, users[0]]);
+
+    await assert.rejects(add(host, g, 'Kona'), /companion_not_coming/, 'has not answered');
+    await asUser(host, `select set_member_answer($1, 'attending')`, [g]);
+    await add(host, g, '  Kona   Hansen ');
+    await add(host, g, '   ');
+    assert.deepEqual(await names(g), ['Kona Hansen']);
+    assert.equal((await q(`select event_places_taken($1) n`, [pe]))[0].n, 3, 'the organizer, the guest and one more');
+    assert.deepEqual((await asAnon(`select get_festival(null, $1) r`, [made2.guests[0].token]))[0].r.party, ['Kona Hansen'], 'the guest sees it on their own page');
+
+    await asUser(users[0], `update event_members set status = 'attending', responded_at = now() where id = $1`, [a]);
+    await asUser(users[0], `select festival_answer(p_event_id => $1, p_party => $2)`, [pe, ['Egen']]);
+    await add(host, a, 'Kari');
+    await add(host, a, 'Per');
+    assert.deepEqual(await names(a), ['Egen', 'Kari', 'Per'], 'what they wrote themselves stays');
+    assert.deepEqual(await news(), [{ title: 'Vert skrev at du kommer med Egen, Kari og Per', body: 'Følgefest. Du kan endre det selv i planen.' }], 'one message, with how it ended');
+    await take(host, a, 'Kari');
+    await take(host, a, 'Kari');
+    assert.deepEqual(await names(a), ['Egen', 'Per']);
+    await q(`update notifications set read_at = now() where event_id = $1`, [pe]);
+    await take(host, a, 'Egen');
+    await take(host, a, 'Per');
+    assert.deepEqual((await news()).map((n) => n.title), ['Vert skrev at du kommer med Egen og Per', 'Vert tok vekk dem du skulle komme med']);
+
+    // Only those who organize; a co-host does.
+    for (const u of [users[0], users[1]]) await assert.rejects(add(u, a, 'X'), /not_organizer/);
+    await assert.rejects(asAnon(`select festival_companion($1, 'X')`, [a]), /permission denied/);
+    await assert.rejects(add(host, '00000000-0000-0000-0000-000000000000', 'X'), /member_not_found/);
+    await q(`update event_members set is_cohost = true, status = 'attending' where id = $1`, [b]);
+    await add(users[1], a, 'Fra Medarrangør');
+    assert.deepEqual(await names(a), ['Fra Medarrangør']);
+
+    // A table is their own binding yes: nobody is signed up or owes anything by this, and one who is can't be taken away.
+    await asUser(host, `select festival_open($1, $2, 'Kategori 1', $3, 8, 10, $4)`, [pe, FRI, PRICE, deadline]);
+    await add(host, a, 'Kari');
+    assert.equal((await q(`select count(*)::int n from event_festival_answers where event_id = $1 and accepted_at is not null`, [pe]))[0].n, 0);
+    assert.equal((await q(`select count(*)::int n from event_payments where event_id = $1`, [pe]))[0].n, 0);
+    await asUser(users[0], `select festival_join(p_event_id => $1, p_day => $2, p_price_ore => $3, p_companions => $4)`, [pe, FRI, PRICE, ['Kari']]);
+    await assert.rejects(take(host, a, 'Kari'), /companion_at_table/);
+    await take(host, a, 'Fra Medarrangør');
+
+    // Nine, and the limit of the plan.
+    for (let i = 1; i <= 8; i++) await add(host, a, `Venn ${i}`);
+    await assert.rejects(add(host, a, 'Tiende'), /festival_too_many/);
+    const [{ n: taken }] = await q(`select event_places_taken($1) n`, [pe]);
+    await asUser(host, `update events set max_participants = $2 where id = $1`, [pe, taken]);
+    await assert.rejects(add(host, g, 'En til'), /companion_no_room/);
+    assert.deepEqual(await names(g), ['Kona Hansen']);
+    // Full: the next one waits, and gets the place when the organizer takes a name away.
+    await q(`insert into push_tokens (user_id, token, platform) values ($1, 'ExponentPushToken[følge]', 'ios')`, [users[2]]);
+    const c = await on(users[2]);
+    await asUser(users[2], `update event_members set status = 'attending', responded_at = now() where id = $1`, [c]);
+    const status = async () => (await q(`select status::text s from event_members where id = $1`, [c]))[0].s;
+    assert.equal(await status(), 'waitlisted');
+    await take(host, a, 'Venn 8');
+    assert.equal(await status(), 'attending');
+
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [pe]);
+    await assert.rejects(add(host, g, 'Sen'), /event_closed/);
+    await q(`delete from events where id = $1`, [pe]);
+    await q(`delete from push_tokens where token = 'ExponentPushToken[følge]'`);
+    const [{ r: plain }] = await asUser(host, `select create_event($1) r`, [{ title: 'Middag', category: 'food', date_mode: 'fixed', fixed_date: FRI, time_hint: 'evening', member_user_ids: [], guest_names: ['Gjest'] }]);
+    const [{ id: other }] = await q(`select id from event_members where event_id = $1 and role = 'guest'`, [plain.event_id]);
+    await assert.rejects(add(host, other, 'X'), /not_festival/);
+    await q(`delete from events where id = $1`, [plain.event_id]);
   });
 
   await check('an account that is deleted: the names go, the seats stay counted', async () => {

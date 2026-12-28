@@ -10,7 +10,7 @@ import { namesText } from '@/lib/planning';
 import { useIsSignedIn } from '@/state/session';
 import { spacing } from '@/theme';
 
-import { Link, Note } from './Bits';
+import { CheckRow, Note } from './Bits';
 
 /** The small line in a list: the friends' faces, and what they said. */
 export function FriendsInterested({ friends, mine }: { friends: FriendInterest[]; mine?: InterestStatus }) {
@@ -27,28 +27,22 @@ export function FriendsInterested({ friends, mine }: { friends: FriendInterest[]
   );
 }
 
-/** From a plan: one tap, and friends see that you are going. Gone once it is said. */
+/** From a plan: a tick, and friends see that you are going. The same as «Jeg skal» under Oppdag. */
 export function TellFriends({ item }: { item: string }) {
-  const signedIn = useIsSignedIn();
   const interest = useInterest().data;
   const set = useSetInterest();
   const toast = useToast();
-  if (!signedIn || !interest || interest.mine[item] === 'going') return null;
+  if (!interest) return null;
   return (
-    <View style={{ alignSelf: 'flex-start' }}>
-      <Link
-        label="Vis vennene dine at du skal"
-        onPress={() =>
-          set.mutate(
-            { item, status: 'going' },
-            {
-              onSuccess: () => toast({ message: 'Vennene dine ser det under Oppdag', tone: 'success', icon: 'check' }),
-              onError: (e) => toast({ message: e instanceof Error ? e.message : 'Kunne ikke lagre', tone: 'error' }),
-            },
-          )
-        }
-      />
-    </View>
+    <CheckRow
+      title="Vis vennene dine at du skal"
+      note="De ser det under Oppdag"
+      checked={interest.mine[item] === 'going'}
+      onChange={(on) => {
+        haptics.light();
+        set.mutate({ item, status: on ? 'going' : null }, { onError: (e) => toast({ message: e instanceof Error ? e.message : 'Kunne ikke lagre', tone: 'error' }) });
+      }}
+    />
   );
 }
 

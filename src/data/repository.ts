@@ -327,6 +327,8 @@ export interface Repository {
   festivalAnswer(ref: KitRef, input: FestivalAnswerInput): Promise<void>;
   /** «Jeg vil ha plass»: binding, at the price that was shown, for me and those named. Again to change who. */
   festivalJoin(ref: KitRef, day: ISODate, priceOre: number, companions: string[]): Promise<FestivalJoined>;
+  /** The organizer writes who somebody comes with, one name at a time. For themselves people use festivalAnswer. */
+  festivalCompanion(memberId: string, change: { add?: string; remove?: string }): Promise<void>;
   /** Off the waiting list. */
   festivalLeave(ref: KitRef, day: ISODate): Promise<void>;
   /** The owner: open, close, book, let go, remind. How many got a seat ('book') or a reminder ('remind'), else 0. */

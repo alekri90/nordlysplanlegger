@@ -18,11 +18,19 @@ describe('push preferences: which setting can mute a push', () => {
     assert.deepEqual([...ALWAYS_SENT_KINDS].sort(), ['cron_failed', 'festival_released', 'festival_seat', 'festival_unbooked', 'payment_confirm_reminder', 'payment_due', 'payment_paid', 'payment_reminder', 'payments_collected', 'place_without_push', 'ticket_paid', 'tickets_booked', 'waitlist_promoted', 'waitlisted_without_push']);
   });
 
-  it('the organizer always hears about someone a push can\'t reach; being asked to invite follows «Invitasjoner»', () => {
+  it('an invitation is never muted, also for those who switched it off in an earlier app', () => {
+    for (const kind of [undefined, null, 'series_poll', 'poll_started', 'role_request', 'something_new']) {
+      assert.equal(preferenceFor('invited', kind), null, String(kind));
+      assert.equal(mutedBy({ invites: false }, 'invited', kind), false, String(kind));
+    }
+  });
+
+  it('the organizer always hears about someone a push can\'t reach; being asked to invite follows «Beskjeder»', () => {
     assert.equal(preferenceFor('event_updated', 'place_without_push'), null);
     assert.equal(preferenceFor('event_updated', 'waitlisted_without_push'), null);
-    assert.equal(preferenceFor('event_updated', 'invite_nudge'), 'invites');
-    assert.equal(mutedBy({ invites: false }, 'event_updated', 'invite_nudge'), true);
+    assert.equal(preferenceFor('event_updated', 'invite_nudge'), 'messages');
+    assert.equal(mutedBy({ messages: false }, 'event_updated', 'invite_nudge'), true);
+    assert.equal(mutedBy({ invites: false }, 'event_updated', 'invite_nudge'), false);
     assert.equal(mutedBy({ date_locked: false }, 'event_updated', 'invite_nudge'), false);
   });
 
@@ -35,7 +43,7 @@ describe('push preferences: which setting can mute a push', () => {
 
   it('a payment kind on another type does not switch the setting off', () => {
     assert.equal(preferenceFor('date_locked', 'payment_due'), 'date_locked');
-    assert.equal(preferenceFor('invited', 'payment_due'), 'invites');
+    assert.equal(preferenceFor('reminder_respond', 'payment_due'), 'reminders');
   });
 
   it('chat has a setting of its own', () => {
@@ -43,7 +51,6 @@ describe('push preferences: which setting can mute a push', () => {
   });
 
   it('the rest follows the setting it always did', () => {
-    assert.equal(preferenceFor('invited'), 'invites');
     assert.equal(preferenceFor('response_received', 'yes'), 'responses');
     assert.equal(preferenceFor('all_can'), 'responses');
     assert.equal(preferenceFor('reminder_respond'), 'reminders');
@@ -69,7 +76,8 @@ describe('push preferences: which setting can mute a push', () => {
 describe('push preferences: the decision index.ts makes', () => {
   const allOff = { invites: false, responses: false, date_locked: false, reminders: false, group_nudges: false, messages: false };
 
-  it('someone who switched everything off still gets cancellations and money', () => {
+  it('someone who switched everything off still gets invitations, cancellations and money', () => {
+    assert.equal(mutedBy(allOff, 'invited'), false);
     assert.equal(mutedBy(allOff, 'event_cancelled', 'cancelled'), false);
     assert.equal(mutedBy(allOff, 'event_cancelled', 'role_cancelled'), false);
     for (const kind of ALWAYS_SENT_KINDS) assert.equal(mutedBy(allOff, 'event_updated', kind), false, kind);
@@ -81,7 +89,6 @@ describe('push preferences: the decision index.ts makes', () => {
     assert.equal(mutedBy({ date_locked: false, messages: true }, 'event_message'), false, 'dates off does not mute chat');
     assert.equal(mutedBy({ messages: false }, 'event_message'), true);
     assert.equal(mutedBy({ messages: false }, 'event_updated', 'poll_started'), false, 'chat off does not mute dates');
-    assert.equal(mutedBy({ invites: false }, 'invited'), true);
     assert.equal(mutedBy({ reminders: false }, 'event_reminder', 'soon'), true);
     assert.equal(mutedBy({ group_nudges: false }, 'group_nudge'), true);
   });

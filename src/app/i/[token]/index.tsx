@@ -17,6 +17,7 @@ import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
 import { EventFacts } from '@/components/event/EventFacts';
 import { UpdateAppCard } from '@/components/event/UpdateAppCard';
+import { useAppFirst } from '@/components/event/useAppFirst';
 import { useWaitlistGate } from '@/components/event/useWaitlistGate';
 import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
@@ -91,6 +92,8 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const [knownName, setKnownName] = useState<string | null>(null);
   const payPhone = usePayPhoneNeed({ token: invite.token }, { guest: me ? null : (invite.myResponse?.name ?? knownName) });
   const once = useOnce();
+  // Someone with the app answers there, not as a guest here.
+  const app = useAppFirst(invite.token, invite.myResponse?.status);
   // Kino: a yes goes through the binding sheet; after the booking the answer is locked.
   const cinema = !!kitActivity(invite.activity?.activityType)?.kit.cinema;
   const cinemaQ = useCinema({ token: invite.token }, cinema);
@@ -174,12 +177,12 @@ function InvitationView({ invite }: { invite: InviteView }) {
   ].filter((n): n is { icon: IconName; text: string } => !!n);
   const member = !!invite.myResponse && invite.myResponse.status !== 'declined';
 
-  const sayYes = () => (cinema ? setJoinOpen(true) : void sendRsvp(true));
+  const sayYes = () => app.first(() => (cinema ? setJoinOpen(true) : void sendRsvp(true)));
   const lockedIn = ticketsBooked && invite.myResponse?.status === 'attending';
 
   const declineRsvp = () => {
     if (invite.myResponse?.status === 'declined') return;
-    confirmDecline(firstName(invite.organizer.name), !!me, () => void sendRsvp(false));
+    app.first(() => confirmDecline(firstName(invite.organizer.name), !!me, () => void sendRsvp(false)));
   };
 
   const sendRsvp = (attending: boolean, given?: { name?: string; phone?: string }) => once(() => answer(attending, given));
@@ -295,7 +298,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
                 ) : null}
                 <Button
                   title={declined ? 'Bli med likevel' : responded ? 'Endre svaret ditt' : 'Hvilke dager kan du ikke?'}
-                  onPress={() => router.push({ pathname: '/i/[token]/respond', params: { token: invite.token } })}
+                  onPress={() => app.first(() => router.push({ pathname: '/i/[token]/respond', params: { token: invite.token } }))}
                   accessibilityHint="Åpner en kalender der du trykker på dagene som ikke passer"
                 />
                 {!declined ? (
@@ -462,6 +465,7 @@ function InvitationView({ invite }: { invite: InviteView }) {
         onClose={() => setAsk(null)}
         onSend={(given) => void sendRsvp(true, given)}
       />
+      {app.element}
     </View>
   );
 }

@@ -27,18 +27,20 @@ import { useActivityChange } from '@/components/event/ChangeActivity';
 import { prePollIds } from '@/components/kit/FestivalPre';
 import { PollList, type PollActivity } from '@/components/poll/PollCard';
 import { GuestList } from '@/components/event/GuestList';
+import type { Company } from '@/components/event/CompanyRow';
 import { NoPushSheet } from '@/components/event/NoPushSheet';
 import { OrganizerGuestList } from '@/components/event/OrganizerGuestList';
 import { RemindSheet } from '@/components/event/RemindSheet';
 import { UpdateAppCard } from '@/components/event/UpdateAppCard';
 import { useWaitlistGate } from '@/components/event/useWaitlistGate';
 import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
-import { tellThemLine, withoutPush } from '@/lib/reach';
+import { reachOf, tellThemLine, withoutPush } from '@/lib/reach';
 import { profilePath } from '@/lib/username';
 import { EventFacts } from '@/components/event/EventFacts';
 import { InviteRightsCard } from '@/components/event/InviteRightsCard';
 import { datePassed, inviteRightView } from '@/lib/inviteRights';
 import { useMemberActions } from '@/components/event/MemberMenu';
+import { CompanionsSheet, type CompanyOf } from '@/components/festival/CompanionsSheet';
 import { RemindButton, useSendReminder } from '@/components/event/RemindButton';
 import { ResultsView } from '@/components/event/ResultsView';
 import { SeriesPeopleEditor } from '@/components/event/SeriesPeopleEditor';
@@ -135,12 +137,19 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [repeatDraft, setRepeatDraft] = useState<EventSeriesInfo | null>(null);
   const updateSeries = useUpdateEventSeries();
-  // Who notifications don't reach: the organizer side tells them (a yes or no from the server).
+  // A festival: coming costs nothing. The number is asked for when somebody signs up for a table.
+  const festival = !!kitActivity(e.activityType)?.kit.festival;
+  const festivalQ = useFestival({ eventId: e.id }, festival);
+  const withThem = new Map(festivalQ.data?.parties.map((p) => [p.memberId, p.names]));
+  // «Legg til følge»: the organizer can write who anybody comes with.
+  const [companyOf, setCompanyOf] = useState<CompanyOf | null>(null);
+  const company: Company | undefined = festival && isOrganizer && e.status !== 'cancelled' && e.status !== 'completed' ? { names: withThem, open: (m) => setCompanyOf({ memberId: m.id }) } : undefined;
+  // Who notifications don't reach: the organizer side tells them.
   const peopleStatus = useEventPeopleStatus(e.id, isOrganizer && e.status !== 'completed');
   const noPush = isOrganizer && e.status !== 'completed' ? withoutPush(e.members, peopleStatus.data) : NOBODY;
   const tellThem = tellThemLine(e.members, noPush);
   // A tap on someone opens their profile; organizers hold for a small menu (answer, co-organizer, remove).
-  const people = useMemberActions(e, { meId, isOwner, canManage: isOrganizer && e.status !== 'cancelled', noPush });
+  const people = useMemberActions(e, { meId, isOwner, canManage: isOrganizer && e.status !== 'cancelled', noPush, company });
   const [telling, setTelling] = useState<string | null>(followUp ?? null);
   const tellMember = telling && noPush.has(telling) ? (e.members.find((m) => m.id === telling) ?? null) : null;
   const [reminded, setReminded] = useState<RemindResult | null>(null);
@@ -179,9 +188,6 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const [joinOpen, setJoinOpen] = useState(false);
   // Without notifications, and someone lays out the money: a number first, so they can be asked for it.
   const payPhone = usePayPhoneFirst({ eventId: e.id }, firstName(e.organizer.name), !isOrganizer);
-  // A festival: coming costs nothing. The number is asked for when somebody signs up for a table.
-  const festival = !!kitActivity(e.activityType)?.kit.festival;
-  const festivalQ = useFestival({ eventId: e.id }, festival);
   const atTable = !!festivalQ.data?.days.some((d) => d.mine?.acceptedAt);
   const boundToTable = !!festivalQ.data?.days.some((d) => d.mine?.bound);
   /** «Kommer»: straight away, or for a cinema trip through the binding sheet. */
@@ -313,7 +319,6 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const coming = e.members.filter((m) => m.status === 'attending').sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'));
   // A festival: those who come with somebody, without an answer of their own, count too.
   const along = festival ? (festivalQ.data?.along ?? 0) : 0;
-  const withThem = new Map(festivalQ.data?.parties.map((p) => [p.memberId, p.names]));
   const placesLabel = e.maxParticipants
     ? full
       ? `Fullt${waitlist.length ? ` · ${waitlist.length} venter` : ''}`
@@ -865,11 +870,14 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       <NoPushSheet
         event={e}
         member={tellMember}
+        status={peopleStatus.data}
+        company={company}
         onClose={() => setTelling(null)}
         onProfile={(m) => m.person.username && router.push(profilePath(m.person.username) as never)}
         onManage={(m) => people.openMenu(m)}
         canManage={people.canHold}
       />
+      {company ? <CompanionsSheet event={e} open={companyOf} onClose={() => setCompanyOf(null)} /> : null}
       <RemindSheet event={e} result={reminded} onClose={() => setReminded(null)} />
       {isOwner ? (
         <Sheet visible={rolesOpen} onClose={() => setRolesOpen(false)} title="Medarrangører og plasser" scroll>
@@ -927,9 +935,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
         onClose={() => setWhoOpen(false)}
         subtitle={e.maxParticipants ? placesLabel : undefined}
         role={activity && e.activityRole?.status === 'confirmed' && e.activityRole.name ? { label: activity.role.label, name: e.activityRole.name } : null}
-        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : invitedLine(invitedBy.get(m.id)), noPush: noPush.has(m.id) }))}
+        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         along={along}
-        waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, note: invitedLine(invitedBy.get(m.id)), noPush: noPush.has(m.id) }))}
+        waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, note: invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         onPressPerson={(id, ev) => fromWho(id, ev, people.onPress)}
         onLongPressPerson={holdPerson ? (id, ev) => fromWho(id, ev, holdPerson) : undefined}
         canHold={(id) => {

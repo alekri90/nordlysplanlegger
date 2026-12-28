@@ -11,7 +11,7 @@ Det er skrevet for utviklere som skal videreutvikle appen.
 
 1. **Datoen er problemet.** Alt i appen finnes for å komme fra «vi burde finne på noe» til en låst dato.
 2. **Én skjerm, ett mål.** Hver skjerm har én primærhandling, nederst, innen rekkevidde av tommelen.
-3. **Gjester er gjester.** Ingen konto, ingen app, ingen friksjon for å svare. Et navn er nok.
+3. **Gjester er gjester.** Ingen konto, ingen app, ingen friksjon for å svare. Et navn er nok. Det ene spørsmålet: i nettleseren på en telefon, uten innlogging, spør vi «Har du appen?» før første svar (`src/lib/appFirst.ts`). Snapchat og lignende åpner lenker i sin egen nettleser, og en nettside kan ikke se om appen er installert, så ellers blir folk med konto stående som gjest.
 4. **Verdi før konto.** Arrangøren kan lage hele arrangementet før vi spør om innlogging.
 5. **Gjengen kommer tilbake.** Grupper gjør neste gang til ett trykk.
 
