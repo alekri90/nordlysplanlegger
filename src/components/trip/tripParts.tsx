@@ -24,6 +24,8 @@ export type TripPlanProps = {
   knownName?: string | null;
   /** An answer to «Er dere med?» has gone out. */
   onJoined?: (going: boolean) => void;
+  /** Comes between the tap and the answer to «Er dere med?» (useAppFirst). */
+  first?: (go: () => void) => void;
   /** It is over or called off: nothing more to choose. */
   closed?: boolean;
 };

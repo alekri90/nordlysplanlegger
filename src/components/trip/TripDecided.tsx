@@ -16,11 +16,11 @@ import { daysText, headsText, nights, nightsText } from '@/lib/trip';
 import { radius, spacing, useColors } from '@/theme';
 
 /** After the decision: are you in, who is there when, and what to book. */
-export function TripDecided({ trip, kitRef, eventId, onShare, onRemind, reminding, needsName, knownName, onJoined, closed }: TripPlanProps & { trip: Trip }) {
+export function TripDecided({ trip, kitRef, eventId, onShare, onRemind, reminding, needsName, knownName, onJoined, first, closed }: TripPlanProps & { trip: Trip }) {
   const going = trip.me?.status === 'attending';
   return (
     <>
-      <Join trip={trip} kitRef={kitRef} needsName={!!needsName} knownName={knownName} onJoined={onJoined} closed={closed} />
+      <Join trip={trip} kitRef={kitRef} needsName={!!needsName} knownName={knownName} onJoined={onJoined} first={first} closed={closed} />
       {trip.going ? <WhoWhen trip={trip} /> : null}
       <Booking trip={trip} kitRef={kitRef} canAdd={(going || trip.organizer) && !closed} going={going && !closed} />
       {trip.organizer && !closed ? (
@@ -35,7 +35,7 @@ export function TripDecided({ trip, kitRef, eventId, onShare, onRemind, remindin
 }
 
 /** «Er dere med?»: the whole trip, some of the days, or not after all. Answered, it folds into one line. */
-function Join({ trip, kitRef, needsName, knownName, onJoined, closed }: { trip: Trip; kitRef: KitRef; needsName: boolean; knownName?: string | null; onJoined?: (going: boolean) => void; closed?: boolean }) {
+function Join({ trip, kitRef, needsName, knownName, onJoined, first = (go) => go(), closed }: { trip: Trip; kitRef: KitRef; needsName: boolean; closed?: boolean } & Pick<TripPlanProps, 'knownName' | 'onJoined' | 'first'>) {
   const colors = useColors();
   const { join } = useTripActions(kitRef);
   const run = useRun();
@@ -65,7 +65,7 @@ function Join({ trip, kitRef, needsName, knownName, onJoined, closed }: { trip: 
     setOpen(false);
     onJoined?.(g !== 'no');
   };
-  const no = () => confirmDestructive(going ? 'Kan dere ikke likevel?' : 'Kan dere ikke være med?', 'Arrangøren får beskjed.', 'Kan ikke', () => void send('no'));
+  const no = () => first(() => confirmDestructive(going ? 'Kan dere ikke likevel?' : 'Kan dere ikke være med?', 'Arrangøren får beskjed.', 'Kan ikke', () => void send('no')));
 
   if (closed && !going) return null;
   if (going && !open) {
@@ -139,7 +139,7 @@ function Join({ trip, kitRef, needsName, knownName, onJoined, closed }: { trip: 
           </PressableScale>
         </View>
       )}
-      <Button title={going ? 'Lagre' : 'Ja, vi er med'} loading={join.isPending} disabled={some && !(days.from && days.to)} onPress={() => void send(some ? 'some' : 'all')} />
+      <Button title={going ? 'Lagre' : 'Ja, vi er med'} loading={join.isPending} disabled={some && !(days.from && days.to)} onPress={() => first(() => void send(some ? 'some' : 'all'))} />
       {declined ? null : <Button title={going ? 'Vi kan ikke likevel' : 'Vi kan ikke'} variant="ghost" size="md" disabled={join.isPending} onPress={no} />}
       <AnswerSheet ask={askName ? { name: true, phone: false } : null} payee="" suggestion="" loading={join.isPending} onClose={() => setAskName(false)} onSend={({ name }) => void send(some ? 'some' : 'all', name)} />
     </Card>

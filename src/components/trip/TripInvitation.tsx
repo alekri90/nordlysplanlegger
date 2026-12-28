@@ -149,7 +149,7 @@ export function TripInvitation({ invite }: { invite: InviteView }) {
           ) : null}
 
           {/* What has been suggested so far is a reason to join; the rest is for those who are in. */}
-          {!isOrganizer && !asking ? <TripPlan kitRef={kitRef} eventId={e.id} organizerName={host} onQuestions={questions} needsName={!me && !name} knownName={me ? null : name} closed={closed} /> : null}
+          {!isOrganizer && !asking ? <TripPlan kitRef={kitRef} eventId={e.id} organizerName={host} onQuestions={questions} first={app.first} needsName={!me && !name} knownName={me ? null : name} closed={closed} /> : null}
 
           {!me && planning && !decided ? (
             <Text variant="footnote" align="center" style={{ color: SOFT }}>

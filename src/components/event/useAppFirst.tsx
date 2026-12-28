@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { Button, Sheet, Text } from '@/components/ui';
 import { asksForApp, inviteInApp, isInAppBrowser } from '@/lib/appFirst';
 import { whereAmI } from '@/lib/getApp';
-import { useIsSignedIn } from '@/state/session';
+import { useSession } from '@/state/session';
 import { spacing } from '@/theme';
 
 /** The invitations they have said «Nei, svar her» to since the page was opened. */
@@ -32,7 +32,8 @@ function openInApp(token: string) {
  * there is nothing to ask, otherwise after «Nei, svar her».
  */
 export function useAppFirst(token: string, status: string | null | undefined) {
-  const signedIn = useIsSignedIn();
+  // Not before we know: someone who is logged in is never told they'd be a guest.
+  const signedIn = useSession((s) => s.status !== 'signedOut');
   const [open, setOpen] = useState(false);
   const [tried, setTried] = useState(false);
   /** The answer they were giving, and whether they chose to give it here. */
