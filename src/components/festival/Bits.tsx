@@ -26,6 +26,7 @@ export function CheckRow({ title, note, checked, onChange }: { title: string; no
       scaleTo={0.985}
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
+      aria-checked={checked}
       accessibilityLabel={note ? `${title}, ${note}` : title}
       style={{ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}
     >

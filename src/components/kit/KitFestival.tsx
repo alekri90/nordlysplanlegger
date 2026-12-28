@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Heading, Link, Note } from '@/components/festival/Bits';
-import { TellFriends } from '@/components/festival/Interest';
 import { canAddCompany, CompanionsSheet, type CompanyOf } from '@/components/festival/CompanionsSheet';
 import { AddName } from '@/components/festival/PartyFields';
 import { PracticalList, ProgramList } from '@/components/festival/PlanViews';
@@ -20,6 +19,7 @@ import { newerPlan } from '@/lib/festivalCatalog';
 import { haptics } from '@/lib/haptics';
 import { formatDeadline, namesText } from '@/lib/planning';
 import { krInText } from '@/lib/price';
+import { useIsSignedIn } from '@/state/session';
 import { spacing } from '@/theme';
 
 import { asksDays, DaysCard, type FestivalActions, type FestivalRun } from './FestivalDays';
@@ -50,6 +50,7 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
   const q = useFestival(kitRef);
   const actions = useFestivalActions(kitRef);
   const rsvp = useSetRsvp(kitRef.eventId ?? '');
+  const signedIn = useIsSignedIn();
   const v = q.data ?? null;
   const plan = readPlan(details?.festival) ?? (v?.days.length ? blankPlan(v.days[0].day, v.days[v.days.length - 1].day) : null);
 
@@ -85,7 +86,7 @@ export function KitFestival({ kitRef, event, details, compact }: Props) {
   const mine = v?.days.find((d) => d.mine?.acceptedAt)?.day ?? v?.days.find((d) => d.mine?.wish === 'want')?.day ?? null;
   return (
     <View style={{ gap: spacing.md }}>
-      {v && !asked ? <DaysCard v={v} plan={plan} tables={hasTables} actions={actions} run={run} event={event} sayYes={open && kitRef.eventId && v.me && !v.meAttending ? () => rsvp.mutateAsync(true) : undefined}>{plan?.festivalId && v.meAttending && open ? <TellFriends item={plan.festivalId} /> : null}</DaysCard> : null}
+      {v && !asked ? <DaysCard v={v} plan={plan} tables={hasTables} actions={actions} run={run} event={event} sayYes={open && kitRef.eventId && v.me && !v.meAttending ? () => rsvp.mutateAsync(true) : undefined} tell={signedIn && v.meAttending && open ? plan?.festivalId : null} /> : null}
       {v ? <PartyCard v={v} tables={hasTables} actions={actions} run={run} event={open ? event : null} /> : null}
       {v && plan && hasTables ? <TablesCard v={v} plan={plan} kitRef={kitRef} eventId={event?.id ?? null} actions={actions} run={run} /> : null}
       {v ? <PreCard v={v} kitRef={kitRef} event={event} actions={actions} run={run} /> : null}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { CheckRow, Heading, Note } from '@/components/festival/Bits';
+import { TellFriends } from '@/components/festival/Interest';
 import { Chips, DayChips, KindFields } from '@/components/festival/ChoiceFields';
 import { ActsLine, Bullet } from '@/components/festival/PlanViews';
 import { Button, Card, Chip, Divider, Icon, ListRow, PressableScale, Sheet, Tag, Text } from '@/components/ui';
@@ -91,11 +92,12 @@ type Props = {
   compact?: boolean;
   /** Says «Kommer» along with the first day, for one who hasn't answered yet. */
   sayYes?: () => Promise<unknown>;
-  children?: React.ReactNode;
+  /** The festival in the catalogue, when friends may be shown that you are going. */
+  tell?: string | null;
 };
 
 /** Which days: the vote, what it came to, and (for the owner) the decision. */
-export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes, children }: Props) {
+export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes, tell }: Props) {
   // Shown at once; gone when the answer is back from the server.
   const [wishes, setWishes] = useState<Record<string, FestivalWish>>({});
   const [table, setTable] = useState<boolean | null>(null);
@@ -128,7 +130,8 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
   // What there is to set. Without any of it there is no gear.
   const canHide = !one && known;
   const canWiden = !one && !!decided && decided.length < all.length;
-  const gear = !compact && !one && (canHide || canWiden || owner);
+  const ownerSets = owner && !one;
+  const gear = !compact && (canHide || canWiden || ownerSets || !!tell);
 
   const answer = async (days: Record<string, FestivalWish>) => {
     setWishes((w) => ({ ...w, ...days }));
@@ -257,7 +260,6 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
 
       {!compact && silent.length ? <Note>Har ikke valgt dag: {silent.join(', ')}</Note> : null}
 
-      {children}
       {owner && !decided ? <Button title="Bestem dag" icon="check" variant={s.voters ? 'ink' : 'secondary'} size="md" onPress={() => setSheet('decide')} /> : null}
       {gear || owner ? (
         <Sheet visible={!!sheet} onClose={() => setSheet(null)} scroll title={SHEET_TITLES[last]}>
@@ -265,8 +267,9 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
             <View>
               {canHide ? <CheckRow title="Vis navnene" note="Hvem som har svart hva" checked={names} onChange={(on) => box.set({ names: on })} /> : null}
               {canWiden ? <CheckRow title="Vis alle dagene" note="Også dem dere ikke skal på" checked={every} onChange={(on) => box.set({ everyDay: on })} /> : null}
-              {owner && (canHide || canWiden) ? <Divider /> : null}
-              {owner ? (
+              {tell ? <TellFriends item={tell} /> : null}
+              {ownerSets && (canHide || canWiden || tell) ? <Divider /> : null}
+              {ownerSets ? (
                 decided ? (
                   <ListRow icon="calendar" title="Endre dagene" subtitle={`Dere skal ${daysText(decided, all)}`} chevron onPress={() => setSheet('decide')} />
                 ) : (
