@@ -129,12 +129,19 @@ export function useKeepPlan() {
   const { mutateAsync: save } = useSavePlanDraft();
   return useCallback(async (): Promise<{ id: string; merged: boolean }> => {
     let { shared } = useCreateDraft.getState();
-    let content = contentNow();
+    const started = contentNow();
+    let content = started;
     let merged = false;
     for (let tries = 0; tries < 4; tries++) {
       const r = await save({ id: shared?.id, rev: shared?.rev, title: content.title ?? '', coverImageUrl: content.coverImageUrl ?? '', draft: content as Record<string, unknown> });
       if (r) {
-        if (shared) put({ ...shared, rev: r.rev }, { ...content, coverImageUrl: r.coverImageUrl });
+        if (shared) {
+          const now = contentNow();
+          const kept = { ...content, coverImageUrl: r.coverImageUrl };
+          put({ ...shared, rev: r.rev }, kept);
+          // Changed while it was being saved: that stays, and isn't saved yet.
+          if (!sameContent(now, started)) useCreateDraft.getState().set(mergePlans(started, now, kept) as Partial<CreateDraft>);
+        }
         return { id: r.id, merged };
       }
       const newest = shared && (await repo.getPlanDraft(shared.id));

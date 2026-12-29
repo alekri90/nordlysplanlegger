@@ -8277,7 +8277,7 @@ console.log('\nUtkast: planen lagres, flere lager den, og den sendes når arrang
     await forget();
     assert.equal((await claim(p.emma, id, 2)).event_id, null);
     await assert.rejects(claim(p.emma, id, 2), /plan_sending/, 'not twice');
-    await assert.rejects(save(p.kari, { id, rev: 2, draft: {} }), /plan_sent/, 'nothing is changed on the way out');
+    await assert.rejects(save(p.kari, { id, rev: 2, draft: {} }), /plan_sending/, 'nothing is changed on the way out');
     const ev = await send(id, [p.per, p.ola, p.fremmed]);
     const rows = await q('select user_id, status, is_cohost, invited_by from event_members where event_id = $1 and role = $2', [ev, 'guest']);
     const row = (u) => rows.find((r) => r.user_id === u);

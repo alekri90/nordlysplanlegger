@@ -78,7 +78,7 @@ export function createDemoDrafts(d: DemoDraftsDeps): Pick<Repository, 'savePlanD
       }
       const x = drafts.find((y) => y.id === input.id);
       if (!x || !role(x)) throw new Error('not_found');
-      if (x.status !== 'open') throw new Error('plan_sent');
+      if (x.status !== 'open') throw new Error(x.status === 'sending' ? 'plan_sending' : 'plan_sent');
       if (x.rev !== input.rev) return null;
       if (role(x) === 'editor') Object.assign(draft, { groupId: x.draft.groupId ?? null, saveAsGroup: x.draft.saveAsGroup ?? false, groupName: x.draft.groupName ?? '' });
       Object.assign(x, { rev: x.rev + 1, title, coverImageUrl: input.coverImageUrl, added: addedNow(draft, x.added), draft, updatedBy: d.meId(), updatedAt: d.now() });

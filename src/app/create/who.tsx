@@ -256,229 +256,232 @@ export default function CreateWho() {
   return (
     <Screen>
       <StepHeader step={draft.trip || draft.festival ? 2 : type ? 5 : kit ? 4 : draft.source === 'event' ? 1 : 3} total={draft.trip || draft.festival ? TRIP_CREATE_STEPS : type ? ACTIVITY_STEPS : kit ? KIT_STEPS : draft.source === 'event' ? 2 : draft.clearance ? 5 : 4} />
-      <ScreenScroll bottomInset={220}>
-        <PageTitle
-          title={type ? 'Deltagere' : 'Hvem skal være med?'}
-          subtitle={type ? `Forespørselen til ${type.role.definite} sendes uansett. Velg om deltagerne skal inviteres nå eller senere.` : draft.clearance ? 'Velg nå eller senere. Ingen blir invitert før dagene er avklart.' : undefined}
-        />
+      {/* What is on its way out is as it was when «Send» was tapped. */}
+      <View style={{ flex: 1 }} pointerEvents={sending ? 'none' : 'auto'}>
+        <ScreenScroll bottomInset={220}>
+          <PageTitle
+            title={type ? 'Deltagere' : 'Hvem skal være med?'}
+            subtitle={type ? `Forespørselen til ${type.role.definite} sendes uansett. Velg om deltagerne skal inviteres nå eller senere.` : draft.clearance ? 'Velg nå eller senere. Ingen blir invitert før dagene er avklart.' : undefined}
+          />
 
-        {draft.suggested && draft.dateMode === 'fixed' && draft.fixedDate ? (
-          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.xl }}>
-            <Icon name="calendar" size={18} color="primary" />
-            <View style={{ flex: 1 }}>
-              <Text variant="headline">{draft.title}</Text>
-              <Text variant="footnote" color="textSecondary">
-                {[formatLong(draft.fixedDate), draft.timeHint === 'exact' && draft.startTime && `kl. ${clockSpan(draft)}`].filter(Boolean).join(' ')}
-              </Text>
-              {draft.placeName ? (
+          {draft.suggested && draft.dateMode === 'fixed' && draft.fixedDate ? (
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.xl }}>
+              <Icon name="calendar" size={18} color="primary" />
+              <View style={{ flex: 1 }}>
+                <Text variant="headline">{draft.title}</Text>
                 <Text variant="footnote" color="textSecondary">
-                  {draft.placeName}
+                  {[formatLong(draft.fixedDate), draft.timeHint === 'exact' && draft.startTime && `kl. ${clockSpan(draft)}`].filter(Boolean).join(' ')}
                 </Text>
-              ) : null}
-            </View>
-            <Button title="Endre" size="sm" variant="secondary" fullWidth={false} onPress={() => router.push('/create/fixed')} accessibilityLabel="Endre dag, tid eller sted" />
-          </Card>
-        ) : null}
-
-        {type ? (
-          <View style={{ marginBottom: spacing.xl }}>
-            <InviteTiming inviteNow={draft.inviteNow} overrides={draft.inviteOverrides} dates={eventDates} roleLabel={type.role.lower} roleDefinite={type.role.definite} onChange={(patch) => draft.set(patch)} />
-          </View>
-        ) : null}
-
-        {showPeople ? (
-        <>
-
-        {selectedGroup ? (
-          <Animated.View entering={FadeIn.duration(220)}>
-            <Card>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                <View style={{ width: 48, height: 48, borderRadius: radius.md, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                  {selectedGroup.emoji ? <Text style={{ fontSize: 24 }}>{selectedGroup.emoji}</Text> : <Icon name="users" size={22} color="primary" />}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text variant="headline">{selectedGroup.name}</Text>
+                {draft.placeName ? (
                   <Text variant="footnote" color="textSecondary">
-                    {selectedInGroup} av {groupMembers.length} valgt
+                    {draft.placeName}
                   </Text>
-                </View>
-                <Button title="Bytt" size="sm" variant="secondary" onPress={clearGroup} />
+                ) : null}
               </View>
-              <View style={{ marginTop: spacing.sm }}>
-                {groupMembers.map((m) => (
-                  <PersonRow key={m.id} person={m} size={40} selected={selected.has(m.id)} onPress={() => toggle(m)} />
-                ))}
-              </View>
-              {draft.repeat.enabled ? (
-                <>
-                  <Divider />
-                  <ListRow
-                    icon="repeat"
-                    title="Samme gjeng neste gang"
-                    subtitle="Nye i gjengen blir med automatisk"
-                    trailing={<Toggle value={draft.repeat.autoInviteGroup} onValueChange={(autoInviteGroup) => draft.set({ repeat: { ...draft.repeat, autoInviteGroup } })} accessibilityLabel="Samme gjeng neste gang" />}
-                  />
-                </>
-              ) : null}
+              <Button title="Endre" size="sm" variant="secondary" fullWidth={false} onPress={() => router.push('/create/fixed')} accessibilityLabel="Endre dag, tid eller sted" />
             </Card>
-          </Animated.View>
-        ) : (
+          ) : null}
+
+          {type ? (
+            <View style={{ marginBottom: spacing.xl }}>
+              <InviteTiming inviteNow={draft.inviteNow} overrides={draft.inviteOverrides} dates={eventDates} roleLabel={type.role.lower} roleDefinite={type.role.definite} onChange={(patch) => draft.set(patch)} />
+            </View>
+          ) : null}
+
+          {showPeople ? (
           <>
-            {suggestedGroup ? (
-              <Animated.View entering={FadeInDown.duration(260)}>
-                <PressableScale onPress={() => chooseGroup(suggestedGroup)} accessibilityLabel={`Velg ${suggestedGroup.name}, ${suggestedGroup.members.length} personer`}>
-                  <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.feature, borderWidth: 0 }}>
-                    <Icon name="zap" size={18} tint="#FF9AA2" />
-                    <View style={{ flex: 1 }}>
-                      <Text variant="footnote" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                        Forslag
-                      </Text>
-                      <Text variant="headline" style={{ color: colors.textOnFeature }}>
-                        {suggestedGroup.emoji ? `${suggestedGroup.emoji} ` : ''}
-                        {suggestedGroup.name} · {suggestedGroup.members.length} personer
-                      </Text>
-                    </View>
-                    <AvatarStack people={suggestedGroup.members} size={26} max={3} />
-                  </Card>
-                </PressableScale>
-              </Animated.View>
-            ) : usual.length >= 2 ? (
-              <Animated.View entering={FadeInDown.duration(260)}>
-                <Card style={{ gap: spacing.md }}>
-                  <Text variant="footnote" color="textSecondary">
-                    Du inviterer vanligvis
-                  </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                    <AvatarStack people={usual} size={32} max={4} />
-                    <Text variant="callout" style={{ flex: 1 }} numberOfLines={2}>
-                      {usual.slice(0, 4).map((p) => firstName(p.name)).join(', ')}
+
+          {selectedGroup ? (
+            <Animated.View entering={FadeIn.duration(220)}>
+              <Card>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                  <View style={{ width: 48, height: 48, borderRadius: radius.md, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                    {selectedGroup.emoji ? <Text style={{ fontSize: 24 }}>{selectedGroup.emoji}</Text> : <Icon name="users" size={22} color="primary" />}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="headline">{selectedGroup.name}</Text>
+                    <Text variant="footnote" color="textSecondary">
+                      {selectedInGroup} av {groupMembers.length} valgt
                     </Text>
                   </View>
-                  <Button title="Velg alle" size="sm" variant="ink" icon="check" onPress={selectAllUsual} />
-                </Card>
-              </Animated.View>
-            ) : null}
+                  <Button title="Bytt" size="sm" variant="secondary" onPress={clearGroup} />
+                </View>
+                <View style={{ marginTop: spacing.sm }}>
+                  {groupMembers.map((m) => (
+                    <PersonRow key={m.id} person={m} size={40} selected={selected.has(m.id)} onPress={() => toggle(m)} />
+                  ))}
+                </View>
+                {draft.repeat.enabled ? (
+                  <>
+                    <Divider />
+                    <ListRow
+                      icon="repeat"
+                      title="Samme gjeng neste gang"
+                      subtitle="Nye i gjengen blir med automatisk"
+                      trailing={<Toggle value={draft.repeat.autoInviteGroup} onValueChange={(autoInviteGroup) => draft.set({ repeat: { ...draft.repeat, autoInviteGroup } })} accessibilityLabel="Samme gjeng neste gang" />}
+                    />
+                  </>
+                ) : null}
+              </Card>
+            </Animated.View>
+          ) : (
+            <>
+              {suggestedGroup ? (
+                <Animated.View entering={FadeInDown.duration(260)}>
+                  <PressableScale onPress={() => chooseGroup(suggestedGroup)} accessibilityLabel={`Velg ${suggestedGroup.name}, ${suggestedGroup.members.length} personer`}>
+                    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.feature, borderWidth: 0 }}>
+                      <Icon name="zap" size={18} tint="#FF9AA2" />
+                      <View style={{ flex: 1 }}>
+                        <Text variant="footnote" style={{ color: 'rgba(255,255,255,0.7)' }}>
+                          Forslag
+                        </Text>
+                        <Text variant="headline" style={{ color: colors.textOnFeature }}>
+                          {suggestedGroup.emoji ? `${suggestedGroup.emoji} ` : ''}
+                          {suggestedGroup.name} · {suggestedGroup.members.length} personer
+                        </Text>
+                      </View>
+                      <AvatarStack people={suggestedGroup.members} size={26} max={3} />
+                    </Card>
+                  </PressableScale>
+                </Animated.View>
+              ) : usual.length >= 2 ? (
+                <Animated.View entering={FadeInDown.duration(260)}>
+                  <Card style={{ gap: spacing.md }}>
+                    <Text variant="footnote" color="textSecondary">
+                      Du inviterer vanligvis
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                      <AvatarStack people={usual} size={32} max={4} />
+                      <Text variant="callout" style={{ flex: 1 }} numberOfLines={2}>
+                        {usual.slice(0, 4).map((p) => firstName(p.name)).join(', ')}
+                      </Text>
+                    </View>
+                    <Button title="Velg alle" size="sm" variant="ink" icon="check" onPress={selectAllUsual} />
+                  </Card>
+                </Animated.View>
+              ) : null}
+
+            </>
+          )}
+
+          {inPlan.length ? (
+            <Card style={{ marginTop: selectedGroup ? spacing.lg : 0 }}>
+              <Text variant="headline">Med så langt</Text>
+              {inPlan.map((p) => (
+                <PersonRow key={p.id} person={p} size={40} selected={selected.has(p.id)} onPress={() => toggle(p)} />
+              ))}
+            </Card>
+          ) : null}
+
+          {otherGroups.length ? (
+            <View style={{ marginTop: spacing.xl }}>
+              <GroupPickList
+                groups={otherGroups}
+                meId={me?.id}
+                selectedIds={selected}
+                onToggle={toggle}
+                onSelectAll={selectWholeGroup}
+                onClearAll={clearWholeGroup}
+                title={selectedGroup ? 'Flere fra andre gjenger' : 'Gjengene dine'}
+              />
+            </View>
+          ) : null}
+
+          <View style={{ marginTop: spacing.xl }}>
+            <PeoplePicker
+              selectedIds={[...selected]}
+              onToggle={toggle}
+              // Group members are toggled in the group card above; here they just show as "Med".
+              existingIds={[...groupMembers, ...inPlan, ...(helping ? [kept.organizer] : [])].map((m) => m.id)}
+              existingLabel={selectedGroup ? 'I gjengen' : 'I utkastet'}
+              guestNames={draft.guestNames}
+              onGuestNamesChange={(names) => draft.set({ guestNames: names })}
+            />
+          </View>
 
           </>
-        )}
+          ) : null}
 
-        {inPlan.length ? (
-          <Card style={{ marginTop: selectedGroup ? spacing.lg : 0 }}>
-            <Text variant="headline">Med så langt</Text>
-            {inPlan.map((p) => (
-              <PersonRow key={p.id} person={p} size={40} selected={selected.has(p.id)} onPress={() => toggle(p)} />
-            ))}
-          </Card>
-        ) : null}
+          {asks ? (
+            <Card style={{ marginTop: spacing.xl, paddingVertical: spacing.xs }}>
+              <ListRow
+                icon="message-circle"
+                title="Gjestene blir spurt om"
+                subtitle={guestQuestions(draft).length > 1 ? guestQuestionsLine(draft) : `${guestQuestionsLine(draft)}. Vil du spørre om mer?`}
+                chevron
+                onPress={() => router.push('/create/ask')}
+                accessibilityHint="Åpner spørsmålene, der du kan legge til og ta bort"
+              />
+            </Card>
+          ) : null}
 
-        {otherGroups.length ? (
-          <View style={{ marginTop: spacing.xl }}>
-            <GroupPickList
-              groups={otherGroups}
-              meId={me?.id}
-              selectedIds={selected}
-              onToggle={toggle}
-              onSelectAll={selectWholeGroup}
-              onClearAll={clearWholeGroup}
-              title={selectedGroup ? 'Flere fra andre gjenger' : 'Gjengene dine'}
-            />
-          </View>
-        ) : null}
-
-        <View style={{ marginTop: spacing.xl }}>
-          <PeoplePicker
-            selectedIds={[...selected]}
-            onToggle={toggle}
-            // Group members are toggled in the group card above; here they just show as "Med".
-            existingIds={[...groupMembers, ...inPlan, ...(helping ? [kept.organizer] : [])].map((m) => m.id)}
-            existingLabel={selectedGroup ? 'I gjengen' : 'I utkastet'}
-            guestNames={draft.guestNames}
-            onGuestNamesChange={(names) => draft.set({ guestNames: names })}
-          />
-        </View>
-
-        </>
-        ) : null}
-
-        {asks ? (
-          <Card style={{ marginTop: spacing.xl, paddingVertical: spacing.xs }}>
-            <ListRow
-              icon="message-circle"
-              title="Gjestene blir spurt om"
-              subtitle={guestQuestions(draft).length > 1 ? guestQuestionsLine(draft) : `${guestQuestionsLine(draft)}. Vil du spørre om mer?`}
-              chevron
-              onPress={() => router.push('/create/ask')}
-              accessibilityHint="Åpner spørsmålene, der du kan legge til og ta bort"
-            />
-          </Card>
-        ) : null}
-
-        {hasMore ? (
-          <View style={{ marginTop: spacing.xl }}>
+          {hasMore ? (
+            <View style={{ marginTop: spacing.xl }}>
+              <PressableScale
+                onPress={() => setMoreOpen(!moreOpen)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: moreOpen }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm }}
+              >
+                <Text variant="callout" style={{ flex: 1 }}>
+                  Flere valg
+                </Text>
+                <Icon name={moreOpen ? 'chevron-up' : 'chevron-down'} size={18} color="textSecondary" />
+              </PressableScale>
+              {moreOpen ? (
+                <Animated.View entering={FadeIn.duration(200)} style={{ gap: spacing.md, marginTop: spacing.sm }}>
+                  {/* A holiday has no places or price here: what it costs is part of the suggestions. Nor a festival: it has tables. */}
+                  {type || draft.trip || draft.festival ? (
+                    <Card style={{ paddingVertical: spacing.xs }}>
+                      <GuestsCanInviteSetting value={draft.guestsCanInvite} onChange={(guestsCanInvite) => draft.set({ guestsCanInvite })} />
+                    </Card>
+                  ) : !draft.existingEventId ? (
+                    <Card style={{ paddingVertical: spacing.xs }}>
+                      <PlacesSetting value={draft.maxParticipants} onChange={(maxParticipants) => draft.set({ maxParticipants })} />
+                      <Divider />
+                      <PriceSetting value={draft.price} onChange={(price) => draft.set({ price })} maxParticipants={draft.maxParticipants} />
+                      <Divider />
+                      <GuestsCanInviteSetting value={draft.guestsCanInvite} onChange={(guestsCanInvite) => draft.set({ guestsCanInvite })} />
+                    </Card>
+                  ) : null}
+                  {canSaveGroup ? (
+                    <Card>
+                      <ListRow
+                        icon="users"
+                        title="Lagre som gjeng"
+                        subtitle="Neste gang er det ett trykk"
+                        trailing={<Toggle value={draft.saveAsGroup} onValueChange={(v) => draft.set({ saveAsGroup: v })} accessibilityLabel="Lagre som gjeng" />}
+                      />
+                      {draft.saveAsGroup ? (
+                        <Animated.View entering={FadeIn}>
+                          <Input placeholder="Navn på gjengen, f.eks. Jentene" value={draft.groupName} onChangeText={(t) => draft.set({ groupName: t })} containerStyle={{ marginTop: spacing.sm }} />
+                        </Animated.View>
+                      ) : null}
+                    </Card>
+                  ) : null}
+                  {/* No date step for «Ikke bestemt ennå», so the optional place lives here. */}
+                  {draft.dateMode === 'undecided' && !draft.existingEventId && !draft.trip && !draft.festival ? <PlaceDetails /> : null}
+                </Animated.View>
+              ) : null}
+            </View>
+          ) : null}
+          {!type && !draft.clearance && !draft.existingEventId && draft.title.trim() ? (
             <PressableScale
-              onPress={() => setMoreOpen(!moreOpen)}
+              onPress={() => router.push('/create/preview')}
+              scaleTo={0.98}
               accessibilityRole="button"
-              accessibilityState={{ expanded: moreOpen }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm }}
+              accessibilityHint="Åpner en visning av invitasjonen slik gjestene får den. Ingenting sendes."
+              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md, marginTop: spacing.md }}
             >
+              <Icon name="eye" size={17} color="textSecondary" />
               <Text variant="callout" style={{ flex: 1 }}>
-                Flere valg
+                Se hvordan invitasjonen ser ut
               </Text>
-              <Icon name={moreOpen ? 'chevron-up' : 'chevron-down'} size={18} color="textSecondary" />
+              <Icon name="chevron-right" size={18} color="textTertiary" />
             </PressableScale>
-            {moreOpen ? (
-              <Animated.View entering={FadeIn.duration(200)} style={{ gap: spacing.md, marginTop: spacing.sm }}>
-                {/* A holiday has no places or price here: what it costs is part of the suggestions. Nor a festival: it has tables. */}
-                {type || draft.trip || draft.festival ? (
-                  <Card style={{ paddingVertical: spacing.xs }}>
-                    <GuestsCanInviteSetting value={draft.guestsCanInvite} onChange={(guestsCanInvite) => draft.set({ guestsCanInvite })} />
-                  </Card>
-                ) : !draft.existingEventId ? (
-                  <Card style={{ paddingVertical: spacing.xs }}>
-                    <PlacesSetting value={draft.maxParticipants} onChange={(maxParticipants) => draft.set({ maxParticipants })} />
-                    <Divider />
-                    <PriceSetting value={draft.price} onChange={(price) => draft.set({ price })} maxParticipants={draft.maxParticipants} />
-                    <Divider />
-                    <GuestsCanInviteSetting value={draft.guestsCanInvite} onChange={(guestsCanInvite) => draft.set({ guestsCanInvite })} />
-                  </Card>
-                ) : null}
-                {canSaveGroup ? (
-                  <Card>
-                    <ListRow
-                      icon="users"
-                      title="Lagre som gjeng"
-                      subtitle="Neste gang er det ett trykk"
-                      trailing={<Toggle value={draft.saveAsGroup} onValueChange={(v) => draft.set({ saveAsGroup: v })} accessibilityLabel="Lagre som gjeng" />}
-                    />
-                    {draft.saveAsGroup ? (
-                      <Animated.View entering={FadeIn}>
-                        <Input placeholder="Navn på gjengen, f.eks. Jentene" value={draft.groupName} onChangeText={(t) => draft.set({ groupName: t })} containerStyle={{ marginTop: spacing.sm }} />
-                      </Animated.View>
-                    ) : null}
-                  </Card>
-                ) : null}
-                {/* No date step for «Ikke bestemt ennå», so the optional place lives here. */}
-                {draft.dateMode === 'undecided' && !draft.existingEventId && !draft.trip && !draft.festival ? <PlaceDetails /> : null}
-              </Animated.View>
-            ) : null}
-          </View>
-        ) : null}
-        {!type && !draft.clearance && !draft.existingEventId && draft.title.trim() ? (
-          <PressableScale
-            onPress={() => router.push('/create/preview')}
-            scaleTo={0.98}
-            accessibilityRole="button"
-            accessibilityHint="Åpner en visning av invitasjonen slik gjestene får den. Ingenting sendes."
-            style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md, marginTop: spacing.md }}
-          >
-            <Icon name="eye" size={17} color="textSecondary" />
-            <Text variant="callout" style={{ flex: 1 }}>
-              Se hvordan invitasjonen ser ut
-            </Text>
-            <Icon name="chevron-right" size={18} color="textTertiary" />
-          </PressableScale>
-        ) : null}
-      </ScreenScroll>
+          ) : null}
+        </ScreenScroll>
+      </View>
       <BottomBar>
         {showPeople ? <SelectedSummary ids={[...draft.memberIds, ...draft.guestIds]} names={draft.guestNames} people={kept?.people} /> : null}
         {helping ? (

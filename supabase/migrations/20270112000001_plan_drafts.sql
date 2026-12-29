@@ -86,7 +86,8 @@ begin
   select * into v_row from plan_drafts where id = v_id for update;
   v_role := plan_draft_role(v_row);
   if v_role is null then raise exception 'not_found' using errcode = 'P0002'; end if;
-  if v_row.status = 'sent' or plan_draft_sending(v_row) then raise exception 'plan_sent' using errcode = '22023'; end if;
+  if v_row.status = 'sent' then raise exception 'plan_sent' using errcode = '22023'; end if;
+  if plan_draft_sending(v_row) then raise exception 'plan_sending' using errcode = '22023'; end if;
   if v_row.rev is distinct from (p ->> 'rev')::int then raise exception 'plan_changed' using errcode = '22023'; end if;
   -- Which gang it belongs to is the organizer's: a helper may not be in it.
   if v_role = 'editor' then
@@ -149,7 +150,8 @@ declare
 begin
   select * into v_row from plan_drafts where id = p_id for update;
   if not found or v_row.organizer_id is distinct from v_uid then raise exception 'not_found' using errcode = 'P0002'; end if;
-  if v_row.status = 'sent' or plan_draft_sending(v_row) then raise exception 'plan_sent' using errcode = '22023'; end if;
+  if v_row.status = 'sent' then raise exception 'plan_sent' using errcode = '22023'; end if;
+  if plan_draft_sending(v_row) then raise exception 'plan_sending' using errcode = '22023'; end if;
   -- Friends and people one already plans with, never a stranger or someone blocked.
   select coalesce(array_agg(distinct u), '{}') into v_ids from unnest(coalesce(p_user_ids, '{}')) u
   where u <> v_uid and (u = any (v_row.editor_ids) or can_add_person(u)) and exists (select 1 from profiles pr where pr.id = u);
@@ -226,11 +228,11 @@ revoke all on function public.finish_plan_draft(uuid, uuid) from public, anon;
 grant execute on function public.finish_plan_draft(uuid, uuid) to authenticated;
 
 -- The event that was made when it was last sent, if the app never heard about it (closed, or the net was gone): the same
--- name and picture, right after «Send», and not another plan's.
+-- name and picture, soon after «Send» (a request can hang on a bad net), and not another plan's.
 create function public.plan_draft_event(p plan_drafts)
 returns uuid language sql stable security definer set search_path = public as $$
   select e.id from events e
-  where e.organizer_id = p.organizer_id and e.created_at >= p.sending_at and e.created_at < p.sending_at + interval '3 minutes'
+  where e.organizer_id = p.organizer_id and e.created_at >= p.sending_at and e.created_at < p.sending_at + interval '15 minutes'
     and btrim(e.title) = p.title and e.cover_image_url is not distinct from p.cover_image_url
     and not exists (select 1 from plan_drafts o where o.event_id = e.id)
   order by e.created_at limit 1;

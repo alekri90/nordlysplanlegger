@@ -644,8 +644,10 @@ export function usePlanDraft(id: string | undefined) {
 function usePlanDraftAction<T, R>(run: (input: T) => Promise<R>) {
   const qc = useQueryClient();
   // Also when it failed: someone else may have changed it or sent it.
+  // Without a net it says so at once: the page waits for it before it opens the next step.
   return useMutation({
     mutationFn: run,
+    networkMode: 'always',
     onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ['planDrafts'] }), qc.invalidateQueries({ queryKey: ['planDraft'] })]),
   });
 }

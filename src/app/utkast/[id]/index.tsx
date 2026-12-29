@@ -56,6 +56,9 @@ function DraftView({ d, refetch, sending, setSending }: { d: PlanDraft; refetch:
   const [unsaved, setUnsaved] = useState(false);
   const busy = useRef(false);
   const saving = useRef<Promise<void>>(Promise.resolve());
+  const opening = useRef(false);
+  /** How many times something from somebody else came in with what was saved here. */
+  const merges = useRef(0);
   const qc = useQueryClient();
   const meId = useMe()?.id ?? null;
   const send = useSendPlan((made) => router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests) } }), (eventId) => router.replace(`/event/${eventId}`));
@@ -80,6 +83,7 @@ function DraftView({ d, refetch, sending, setSending }: { d: PlanDraft; refetch:
       if (isUnsaved(d.id)) {
         try {
           const { merged } = await keep();
+          if (merged) merges.current++;
           toast(merged ? 'Lagret. Noen andre har også endret utkastet, så se over.' : { message: 'Utkastet er lagret', tone: 'success' });
         } catch (e) {
           setUnsaved(true);
@@ -107,18 +111,24 @@ function DraftView({ d, refetch, sending, setSending }: { d: PlanDraft; refetch:
     openPlanDraft(qc.getQueryData<PlanDraft>(['planDraft', d.id]) ?? d);
   };
   const open = async (step: Href) => {
-    if (busy.current) return;
+    if (busy.current || opening.current) return;
+    opening.current = true;
     await ready();
+    opening.current = false;
     router.push(step);
   };
 
   const go = async () => {
-    if (busy.current) return;
+    if (busy.current || opening.current) return;
     busy.current = true;
     setSending(true);
+    const before = merges.current;
     await ready();
-    const sent = await send();
-    closePlanDraft(d.id);
+    // What was changed here must be saved first (it says so itself), and what came from somebody else looked over.
+    const looked = merges.current === before;
+    if (!looked) toast('Noen andre har også endret utkastet. Se over, og send på nytt.');
+    const sent = looked && !isUnsaved(d.id) && (await send());
+    if (sent || !isUnsaved(d.id)) closePlanDraft(d.id);
     if (sent) return;
     void refetch();
     busy.current = false;
