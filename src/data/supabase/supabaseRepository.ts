@@ -857,10 +857,13 @@ export const supabaseRepository: Repository = {
       payload: eventPayload(input, cover),
     });
     fail(error);
+    // The event exists and the invitations are out: an error from here would make people send it again.
     const r = data as CreatedRow;
-    if (input.location || input.description) await this.updateEvent(r.event_id, { location: input.location ?? null, description: input.description ?? null });
-    await afterCreate(this, r.event_id, input);
-    return toCreated(r);
+    const lost = () => true;
+    const kept = () => false;
+    const details = input.location || input.description ? this.updateEvent(r.event_id, { location: input.location ?? null, description: input.description ?? null }).then(kept, lost) : false;
+    const incomplete = [await details, await afterCreate(this, r.event_id, input).then(kept, lost)].some(Boolean);
+    return { ...toCreated(r), incomplete };
   },
 
   async createTrip(input, trip) {

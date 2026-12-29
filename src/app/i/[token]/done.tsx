@@ -157,7 +157,8 @@ export default function Done() {
 
         {attending !== '0' ? <WebPushCard title="Få beskjed når noe skjer" body={`Varslene kommer på telefonen når ${organizer} bestemmer eller endrer noe.`} style={{ marginTop: spacing.xxl }} /> : null}
 
-        {!signedIn ? (
+        {/* Said no: they are done here. */}
+        {!signedIn && attending !== '0' ? (
           <Animated.View entering={FadeInDown.delay(300).duration(380)}>
             <Card style={{ marginTop: spacing.xxxl, gap: spacing.md, paddingVertical: spacing.xl }}>
               <View style={{ alignItems: 'center', gap: spacing.sm }}>

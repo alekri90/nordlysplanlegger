@@ -1,4 +1,4 @@
-import { addDays, compareISO, daysBetween, MONTHS, MONTHS_SHORT, parseISODate, toISODate, weekday } from './dates.ts';
+import { addDays, compareISO, daysBetween, MONTHS, MONTHS_SHORT, parseISODate, today, toISODate, weekday } from './dates.ts';
 import { formatKr } from './price.ts';
 import { weekNumber } from './stats.ts';
 
@@ -20,6 +20,15 @@ export const lastsDays = (e: { activityType?: string | null }) => isTrip(e) || e
 
 /** The day a plan is over: a holiday and a festival last until their last day, other plans count from the first, as they always have. */
 export const lastDay = (e: { activityType?: string | null; selectedDate?: string | null; endDate?: string | null }): string | null => (lastsDays(e) ? e.endDate : null) ?? e.selectedDate ?? null;
+
+/**
+ * Over: nobody says whether they're coming any more. The server closes a plan some time the day after, so the day counts
+ * too. Only for the answer: the plan itself is there for those who came (a party goes on past midnight).
+ */
+export function isOver(e: Parameters<typeof lastDay>[0] & { status: string }, now: string = today()): boolean {
+  const last = lastDay(e);
+  return e.status === 'completed' || (!!last && last < now);
+}
 
 export const TRIP_KINDS: { id: TripKind; label: string }[] = [
   { id: 'house', label: 'Leie hus' },

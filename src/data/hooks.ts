@@ -675,24 +675,30 @@ export async function inviteFromClearance(c: DateClearance, mode: ClearanceInvit
   if (mode === 'each') for (const date of dates.slice(1)) made.push(await repo.createEvent(nextEventInput(draft, date, first)));
   const keyGuestId = keyGuestName ? first.guests.find((g) => g.name === keyGuestName)?.guestId : undefined;
   const fixed = mode === 'each' || dates.length === 1;
+  // The events are made and people are invited. What fails from here is told (`incomplete`), so nobody makes them all once more.
+  let incomplete = made.some((r) => r.incomplete);
   for (const r of made) {
-    if (draft.maxParticipants || draft.guestsCanInvite || draft.price) {
-      await repo.updateEvent(r.eventId, {
-        ...(draft.maxParticipants && { maxParticipants: draft.maxParticipants }),
-        ...(draft.guestsCanInvite && { guestsCanInvite: true }),
-        ...(draft.price && { price: draft.price }),
-      });
-    }
-    if (key) await repo.setEventPeople(r.eventId, { cohostIds: [key], reservedIds: [] });
-    if (draft.price || (keyGuestId && fixed)) {
-      const m = (await repo.getEvent(r.eventId)).members.find((x) => (key ? x.userId === key : x.person.id === keyGuestId));
-      if (m && draft.price) await repo.setMemberPaysShare(m.id, false);
-      // A key person without the app already said these days work.
-      if (m && keyGuestId && fixed) await repo.setMemberAnswer(m.id, 'attending');
+    try {
+      if (draft.maxParticipants || draft.guestsCanInvite || draft.price) {
+        await repo.updateEvent(r.eventId, {
+          ...(draft.maxParticipants && { maxParticipants: draft.maxParticipants }),
+          ...(draft.guestsCanInvite && { guestsCanInvite: true }),
+          ...(draft.price && { price: draft.price }),
+        });
+      }
+      if (key) await repo.setEventPeople(r.eventId, { cohostIds: [key], reservedIds: [] });
+      if (draft.price || (keyGuestId && fixed)) {
+        const m = (await repo.getEvent(r.eventId)).members.find((x) => (key ? x.userId === key : x.person.id === keyGuestId));
+        if (m && draft.price) await repo.setMemberPaysShare(m.id, false);
+        // A key person without the app already said these days work.
+        if (m && keyGuestId && fixed) await repo.setMemberAnswer(m.id, 'attending');
+      }
+    } catch {
+      incomplete = true;
     }
   }
   await repo.finishDateClearance(c.id, made.map((r) => r.eventId));
-  return { first, count: made.length };
+  return { first, count: made.length, incomplete };
 }
 
 export function useInviteFromClearance() {
@@ -884,6 +890,7 @@ export async function createActivityPlan(input: ActivityPlanInput) {
       const invited = input.inviteDates.length > 0;
       const r = await repo.createEvent({ ...input.event, ...(invited ? {} : nobody), dateMode: 'poll', optionDates: dates, fixedDate: null, periodLabel: periodLabelFor(dates) });
       made.push({ date: null, ...r, invited });
+      if (r.incomplete) throw new Error('Alt ble ikke lagret. Prøv igjen.');
     } else {
       for (const date of dates) {
         const invited = input.inviteDates.includes(date);
@@ -896,6 +903,7 @@ export async function createActivityPlan(input: ActivityPlanInput) {
         const r = await repo.createEvent({ ...input.event, ...people, dateMode: 'fixed', fixedDate: date, optionDates: [] });
         if (invited && !firstInvited) firstInvited = r;
         made.push({ date, ...r, invited });
+        if (r.incomplete) throw new Error('Alt ble ikke lagret. Prøv igjen.');
       }
     }
     for (const m of made) {

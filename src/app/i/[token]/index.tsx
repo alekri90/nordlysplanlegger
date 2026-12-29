@@ -32,8 +32,8 @@ import { TripInvitation } from '@/components/trip/TripInvitation';
 import { Avatar, AvatarStack, Button, Icon, IconButton, LinkedText, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useFestivalActions, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
-import { formatLong, formatMedium, formatTime } from '@/lib/dates';
-import { countdown, firstName, inviteSubtitle, optionsSummary, timeHintLabel } from '@/lib/eventText';
+import { formatLong, formatMedium } from '@/lib/dates';
+import { countdown, firstName, inviteSubtitle, optionsSummary, timePart } from '@/lib/eventText';
 import { getGuestName, getGuestSecret } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
 import { activityType, blockOn, isNewerType, kitActivity, roleActivity } from '@/lib/activities';
@@ -43,6 +43,7 @@ import { ONE_ADULT, ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { readPlan, tableChoiceText } from '@/lib/festival';
 import { priceView } from '@/lib/price';
 import { deadlineText, formatRange } from '@/lib/planning';
+import { isOver } from '@/lib/trip';
 import { useOnce } from '@/lib/useOnce';
 import { useMe } from '@/state/session';
 import { gutter, spacing } from '@/theme';
@@ -137,12 +138,14 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
   const responded = invite.myResponse && invite.myResponse.status !== 'invited' && invite.myResponse.status !== 'opened';
   const isPoll = e.status === 'polling';
   const declined = invite.myResponse?.status === 'declined';
-  const isDated = !!e.selectedDate && (e.status === 'confirmed' || e.status === 'date_selected');
+  // Over: it says so instead of asking. Those who said yes keep the plan below.
+  const over = isOver({ ...e, activityType: invite.activity?.activityType });
+  const isDated = !!e.selectedDate && (e.status === 'confirmed' || e.status === 'date_selected' || e.status === 'completed');
 
   const pricing = invite.pricing;
   const full = !!pricing?.maxParticipants && (pricing.placesTaken ?? 0) >= pricing.maxParticipants;
   // Full, and a push can't reach them: the waiting list is not for them yet.
-  const wait = useWaitlistGate({ full: full && isDated && !isOrganizer, status: invite.myResponse?.status, organizer: firstName(invite.organizer.name) });
+  const wait = useWaitlistGate({ full: full && isDated && !over && !isOrganizer, status: invite.myResponse?.status, organizer: firstName(invite.organizer.name) });
   const canWait = full && isDated && !wait.gate;
   const placesLabel = pricing?.maxParticipants
     ? full
@@ -156,7 +159,7 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
   const kit = kitActivity(invite.activity?.activityType);
   const themeSpec = activityType(invite.activity?.activityType)?.theme ?? null;
   const role = invite.activity?.role ?? null;
-  const provisional = !!activity && !!role && role.status !== 'confirmed' && role.status !== 'cancelled';
+  const provisional = !over && !!activity && !!role && role.status !== 'confirmed' && role.status !== 'cancelled';
   // «Du får beskjed» only when a push reaches them: never for a guest without an account.
   const told = useCanGetPush(provisional) === true;
   // Drawn like on the event page; a building-block type names it («Buy-in»).
@@ -166,9 +169,9 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
 
   // Who said yes, with whole names: tap the places to see them.
   const attendees = invite.attendees ?? [];
-  const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : festival ? null : timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase());
+  const time = timePart(e, isPoll);
   const days = isDated && e.endDate && e.endDate > e.selectedDate! ? formatRange(e.selectedDate!, e.endDate) : null;
-  const whenLine = [isDated ? (days ?? formatMedium(e.selectedDate!)) : e.options.length ? optionsSummary(e.options.map((o) => o.date)) : 'Dato kommer', timePart].filter(Boolean).join(' · ');
+  const whenLine = [isDated ? (days ?? formatMedium(e.selectedDate!)) : e.options.length ? optionsSummary(e.options.map((o) => o.date)) : 'Dato kommer', time].filter(Boolean).join(' · ');
   const free = pricing?.maxParticipants ? Math.max(0, pricing.maxParticipants - (pricing.placesTaken ?? 0)) : null;
   const peopleLine = [invite.respondents.length > 1 ? `${invite.respondents.length} har svart` : null, full ? (canWait ? 'fullt, venteliste' : 'fullt') : free !== null ? `${free} ${free === 1 ? 'ledig plass' : 'ledige plasser'}` : null]
     .filter(Boolean)
@@ -177,7 +180,7 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
   // Svarfrist and «blir noe av hvis minst N», under the facts.
   const notes: { icon: IconName; text: string }[] = [
     isPoll && e.answerDeadline ? { icon: 'clock', text: deadlineText(e.answerDeadline) } : null,
-    e.minParticipants
+    e.minParticipants && !over
       ? e.minReached
         ? { icon: 'check-circle', text: `Det blir noe av – ${attendees.length || e.minParticipants} er med` }
         : { icon: 'target', text: isPoll ? `Blir noe av hvis minst ${e.minParticipants} kan` : `Blir noe av når ${e.minParticipants} er med (${attendees.length} nå)` }
@@ -288,7 +291,7 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
           <EventFacts
             onDark
             when={whenLine}
-            place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : null, address: e.location.address } : null}
+            place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : null, address: e.location.address, people: [invite.organizer.name, ...attendees.map((p) => p.name)] } : null}
             price={price ? { view: price, title: kit?.kit.price?.label ?? 'Pris' } : null}
             notes={notes}
             style={{ marginTop: spacing.sm }}
@@ -310,6 +313,10 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
                 </View>
                 <Button title={isPoll ? 'Se resultater' : 'Til arrangementet'} onPress={() => router.replace(`/event/${e.id}`)} />
               </>
+            ) : over ? (
+              <Text variant="headline" align="center" style={{ color: '#fff' }}>
+                Arrangementet er over
+              </Text>
             ) : isPoll ? (
               <>
                 {responded ? (
@@ -430,7 +437,7 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
       <Sheet visible={detailsOpen} onClose={() => setDetailsOpen(false)} title={e.title}>
         <View style={{ gap: spacing.md }}>
           <Detail icon="calendar" text={isDated ? (days ?? formatLong(e.selectedDate!)) : e.periodLabel ?? 'Dato bestemmes'} />
-          {e.startTime || !festival ? <Detail icon="clock" text={e.startTime ? `Kl. ${formatTime(e.startTime)}` : timeHintLabel(e.timeHint)} /> : null}
+          {time ? <Detail icon="clock" text={time.replace(/^./, (ch) => ch.toUpperCase())} /> : null}
           {e.location ? <Detail icon="map-pin" text={`${e.location.name}${e.location.detailsPending ? ' (detaljer kommer)' : ''}`} /> : null}
           {price ? <Detail icon="tag" text={[`${price.amount} ${price.unit}`, price.detail].filter(Boolean).join(' · ')} /> : null}
           {placesLabel ? <Detail icon="users" text={placesLabel} /> : null}

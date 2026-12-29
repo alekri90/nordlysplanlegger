@@ -148,7 +148,8 @@ export interface Repository {
   /** Everything the user organizes or is invited to, newest first. */
   listEvents(): Promise<PlannerEvent[]>;
   getEvent(id: string): Promise<PlannerEvent>;
-  createEvent(input: CreateEventInput): Promise<{ eventId: string; inviteToken: string; groupId?: string | null; guests: GuestInvite[] }>;
+  /** `incomplete`: the event is made and people are invited, but something set right after it (place, details, deadline …) was not saved. */
+  createEvent(input: CreateEventInput): Promise<{ eventId: string; inviteToken: string; groupId?: string | null; guests: GuestInvite[]; incomplete?: boolean }>;
   updateEvent(id: string, patch: EventPatch): Promise<void>;
   lockDate(eventId: string, optionId: string): Promise<void>;
   /** Start finding a date for an undecided event. */

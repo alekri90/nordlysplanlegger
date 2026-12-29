@@ -1,6 +1,6 @@
 import type { PlannerEvent } from '../data/types.ts';
 import { today } from './dates.ts';
-import { lastDay } from './trip.ts';
+import { isOver } from './trip.ts';
 
 /**
  * Invitations that wait for my answer: «Venter på svar fra deg» on Hjem, and the number on the app's icon. The database
@@ -11,9 +11,7 @@ import { lastDay } from './trip.ts';
 type Plan = Pick<PlannerEvent, 'status' | 'activityType' | 'selectedDate' | 'endDate'> & { members: Pick<PlannerEvent['members'][number], 'userId' | 'role' | 'status'>[] };
 
 export function waitsForAnswer(e: Plan, meId: string | undefined, now = today()): boolean {
-  if (!meId || e.status === 'cancelled' || e.status === 'completed') return false;
-  const last = lastDay(e);
-  if (last && last < now) return false;
+  if (!meId || e.status === 'cancelled' || isOver(e, now)) return false;
   const mine = e.members.find((m) => m.userId === meId);
   return mine?.role === 'guest' && (mine.status === 'invited' || mine.status === 'opened');
 }

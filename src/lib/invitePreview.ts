@@ -1,6 +1,6 @@
 import type { CreateDraft } from '../state/createDraft';
 import { formatLong } from './dates.ts';
-import { optionsSummary, timeHintLabel } from './eventText.ts';
+import { optionsSummary, sentTimeHint, timePart } from './eventText.ts';
 import { formatDeadline, formatRange } from './planning.ts';
 import { tableChoiceText } from './festival.ts';
 import { festivalChoices } from './festivalChoices.ts';
@@ -35,7 +35,6 @@ export interface InvitePreviewData {
 export function invitePreview(d: PreviewDraft, organizerName: string | null): InvitePreviewData {
   const title = d.title.trim() || 'Uten navn ennå';
   if (d.trip) return tripPreview(d, d.trip, title, organizerName);
-  const time = d.startTime ? `kl. ${d.startTime.slice(0, 5)}` : timeHintLabel(d.timeHint).replace(/^./, (c) => c.toLowerCase());
   if (d.festival?.startDate && d.festival.endDate) return festivalPreview(d, d.festival, title, organizerName);
   const dates = [...d.optionDates].sort();
   const day = d.dateMode === 'fixed' && d.fixedDate ? formatLong(d.fixedDate) : d.dateMode === 'poll' && dates.length ? optionsSummary(dates) : 'Dato kommer';
@@ -48,7 +47,7 @@ export function invitePreview(d: PreviewDraft, organizerName: string | null): In
   return {
     title,
     organizer: organizerName?.trim() ? `Arrangert av ${organizerName.trim().split(/\s+/)[0]}` : 'Arrangert av deg',
-    when: [day, time].join(' · '),
+    when: [day, timePart({ timeHint: sentTimeHint(d), startTime: d.startTime }, d.dateMode === 'poll')].filter(Boolean).join(' · '),
     place,
     details: d.details.trim() || null,
     notes,

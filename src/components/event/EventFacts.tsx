@@ -3,6 +3,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, PressableScale, Sheet, Tag, Text, type IconName } from '@/components/ui';
 import { openMaps } from '@/lib/maps';
+import { mapSearch } from '@/lib/mapSearch';
 import type { PriceView } from '@/lib/price';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -16,7 +17,8 @@ export type EventFactsProps = {
   inCalendar?: boolean;
   /** A small action on the right, e.g. «Sett tid» for the organizer. */
   whenAction?: { label: string; onPress: () => void };
-  place?: { name: string; detail?: string | null; address?: string | null } | null;
+  /** `people`: names in the plan, so that «Hos Sofie» is known to be somebody's home. */
+  place?: { name: string; detail?: string | null; address?: string | null; people?: string[] } | null;
   price?: { view: PriceView; title: string; exempt?: boolean } | null;
   /** Quieter lines under the rest, e.g. how it repeats. */
   notes?: { icon: IconName; text: string }[];
@@ -68,6 +70,7 @@ export function EventFacts({ when, onAddToCalendar, inCalendar, whenAction, plac
     />,
   ];
   if (place) {
+    const search = mapSearch(place, place.people);
     rows.push(
       <Row
         key="place"
@@ -75,7 +78,7 @@ export function EventFacts({ when, onAddToCalendar, inCalendar, whenAction, plac
         c={c}
         title={place.name}
         subtitle={place.detail}
-        trailing={<Link label="Kart" color={c.link} onPress={() => openMaps(place.name, place.address)} accessibilityLabel={`Vis ${place.name} i kart`} />}
+        trailing={search ? <Link label="Kart" color={c.link} onPress={() => openMaps(search)} accessibilityLabel={`Vis ${place.name} i kart`} /> : null}
       />,
     );
   }
