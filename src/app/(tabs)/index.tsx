@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Linking, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Linking, RefreshControl, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { membersText } from '@/lib/planning';
@@ -10,6 +10,7 @@ import { ClearanceCards } from '@/components/event/ClearanceCards';
 import { splitEvents } from '@/components/event/EventSections';
 import { GroupBubble } from '@/components/group/GroupBubble';
 import { InvitationCard } from '@/components/home/InvitationCard';
+import { QuestionsCard } from '@/components/home/QuestionsCard';
 import { DateRow } from '@/components/home/DateRow';
 import { GatherHero } from '@/components/home/GatherHero';
 import { NextEventHero } from '@/components/home/NextEventHero';
@@ -17,13 +18,14 @@ import { TemptingGrid } from '@/components/home/TemptingGrid';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
 import { Button, Card, Divider, ErrorState, EventListSkeleton, Icon, IconButton, ListRow, PressableScale, Screen, SectionHeader, Skeleton, Text } from '@/components/ui';
-import { useEvents, useGangPlans, useGroups, useNotifications } from '@/data/hooks';
+import { useEvents, useGangPlans, useGroups, useMyQuestions, useNotifications } from '@/data/hooks';
 import type { Group } from '@/data/types';
 import { thumb } from '@/lib/categories';
 import { daysBetween, formatLong, formatShort, today } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
 import { HAS_MOUSE } from '@/lib/pointer';
 import { usePushPermission } from '@/lib/push';
+import { waitingOnHome } from '@/lib/questions';
 import { featuredCards, GANG_PHOTO, type TemptingCard } from '@/lib/tempting';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
@@ -49,8 +51,18 @@ export default function Home() {
   const [pushHidden, setPushHidden] = useState(false);
   const { width } = useWindowDimensions();
   const frame = useFrame();
+  const questions = useMyQuestions();
 
   const { invitations, upcoming, deciding } = useMemo(() => splitEvents(events.data ?? [], me?.id), [events.data, me?.id]);
+  // What waits for my answer stands first: the invitations, then the questions on plans I am in and in my gangs.
+  const toAnswer = [
+    ...invitations.map((e) => ({ key: e.id, card: (style?: ViewStyle) => <InvitationCard key={e.id} event={e} style={style} /> })),
+    ...waitingOnHome(questions.data, invitations.map((e) => e.id)).map((w) => {
+      const place = events.data?.find((e) => e.id === w.eventId) ?? groups.data?.find((g) => g.id === w.groupId);
+      const key = `svar:${w.eventId ?? w.groupId}`;
+      return { key, card: (style?: ViewStyle) => <QuestionsCard key={key} waiting={w} imageUrl={place?.coverImageUrl} style={style} /> };
+    }),
+  ];
   // An unanswered invitation with a date is shown as an invitation here, not as «Neste».
   const planned = useMemo(() => upcoming.filter((e) => !invitations.includes(e)), [upcoming, invitations]);
   const [next, ...later] = planned;
@@ -63,8 +75,8 @@ export default function Home() {
   const quiet = !events.isLoading && !!events.data && !next;
   const noGroups = !!groups.data && !groups.data.length;
   const unread = (notifications.data ?? []).filter((n) => !n.readAt).length;
-  // More than one invitation: swipe between them, with the next one peeking in.
-  const cardWidth = Math.min(width, 560) - gutter * 2 - (invitations.length > 1 ? 28 : 0);
+  // More than one: swipe between them, with the next one peeking in.
+  const cardWidth = Math.min(width, 560) - gutter * 2 - (toAnswer.length > 1 ? 28 : 0);
 
   const startCreate = () => {
     resetDraft();
@@ -80,7 +92,7 @@ export default function Home() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([events.refetch(), groups.refetch(), notifications.refetch()]);
+    await Promise.all([events.refetch(), groups.refetch(), notifications.refetch(), questions.refetch()]);
     setRefreshing(false);
   };
 
@@ -216,12 +228,10 @@ export default function Home() {
           ) : null}
         </View>
       ) : null;
-    const answers = invitations.length ? (
+    const answers = toAnswer.length ? (
       <View style={{ gap: spacing.md }}>
-        <SectionHeader title={invitations.length > 1 ? `Venter på svar fra deg (${invitations.length})` : 'Venter på svar fra deg'} style={{ marginBottom: 0 }} />
-        {invitations.map((e) => (
-          <InvitationCard key={e.id} event={e} />
-        ))}
+        <SectionHeader title={toAnswer.length > 1 ? `Venter på svar fra deg (${toAnswer.length})` : 'Venter på svar fra deg'} style={{ marginBottom: 0 }} />
+        {toAnswer.map((x) => x.card())}
       </View>
     ) : null;
     const gangList = noGroups ? newGang : <GangList groups={gangs ?? groups.data} loading={groups.isLoading} />;
@@ -302,9 +312,11 @@ export default function Home() {
           loading
         ) : (
           <>
-            {invitations.length ? (
+            {toAnswer.length ? (
               <Animated.View entering={FadeInDown.delay(60).duration(380)} style={{ marginTop: spacing.lg }}>
-                {invitations.length > 1 ? (
+                {/* Only one shows at a time: say how many there are. */}
+                {toAnswer.length > 1 ? <SectionHeader title={`Venter på svar fra deg (${toAnswer.length})`} /> : null}
+                {toAnswer.length > 1 ? (
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={HAS_MOUSE}
@@ -313,14 +325,12 @@ export default function Home() {
                     snapToAlignment="start"
                     style={{ marginHorizontal: -gutter }}
                     contentContainerStyle={{ paddingHorizontal: gutter, gap: spacing.md }}
-                    accessibilityLabel={`${invitations.length} invitasjoner`}
+                    accessibilityLabel={`${toAnswer.length} venter på svar fra deg`}
                   >
-                    {invitations.map((e) => (
-                      <InvitationCard key={e.id} event={e} style={{ width: cardWidth }} />
-                    ))}
+                    {toAnswer.map((x) => x.card({ width: cardWidth }))}
                   </ScrollView>
                 ) : (
-                  <InvitationCard event={invitations[0]} />
+                  toAnswer[0].card()
                 )}
               </Animated.View>
             ) : null}

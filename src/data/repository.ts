@@ -34,6 +34,9 @@ import type { ISODate, ActivityDetailsData, BringEdit, BringGift, BringItemInput
   CreatedRoleRequest,
   CreateRoleRequestInput,
   DateClearance,
+  PlanDraft,
+  PlanDraftRow,
+  SavePlanDraftInput,
   MyRoleRequest,
   RoleRequest,
   RoleRequestView,
@@ -49,6 +52,7 @@ import type { ISODate, ActivityDetailsData, BringEdit, BringGift, BringItemInput
   EventPersonStatus,
   RemindResult,
   MyPhone,
+  MyQuestions,
   FriendRequest,
   FriendshipInfo,
   FriendshipState,
@@ -232,6 +236,23 @@ export interface Repository {
   finishDateClearance(id: string, eventIds: string[]): Promise<void>;
   cancelDateClearance(id: string): Promise<void>;
 
+  // --- «Lagre og send senere» -----------------------------------------------
+  /** A new one without `id`. Null: somebody else has changed it since `rev`. */
+  savePlanDraft(input: SavePlanDraftInput): Promise<{ id: string; rev: number; coverImageUrl: string } | null>;
+  getPlanDraft(id: string): Promise<PlanDraft | null>;
+  /** Mine and those I help with, that aren't sent. */
+  listPlanDrafts(): Promise<PlanDraftRow[]>;
+  /** Who helps; new ones are told. The organizer only. */
+  setPlanEditors(id: string, userIds: string[]): Promise<void>;
+  /** Right before sending: nobody else can change or send it. An event when it is sent already. */
+  claimPlanDraft(id: string, rev: number): Promise<{ eventId: string | null } | 'changed'>;
+  /** It couldn't be sent after all. An event when it turns out that it was: only the answer got lost. */
+  releasePlanDraft(id: string): Promise<string | null>;
+  /** Right after the event is made: those a helper added, and the helpers as co-hosts. Returns guests who got a link here. */
+  finishPlanDraft(id: string, eventId: string): Promise<GuestInvite[]>;
+  /** Deletes mine; takes me off somebody else's. */
+  leavePlanDraft(id: string): Promise<void>;
+
   // --- Activity types: venues and a role confirmed per date (the sauna master) ---
   listVenues(activityType: string): Promise<Venue[]>;
   /** New when there's no id. A name already saved is updated. */
@@ -299,6 +320,8 @@ export interface Repository {
   kitPokerSet(eventId: string, memberId: string, buyIns: number | null, cashOutOre?: number | null): Promise<void>;
 
   // --- Avstemning -------------------------------------------------------------
+  /** Everything that waits for my answer, for the question cards. */
+  myQuestions(): Promise<MyQuestions>;
   /** Newest first. */
   listPolls(ref: PollRef): Promise<Poll[]>;
   createPoll(input: CreatePollInput): Promise<string>;

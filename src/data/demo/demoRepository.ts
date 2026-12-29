@@ -5,10 +5,12 @@ import { deadlineFor } from '@/lib/planning';
 import { addDays, daysBetween, periodLabelFor, today } from '@/lib/dates';
 import { expenseWeights } from '@/lib/payments';
 import { dateStatus } from '@/lib/roleRequest';
+import { isOver } from '@/lib/trip';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
 import { friendlyError } from '../supabase/errors';
 import { createDemoCinema } from './demoCinema';
+import { createDemoDrafts } from './demoDrafts';
 import { createDemoFestival } from './demoFestival';
 import { createDemoMoney } from './demoMoney';
 import { createDemoPayments } from './demoPayments';
@@ -38,6 +40,7 @@ import type {
   CatalogInterest,
   DoneMarks,
   InterestStatus,
+  QuestionNeed,
 } from '../types';
 import { createSeed, DEMO_DONE, DEMO_INTERESTS, FESTIVAL_ID, ME, NEW_YEAR_ID, PEOPLE, TACO_ID, seedFestivalAnswers, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
 
@@ -703,6 +706,23 @@ const trip = createDemoTrip({
   refreshGroups: () => refreshGroupRefs(),
 });
 
+const drafts = createDemoDrafts({
+  wait: async (ms) => {
+    await wait(ms);
+  },
+  uid,
+  now,
+  meId: () => meId(),
+  signedIn: () => state.signedIn,
+  person: (id) => {
+    const p = directory().get(id);
+    return p ? { id: p.id, name: p.name, avatarUrl: p.avatarUrl, username: p.username } : knownGuest(id);
+  },
+  canAdd: (id) => (directory().has(id) ? canAddPerson(id) : !!knownGuest(id)),
+  findEvent: (id) => findEvent(id),
+  notify,
+});
+
 const money = createDemoMoney({
   wait: async (ms) => {
     await wait(ms);
@@ -814,6 +834,7 @@ function checkUsernameSync(username: string, displayName?: string): UsernameChec
 export const demoRepository: Repository = {
   kind: 'demo',
   ...planning,
+  ...drafts,
   ...cinema.methods,
 
   ...festival.methods,
@@ -824,6 +845,24 @@ export const demoRepository: Repository = {
   collectPayments: payments.collectPayments,
   getPayPhone: payments.getPayPhone,
   getMyMoney: money.getMyMoney,
+
+  /** Mirrors my_questions (20270111000001_question_cards.sql). */
+  async myQuestions() {
+    await wait(120);
+    if (!state.signedIn) return { events: [], groups: [] };
+    const cards = ['rsvp', 'asked', 'party', 'diet'];
+    const events = state.events
+      .map((e) => ({ e, m: e.members.find((x) => x.userId === meId()) }))
+      .filter(({ e, m }) => m && m.status !== 'declined' && m.status !== 'waitlisted' && e.status !== 'cancelled' && !isOver(e))
+      .sort((a, b) => `${a.e.selectedDate ?? '9999'}${a.e.startTime ?? '99'}`.localeCompare(`${b.e.selectedDate ?? '9999'}${b.e.startTime ?? '99'}`))
+      .map(({ e, m }) => {
+        const invited = m!.role === 'guest' && (m!.status === 'invited' || m!.status === 'opened' || !!trip.waitingOn(e)?.some((x) => x.id === m!.id));
+        const missing = tasks.waiting(e, m!.id).filter((n): n is QuestionNeed => n !== 'rsvp' && cards.includes(n));
+        return { eventId: e.id, title: e.title, needs: [...(invited ? (['rsvp'] as const) : []), ...missing], polls: planning.waitingPolls({ eventId: e.id }) };
+      });
+    const gangs = state.groups.filter((g) => userMemberIds(g).includes(meId())).map((g) => ({ groupId: g.id, name: g.name, polls: planning.waitingPolls({ groupId: g.id }) }));
+    return { events: events.filter((x) => x.needs.length || x.polls.length), groups: gangs.filter((g) => g.polls.length) };
+  },
 
   async getMe() {
     await hydrated;

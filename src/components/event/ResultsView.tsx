@@ -11,7 +11,7 @@ import { PollList } from '@/components/poll/PollCard';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
 import { Avatar, BottomBar, Button, Card, Confetti, Header, Icon, IconButton, InlineActions, PressableScale, Screen, ScreenScroll, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
-import { useEventPeopleStatus, useEventRealtime, useLockDate, usePolls, useSetOptionDetails, useUpdateEvent } from '@/data/hooks';
+import { useEventMessages, useEventPeopleStatus, useEventRealtime, useLockDate, usePolls, useSetOptionDetails, useUpdateEvent } from '@/data/hooks';
 import type { DeadlineAction, PlannerEvent, TimeHint } from '@/data/types';
 import { formatDayMonth, formatTime } from '@/lib/dates';
 import { lengthOf } from '@/lib/eventLength';
@@ -26,6 +26,7 @@ import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
 import { roleActivity } from '@/lib/activities';
 import { ActivityRoleCard } from './ActivityRoleCard';
+import { AddRow } from './AddRow';
 import { CalendarConflict } from './CalendarConflict';
 import { DateResultRow } from './DateResultRow';
 import { EventMessages } from './EventMessages';
@@ -97,6 +98,8 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
   // Nobody but the organizer yet: the next thing is to send the link, not to look at one's own answer.
   const alone = event.members.length < 2;
   const [shareOpen, setShareOpen] = useState(false);
+  const written = useEventMessages(event.id).data;
+  const [writing, setWriting] = useState(false);
 
   // Svarfrist and minimum, edited in a sheet.
   const firstDate = event.options[0]?.date ?? null;
@@ -297,9 +300,17 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       ) : null}
     </View>
   );
-  const messages = <EventMessages eventId={event.id} isOrganizer alone={alone} tellThem={tellThem} />;
+  const messages = <EventMessages eventId={event.id} isOrganizer writing={writing} onWriting={setWriting} tellThem={tellThem} />;
   const pollList = (
-    <PollList polls={polls.data ?? []} pollRef={{ eventId: event.id }} canCreate activity={{ current: event.activityType ?? null, change: activityChange.run, pending: activityChange.pending }} emptyHint="Sted, mat, tema – la gjengen stemme mens dere finner dato" />
+    <View style={{ gap: spacing.xl }}>
+      {polls.data?.length ? <PollList fold polls={polls.data} pollRef={{ eventId: event.id }} canCreate activity={{ current: event.activityType ?? null, change: activityChange.run, pending: activityChange.pending }} /> : null}
+      <AddRow
+        items={[
+          !alone && written?.length === 0 && !writing && { icon: 'message-circle', label: 'Beskjed', alone: 'Send en beskjed til alle', onPress: () => setWriting(true) },
+          polls.data?.length === 0 && { icon: 'bar-chart-2', label: 'Avstemning', alone: 'Lag en avstemning', onPress: () => router.push({ pathname: '/poll/new', params: { eventId: event.id } }) },
+        ]}
+      />
+    </View>
   );
   const lockButton = (
     <Button

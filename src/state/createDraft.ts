@@ -15,7 +15,9 @@ import { lengthOf } from '@/lib/eventLength';
 import { upcomingNow } from '@/data/festivals';
 import { blankPlan, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
 import type { FestivalPicks } from '@/lib/festivalChoices';
+import type { OwnQuestion } from '@/lib/guestQuestions';
 import { festivalInText, festivalPreset } from '@/lib/festivalCatalog';
+import type { SharedPlan } from '@/lib/planDraft';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
 import { suggestDatesForWeekdays, suggestedMonth, type Period } from '@/lib/period';
@@ -115,10 +117,14 @@ export type CreateDraft = {
   festival: FestivalDraft | null;
   /** «La gjengen velge» what to do: the ideas to begin with. Null when the organizer knows. */
   choose: ChooseIdea[] | null;
+  /** Asked together with the invitation («Avstemninger og spørsmål»). */
+  ownQuestions: OwnQuestion[];
   /** From «Forslag til dere» or an evening in Oppdag: the last step says what it is and when, as nobody has filled it in on the way. */
   suggested: boolean;
   /** A place, a table or an evening they chose while writing the name, and the plan as it was before. */
   picked: Picked | null;
+  /** «Lagre og send senere»: this one is kept with us (state/planDraft.ts). Null: only on this phone. */
+  shared: SharedPlan | null;
 };
 
 /** The festival's setup page (create/festival.tsx). The place is `placeName`, the time `startTime`. */
@@ -253,8 +259,10 @@ const initial = (): CreateDraft => ({
   trip: null,
   festival: null,
   choose: null,
+  ownQuestions: [],
   suggested: false,
   picked: null,
+  shared: null,
 });
 
 /** An empty plan: what «Planlegg noe» starts from. */
@@ -478,3 +486,9 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     if (picked && title !== picked.title) get().setTitle(title);
   },
 }));
+
+/** Everything in the plan, without what the store can do. */
+export function draftData(): CreateDraft {
+  const state = useCreateDraft.getState() as unknown as Record<string, unknown>;
+  return Object.fromEntries(Object.keys(blankDraft()).map((k) => [k, state[k]])) as CreateDraft;
+}

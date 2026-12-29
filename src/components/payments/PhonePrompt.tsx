@@ -9,6 +9,7 @@ import type { KitRef } from '@/data/types';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { isPhonePromptSnoozed, PHONE_GATE_NOT_DONE, parseSnoozedAt, phoneSnoozeKey, type PhoneGateAction } from '@/lib/phonePrompt';
 import { usePushPermission } from '@/lib/push';
+import { useQuestionCards } from '@/state/questionCards';
 import { useSession } from '@/state/session';
 import { spacing } from '@/theme';
 
@@ -16,7 +17,8 @@ import { spacing } from '@/theme';
  * Once signed in (and set up): no mobile number yet → ask for it. It is the Vipps number the
  * people who owe you money see. It is voluntary: «Senere» (or closing it) keeps it away for a week
  * on this phone. Only on the front pages, where nobody is in the middle of something. Somebody new isn't met by it: it
- * waits for their first plan, and for the phone's own question about notifications to be answered. Asking for the number to get paid is the payment gate (usePhoneRequired), never quiet.
+ * waits for their first plan, and for the phone's own question about notifications to be answered. Never the same time the app
+ * is opened as the question cards: those are what others wait for. Asking for the number to get paid is the payment gate (usePhoneRequired), never quiet.
  */
 export function PhonePrompt() {
   const ready = useSession((s) => s.status === 'signedIn' && !!s.profile?.onboarded);
@@ -46,6 +48,7 @@ export function PhonePrompt() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') setNow(Date.now());
+      if (state === 'background') useQuestionCards.setState((s) => ({ shown: s.open }));
     });
     return () => sub.remove();
   }, []);
@@ -56,7 +59,8 @@ export function PhonePrompt() {
   const started = !!useEvents().data?.length;
   const permission = usePushPermission();
   const asking = Platform.OS !== 'web' && (permission === null || permission === 'undetermined');
-  const open = missing && !quiet && started && !asking && segment === '(tabs)';
+  const cards = useQuestionCards((s) => s.shown);
+  const open = missing && !quiet && started && !asking && !cards && segment === '(tabs)';
   const later = () => {
     if (!userId) return;
     const at = Date.now();

@@ -14,7 +14,7 @@ import { spacing } from '@/theme';
 export default function CreatePreview() {
   const draft = useCreateDraft();
   const me = useMe();
-  const data = invitePreview(draft, me?.name ?? null);
+  const data = invitePreview(draft, draft.shared?.organizer.name ?? me?.name ?? null);
   const who = data.invited ? `Den går til ${data.invited} ${data.invited === 1 ? 'person' : 'personer'}.` : 'Du velger hvem den går til når du sender.';
   return (
     <Screen>

@@ -11,7 +11,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { BringEdit, BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringEdit, BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, SavePlanDraftInput, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export { queryClient };
 
@@ -26,6 +26,7 @@ export const keys = {
   friendRequests: ['friendRequests'] as const,
   notifications: ['notifications'] as const,
   prefs: ['prefs'] as const,
+  questions: ['questions'] as const,
   eventPeople: (id: string) => ['eventPeople', id] as const,
   canGetPush: ['canGetPush'] as const,
   appOwner: (userId: string) => ['appOwner', userId] as const,
@@ -33,7 +34,7 @@ export const keys = {
 };
 
 /** Everything that depends on events/groups. Called after any write. (Who owns the app doesn't.) */
-function invalidateAll(qc: QueryClient) {
+export function invalidateAll(qc: QueryClient) {
   return qc.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'appOwner' });
 }
 
@@ -620,6 +621,32 @@ export function useMarkNotificationsRead() {
   return useMutation({ meta: { quiet: true }, mutationFn: () => repo.markNotificationsRead(), onSuccess: () => qc.invalidateQueries({ queryKey: keys.notifications }) });
 }
 
+// --- «Lagre og send senere» --------------------------------------------------
+
+export function usePlanDrafts() {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: ['planDrafts'], queryFn: () => repo.listPlanDrafts(), enabled: signedIn });
+}
+
+export function usePlanDraft(id: string | undefined) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: ['planDraft', id], queryFn: () => repo.getPlanDraft(id!), enabled: !!id && signedIn });
+}
+
+function usePlanDraftAction<T, R>(run: (input: T) => Promise<R>) {
+  const qc = useQueryClient();
+  // Also when it failed: someone else may have changed it or sent it.
+  // Without a net it says so at once: the page waits for it before it opens the next step.
+  return useMutation({
+    mutationFn: run,
+    networkMode: 'always',
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ['planDrafts'] }), qc.invalidateQueries({ queryKey: ['planDraft'] })]),
+  });
+}
+export const useSavePlanDraft = () => usePlanDraftAction((input: SavePlanDraftInput) => repo.savePlanDraft(input));
+export const useSetPlanEditors = () => usePlanDraftAction(({ id, userIds }: { id: string; userIds: string[] }) => repo.setPlanEditors(id, userIds));
+export const useLeavePlanDraft = () => usePlanDraftAction((id: string) => repo.leavePlanDraft(id));
+
 // --- «Avklar med noen først» ------------------------------------------------
 
 export function useDateClearances() {
@@ -809,14 +836,28 @@ export function useChangeActivity() {
   });
 }
 
+const kitKey = (ref: KitRef) => ['kit', ref.eventId ?? null, ref.token ?? null] as const;
+
 /** Diets, the bring list, rides and poker results — by event id, or by invite link for guests. */
 export function useEventKit(ref: KitRef) {
-  return useQuery({ queryKey: ['kit', ref.eventId ?? null, ref.token ?? null], queryFn: () => repo.getEventKit(ref), enabled: !!(ref.eventId || ref.token) });
+  return useQuery({ queryKey: kitKey(ref), queryFn: () => repo.getEventKit(ref), enabled: !!(ref.eventId || ref.token) });
+}
+
+/** useMyQuestions, asked for right now: after an answer, and when the app is opened. */
+export const fetchMyQuestions = () => queryClient.fetchQuery({ queryKey: keys.questions, queryFn: () => repo.myQuestions(), staleTime: 0 });
+
+/** What a guest on a link has left to answer: the plan's own questions, and its votes. */
+export async function fetchLinkAnswers(token: string) {
+  const [kit, polls] = await Promise.all([
+    queryClient.fetchQuery({ queryKey: kitKey({ token }), queryFn: () => repo.getEventKit({ token }), staleTime: 0 }),
+    queryClient.fetchQuery({ queryKey: pollKey({ token }), queryFn: () => repo.listPolls({ token }), staleTime: 0 }),
+  ]);
+  return { kit, polls };
 }
 
 export function useKitActions(ref: KitRef) {
   const qc = useQueryClient();
-  const done = () => qc.invalidateQueries({ queryKey: ['kit'] });
+  const done = () => Promise.all([qc.invalidateQueries({ queryKey: ['kit'] }), qc.invalidateQueries({ queryKey: keys.questions })]);
   return {
     diet: useMutation({ mutationFn: (diet: string | null) => repo.kitSetDiet(ref, diet), onSuccess: done }),
     bring: useMutation({ mutationFn: ({ action, itemId, label }: { action: 'claim' | 'unclaim' | 'add' | 'remove'; itemId?: string; label?: string }) => repo.kitBring(ref, action, { itemId, label }), onSettled: done }),
@@ -949,6 +990,12 @@ export function useCreateActivityPlan() {
 
 const pollKey = (ref: PollRef) => ['polls', ref.eventId ?? null, ref.token ?? null, ref.groupId ?? null] as const;
 
+/** Everything that waits for my answer (lib/questions.ts makes the cards of it). */
+export function useMyQuestions(enabled = true) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: keys.questions, queryFn: () => repo.myQuestions(), enabled: enabled && signedIn });
+}
+
 export function usePolls(ref: PollRef) {
   return useQuery({ queryKey: pollKey(ref), queryFn: () => repo.listPolls(ref), enabled: !!(ref.eventId || ref.token || ref.groupId) });
 }
@@ -959,6 +1006,7 @@ export function usePollActions(ref: PollRef) {
     qc.invalidateQueries({ queryKey: ['polls'] });
     // A vote is one thing less to wait for.
     qc.invalidateQueries({ queryKey: ['kit'] });
+    qc.invalidateQueries({ queryKey: keys.questions });
     // «Hvor skal vi ha vorspiel?» decides that place.
     qc.invalidateQueries({ queryKey: ['festival'] });
     // A place question sets the place, and «Hva skal vi gjøre?» the name, so the event changes too.
@@ -966,7 +1014,10 @@ export function usePollActions(ref: PollRef) {
     if (ref.token) qc.invalidateQueries({ queryKey: keys.invite(ref.token) });
   };
   return {
-    create: useMutation({ mutationFn: (input: CreatePollInput) => repo.createPoll(input), onSuccess: done }),
+    create: useMutation({
+      mutationFn: (input: CreatePollInput) => repo.createPoll(input),
+      onSuccess: done,
+    }),
     vote: useMutation({ mutationFn: ({ pollId, optionIds }: { pollId: string; optionIds: string[] }) => repo.votePoll(pollId, optionIds, ref), onSuccess: done }),
     add: useMutation({ mutationFn: ({ pollId, label, url }: { pollId: string; label: string; url?: string | null }) => repo.addPollOption(pollId, label, ref, url), onSuccess: done }),
     close: useMutation({ mutationFn: ({ pollId, winnerOptionId }: { pollId: string; winnerOptionId: string | null }) => repo.closePoll(pollId, winnerOptionId), onSuccess: done }),

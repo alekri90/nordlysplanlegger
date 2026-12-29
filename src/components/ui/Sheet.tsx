@@ -28,6 +28,10 @@ type Props = {
 /** From this width a browser shows a sheet as a box in the middle of the window. */
 const DIALOG_FROM = 700;
 
+let openSheets = 0;
+/** Something lies over the page: iOS can't open a page of its own on top of it (the screen freezes). */
+export const anySheetOpen = () => openSheets > 0;
+
 /** Bottom sheet for short, focused choices (share, more actions, confirmations). On a computer: a box in the middle, closed with Esc or ✕. */
 export function Sheet({ visible, onClose, title, subtitle, children, scroll, onClosed }: Props) {
   const colors = useColors();
@@ -60,6 +64,14 @@ export function Sheet({ visible, onClose, title, subtitle, children, scroll, onC
   const closeFromBehind = () => {
     if (Date.now() - openedAt.current > 350) onClose();
   };
+
+  useEffect(() => {
+    if (!mounted) return;
+    openSheets += 1;
+    return () => {
+      openSheets -= 1;
+    };
+  }, [mounted]);
 
   // Mount immediately when opened; unmount only after the closing animation.
   if (visible && !mounted) setMounted(true);

@@ -28,6 +28,7 @@ export const PRIVACY: LegalSection[] = [
     paragraphs: [
       'Profil: e-postadresse (privat – brukes bare til innlogging og vises aldri for andre), visningsnavn, brukernavn, og eventuelt profilbilde og kort beskrivelse.',
       'Arrangementer: tittel, datoforslag, sted, beskrivelse, bilde, hvem som er invitert og hvilke dager hver enkelt ikke kan, og bilder som deles fra arrangementet.',
+      'Utkast: velger du «Lagre og send senere», lagrer vi planen og hvem du vil invitere, til du sender eller sletter den. Bare du og dem du velger som medarrangører, ser den. Et utkast ingen har rørt på 180 dager, slettes.',
       'Gjester uten profil: navnet du skriver inn og svarene dine. Telefonen din husker en tilfeldig nøkkel slik at du kan endre svaret senere – vi kobler aldri svar til en profil basert på navn.',
       'Venner og gjenger: hvem du er venn med, venneforespørsler og hvilke gjenger du er med i.',
       'Det som skjer i Oppdag (festivaler, konserter, forestillinger og kamper): om du har trykket «Interessert» eller «Jeg skal». Bare vennene dine i appen ser det, og du kan ta det bort når du vil. Vi sletter det senest etter 18 måneder.',

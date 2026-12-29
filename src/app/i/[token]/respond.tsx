@@ -7,6 +7,7 @@ import { CalendarLegend, MonthCalendar, type DayState } from '@/components/calen
 import { PlansNote, usePlannedDays, withoutOurs } from '@/components/calendar/usePlannedDays';
 import { ConflictNote } from '@/components/event/CalendarConflict';
 import { AnswerSheet, usePayPhoneNeed } from '@/components/payments/PayPhone';
+import { afterLinkAnswer, backToCards } from '@/components/questions/ask';
 import { BottomBar, Button, Header, Icon, Input, PageSkeleton, PageTitle, PressableScale, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { useInvite, useSubmitAvailability } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
@@ -30,15 +31,16 @@ import { spacing } from '@/theme';
  * No account needed — a first name is enough.
  */
 export default function Respond() {
-  const { token } = useLocalSearchParams<{ token: string }>();
+  // `tilbake`: from a question card (see the invitation).
+  const { token, tilbake } = useLocalSearchParams<{ token: string; tilbake?: string }>();
   const invite = useInvite(token);
   if (!invite.data) return <Screen><PageSkeleton /></Screen>;
   // An old link straight here: the invitation says that it's over.
   if (isOver({ ...invite.data.event, activityType: invite.data.activity?.activityType })) return <Redirect href={`/i/${invite.data.token}`} />;
-  return <RespondForm invite={invite.data} />;
+  return <RespondForm invite={invite.data} fromCard={tilbake} />;
 }
 
-function RespondForm({ invite }: { invite: InviteView }) {
+function RespondForm({ invite, fromCard }: { invite: InviteView; fromCard?: string }) {
   const token = invite.token;
   const toast = useToast();
   const me = useMe();
@@ -111,7 +113,8 @@ function RespondForm({ invite }: { invite: InviteView }) {
         toast({ message: 'Svaret er sendt, men nummeret ble ikke lagret. Legg det inn her.', tone: 'error' });
         return router.replace({ pathname: '/i/[token]', params: { token } });
       }
-      router.replace({ pathname: '/i/[token]/done', params: { token, name: responderName } });
+      if (backToCards(fromCard)) toast({ message: `${firstName(invite.organizer.name)} har fått svaret ditt`, tone: 'success' });
+      else await afterLinkAnswer({ token, eventId: invite.event.id, name: responderName, replace: true });
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende svaret', tone: 'error' });
     }

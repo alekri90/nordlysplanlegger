@@ -27,17 +27,18 @@ export function hasContent(d: Content): boolean {
 
 /**
  * Kept while planning. Not on «Sendt», not outside the flow, and not when finding a date for an event
- * that already exists (that event moves on without the draft, so offering it later would be wrong).
+ * that already exists (that event moves on without the draft, so offering it later would be wrong), nor when it is kept with us
+ * («Lagre og send senere»: others may have changed it since).
  */
-export function shouldSave(d: Content & Pick<CreateDraft, 'existingEventId'>, step: string): boolean {
-  return hasContent(d) && !d.existingEventId && (step === '/create' || step.startsWith('/create/')) && step !== '/create/sent';
+export function shouldSave(d: Content & Pick<CreateDraft, 'existingEventId'> & Partial<Pick<CreateDraft, 'shared'>>, step: string): boolean {
+  return hasContent(d) && !d.existingEventId && !d.shared && (step === '/create' || step.startsWith('/create/')) && step !== '/create/sent';
 }
 
-type Start = Content & Pick<CreateDraft, 'source' | 'groupId' | 'existingEventId' | 'activityType' | 'fixedDate' | 'fromCalendar' | 'spontaneous'>;
+type Start = Content & Pick<CreateDraft, 'source' | 'groupId' | 'existingEventId' | 'activityType' | 'fixedDate' | 'fromCalendar' | 'spontaneous'> & Partial<Pick<CreateDraft, 'shared'>>;
 
 /** A fresh start from «Planlegg noe»: nothing chosen yet, not from a group, an event, an idea or a day in the calendar. */
 export function isFreshStart(d: Start): boolean {
-  return d.source === 'new' && !d.groupId && !d.existingEventId && !d.activityType && !d.fixedDate && !d.fromCalendar && !d.spontaneous && !hasContent(d);
+  return d.source === 'new' && !d.groupId && !d.existingEventId && !d.activityType && !d.fixedDate && !d.fromCalendar && !d.spontaneous && !d.shared && !hasContent(d);
 }
 
 /**
@@ -63,8 +64,8 @@ export function usableSaved(raw: unknown, ownerId: string | null, now: Date): Sa
 
 /** Where «Fortsett» goes: the step the user was on. Null: stay on the first step. */
 export function resumeStep(step: string): string | null {
-  // The preview of the invitation is a look at the last step, not a step of its own.
-  if (step === '/create/preview') return '/create/who';
+  // The preview of the invitation and the questions belong to the last step.
+  if (step === '/create/preview' || step === '/create/ask') return '/create/who';
   if (!step.startsWith('/create/') || step === '/create/sent' || step === '/create/inspiration') return null;
   return /^\/create\/[a-z]+$/.test(step) ? step : null;
 }

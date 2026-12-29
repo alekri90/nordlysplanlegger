@@ -1,7 +1,7 @@
 import { getGuestSecret } from '@/lib/guestIdentity';
 import type { SplitBy } from '@/lib/payments';
 import type { Repository } from '../repository';
-import type { EventExpenses, MessageReaction, Poll, PollRef, ReactionEmoji } from '../types';
+import type { EventExpenses, MessageReaction, Poll, PollRef, QuestionNeed, ReactionEmoji } from '../types';
 import { getSupabase } from './client';
 import { fail } from './errors';
 
@@ -21,6 +21,7 @@ type PollRow = {
   created_by_name: string | null;
   can_manage: boolean;
   can_vote: boolean;
+  waits: boolean;
   voters: number;
   options: { id: string; label: string; url?: string | null; added_by_name: string | null; votes: number; mine: boolean; voters: string[] }[];
 };
@@ -41,6 +42,7 @@ const toPoll = (p: PollRow): Poll => ({
   createdByName: p.created_by_name,
   canManage: p.can_manage,
   canVote: p.can_vote,
+  waits: p.waits,
   voters: p.voters ?? 0,
   options: (p.options ?? []).map((o) => ({ id: o.id, label: o.label, url: o.url ?? null, addedByName: o.added_by_name, votes: o.votes, mine: o.mine, voters: o.voters ?? [] })),
 });
@@ -60,6 +62,7 @@ type ExpensesRow = {
 /** Polls, expenses and reactions: the Supabase side. */
 export const planningMethods: Pick<
   Repository,
+  | 'myQuestions'
   | 'listPolls'
   | 'createPoll'
   | 'votePoll'
@@ -73,6 +76,15 @@ export const planningMethods: Pick<
   | 'listMessageReactions'
   | 'toggleMessageReaction'
 > = {
+  async myQuestions() {
+    const { data, error } = await getSupabase().rpc('my_questions');
+    fail(error);
+    type Asked = { id: string; question: string };
+    type Row = { events: { event_id: string; title: string; needs: QuestionNeed[]; polls: Asked[] }[]; groups: { group_id: string; name: string; polls: Asked[] }[] };
+    const mine = data as Row;
+    return { events: mine.events.map((e) => ({ eventId: e.event_id, title: e.title, needs: e.needs, polls: e.polls })), groups: mine.groups.map((g) => ({ groupId: g.group_id, name: g.name, polls: g.polls })) };
+  },
+
   async listPolls(ref: PollRef) {
     const { data, error } = await getSupabase().rpc('list_polls', {
       p_event_id: ref.eventId ?? null,

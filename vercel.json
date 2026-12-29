@@ -9,7 +9,7 @@
       ]
     },
     {
-      "source": "/:kind(i|g|r|a|event|group|rolle|avklaring|poll)/:rest*",
+      "source": "/:kind(i|g|r|a|event|group|rolle|avklaring|utkast|poll)/:rest*",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex" }
       ]

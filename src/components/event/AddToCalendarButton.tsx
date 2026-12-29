@@ -11,7 +11,7 @@ import { addEventToCalendar, type CalendarEventSource } from '@/lib/eventActions
  * `token` is the link to put in the entry: the open link of the event. Never a personal link: it is the guest's
  * own seat, and calendars get synced and shared (pass null for those).
  */
-export function AddToCalendarButton({ event, token, style }: { event: Omit<CalendarEventSource, 'inviteToken'>; token: string | null; style?: StyleProp<ViewStyle> }) {
+export function AddToCalendarButton({ event, token, size, style }: { event: Omit<CalendarEventSource, 'inviteToken'>; token: string | null; size?: 'md' | 'lg'; style?: StyleProp<ViewStyle> }) {
   const toast = useToast();
   if (!event.selectedDate) return null;
   const add = async () => {
@@ -22,5 +22,5 @@ export function AddToCalendarButton({ event, token, style }: { event: Omit<Calen
       toast({ message: 'Fikk ikke tilgang til kalenderen', tone: 'error' });
     }
   };
-  return <Button title="Legg i kalender" icon="calendar" variant="secondary" onPress={add} style={style} />;
+  return <Button title={size === 'md' ? 'Kalender' : 'Legg i kalender'} accessibilityLabel="Legg i kalender" size={size} icon="calendar" variant="secondary" onPress={add} style={style} />;
 }

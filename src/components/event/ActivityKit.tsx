@@ -30,14 +30,23 @@ type Props = {
   date?: string | null;
   /** The price per person when there is no event object (invite page): a cinema ticket. */
   priceOre?: number | null;
+  /** The details are filled in from the plan's «Legg til»: nothing is drawn while they are empty. */
+  info?: { open: boolean; onClose: () => void };
   style?: StyleProp<ViewStyle>;
 };
+
+/** «Praktisk», «Menyen»: what the organizer can still write about this activity, while there is nothing there. */
+export function emptyInfo(type: KitActivityType | null, details: ActivityDetailsData | null | undefined): string | null {
+  // The film and the festival are the plan itself, so they ask for it where they stand.
+  if (!type || type.kit.cinema || type.kit.festival || type.kit.trip || !kitFields(type, details).length || kitLines(type, details).length) return null;
+  return type.kit.blocks ? 'Praktisk' : type.kit.detailsTitle;
+}
 
 /**
  * What a building-block activity adds to the plan itself: the program, its own details (the table, the menu,
  * the route), teams, rides, the poker pot. The list stands under «Oppgaver», who comes under «Folk».
  */
-export function ActivityKit({ type, event, token, details, isOrganizer, date, priceOre, style }: Props) {
+export function ActivityKit({ type, event, token, details, isOrganizer, date, priceOre, info, style }: Props) {
   const ref: KitRef = token ? { token } : { eventId: event?.id };
   const kit = useEventKit(ref);
   const [editOpen, setEditOpen] = useState(false);
@@ -56,7 +65,20 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
   }
   const k = kit.data;
   // Nothing of its own (a dinner nobody has written anything about): no empty room on the page.
-  if (!holiday && !lines.length && !(isOrganizer && fields.length) && !type.kit.poker && !type.kit.cinema && !type.kit.festival && !on('rides')) return null;
+  const asksInfo = !!isOrganizer && fields.length > 0 && !(info && emptyInfo(type, shownDetails));
+  const sheet = isOrganizer && event ? (
+    <EditSheet
+      visible={editOpen || !!info?.open}
+      onClose={() => {
+        setEditOpen(false);
+        info?.onClose();
+      }}
+      type={type}
+      event={event}
+      values={shownDetails?.fields ?? {}}
+    />
+  ) : null;
+  if (!holiday && !lines.length && !asksInfo && !type.kit.poker && !type.kit.cinema && !type.kit.festival && !on('rides')) return sheet;
 
   return (
     <View style={[{ gap: spacing.md }, style]}>
@@ -72,7 +94,7 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
       ) : null}
       {k && holiday ? <KitTeams kit={k} event={isOrganizer ? event : null} typeId={type.id} details={shownDetails} gamesOn={on('games')} /> : null}
 
-      {lines.length || (isOrganizer && fields.length) ? (
+      {lines.length || asksInfo ? (
         <Card style={{ gap: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Icon name={CATEGORIES[type.category].icon} size={16} color="primary" />
@@ -126,7 +148,7 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
       {type.kit.festival ? <KitFestival kitRef={ref} event={isOrganizer ? event : null} details={shownDetails} /> : null}
       {k && on('rides') ? <KitRides kit={k} kitRef={ref} /> : null}
 
-      {isOrganizer && event ? <EditSheet visible={editOpen} onClose={() => setEditOpen(false)} type={type} event={event} values={shownDetails?.fields ?? {}} /> : null}
+      {sheet}
     </View>
   );
 }

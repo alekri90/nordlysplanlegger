@@ -7,6 +7,8 @@ type StackState = { index: number; routes: { name: string; params?: object }[] }
 type Steps = { getState(): StackState | undefined; popToTop(): void };
 const onLaterStep = (steps: Steps) => (steps.getState()?.index ?? 0) > 0;
 
+const isPlanDraft = (route: StackState['routes'][number] | undefined, next: Href) => route?.name === 'utkast/[id]/index' && next === `/utkast/${(route.params as { id?: string } | undefined)?.id}`;
+
 /** The browser has gone back (it does so a moment after the router). */
 const wentBack = () =>
   new Promise<void>((resolve) => {
@@ -29,6 +31,9 @@ export function useLeaveCreate() {
   return useCallback(
     async (next: Href) => {
       if (Platform.OS !== 'web') {
+        // Back to the kept plan it was opened from: it lies right underneath.
+        const { index: at = 0, routes: all = [] } = (navigation.getParent()?.getState() as StackState | undefined) ?? {};
+        if (isPlanDraft(all[at - 1], next)) return navigation.getParent()?.goBack();
         router.dismissAll();
         router.push(next);
         return;
@@ -43,7 +48,15 @@ export function useLeaveCreate() {
         await back;
       }
       // Started from that very event («Finn dato»): it is already there underneath.
-      if (under?.name === 'event/[id]/index' && next === `/event/${(under.params as { id?: string } | undefined)?.id}`) root?.goBack();
+      if (isPlanDraft(under, next) || (under?.name === 'event/[id]/index' && next === `/event/${(under.params as { id?: string } | undefined)?.id}`)) root?.goBack();
+      // Opened from the kept plan, which is sent now: that page goes too.
+      else if (under?.name === 'utkast/[id]/index') {
+        const back = wentBack();
+        root?.goBack();
+        await back;
+        // It may have gone on to the event by itself.
+        if (window.location.pathname !== next) router.replace(next);
+      }
       // Takes the place of the flow. (Not back and then on: the front page, once signed in, sends you home at once.)
       else router.replace(next);
     },

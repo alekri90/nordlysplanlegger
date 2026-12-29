@@ -16,16 +16,16 @@ export function namesLine(names: string[]) {
 }
 
 /** Just above the send button: who you're about to invite, so there's no need for a review step. */
-export function SelectedSummary({ ids, names = [], hint, onClear }: { ids: string[]; names?: string[]; /** After the name, while there is only one. */ hint?: string; /** Adds an ✕ that lets everyone go. */ onClear?: () => void }) {
+export function SelectedSummary({ ids, names = [], people: also, hint, onClear }: { ids: string[]; names?: string[]; /** People who may not be in my own lists. */ people?: Person[]; /** After the name, while there is only one. */ hint?: string; /** Adds an ✕ that lets everyone go. */ onClear?: () => void }) {
   const colors = useColors();
   const friends = useFriends();
   const recent = useRecentPeople();
   const groups = useGroups();
   const known = useMemo(() => {
     const map = new Map<string, Person>();
-    for (const p of [...(friends.data ?? []), ...(recent.data ?? []), ...(groups.data ?? []).flatMap((g) => g.members)]) map.set(p.id, p);
+    for (const p of [...(also ?? []), ...(friends.data ?? []), ...(recent.data ?? []), ...(groups.data ?? []).flatMap((g) => g.members)]) map.set(p.id, p);
     return map;
-  }, [friends.data, recent.data, groups.data]);
+  }, [also, friends.data, recent.data, groups.data]);
 
   const people = ids.map((id) => known.get(id)).filter((p): p is Person => !!p);
   const count = ids.length + names.length;

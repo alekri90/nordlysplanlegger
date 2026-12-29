@@ -1,16 +1,11 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { confirmDecline } from '@/components/event/confirmDecline';
-import { Button, Icon, PressableScale, Text, useToast } from '@/components/ui';
-import { useCanGetPush, useSubmitRsvp } from '@/data/hooks';
+import { useInvitationAnswer } from '@/components/event/useInvitationAnswer';
+import { askAbout } from '@/components/questions/ask';
+import { Button, Icon, PressableScale, Text } from '@/components/ui';
 import type { PlannerEvent } from '@/data/types';
 import { thumb } from '@/lib/categories';
-import { formatShort, formatTime } from '@/lib/dates';
-import { firstName, optionsSummary, spontaneousWhen } from '@/lib/eventText';
-import { priceToOrganizer } from '@/lib/payments';
-import { daysText, isTrip, lastsDays } from '@/lib/trip';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
@@ -19,51 +14,8 @@ import { radius, spacing, useColors } from '@/theme';
  */
 export function InvitationCard({ event: e, style }: { event: PlannerEvent; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
-  const toast = useToast();
-  const token = e.inviteToken ?? '';
-  const rsvp = useSubmitRsvp(token);
-  const host = firstName(e.organizer.name);
-  const poll = e.status === 'polling';
-  const interest = e.status === 'draft';
-  const trip = isTrip(e);
-  // Places are given out once there is a date (as on the server).
-  const full = !poll && !interest && !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
-  // The waiting list needs notifications: without them the invitation says what to do. And when somebody lays out
-  // the money, the invitation asks for a number.
-  const laidOut = !poll && (e.activityType === 'cinema' || priceToOrganizer(e.price ?? null));
-  const push = useCanGetPush(full || laidOut);
-  const canWait = push !== false;
-  // Until we know that the app can tell them, the invitation decides.
-  const mayAsk = laidOut && push !== true;
-
-  const time = e.startTime ? `kl. ${formatTime(e.startTime)}` : null;
-  const when = trip
-    ? (e.selectedDate ? daysText(e.selectedDate, e.endDate) : 'Bli med å planlegge')
-    : poll
-    ? `Velg dager · ${optionsSummary(e.options.map((o) => o.date))}`
-    : interest
-      ? 'Dato ikke satt ennå'
-      : (e.spontaneous && spontaneousWhen(e)) || [e.selectedDate ? (lastsDays(e) ? daysText(e.selectedDate, e.endDate) : formatShort(e.selectedDate)) : null, time].filter(Boolean).join(' · ');
-  const yes = poll || (trip && !interest) ? 'Svar' : trip ? 'Bli med' : interest ? 'Jeg er med' : full ? (canWait ? 'Venteliste' : 'Se invitasjonen') : e.spontaneous ? 'Jeg blir med' : 'Bli med';
-
-  const open = () => router.push(`/i/${token}`);
-  const answer = async (attending: boolean) => {
-    try {
-      await rsvp.mutateAsync({ attending });
-      toast(
-        attending
-          ? full
-            ? { message: 'Du står på ventelisten – du får beskjed om det blir plass', icon: 'clock' }
-            : { message: interest ? `${host} vet at du er med` : `Du kommer! ${host} får beskjed.`, tone: 'success' }
-          : `${host} har fått svaret ditt`,
-      );
-    } catch (err) {
-      toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' });
-    }
-  };
-  // A holiday asks for more than a yes: who is coming, and when.
-  const accept = () => (trip ? (interest ? router.push({ pathname: '/i/[token]/ferie', params: { token } }) : open()) : poll ? router.push({ pathname: '/i/[token]/respond', params: { token } }) : (full && !canWait) || mayAsk ? open() : answer(true));
-  const decline = () => confirmDecline(host, true, () => void answer(false));
+  // A yes brings the plan's own questions, one card at a time.
+  const { host, when, yes, icon, pending, interest, open, accept, decline } = useInvitationAnswer(e, { onAnswered: (attending) => attending && void askAbout({ eventId: e.id }) });
 
   return (
     <View style={[{ backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.md }, style]}>
@@ -86,8 +38,8 @@ export function InvitationCard({ event: e, style }: { event: PlannerEvent; style
         <Icon name="chevron-right" size={18} color="textTertiary" />
       </PressableScale>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <Button title={interest ? 'Ikke nå' : 'Kan ikke'} variant="secondary" size="sm" style={{ flex: 1 }} disabled={rsvp.isPending} onPress={decline} />
-        <Button title={yes} icon={poll ? 'calendar' : full ? (canWait ? 'clock' : undefined) : 'check'} size="sm" style={{ flex: 1.4 }} loading={rsvp.isPending} onPress={accept} />
+        <Button title={interest ? 'Ikke nå' : 'Kan ikke'} variant="secondary" size="sm" style={{ flex: 1 }} disabled={pending} onPress={decline} />
+        <Button title={yes} icon={icon} size="sm" style={{ flex: 1.4 }} loading={pending} onPress={accept} />
       </View>
     </View>
   );

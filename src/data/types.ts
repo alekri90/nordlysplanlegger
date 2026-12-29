@@ -356,6 +356,15 @@ export type BringCategory = 'food' | 'drink' | 'task' | 'other';
  */
 export type TaskNeed = 'rsvp' | 'asked' | 'tasks' | 'party' | 'polls' | 'diet';
 
+/** What gets a card of its own (lib/questions.ts), beside the votes. «Velg noe å ta med» is not a question. */
+export type QuestionNeed = Exclude<TaskNeed, 'tasks' | 'polls'>;
+
+/** Everything that waits for my answer (my_questions in the database): per plan, and the votes in my gangs. */
+export interface MyQuestions {
+  events: { eventId: string; title: string; needs: QuestionNeed[]; polls: { id: string; question: string }[] }[];
+  groups: { groupId: string; name: string; polls: { id: string; question: string }[] }[];
+}
+
 export interface KitBringItem {
   id: string;
   label: string;
@@ -883,6 +892,44 @@ export interface ClearanceDay {
   ok: boolean | null;
 }
 
+/** «Lagre og send senere»: a plan that isn't sent, for the one who made it and those who help. No event exists yet. */
+export interface PlanDraft {
+  id: string;
+  /** Counts up with every change, so two can't write over each other. */
+  rev: number;
+  mine: boolean;
+  status: 'open' | 'sending' | 'sent';
+  /** When it is sent. */
+  eventId: string | null;
+  /** What the create flow has filled in (state/createDraft.ts). */
+  draft: Record<string, unknown>;
+  updatedAt: string;
+  /** Null when that was me. */
+  updatedByName: string | null;
+  organizer: Person;
+  editors: Person[];
+  /** Everyone to be invited, by name: a helper may not know them. */
+  people: Person[];
+}
+
+export interface PlanDraftRow {
+  id: string;
+  title: string;
+  coverImageUrl: string | null;
+  mine: boolean;
+  organizerName: string;
+  updatedAt: string;
+}
+
+export interface SavePlanDraftInput {
+  /** Neither for a new one. */
+  id?: string;
+  rev?: number;
+  title: string;
+  coverImageUrl: string;
+  draft: Record<string, unknown>;
+}
+
 /** «Avklar med noen først»: days proposed to one person before anyone is invited. */
 export interface DateClearance {
   id: string;
@@ -1070,6 +1117,8 @@ export interface Poll {
   createdByName: string | null;
   canManage: boolean;
   canVote: boolean;
+  /** Open, and I haven't voted. */
+  waits: boolean;
   /** People who have voted. */
   voters: number;
   options: PollOption[];

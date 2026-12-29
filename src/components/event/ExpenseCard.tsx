@@ -75,7 +75,7 @@ function myShareLine(splitBy: SplitBy, weight: number, shares: boolean): string 
  * per person, per adult or per family – children are free. Everyone sees which. On a holiday, and when a list already has
  * something paid in another currency, the amount can be given in that currency with the kroner from Norges Bank's rate.
  */
-export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
+export function ExpenseCard({ kitRef, split, startOpen = false, style }: { kitRef: KitRef; /** Ready to write in, also before there is anything on it. */ startOpen?: boolean; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const toast = useToast();
   const setDetails = useSetActivityDetails();
@@ -91,7 +91,7 @@ export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: 
   // The kroner typed by hand, when the rate is not what the bank took. Null: the kroner from the rate.
   const [kroner, setKroner] = useState<string | null>(null);
   // One line until somebody has paid for something.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const isForeign = currency !== 'NOK';
   // Only fetched once a foreign currency is picked.
   const rates = useRates(isForeign);

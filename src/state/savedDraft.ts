@@ -6,7 +6,8 @@ import { Platform } from 'react-native';
 import { defaultCoverFor } from '@/lib/categories';
 import { planStepOf, resumedAt } from '@/lib/planSteps';
 import { isFreshStart, resumeStep, SAVED_DRAFT_VERSION, shouldSave, usableSaved, type SavedDraft } from '@/lib/savedDraft';
-import { blankDraft, useCreateDraft, type CreateDraft } from '@/state/createDraft';
+import { draftData, useCreateDraft, type CreateDraft } from '@/state/createDraft';
+import { forgetKeptCopies, keptCopy } from '@/state/planDraft';
 import { useSession } from '@/state/session';
 
 /**
@@ -23,11 +24,6 @@ const inOrder = (job: () => Promise<unknown>) => {
   queue = queue.then(job, job).catch(() => {});
   return queue;
 };
-
-function draftData(): CreateDraft {
-  const state = useCreateDraft.getState() as unknown as Record<string, unknown>;
-  return Object.fromEntries(Object.keys(blankDraft()).map((k) => [k, state[k]])) as CreateDraft;
-}
 
 function saveSoon(step: string, ownerId: string | null) {
   if (timer) clearTimeout(timer);
@@ -83,11 +79,11 @@ export function forgetSavedDraft() {
 }
 
 /**
- * The plan went out: its copy goes. A plan that found a date for an existing event was never kept,
+ * The plan went out: its copy goes. A plan that found a date for an existing event, or is kept with us, never had one,
  * and what is kept then is another plan, which stays.
  */
-export function forgetSentDraft(draft: Pick<CreateDraft, 'existingEventId'>) {
-  if (!draft.existingEventId) forgetSavedDraft();
+export function forgetSentDraft(draft: Pick<CreateDraft, 'existingEventId' | 'shared'>) {
+  if (!draft.existingEventId && !draft.shared) forgetSavedDraft();
 }
 
 /** The plan as it was. How far it had come is counted already. */
@@ -126,9 +122,16 @@ export function useWebDraftRestore() {
     tried.current = true;
     if (!resumeStep(pathname) || !isFreshStart(useCreateDraft.getState())) return;
     let here = true;
-    (first ? loadSavedDraft(ownerId) : Promise.resolve(null)).then((saved) => {
+    const load = async () => {
+      if (!first) return null;
+      // One that is kept with us may have been open here too: the one that was changed last.
+      const [kept, own] = await Promise.all([keptCopy({ step: pathname }, ownerId), loadSavedDraft(ownerId)]);
+      const here = own && resumeStep(own.step) === resumeStep(pathname) ? own : null;
+      return kept && here ? (kept.savedAt > here.savedAt ? kept : here) : (kept ?? here);
+    };
+    void load().then((saved) => {
       if (!isFreshStart(useCreateDraft.getState())) return;
-      if (saved && resumeStep(saved.step) === resumeStep(pathname)) putBack(saved);
+      if (saved) putBack(saved);
       else if (here) router.replace('/create');
     });
     return () => {
@@ -197,6 +200,7 @@ export function useForgetDraftOnSignOut() {
         const otherAccount = !!prev.profile?.id && !!s.profile?.id && prev.profile.id !== s.profile.id;
         if (signedOut || otherAccount) {
           forgetSavedDraft();
+          forgetKeptCopies();
           useCreateDraft.getState().reset();
         }
       }),

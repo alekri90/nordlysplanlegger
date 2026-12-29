@@ -8,15 +8,17 @@ import { spacing } from '@/theme';
 
 import type { useTasks } from './useTasks';
 
+/** «Kan dere ta med rødkål?» */
+export const askedText = (item: KitBringItem, us: boolean) =>
+  `Kan ${us ? 'dere' : 'du'} ${isTask(item) ? 'ta' : 'ta med'} ${thingText(item)}${item.amount > 1 && !item.open ? ` (${amountText(item.amount - item.taken, item.unit) || `1 ${item.unit ?? ''}`.trim()})` : ''}?`;
+
 /** «Emma spør: Kan dere ta med rødkål?», answered right here. Also from those who ask with an older app. */
 export function AskedMe({ item, tasks }: { item: KitBringItem; tasks: ReturnType<typeof useTasks> }) {
-  const left = item.amount - item.taken;
   return (
     <View style={{ gap: spacing.sm, paddingVertical: spacing.sm }}>
       <View style={{ gap: 2 }}>
         <Text variant="callout">
-          {item.askMe?.by ?? 'Arrangøren'} spør: Kan {tasks.us ? 'dere' : 'du'} {isTask(item) ? 'ta' : 'ta med'} {thingText(item)}
-          {item.amount > 1 && !item.open ? ` (${amountText(left, item.unit) || `1 ${item.unit ?? ''}`.trim()})` : ''}?
+          {item.askMe?.by ?? 'Arrangøren'} spør: {askedText(item, tasks.us)}
         </Text>
         {item.note ? (
           <Text variant="footnote" color="textSecondary">

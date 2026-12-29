@@ -25,6 +25,8 @@ const CODES: Record<string, string> = {
   bad_count: 'Velg mellom 1 og 30 voksne og opptil 30 barn',
   bad_amount: 'Velg mellom 1 og 50',
   already_done: 'Det er allerede gjort',
+  plan_sent: 'Invitasjonen er sendt, så utkastet kan ikke endres lenger',
+  plan_sending: 'Invitasjonen sendes akkurat nå. Vent litt, og se igjen.',
   event_closed: 'Arrangementet er avsluttet',
   date_in_past: 'Velg en dag som ikke har vært',
   no_dates: 'Velg minst én dag',
