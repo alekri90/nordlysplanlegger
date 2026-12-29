@@ -5,7 +5,8 @@ import { Button, Card, Chip, Divider, PressableScale, Sheet, Text, useToast } fr
 import { kitError } from '@/components/kit/kitShared';
 import { useTaskActions } from '@/data/hooks';
 import type { EventKit, KitBringItem } from '@/data/types';
-import { comingHouseholds, distributionLine, householdName, inSentence, isFree, receiverOf, suggestDistribution, thingsText, type Gift } from '@/lib/eventTasks';
+import { amountText } from '@/lib/activities';
+import { comingHouseholds, distributionLine, householdName, isFree, receiverOf, suggestDistribution, thingsText, thingText, type Gift } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { spacing } from '@/theme';
 
@@ -82,13 +83,14 @@ function Form({ kit, eventId, faces, onDone }: { kit: EventKit; eventId: string;
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 }}>
         <Text variant="callout" style={{ flex: 1 }}>
           {b.label}
+          {b.amount > 1 ? <Text variant="callout" color="textSecondary">{` · ${amountText(b.amount - b.taken, b.unit)}`}</Text> : null}
         </Text>
         <PressableScale
           onPress={() => setChanging(changing === b.id ? null : b.id)}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityState={{ expanded: changing === b.id }}
-          accessibilityLabel={household ? `Bytt hvem som tar ${inSentence(b.label)}` : `Gi ${inSentence(b.label)} til noen`}
+          accessibilityLabel={household ? `Bytt hvem som tar ${thingText(b)}` : `Gi ${thingText(b)} til noen`}
           style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs }}
         >
           <Text variant="footnote" color="primaryOnSoft">
@@ -123,7 +125,7 @@ function Form({ kit, eventId, faces, onDone }: { kit: EventKit; eventId: string;
                   home={h}
                   me={kit.me}
                   faces={faces}
-                  note={!before.length ? 'Har ingenting fra før' : before.length === 1 ? `Har ${inSentence(before[0].label)} fra før` : `Har ${thingsText(before.length)} fra før`}
+                  note={!before.length ? 'Har ingenting fra før' : before.length === 1 ? `Har ${thingText(before[0])} fra før` : `Har ${thingsText(before.length)} fra før`}
                   warn={h.id !== kit.household && !!kit.tasks?.unreached.includes(h.id)}
                 />
               </View>

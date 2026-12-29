@@ -5,7 +5,7 @@ import { confirmDestructive } from '@/components/people/PersonSheet';
 import { Button, Icon, ListRow, Sheet, Text, Toggle } from '@/components/ui';
 import type { EventKit, KitBringItem } from '@/data/types';
 import { amountText } from '@/lib/activities';
-import { askedNow, inSentence, isFull, whoText } from '@/lib/eventTasks';
+import { askedNow, isFull, thingText, whoText } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { namesText } from '@/lib/planning';
 import { spacing, useColors } from '@/theme';
@@ -96,7 +96,7 @@ export function ItemSheet({ item, kit, tasks, onClose, onGive, onAsk }: Props) {
                       onClose();
                       void tasks.remove(item);
                     };
-                    if (item.taken) confirmDestructive(`Fjerne ${inSentence(item.label)}?`, `${who ?? 'Noen'} har tatt den. Den forsvinner fra lista for alle.`, 'Fjern', remove);
+                    if (item.taken) confirmDestructive(`Fjerne ${thingText(item)}?`, `${who ?? 'Noen'} har tatt den. Den forsvinner fra lista for alle.`, 'Fjern', remove);
                     else remove();
                   }
             }

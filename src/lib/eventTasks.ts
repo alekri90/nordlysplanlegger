@@ -25,6 +25,9 @@ export const askedNow = (b: KitBringItem) => b.asked.filter((a) => !a.declined);
 export const isFree = (b: KitBringItem): boolean => !b.open && !isFull(b) && !askedNow(b).length;
 export const isTask = (b: Pick<KitBringItem, 'category'>): boolean => b.category === 'task';
 
+/** A thing in the middle of a sentence: «Vi tar kransekake», but «Vi tar «Hente is»», as something to do is a verb. */
+export const thingText = (b: Pick<KitBringItem, 'category' | 'label'>): string => (isTask(b) ? `«${b.label}»` : inSentence(b.label));
+
 export interface TaskGroups {
   /** What my household has, or a part of. */
   ours: KitBringItem[];
@@ -190,17 +193,23 @@ export function whoText(kit: EventKit, item: KitBringItem): string {
     if (h) h.count += w.count;
     else homes.set(w.household, { name: home ? householdName(home, kit.me) : w.name, count: w.count });
   }
-  return namesText([...homes.values()].map((h) => (item.amount > 1 && !item.open ? `${h.name} ${h.count}` : h.name)));
+  const names = [...homes].sort(([a], [b]) => Number(b === kit.household) - Number(a === kit.household)).map(([, h]) => (item.amount > 1 && !item.open ? `${h.name} ${h.count}` : h.name));
+  // «Maja og Marius, Jonas»: a pair among several is told apart by the comma.
+  return names.length > 1 && names.some((n) => n.includes(' og ')) ? names.join(', ') : namesText(names);
+}
+
+/** What somebody is called here, by their place in the event. */
+export function memberName(kit: EventKit, id: string): string {
+  return kit.people?.find((p) => p.memberId === id)?.name ?? kit.party?.people.find((p) => p.memberId === id)?.name ?? 'Noen';
 }
 
 /** What the organizer reads about those who lack something, one line for each kind of lack. `rest`: how many households are left out. */
 export function missingLines(kit: EventKit, only?: TaskNeed[], max = 3): { lines: string[]; rest: number } {
-  const name = (id: string) => kit.people?.find((p) => p.memberId === id)?.name ?? kit.party?.people.find((p) => p.memberId === id)?.name ?? 'Noen';
   const groups = new Map<string, { needs: TaskNeed[]; names: string[]; homes: number }>();
   for (const h of missingHouseholds(kit, only)) {
     const key = [...h.needs].sort().join();
     const g = groups.get(key) ?? { needs: h.needs, names: [], homes: 0 };
-    g.names.push(...h.memberIds.map(name));
+    g.names.push(...h.memberIds.map((id) => memberName(kit, id)));
     g.homes += 1;
     groups.set(key, g);
   }

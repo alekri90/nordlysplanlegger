@@ -24,7 +24,7 @@ const pollError = (e: unknown) => (e instanceof Error ? e.message : 'Noe gikk ga
 /** On an event, for the organizer: the event's activity now, and how to turn it into the winner. */
 export type PollActivity = { current: string | null; change: (type: KitActivityType) => Promise<unknown>; pending: boolean };
 
-export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; pollRef: PollRef; /** «Planlegg»: the winner of an idea poll becomes a new event. */ onPlan?: (label: string) => void; activity?: PollActivity }) {
+export function PollCard({ poll, pollRef, onPlan, activity, fold }: { poll: Poll; pollRef: PollRef; /** A decided poll is one line until somebody opens it. */ fold?: boolean; /** «Planlegg»: the winner of an idea poll becomes a new event. */ onPlan?: (label: string) => void; activity?: PollActivity }) {
   const colors = useColors();
   const toast = useToast();
   const actions = usePollActions(pollRef);
@@ -34,6 +34,7 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
   const [pick, setPick] = useState<string | null>(null);
   // «Rediger alternativene»: the organizer takes options away (the ones the poll started with too).
   const [editing, setEditing] = useState(false);
+  const [shown, setShown] = useState(false);
   // iOS can't open one sheet while another is still closing: the next waits for the first.
   const afterMenu = useRef<(() => void) | null>(null);
   const total = Math.max(1, ...poll.options.map((o) => o.votes));
@@ -103,6 +104,23 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
     open && poll.closesAt ? deadlineText(poll.closesAt) : null,
     `${poll.voters} har stemt`,
   ].filter(Boolean);
+
+  // What the winner can still become stays in sight.
+  if (fold && !open && !shown && !convert && !(winner && onPlan)) {
+    return (
+      <Card style={{ paddingVertical: spacing.xs }}>
+        <PressableScale onPress={() => setShown(true)} scaleTo={0.985} accessibilityRole="button" accessibilityState={{ expanded: false }} accessibilityLabel={`${poll.question} ${pollSummary(poll)}`} accessibilityHint="Se stemmene" style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text variant="callout">{winner ? winner.label : poll.question}</Text>
+            <Text variant="footnote" color="textSecondary">
+              {winner ? poll.question : pollSummary(poll)}
+            </Text>
+          </View>
+          <Icon name="chevron-down" size={18} color="textSecondary" />
+        </PressableScale>
+      </Card>
+    );
+  }
 
   return (
     <Card style={{ gap: spacing.md }}>
@@ -341,7 +359,7 @@ export function PollCard({ poll, pollRef, onPlan, activity }: { poll: Poll; poll
 /**
  * The polls on an event or in a group, newest first, with «Ny avstemning» for those who may make one.
  */
-export function PollList({ polls, pollRef, canCreate, onPlan, activity, title = 'Avstemninger', emptyHint }: { polls: Poll[]; pollRef: PollRef; canCreate: boolean; onPlan?: (label: string) => void; activity?: PollActivity; title?: string; emptyHint?: string }) {
+export function PollList({ polls, pollRef, canCreate, onPlan, activity, title = 'Avstemninger', emptyHint, fold }: { fold?: boolean; polls: Poll[]; pollRef: PollRef; canCreate: boolean; onPlan?: (label: string) => void; activity?: PollActivity; title?: string; emptyHint?: string }) {
   if (!polls.length && !canCreate) return null;
   const create = () => router.push({ pathname: '/poll/new', params: { ...(pollRef.eventId ? { eventId: pollRef.eventId } : {}), ...(pollRef.groupId ? { groupId: pollRef.groupId } : {}) } });
   return (
@@ -360,7 +378,7 @@ export function PollList({ polls, pollRef, canCreate, onPlan, activity, title = 
         ) : null}
       </View>
       {polls.map((p) => (
-        <PollCard key={p.id} poll={p} pollRef={pollRef} onPlan={onPlan} activity={activity} />
+        <PollCard key={p.id} poll={p} pollRef={pollRef} onPlan={onPlan} activity={activity} fold={fold} />
       ))}
       {!polls.length && canCreate ? (
         <PressableScale onPress={create} accessibilityRole="button" accessibilityLabel="Lag en avstemning">

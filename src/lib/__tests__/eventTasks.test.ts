@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventKit, KitBringItem, KitHousehold, TaskNeed } from '../../data/types';
-import { distributionLine, isFree, missingHouseholds, missingLine, receiverOf, shareHint, shortNames, suggestDistribution, taskGroups, thingsPerHousehold } from '../eventTasks.ts';
+import { amComing, comingHouseholds, distributionLine, inSentence, isFree, missingHouseholds, missingLine, missingLines, receiverOf, shareHint, shortNames, suggestDistribution, taskGroups, thingsPerHousehold, thingText, whenText, whoText } from '../eventTasks.ts';
 
 const home = (id: string, names: string[], over: Partial<KitHousehold> = {}): KitHousehold => ({
   id,
@@ -124,5 +124,54 @@ describe('who lacks what', () => {
   it('keeps a long row of names short', () => {
     assert.equal(shortNames(['Lise', 'Ola']), 'Lise og Ola');
     assert.equal(shortNames(['Lise', 'Ola', 'Per', 'Siv']), 'Lise, Ola og 2 til');
+  });
+});
+
+describe('what the pages say', () => {
+  it('puts a thing in the middle of a sentence, and quotes something to do', () => {
+    assert.equal(inSentence('Kransekake'), 'kransekake');
+    assert.equal(inSentence('BBQ-saus'), 'BBQ-saus');
+    assert.equal(thingText(thing('Kransekake')), 'kransekake');
+    assert.equal(thingText(thing('Hente is', { category: 'task' })), '«Hente is»');
+  });
+
+  it('says who has it: us first, how many each when it is counted, and a pair told apart', () => {
+    const who = (household: string, name: string, count = 1) => ({ household, memberId: `m-${name}`, name, count });
+    const k = kit(five, [], { me: 'm-Per', household: 'c' });
+    assert.equal(whoText(k, thing('Is', { taken: 1, who: [who('e', 'Siv')] })), 'Siv');
+    assert.equal(whoText(k, thing('Brus', { amount: 6, unit: 'flasker', taken: 6, who: [who('e', 'Siv', 2), who('c', 'Per', 4)] })), 'Du 4 og Siv 2');
+    assert.equal(whoText(k, thing('Raketter', { open: true, who: [who('d', 'Lise'), who('e', 'Siv')] })), 'Lise og Jon, Siv');
+    // Both in the same household have put their name on it.
+    assert.equal(whoText(k, thing('Brus', { amount: 4, taken: 3, who: [who('d', 'Lise', 1), who('d', 'Jon', 2)] })), 'Lise og Jon 3');
+  });
+
+  it('gathers those who lack the same in one line, and counts the rest', () => {
+    const missing = (household: string, name: string, needs: TaskNeed[]) => ({ household, memberId: `m-${name}`, needs });
+    const people = ['Emma', 'Kari', 'Per', 'Lise', 'Siv'].map((name) => ({ memberId: `m-${name}`, name, household: name, attending: true }));
+    const k = kit(five, [], {
+      people: people as unknown as EventKit['people'],
+      tasks: { remind: true, nextReminder: null, toldAt: null, tellsAt: null, news: false, unreached: [], missing: [missing('b', 'Kari', ['diet']), missing('c', 'Per', ['diet']), missing('d', 'Lise', ['tasks']), missing('e', 'Siv', ['tasks', 'diet'])] },
+    });
+    assert.deepEqual(missingLines(k), { lines: ['Kari og Per har ikke svart på allergier', 'Lise har ikke valgt noe', 'Siv har ikke valgt noe og svart på allergier'], rest: 0 });
+    assert.deepEqual(missingLines(k, undefined, 1).rest, 2);
+    assert.deepEqual(missingLines(k, ['tasks']), { lines: ['Lise og Siv har ikke valgt noe'], rest: 0 });
+  });
+
+  it('knows who is coming', () => {
+    const away = home('f', ['Tor']);
+    away.members[0].attending = false;
+    const k = kit([...five, away], [], { me: 'm-Tor', party: { households: [...five, away], people: [{ memberId: 'm-Tor', name: 'Tor', attending: false }] as unknown as NonNullable<EventKit['party']>['people'] } });
+    assert.equal(comingHouseholds(k).length, 5);
+    assert.equal(amComing(k), false);
+    assert.equal(amComing({ ...k, party: { ...k.party!, people: [{ ...k.party!.people[0], attending: true }] } }), true);
+    assert.equal(amComing({ ...k, me: null }), false);
+  });
+
+  it('says when the app reminds them', () => {
+    const now = new Date(2026, 11, 29, 14, 0);
+    assert.equal(whenText(new Date(2026, 11, 29, 18, 0).toISOString(), now), 'i dag kl. 18');
+    assert.equal(whenText(new Date(2026, 11, 30, 10, 15).toISOString(), now), 'i morgen kl. 10:15');
+    assert.equal(whenText(new Date(2027, 0, 2, 10, 0).toISOString(), now), 'på lørdag kl. 10');
+    assert.match(whenText(new Date(2027, 0, 12, 10, 0).toISOString(), now), /^12\. jan\S* kl\. 10$/);
   });
 });

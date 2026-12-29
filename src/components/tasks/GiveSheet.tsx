@@ -6,7 +6,7 @@ import { kitError } from '@/components/kit/kitShared';
 import { useTaskActions } from '@/data/hooks';
 import type { EventKit, KitBringItem, KitHousehold } from '@/data/types';
 import { amountText } from '@/lib/activities';
-import { comingHouseholds, householdName, inSentence, receiverOf, thingsPerHousehold, thingsText } from '@/lib/eventTasks';
+import { comingHouseholds, householdName, receiverOf, thingsPerHousehold, thingsText, thingText } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { spacing } from '@/theme';
 
@@ -58,7 +58,7 @@ export function GiveSheet({ item, kit, eventId, faces, onClose, onUnreached }: P
       if (!r.given) toast('Noen tok den i mellomtiden');
       else {
         const mine = h.id === kit.household;
-        toast({ message: mine ? `${householdName(h, kit.me)} tar ${inSentence(item.label)}` : `${householdName(h)} har fått ${inSentence(item.label)}`, tone: 'success', icon: 'check' });
+        toast({ message: mine ? `${householdName(h, kit.me)} tar ${thingText(item)}` : `${householdName(h)} har fått ${thingText(item)}`, tone: 'success', icon: 'check' });
         after.current = r.unreached;
       }
       onClose();
@@ -76,7 +76,7 @@ export function GiveSheet({ item, kit, eventId, faces, onClose, onUnreached }: P
         after.current = [];
         if (ids.length) onUnreached(ids);
       }}
-      title={item ? `Hvem skal ta ${inSentence(item.label)}?` : ''}
+      title={item ? `Hvem skal ta ${thingText(item)}?` : ''}
       subtitle={left > 1 ? `De får resten: ${amountText(left, item!.unit)}.` : undefined}
       scroll
     >

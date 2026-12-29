@@ -170,7 +170,7 @@ export function TripInvitation({ invite }: { invite: InviteView }) {
             </Text>
           ) : null}
           {me && !isOrganizer ? <EventMessages eventId={e.id} isOrganizer={false} /> : null}
-          {!isOrganizer && (planning || going) ? (polls.data ?? []).map((p) => <PollCard key={p.id} poll={p} pollRef={kitRef} />) : null}
+          {!isOrganizer && (planning || going) ? (polls.data ?? []).map((p) => <PollCard key={p.id} poll={p} pollRef={kitRef} fold />) : null}
           {going && kit?.bring.length ? (
             <LinkPanel>
               <TaskTab kit={kit} event={null} type={activityType('trip')} tasks={tasks} closed={closed} adding={adding} onAdding={setAdding} />

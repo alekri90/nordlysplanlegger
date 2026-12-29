@@ -131,7 +131,7 @@ function Row({ title, note, action }: { title: string; note?: string | null; act
           </Text>
         ) : null}
       </View>
-      {action}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>{action}</View>
     </View>
   );
 }

@@ -54,7 +54,7 @@ export function ItemRow({ item, status, leading, right, onPress, hint }: RowProp
   const part = item.amount > 1 && !item.open && item.taken > 0 && item.taken < item.amount ? `${item.taken} av ${amount} er tatt` : null;
   const under = [part, status ?? item.note ?? (item.dish ? `Til ${item.dish.toLowerCase()}` : null)].filter(Boolean).join(' · ');
   const words = (
-    <View style={{ flex: 1, minWidth: 0, gap: 1, paddingVertical: spacing.sm }}>
+    <View style={{ flex: 1, minWidth: 0, gap: 1, paddingVertical: spacing.sm, justifyContent: 'center' }}>
       <Text variant="callout">
         {item.label}
         {amount && !part && !item.open ? <Text variant="callout" color="textSecondary">{` · ${amount}`}</Text> : null}
@@ -76,7 +76,8 @@ export function ItemRow({ item, status, leading, right, onPress, hint }: RowProp
       ) : (
         words
       )}
-      {right}
+      {/* Its own box: a button by itself would stand at the top of the row. */}
+      {right ? <View style={{ flexShrink: 1, justifyContent: 'center' }}>{right}</View> : null}
     </View>
   );
 }
@@ -87,7 +88,7 @@ export function Who({ kit, item, faces }: { kit: EventKit; item: KitBringItem; f
   if (!first) return null;
   const home = kit.party?.households.find((h) => h.id === first.household);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1, maxWidth: '52%' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1, maxWidth: 170 }}>
       <Text variant="footnote" color="textSecondary" align="right" style={{ flexShrink: 1 }} numberOfLines={2}>
         {whoText(kit, item)}
       </Text>

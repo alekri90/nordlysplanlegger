@@ -55,6 +55,8 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
     else groups.push({ group: l.group, lines: [l] });
   }
   const k = kit.data;
+  // Nothing of its own (a dinner nobody has written anything about): no empty room on the page.
+  if (!holiday && !lines.length && !(isOrganizer && fields.length) && !type.kit.poker && !type.kit.cinema && !type.kit.festival && !on('rides')) return null;
 
   return (
     <View style={[{ gap: spacing.md }, style]}>

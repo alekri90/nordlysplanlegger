@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Button, Text } from '@/components/ui';
 import type { KitBringItem } from '@/data/types';
 import { amountText } from '@/lib/activities';
-import { inSentence, isTask } from '@/lib/eventTasks';
+import { isTask, thingText } from '@/lib/eventTasks';
 import { spacing } from '@/theme';
 
 import type { useTasks } from './useTasks';
@@ -15,7 +15,7 @@ export function AskedMe({ item, tasks }: { item: KitBringItem; tasks: ReturnType
     <View style={{ gap: spacing.sm, paddingVertical: spacing.sm }}>
       <View style={{ gap: 2 }}>
         <Text variant="callout">
-          {item.askMe?.by ?? 'Arrangøren'} spør: Kan {tasks.us ? 'dere' : 'du'} {isTask(item) ? 'ta' : 'ta med'} {inSentence(item.label)}
+          {item.askMe?.by ?? 'Arrangøren'} spør: Kan {tasks.us ? 'dere' : 'du'} {isTask(item) ? 'ta' : 'ta med'} {thingText(item)}
           {item.amount > 1 && !item.open ? ` (${amountText(left, item.unit) || `1 ${item.unit ?? ''}`.trim()})` : ''}?
         </Text>
         {item.askMe?.note ? (

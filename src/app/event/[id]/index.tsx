@@ -123,11 +123,12 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>(initialTab ?? 'plan');
+  const frame = useFrame();
   const scroll = useRef<ScrollView>(null);
   const openTab = (next: Tab) => {
     setTab(next);
     // On a phone the photo gives way to a small header, so the page starts at the top again.
-    scroll.current?.scrollTo({ y: 0, animated: false });
+    if (!frame.columns) scroll.current?.scrollTo({ y: 0, animated: false });
   };
   const photosAt = useRef<View>(null);
   const [photosShown, setPhotosShown] = useState(false);
@@ -402,7 +403,6 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const myQueue = mine?.status === 'waitlisted' ? waitlist.findIndex((m) => m.id === mine.id) + 1 : 0;
   const showInterest = !isOrganizer && !!mine && mine.role === 'guest' && e.status === 'draft';
   // Beside the menu on a computer the photo is a card, and what you do stands to the right instead of at the bottom.
-  const frame = useFrame();
   const beside = frame.kind === 'shell';
   const heroHeight = beside ? 340 : Math.round(Math.min(340, Math.max(260, screenHeight * 0.34)));
   const faces = new Map(e.members.map((m) => [m.id, m.person]));
@@ -582,7 +582,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       </Text>
       <Button title="Finn neste dato" icon="refresh-cw" size="md" onPress={findDate} style={{ marginTop: spacing.lg }} />
     </Card>
-  ) : isPast || (isOrganizer && !e.groupId && e.status === 'confirmed' && e.members.length > 2) ? (
+  ) : isPast ? (
     <Card style={{ marginTop: spacing.xl, backgroundColor: colors.feature, borderWidth: 0 }}>
       <Text variant="title3" style={{ color: colors.textOnFeature }}>
         Skal dere gjøre dette igjen?
@@ -611,7 +611,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const ownPolls = polls.data?.filter((p) => !inPlan.has(p.id)) ?? [];
   const pollsPart = e.status !== 'cancelled' && !roleHolder && (ownPolls.length || (isOrganizer && !isPast)) ? (
     <View style={{ marginTop: spacing.xl }}>
-      <PollList polls={ownPolls} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} />
+      <PollList polls={ownPolls} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} fold />
     </View>
   ) : null;
   const holderPart = roleHolder ? (
@@ -882,9 +882,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       {isOrganizer ? messagesPart : null}
       {pollsPart}
       {side ? null : payPart}
-      {side ? null : againPart}
       {expensePart}
       {photosPart}
+      {side ? null : againPart}
     </>
   );
   const tabContent = (side: boolean) => (at === 'tasks' ? tasksPart : at === 'people' ? peoplePart : planPart(side));
@@ -894,7 +894,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       {rolePart}
       {readyPart}
       {gatedPart || rolePart || readyPart ? <View style={{ height: spacing.md }} /> : null}
-      {at === 'plan' ? waitingPart : null}
+      {at === 'plan' && !frame.columns ? waitingPart : null}
     </>
   );
 
@@ -915,6 +915,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
               side={
                 <>
                   {actionsPart ? <View style={{ marginBottom: spacing.md }}><InlineActions>{actionsPart}</InlineActions></View> : null}
+                  {roleHolder ? null : waitingPart}
                   {factsPart}
                   {againPart}
                   {payPart}

@@ -24,6 +24,8 @@ type Props = {
   attendees: Attendee[];
   dated: boolean;
   closed: boolean;
+  /** From «Velg» on the thank-you page. */
+  startAtTasks?: boolean;
   /** «Plan». */
   children: ReactNode;
 };
@@ -35,8 +37,8 @@ export function LinkPanel({ children }: { children: ReactNode }) {
 }
 
 /** On the web link, for those who have said yes: the same three tabs as in the app, without an account. */
-export function LinkPlan({ kit, kitRef, type, by, polls, attendees, dated, closed, children }: Props) {
-  const [tab, setTab] = useState<Tab>('plan');
+export function LinkPlan({ kit, kitRef, type, by, polls, attendees, dated, closed, startAtTasks, children }: Props) {
+  const [tab, setTab] = useState<Tab>(startAtTasks ? 'tasks' : 'plan');
   const [adding, setAdding] = useState(false);
   const tasks = useTasks(kit, kitRef, by);
   const showTasks = !!kit?.bring.length && tasksOn(type, kit.details);

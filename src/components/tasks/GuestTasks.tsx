@@ -4,7 +4,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { Button, Card, Divider, Icon, PressableScale, Text } from '@/components/ui';
 import type { EventKit, KitBringItem } from '@/data/types';
 import { amountText } from '@/lib/activities';
-import { askedNow, inSentence, shareHint, taskGroups, whoText } from '@/lib/eventTasks';
+import { askedNow, shareHint, taskGroups, thingText, whoText } from '@/lib/eventTasks';
 import { namesText } from '@/lib/planning';
 import { spacing } from '@/theme';
 
@@ -50,7 +50,7 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
       );
     }
     return (
-      <PressableScale onPress={() => tasks.giveBack(b)} disabled={tasks.busy} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${b.given ? 'Kan ikke ta' : 'Angre'} ${inSentence(b.label)}`} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs }}>
+      <PressableScale onPress={() => tasks.giveBack(b)} disabled={tasks.busy} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${b.given ? 'Kan ikke ta' : 'Angre'} ${thingText(b)}`} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs }}>
         <Text variant="footnote" color="textSecondary">
           {b.given ? 'Kan ikke' : 'Angre'}
         </Text>
@@ -105,11 +105,11 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
                           size="sm"
                           variant="soft"
                           disabled={tasks.busy}
-                          accessibilityLabel={`${us ? 'Vi' : 'Jeg'} tar ${unit ? `${amountText(2, b.unit).replace('2', '1')} av ` : ''}${inSentence(b.label)}`}
+                          accessibilityLabel={`${us ? 'Vi' : 'Jeg'} tar ${unit ? `${amountText(2, b.unit).replace('2', '1')} av ` : ''}${thingText(b)}`}
                           onPress={() => void tasks.take(b)}
                         />
                         {b.addedByMe && !b.taken ? (
-                          <PressableScale onPress={() => void tasks.remove(b)} disabled={tasks.busy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Fjern ${inSentence(b.label)} fra lista`} style={{ padding: 6 }}>
+                          <PressableScale onPress={() => void tasks.remove(b)} disabled={tasks.busy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Fjern ${thingText(b)} fra lista`} style={{ padding: 6 }}>
                             <Icon name="x" size={16} color="textTertiary" />
                           </PressableScale>
                         ) : null}

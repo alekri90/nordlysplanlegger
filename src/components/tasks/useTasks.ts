@@ -3,7 +3,7 @@ import { kitError } from '@/components/kit/kitShared';
 import { useToast } from '@/components/ui';
 import { useKitActions } from '@/data/hooks';
 import type { BringItemInput, EventKit, KitBringItem, KitRef } from '@/data/types';
-import { inSentence, isSeveral, myHousehold } from '@/lib/eventTasks';
+import { isSeveral, myHousehold, thingText } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 
 /** What one can do with the list, said back in a few words. `by`: first name of the one arranging. */
@@ -28,16 +28,16 @@ export function useTasks(kit: EventKit | null | undefined, kitRef: KitRef, by: s
   };
 
   const take = (item: KitBringItem) =>
-    run(() => actions.bring.mutateAsync({ action: 'claim', itemId: item.id }), item.amount > 1 && !item.open && item.myCount ? undefined : `${you} tar ${inSentence(item.label)}`);
+    run(() => actions.bring.mutateAsync({ action: 'claim', itemId: item.id }), item.amount > 1 && !item.open && item.myCount ? undefined : `${you} tar ${thingText(item)}`);
   const change = (item: KitBringItem, count: number) => run(() => actions.take.mutateAsync({ itemId: item.id, count }));
   /** Ours again to nobody. What the organizer gave is a «Kan ikke», and they hear about it: asked once more. */
   const giveBack = (item: KitBringItem) => {
     const back = () => run(() => actions.bring.mutateAsync({ action: 'unclaim', itemId: item.id }), item.given ? `${by} har fått beskjed` : undefined);
     if (!item.given) return void back();
-    confirmDestructive(`Kan ${us ? 'dere' : 'du'} ikke ta ${inSentence(item.label)}?`, `Da blir den ledig igjen, og ${by} får beskjed.`, 'Kan ikke', () => void back());
+    confirmDestructive(`Kan ${us ? 'dere' : 'du'} ikke ta ${thingText(item)}?`, `Da blir den ledig igjen, og ${by} får beskjed.`, 'Kan ikke', () => void back());
   };
   const answer = (item: KitBringItem, accept: boolean) =>
-    run(() => actions.answer.mutateAsync({ itemId: item.id, accept }), accept ? `${you} tar ${inSentence(item.label)}` : `Takk for svar. ${by} har fått beskjed.`);
+    run(() => actions.answer.mutateAsync({ itemId: item.id, accept }), accept ? `${you} tar ${thingText(item)}` : `Takk for svar. ${by} har fått beskjed.`);
   const remove = (item: KitBringItem) => run(() => actions.bring.mutateAsync({ action: 'remove', itemId: item.id }));
   const add = (items: BringItemInput[], done?: string) => run(() => actions.addItems.mutateAsync(items), done);
 

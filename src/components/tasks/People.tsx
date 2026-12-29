@@ -6,7 +6,7 @@ import { DietSheet } from '@/components/kit/DietSheet';
 import { householdLine, PartySheet, partyTotals } from '@/components/kit/KitParty';
 import { Card, Divider, Icon, ListRow, PressableScale, Tag, Text } from '@/components/ui';
 import type { EventKit, KitHousehold, KitRef } from '@/data/types';
-import { amComing, comingHouseholds, householdName, missingHouseholds, numberWord, shortNames, thingsPerHousehold, thingsText, upperFirst } from '@/lib/eventTasks';
+import { amComing, comingHouseholds, householdName, memberName, missingHouseholds, numberWord, shortNames, thingsPerHousehold, thingsText, upperFirst } from '@/lib/eventTasks';
 import { spacing } from '@/theme';
 
 import { HouseholdLine } from './GiveSheet';
@@ -41,7 +41,7 @@ export function People({ kit, kitRef, by, us, families, diet, closed, declined, 
   const lacking = new Map(missingHouseholds(kit).map((h) => [h.household, h.needs]));
   const diets = kit.diets ?? [];
   const dietOf = (h: KitHousehold) => diets.filter((d) => h.members.some((m) => m.memberId === d.memberId)).map((d) => d.diet);
-  const noDiet = missingHouseholds(kit, ['diet']).flatMap((h) => h.memberIds.map((id) => kit.people?.find((p) => p.memberId === id)?.name ?? kit.party?.people.find((p) => p.memberId === id)?.name ?? 'Noen'));
+  const noDiet = missingHouseholds(kit, ['diet']).flatMap((h) => h.memberIds.map((id) => memberName(kit, id)));
   const mine = amComing(kit);
 
   const family = (h: KitHousehold) => {
@@ -62,7 +62,7 @@ export function People({ kit, kitRef, by, us, families, diet, closed, declined, 
         style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 60, paddingVertical: spacing.sm }}
       >
         <HouseholdLine home={h} me={kit.me} faces={faces} note={note} />
-        {pill}
+        {pill ? <View style={{ justifyContent: 'center' }}>{pill}</View> : null}
         {can ? <Icon name="chevron-right" size={16} color="textTertiary" /> : null}
       </PressableScale>
     );
@@ -93,6 +93,9 @@ export function People({ kit, kitRef, by, us, families, diet, closed, declined, 
           </Card>
         </View>
       ) : null}
+
+      {/* Without families the people come first, then what they can't eat. */}
+      {families ? null : children}
 
       {diet && (kit.organizer || mine) ? (
         <View style={{ gap: spacing.sm }}>
@@ -128,7 +131,7 @@ export function People({ kit, kitRef, by, us, families, diet, closed, declined, 
         </View>
       ) : null}
 
-      {children}
+      {families ? children : null}
 
       <PartySheet kit={kit} kitRef={kitRef} memberId={editing} onClose={() => setEditing(null)} />
       <DietSheet visible={writing} kit={kit} kitRef={kitRef} by={by} us={us} onClose={() => setWriting(false)} />
