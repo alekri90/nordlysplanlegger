@@ -207,7 +207,11 @@ export function PollCard({ poll, pollRef, onPlan, activity, fold }: { poll: Poll
             onSubmitEditing={add}
             accessibilityLabel="Foreslå et alternativ"
           />
-          <Button title="Legg til" size="sm" variant="secondary" fullWidth={false} disabled={!adding.trim()} loading={actions.add.isPending} onPress={add} />
+          {adding.trim() ? (
+            <View>
+              <Button title="Legg til" size="sm" variant="secondary" fullWidth={false} loading={actions.add.isPending} onPress={add} />
+            </View>
+          ) : null}
         </View>
       ) : null}
 

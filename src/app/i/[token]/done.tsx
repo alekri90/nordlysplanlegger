@@ -17,6 +17,7 @@ import { isSeveral, myHousehold } from '@/lib/eventTasks';
 import { firstName } from '@/lib/eventText';
 import { isIosWeb, openAppStore, whereAmI } from '@/lib/getApp';
 import { getGuestSecret } from '@/lib/guestIdentity';
+import { givenName } from '@/lib/names';
 import { useWebPush } from '@/lib/webPush';
 import { useIsSignedIn } from '@/state/session';
 import { spacing, useColors } from '@/theme';
@@ -43,8 +44,9 @@ function benefits(organizer: string, app: boolean, push: boolean): { icon: IconN
 /** Thanks! Then the app, with what it gives you for this plan — answering without it still works. */
 export default function Done() {
   const colors = useColors();
-  const { token, name, attending } = useLocalSearchParams<{ token: string; name?: string; attending?: string }>();
+  const { token, name: sent, attending } = useLocalSearchParams<{ token: string; name?: string; attending?: string }>();
   const invite = useInvite(token);
+  const name = sent ?? givenName(invite.data?.myResponse) ?? undefined;
   const signedIn = useIsSignedIn();
   const browserPush = useWebPush((s) => s.state);
   const organizer = invite.data ? firstName(invite.data.organizer.name) : 'arrangøren';
