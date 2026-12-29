@@ -72,7 +72,9 @@ function Form({ kit, eventId, faces, onDone }: { kit: EventKit; eventId: string;
       if (!r.given) toast('Ingenting ble fordelt. Alt ble tatt i mellomtiden.');
       else {
         haptics.success();
-        const done = `${upperFirst(thingsText(r.given))} er fordelt. De svarer ja eller nei`;
+        // What the organizer took themselves needs no answer.
+        const asked = now.some((g) => g.household !== kit.household && !r.skipped.includes(g.itemId));
+        const done = `${upperFirst(thingsText(r.given))} er fordelt${asked ? '. De svarer ja eller nei' : ''}`;
         toast({ message: r.skipped.length ? `${done}. ${upperFirst(numberWord(r.skipped.length))} ble tatt i mellomtiden.` : done, tone: 'success', icon: 'check' });
       }
       onDone(r.unreached);
