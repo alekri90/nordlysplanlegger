@@ -892,6 +892,44 @@ export interface ClearanceDay {
   ok: boolean | null;
 }
 
+/** «Lagre og send senere»: a plan that isn't sent, for the one who made it and those who help. No event exists yet. */
+export interface PlanDraft {
+  id: string;
+  /** Counts up with every change, so two can't write over each other. */
+  rev: number;
+  mine: boolean;
+  status: 'open' | 'sending' | 'sent';
+  /** When it is sent. */
+  eventId: string | null;
+  /** What the create flow has filled in (state/createDraft.ts). */
+  draft: Record<string, unknown>;
+  updatedAt: string;
+  /** Null when that was me. */
+  updatedByName: string | null;
+  organizer: Person;
+  editors: Person[];
+  /** Everyone to be invited, by name: a helper may not know them. */
+  people: Person[];
+}
+
+export interface PlanDraftRow {
+  id: string;
+  title: string;
+  coverImageUrl: string | null;
+  mine: boolean;
+  organizerName: string;
+  updatedAt: string;
+}
+
+export interface SavePlanDraftInput {
+  /** Neither for a new one. */
+  id?: string;
+  rev?: number;
+  title: string;
+  coverImageUrl: string;
+  draft: Record<string, unknown>;
+}
+
 /** «Avklar med noen først»: days proposed to one person before anyone is invited. */
 export interface DateClearance {
   id: string;

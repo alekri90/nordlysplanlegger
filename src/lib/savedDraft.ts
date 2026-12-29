@@ -27,17 +27,18 @@ export function hasContent(d: Content): boolean {
 
 /**
  * Kept while planning. Not on «Sendt», not outside the flow, and not when finding a date for an event
- * that already exists (that event moves on without the draft, so offering it later would be wrong).
+ * that already exists (that event moves on without the draft, so offering it later would be wrong), nor when it is kept with us
+ * («Lagre og send senere»: others may have changed it since).
  */
-export function shouldSave(d: Content & Pick<CreateDraft, 'existingEventId'>, step: string): boolean {
-  return hasContent(d) && !d.existingEventId && (step === '/create' || step.startsWith('/create/')) && step !== '/create/sent';
+export function shouldSave(d: Content & Pick<CreateDraft, 'existingEventId'> & Partial<Pick<CreateDraft, 'shared'>>, step: string): boolean {
+  return hasContent(d) && !d.existingEventId && !d.shared && (step === '/create' || step.startsWith('/create/')) && step !== '/create/sent';
 }
 
-type Start = Content & Pick<CreateDraft, 'source' | 'groupId' | 'existingEventId' | 'activityType' | 'fixedDate' | 'fromCalendar' | 'spontaneous'>;
+type Start = Content & Pick<CreateDraft, 'source' | 'groupId' | 'existingEventId' | 'activityType' | 'fixedDate' | 'fromCalendar' | 'spontaneous'> & Partial<Pick<CreateDraft, 'shared'>>;
 
 /** A fresh start from «Planlegg noe»: nothing chosen yet, not from a group, an event, an idea or a day in the calendar. */
 export function isFreshStart(d: Start): boolean {
-  return d.source === 'new' && !d.groupId && !d.existingEventId && !d.activityType && !d.fixedDate && !d.fromCalendar && !d.spontaneous && !hasContent(d);
+  return d.source === 'new' && !d.groupId && !d.existingEventId && !d.activityType && !d.fixedDate && !d.fromCalendar && !d.spontaneous && !d.shared && !hasContent(d);
 }
 
 /**

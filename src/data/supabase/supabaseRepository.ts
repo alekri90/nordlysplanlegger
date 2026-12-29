@@ -17,6 +17,7 @@ import { fail } from './errors';
 import { cinemaMethods } from './cinemaMethods';
 import { festivalMethods, festivalRow } from './festivalMethods';
 import { paymentMethods } from './paymentMethods';
+import { draftMethods } from './draftMethods';
 import { planningMethods } from './planningMethods';
 import { setupRow, tripMethods } from './tripMethods';
 import type { ActivityDetailsData, BringCategory, EventKit, RemindResult, TaskNeed,
@@ -715,6 +716,7 @@ async function afterCreate(r: Repository, eventId: string, input: CreateEventInp
 export const supabaseRepository: Repository = {
   kind: 'supabase',
   ...planningMethods,
+  ...draftMethods(requireUserId, uploadImage),
   ...cinemaMethods,
 
   ...festivalMethods,

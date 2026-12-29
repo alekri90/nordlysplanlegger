@@ -17,6 +17,7 @@ import { blankPlan, type FestivalPlan, type FestivalPreset } from '@/lib/festiva
 import type { FestivalPicks } from '@/lib/festivalChoices';
 import type { OwnQuestion } from '@/lib/guestQuestions';
 import { festivalInText, festivalPreset } from '@/lib/festivalCatalog';
+import type { SharedPlan } from '@/lib/planDraft';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
 import { suggestDatesForWeekdays, suggestedMonth, type Period } from '@/lib/period';
@@ -122,6 +123,8 @@ export type CreateDraft = {
   suggested: boolean;
   /** A place, a table or an evening they chose while writing the name, and the plan as it was before. */
   picked: Picked | null;
+  /** «Lagre og send senere»: this one is kept with us (state/planDraft.ts). Null: only on this phone. */
+  shared: SharedPlan | null;
 };
 
 /** The festival's setup page (create/festival.tsx). The place is `placeName`, the time `startTime`. */
@@ -259,6 +262,7 @@ const initial = (): CreateDraft => ({
   ownQuestions: [],
   suggested: false,
   picked: null,
+  shared: null,
 });
 
 /** An empty plan: what «Planlegg noe» starts from. */

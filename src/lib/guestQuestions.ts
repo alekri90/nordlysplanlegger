@@ -29,6 +29,10 @@ export interface AskedItem {
   without: Partial<CreateDraft> | null;
 }
 
+/** A holiday away and a festival have their own questions, and for these there is nobody to ask yet. */
+export const asksGuests = (d: Pick<CreateDraft, 'trip' | 'festival' | 'clearance' | 'existingEventId' | 'spontaneous'>, asksRole: boolean) =>
+  !asksRole && !d.trip && !d.festival && !d.clearance && !d.existingEventId && !d.spontaneous;
+
 export const MAX_OWN_QUESTIONS = 5;
 const PLACE_QUESTION = 'Hvor skal vi være?';
 

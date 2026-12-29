@@ -8202,5 +8202,135 @@ console.log('\nSpørsmålskort: alt som venter på svar, samlet');
   });
 }
 
+console.log('\nUtkast: planen lagres, flere lager den, og den sendes når arrangøren vil');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const p = {};
+  for (const n of ['emma', 'kari', 'per', 'ola', 'fremmed']) {
+    [{ id: p[n] }] = await q(`insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id`, [`${n}@utkast.test`, { display_name: n[0].toUpperCase() + n.slice(1) + ' Utkast' }]);
+  }
+  const friends = async (a, b) => q(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')`, [a, b]);
+  await friends(p.emma, p.kari); await friends(p.emma, p.per);
+  // Ola is only Kari's friend.
+  await friends(p.kari, p.ola);
+  const save = async (u, input) => (await asUser(u, 'select save_plan_draft($1) r', [{ title: 'Hagefest', cover_image_url: 'https://x.test/a.jpg', ...input }]))[0].r;
+  const get = async (u, id) => (await asUser(u, 'select get_plan_draft($1) r', [id]))[0].r;
+  const list = async (u) => (await asUser(u, 'select list_plan_drafts() r'))[0].r.map((d) => d.title);
+  const news = async (u) => (await q('select title from notifications where user_id = $1 order by created_at, id', [u])).map((n) => n.title);
+  const claim = async (u, id, rev) => (await asUser(u, 'select claim_plan_draft($1, $2) r', [id, rev]))[0].r;
+  const send = async (id, members) => {
+    const [{ r }] = await asUser(p.emma, 'select create_event($1) r', [{ title: 'Hagefest', category: 'party', date_mode: 'fixed', fixed_date: '2088-06-12', member_user_ids: members }]);
+    await asUser(p.emma, 'select finish_plan_draft($1, $2)', [id, r.event_id]);
+    return r.event_id;
+  };
+  const forget = () => q('delete from notifications where user_id = any($1)', [Object.values(p)]);
+
+  await check('kept: no event, nobody is told, and only the organizer sees it', async () => {
+    const events = (await q('select count(*)::int n from events'))[0].n;
+    const { id, rev } = await save(p.emma, { draft: { memberIds: [p.per], title: 'Hagefest' } });
+    assert.equal(rev, 1);
+    assert.equal((await q('select count(*)::int n from events'))[0].n, events);
+    assert.deepEqual(await news(p.per), []);
+    assert.deepEqual([await list(p.emma), await list(p.per), await list(p.kari)], [['Hagefest'], [], []]);
+    assert.equal(await get(p.per, id), null);
+    assert.deepEqual((await get(p.emma, id)).people.map((x) => x.name), ['Per Utkast']);
+    await assert.rejects(asUser(p.per, 'select * from plan_drafts'), /permission denied/);
+    await assert.rejects(save(p.per, { id, rev, draft: {} }), /not_found/);
+    await assert.rejects(claim(p.per, id, rev), /not_found/);
+    await asUser(p.per, 'select leave_plan_draft($1)', [id]);
+    assert.deepEqual(await list(p.emma), ['Hagefest'], 'nobody else can delete it');
+    await asUser(p.emma, 'select leave_plan_draft($1)', [id]);
+    assert.deepEqual(await list(p.emma), []);
+  });
+
+  await check('a helper is told once, may change it, and neither send it nor choose who helps', async () => {
+    const { id } = await save(p.emma, { draft: { memberIds: [p.per], groupId: 'min-gjeng' } });
+    await asUser(p.emma, 'select set_plan_editors($1, $2)', [id, [p.kari, p.fremmed, p.emma]]);
+    assert.deepEqual(await news(p.kari), ['Emma vil ha deg med på å planlegge Hagefest']);
+    assert.deepEqual(await news(p.fremmed), [], 'not a stranger');
+    assert.deepEqual((await get(p.kari, id)).editors.map((e) => e.name), ['Kari Utkast']);
+    assert.deepEqual([(await get(p.kari, id)).mine, (await get(p.emma, id)).mine], [false, true]);
+    const r = await save(p.kari, { id, rev: 1, draft: { memberIds: [p.per, p.ola], groupId: null } });
+    assert.equal(r.rev, 2);
+    const now = await get(p.emma, id);
+    assert.deepEqual([now.updated_by_name, now.draft.groupId, now.people.map((x) => x.name)], ['Kari', 'min-gjeng', ['Ola Utkast', 'Per Utkast']]);
+    await assert.rejects(save(p.emma, { id, rev: 1, draft: {} }), /plan_changed/, 'not over what Kari has just written');
+    await assert.rejects(asUser(p.kari, 'select set_plan_editors($1, $2)', [id, [p.kari, p.ola]]), /not_found/);
+    await assert.rejects(claim(p.kari, id, 2), /not_found/);
+    await assert.rejects(asUser(p.kari, 'select finish_plan_draft($1, gen_random_uuid())', [id]), /not_found/);
+    // Off and on again.
+    await asUser(p.emma, 'select set_plan_editors($1, $2)', [id, []]);
+    assert.equal(await get(p.kari, id), null);
+    await assert.rejects(save(p.kari, { id, rev: 2, draft: {} }), /not_found/);
+    await asUser(p.emma, 'select set_plan_editors($1, $2)', [id, [p.kari]]);
+    assert.equal((await news(p.kari)).length, 1);
+    await asUser(p.kari, 'select leave_plan_draft($1)', [id]);
+    assert.deepEqual([await list(p.kari), await list(p.emma)], [[], ['Hagefest']]);
+    await asUser(p.emma, 'select leave_plan_draft($1)', [id]);
+    await forget();
+  });
+
+  await check('sent: everyone gets one invitation, also the one only the helper knows, and the helper is a co-host with an answer to give', async () => {
+    const { id } = await save(p.emma, { draft: { memberIds: [p.per] } });
+    await asUser(p.emma, 'select set_plan_editors($1, $2)', [id, [p.kari]]);
+    await save(p.kari, { id, rev: 1, draft: { memberIds: [p.per, p.ola, p.fremmed] } });
+    await forget();
+    assert.equal((await claim(p.emma, id, 2)).event_id, null);
+    await assert.rejects(claim(p.emma, id, 2), /plan_sending/, 'not twice');
+    await assert.rejects(save(p.kari, { id, rev: 2, draft: {} }), /plan_sent/, 'nothing is changed on the way out');
+    const ev = await send(id, [p.per, p.ola, p.fremmed]);
+    const rows = await q('select user_id, status, is_cohost, invited_by from event_members where event_id = $1 and role = $2', [ev, 'guest']);
+    const row = (u) => rows.find((r) => r.user_id === u);
+    assert.equal(rows.length, 3, 'Per, Ola and Kari, not the stranger');
+    assert.deepEqual([row(p.kari).status, row(p.kari).is_cohost, row(p.ola).is_cohost, row(p.ola).invited_by], ['invited', true, false, p.kari]);
+    for (const u of [p.per, p.ola, p.kari]) assert.deepEqual(await news(u), ['Emma inviterte deg til Hagefest']);
+    assert.deepEqual(await news(p.fremmed), []);
+    await asUser(p.emma, 'select finish_plan_draft($1, $2)', [id, ev]);
+    assert.equal((await news(p.ola)).length, 1, 'finishing twice changes nothing');
+    assert.equal((await claim(p.emma, id, 2)).event_id, ev, 'sending again leads to the event');
+    assert.deepEqual([await list(p.emma), await list(p.kari), (await get(p.kari, id)).event_id, (await get(p.kari, id)).draft], [[], [], ev, {}]);
+    await forget();
+  });
+
+  await check('the app was closed halfway: open again if nothing was made, otherwise what was made is it', async () => {
+    const { id } = await save(p.emma, { draft: { memberIds: [p.per] } });
+    await claim(p.emma, id, 1);
+    await asUser(p.emma, 'select release_plan_draft($1)', [id]);
+    assert.equal((await save(p.emma, { id, rev: 1, draft: { memberIds: [p.per] } })).rev, 2);
+    await claim(p.emma, id, 2);
+    const old = () => q(`update plan_drafts set sending_at = now() - interval '5 minutes' where id = $1`, [id]);
+    await old();
+    assert.equal((await claim(p.emma, id, 2)).event_id, null, 'nothing was made: may be sent');
+    const [{ r }] = await asUser(p.emma, 'select create_event($1) r', [{ title: 'Hagefest', category: 'party', date_mode: 'fixed', fixed_date: '2088-06-12', member_user_ids: [p.per] }]);
+    await old();
+    await q(`update events set created_at = now() - interval '4 minutes' where id = $1`, [r.event_id]);
+    await q(`update plan_drafts set created_at = now() - interval '10 minutes' where id = $1`, [id]);
+    assert.equal((await claim(p.emma, id, 2)).event_id, r.event_id);
+    await forget();
+  });
+
+  await check('blocked meanwhile: a helper is out, and a guest is not invited', async () => {
+    const { id } = await save(p.emma, { draft: { memberIds: [] } });
+    await asUser(p.emma, 'select set_plan_editors($1, $2)', [id, [p.kari]]);
+    await save(p.kari, { id, rev: 1, draft: { memberIds: [p.ola] } });
+    await q('insert into user_blocks (blocker_id, blocked_id) values ($1, $2)', [p.ola, p.emma]);
+    await claim(p.emma, id, 2);
+    const ev = await send(id, [p.ola]);
+    assert.deepEqual((await q(`select user_id from event_members where event_id = $1 and role = 'guest'`, [ev])).map((r) => r.user_id), [p.kari]);
+    const { id: two } = await save(p.emma, { draft: {} });
+    await asUser(p.emma, 'select set_plan_editors($1, $2)', [two, [p.kari]]);
+    await q('insert into user_blocks (blocker_id, blocked_id) values ($1, $2)', [p.emma, p.kari]);
+    assert.deepEqual([await get(p.kari, two), await list(p.kari)], [null, []]);
+  });
+
+  await check('only signed in, and the table itself is closed', async () => {
+    const can = async (role, f) => (await q('select has_function_privilege($1, $2, $3) s', [role, f, 'execute']))[0].s;
+    for (const f of ['save_plan_draft(jsonb)', 'get_plan_draft(uuid)', 'list_plan_drafts()', 'set_plan_editors(uuid, uuid[])', 'finish_plan_draft(uuid, uuid)', 'claim_plan_draft(uuid, int)', 'release_plan_draft(uuid)', 'leave_plan_draft(uuid)'])
+      assert.deepEqual([await can('anon', `public.${f}`), await can('authenticated', `public.${f}`)], [false, true], f);
+    for (const f of ['plan_draft_role(plan_drafts)', 'plan_draft_sending(plan_drafts)', 'plan_draft_added(jsonb, jsonb)']) assert.equal(await can('authenticated', `public.${f}`), false, f);
+    for (const role of ['anon', 'authenticated']) for (const a of ['select', 'insert', 'update', 'delete']) assert.equal((await q(`select has_table_privilege($1, 'public.plan_drafts', $2) s`, [role, a]))[0].s, false);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

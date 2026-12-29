@@ -10,6 +10,7 @@ import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
 import { friendlyError } from '../supabase/errors';
 import { createDemoCinema } from './demoCinema';
+import { createDemoDrafts } from './demoDrafts';
 import { createDemoFestival } from './demoFestival';
 import { createDemoMoney } from './demoMoney';
 import { createDemoPayments } from './demoPayments';
@@ -705,6 +706,23 @@ const trip = createDemoTrip({
   refreshGroups: () => refreshGroupRefs(),
 });
 
+const drafts = createDemoDrafts({
+  wait: async (ms) => {
+    await wait(ms);
+  },
+  uid,
+  now,
+  meId: () => meId(),
+  signedIn: () => state.signedIn,
+  person: (id) => {
+    const p = directory().get(id);
+    return p ? { id: p.id, name: p.name, avatarUrl: p.avatarUrl, username: p.username } : knownGuest(id);
+  },
+  canAdd: (id) => (directory().has(id) ? canAddPerson(id) : !!knownGuest(id)),
+  findEvent: (id) => findEvent(id),
+  notify,
+});
+
 const money = createDemoMoney({
   wait: async (ms) => {
     await wait(ms);
@@ -816,6 +834,7 @@ function checkUsernameSync(username: string, displayName?: string): UsernameChec
 export const demoRepository: Repository = {
   kind: 'demo',
   ...planning,
+  ...drafts,
   ...cinema.methods,
 
   ...festival.methods,

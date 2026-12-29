@@ -8,38 +8,35 @@ import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSettin
 import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
 import { PriceSetting } from '@/components/event/PriceSetting';
-import { repo } from '@/data';
 import { InviteTiming, datesInvitedNow } from '@/components/create/InviteTiming';
 import { ACTIVITY_STEPS, KIT_STEPS, TRIP_CREATE_STEPS, StepHeader } from '@/components/create/StepHeader';
-import { cleanFields } from '@/components/event/ActivityKit';
+import { phoneFor, useSendPlan } from '@/components/create/useSendPlan';
 import { GroupPickList } from '@/components/people/GroupPickList';
 import { PeoplePicker } from '@/components/people/PeoplePicker';
 import { PersonRow } from '@/components/people/PersonRow';
 import { SelectedSummary } from '@/components/people/SelectedSummary';
 import { AvatarStack, BottomBar, Button, Card, Divider, Icon, Input, ListRow, PageTitle, PressableScale, Screen, ScreenScroll, Text, Toggle, useToast } from '@/components/ui';
-import { useCreateActivityPlan, useSetActivityDetails, useCreateEvent, useCreateEventSeries, useCreateFestival, useCreateTrip, useGroups, useInviteSuggestions, useSaveVenue } from '@/data/hooks';
-import { holidayItems, kitActivity, pollClosesAt, roleActivity, sortProgram } from '@/lib/activities';
+import { useCreateActivityPlan, useGroups, useInviteSuggestions, useSaveVenue } from '@/data/hooks';
+import { kitActivity, roleActivity } from '@/lib/activities';
 import type { Group, Person } from '@/data/types';
-import { formatLong, periodLabelFor } from '@/lib/dates';
-import { priceToOrganizer } from '@/lib/payments';
+import { formatLong } from '@/lib/dates';
 import { clockSpan, sentLength } from '@/lib/eventLength';
 import { firstName, sentTimeHint } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
-import { CHOOSE_QUESTION, deadlineFor, optionDetailsFor } from '@/lib/planning';
-import { guestQuestions, guestQuestionsLine } from '@/lib/guestQuestions';
-import { suggestDeadline } from '@/lib/trip';
-import { festivalChoices } from '@/lib/festivalChoices';
-import { useCreateDraft, type FestivalDraft, type TripDraft } from '@/state/createDraft';
+import { asksGuests, guestQuestions, guestQuestionsLine } from '@/lib/guestQuestions';
+import { canKeep } from '@/lib/planDraft';
+import { useCreateDraft } from '@/state/createDraft';
 import { useDropSteps, useLeaveCreate } from '@/state/leaveCreate';
+import { useKeepPlan } from '@/state/planDraft';
 import { countPlanStep } from '@/state/planSteps';
-import { forgetSentDraft } from '@/state/savedDraft';
+import { forgetSavedDraft, forgetSentDraft } from '@/state/savedDraft';
 import { useIsSetUp, useIsSignedIn, useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
  * Step 4 — who's coming? A group pre-selects everyone (deselect individuals); otherwise
  * smart suggestions from your own history, friends, recent people, search, or a name without an account.
- * Guests never need an account. The organizer signs in only here, at "Send".
+ * Guests never need an account. The organizer signs in only here, at "Send" (or «Lagre og send senere»).
  */
 export default function CreateWho() {
   const colors = useColors();
@@ -50,31 +47,30 @@ export default function CreateWho() {
   // A price paid to me: those who owe need somewhere to Vipps.
   const phone = usePhoneRequired();
   const draft = useCreateDraft();
-  // A festival where everyone pays as soon as a table is full. Nobody owes yet, so the number can wait: the plan asks again.
-  const picks = draft.festival ? festivalChoices(draft.festival) : null;
-  const collectsEarly = !!picks?.collectEarly && !!picks.table;
   const leave = useLeaveCreate();
   const dropSteps = useDropSteps();
   const groups = useGroups();
   const suggestion = useInviteSuggestions(draft.category, draft.title);
-  const createEvent = useCreateEvent();
-  const createSeries = useCreateEventSeries();
   const plan = useCreateActivityPlan();
-  const createTrip = useCreateTrip();
-  const createFestival = useCreateFestival();
+  const sendPlan = useSendPlan((made) => {
+    dropSteps();
+    router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests) } });
+  });
+  // «Lagre og send senere»: from then on it is kept with us, and others can help. A helper can't send it.
+  const keep = useKeepPlan();
+  const kept = draft.shared;
+  const helping = !!kept && !kept.mine;
   const saveVenue = useSaveVenue();
-  const awaitingAuth = useRef(false);
+  const awaitingAuth = useRef<'send' | 'later' | null>(null);
   const type = roleActivity(draft.activityType);
   const kit = kitActivity(draft.activityType);
-  const setDetails = useSetActivityDetails();
   // An activity type: every date its own event (or alternatives for one); participants now or later.
   const activityDates = type ? (draft.dateMode === 'fixed' ? (draft.fixedDate ? [draft.fixedDate] : []) : [...draft.optionDates].sort()) : [];
   const activityMode: 'each' | 'poll' = draft.dateMode === 'fixed' ? 'each' : draft.activityMode;
   const eventDates = activityMode === 'each' ? activityDates : [];
   const nowDates = type ? (activityMode === 'each' ? datesInvitedNow(eventDates, draft.inviteNow, draft.inviteOverrides) : draft.inviteNow ? activityDates : []) : [];
   const showPeople = !type || nowDates.length > 0;
-  // The others have their own questions (a holiday away, a festival), or nobody to ask yet.
-  const asksGuests = !type && !draft.trip && !draft.festival && !draft.clearance && !draft.existingEventId && !draft.spontaneous;
+  const asks = asksGuests(draft, !!type);
   const [moreOpen, setMoreOpen] = useState(!!draft.maxParticipants || draft.guestsCanInvite || draft.saveAsGroup);
 
   const groupList = groups.data ?? [];
@@ -86,6 +82,8 @@ export default function CreateWho() {
 
   const chooseGroup = (g: Group) => {
     haptics.tap();
+    // Which gang it belongs to is for the one whose plan it is: a helper only adds the people.
+    if (helping) return addGroup(g);
     draft.set({
       groupId: g.id,
       memberIds: g.members.filter((m) => !m.isGuest && m.id !== me?.id).map((m) => m.id),
@@ -99,7 +97,10 @@ export default function CreateWho() {
   // «Velg alle» on a group: with nobody picked yet, the event belongs to that group (as before);
   // otherwise its people are added to those already picked.
   const selectWholeGroup = (g: Group) => {
-    if (!draft.groupId && !draft.memberIds.length && !draft.guestIds.length) return chooseGroup(g);
+    if (!helping && !draft.groupId && !draft.memberIds.length && !draft.guestIds.length) return chooseGroup(g);
+    addGroup(g);
+  };
+  const addGroup = (g: Group) => {
     const others = g.members.filter((m) => m.id !== me?.id);
     draft.set({
       memberIds: [...new Set([...draft.memberIds, ...others.filter((m) => !m.isGuest).map((m) => m.id)])],
@@ -180,243 +181,67 @@ export default function CreateWho() {
     }
   };
 
-  // «Ferie»: the plan and what is decided about it, in one go.
-  const sendTrip = async (trip: TripDraft): Promise<boolean> => {
-    const decided = !trip.whenOpen && !trip.whereOpen && !trip.whatOpen;
-    try {
-      const result = await createTrip.mutateAsync({
-        event: {
-          title: draft.title.trim(),
-          category: draft.category,
-          coverImageUrl: draft.coverImageUrl,
-          dateMode: decided ? 'fixed' : 'undecided',
-          optionDates: [],
-          fixedDate: decided ? trip.startDate : null,
-          timeHint: 'any',
-          startTime: null,
-          groupId: draft.groupId,
-          memberIds: draft.memberIds,
-          guestIds: draft.guestIds,
-          guestNames: draft.guestNames,
-          saveAsGroupName: !draft.groupId && draft.saveAsGroup && draft.groupName.trim() ? draft.groupName.trim() : null,
-          description: draft.details.trim() || null,
-        },
-        trip: {
-          whenOpen: trip.whenOpen,
-          whereOpen: trip.whereOpen,
-          whatOpen: trip.whatOpen,
-          weeks: trip.whenOpen ? trip.weeks : [],
-          startDate: trip.whenOpen ? null : trip.startDate,
-          endDate: trip.whenOpen ? null : trip.endDate,
-          place: trip.whereOpen ? null : draft.placeName.trim(),
-          kind: trip.whatOpen ? null : trip.kind,
-          suggestUntil: decided || !trip.suggestDays ? null : suggestDeadline(trip.suggestDays),
-          links: trip.whereOpen ? [] : trip.links,
-          guestsCanInvite: draft.guestsCanInvite,
-        },
-      });
-      haptics.success();
-      countPlanStep('sent');
-      forgetSentDraft(draft);
-      dropSteps();
-      router.replace({ pathname: '/create/sent', params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) } });
-      return true;
-    } catch (e) {
-      toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
-      return false;
-    }
-  };
-
-  // «Festival»: the plan with its days, tables and programme, in one go.
-  const sendFestival = async (f: FestivalDraft): Promise<boolean> => {
-    if (!f.startDate || !f.endDate) {
-      router.push('/create/festival');
-      return false;
-    }
-    try {
-      const result = await createFestival.mutateAsync({
-        event: {
-          title: draft.title.trim(),
-          category: draft.category,
-          coverImageUrl: draft.coverImageUrl,
-          dateMode: 'fixed',
-          optionDates: [],
-          fixedDate: f.startDate,
-          timeHint: draft.startTime ? 'exact' : 'any',
-          startTime: draft.startTime,
-          groupId: draft.groupId,
-          memberIds: draft.memberIds,
-          guestIds: draft.guestIds,
-          guestNames: draft.guestNames,
-          saveAsGroupName: !draft.groupId && draft.saveAsGroup && draft.groupName.trim() ? draft.groupName.trim() : null,
-          description: draft.details.trim() || null,
-        },
-        festival: { startDate: f.startDate, endDate: f.endDate, place: draft.placeName.trim() || null, plan: f.plan, choices: festivalChoices(f), guestsCanInvite: draft.guestsCanInvite },
-      });
-      haptics.success();
-      countPlanStep('sent');
-      forgetSentDraft(draft);
-      dropSteps();
-      router.replace({ pathname: '/create/sent', params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) } });
-      return true;
-    } catch (e) {
-      toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
-      return false;
-    }
-  };
-
-  const sendPlan = async (): Promise<boolean> => {
-    try {
-      const result = await createEvent.mutateAsync({
-        title: draft.title.trim(),
-        category: draft.category,
-        coverImageUrl: draft.coverImageUrl,
-        dateMode: draft.dateMode,
-        optionDates: draft.dateMode === 'poll' ? draft.optionDates : [],
-        fixedDate: draft.dateMode === 'fixed' ? draft.fixedDate : null,
-        timeHint: sentTimeHint(draft),
-        startTime: draft.startTime,
-        durationMinutes: sentLength(draft),
-        periodLabel: draft.dateMode === 'poll' ? periodLabelFor(draft.optionDates) : null,
-        groupId: draft.groupId,
-        memberIds: draft.memberIds,
-        guestIds: draft.guestIds,
-        guestNames: draft.guestNames,
-        saveAsGroupName: !draft.groupId && draft.saveAsGroup && draft.groupName.trim() ? draft.groupName.trim() : null,
-        location: !draft.placeOptions && draft.placeName.trim() ? { name: draft.placeName.trim() } : null,
-        description: draft.details.trim() || null,
-        spontaneous: draft.spontaneous,
-        ...(draft.dateMode === 'poll' && {
-          optionDetails: optionDetailsFor(draft.optionDates, draft.optionDays, draft.optionTimes),
-          ...(draft.deadlineDays && { answerDeadline: deadlineFor(draft.deadlineDays, [...draft.optionDates].sort()[0] ?? null), deadlineAction: draft.deadlineAction }),
-        }),
-        minParticipants: draft.minParticipants,
-        placePoll: draft.placeOptions?.map((p) => p.trim()).filter(Boolean) ?? null,
-      });
-      // From here the plan is out: what fails is said, and never leads back to sending it once more.
-      let missing = !!result.incomplete;
-      // These are set right after, before a series copies them.
-      if (draft.maxParticipants || draft.guestsCanInvite || draft.price) {
-        await repo
-          .updateEvent(result.eventId, {
-            ...(draft.maxParticipants && { maxParticipants: draft.maxParticipants }),
-            ...(draft.guestsCanInvite && { guestsCanInvite: true }),
-            ...(draft.price && { price: draft.price }),
-          })
-          .catch(() => {
-            missing = true;
-          });
-      }
-      if (missing) toast({ message: 'Arrangementet er sendt, men ikke alt ble lagret. Se over det under «Endre».', tone: 'error' });
-      // A vote is open as long as the days are.
-      const untilDays = draft.dateMode === 'poll' && draft.deadlineDays ? deadlineFor(draft.deadlineDays, [...draft.optionDates].sort()[0] ?? null) : null;
-      // The newest is asked first (lib/guestQuestions.ts has the order), so what comes first is made last: their own questions, the menu, what to do.
-      if (asksGuests && draft.ownQuestions.length) {
-        try {
-          for (const q of [...draft.ownQuestions].reverse()) {
-            await repo.createPoll({ eventId: result.eventId, question: q.question, kind: q.kind, options: q.options, guestsCanAdd: q.canAdd, closesAt: untilDays, quiet: true });
-          }
-        } catch {
-          toast({ message: 'Arrangementet er sendt, men ikke alle spørsmålene kom med. Lag dem på arrangementet.', tone: 'error' });
-        }
-      }
-      // A building-block type: its details and the first bring list, before a series copies them.
-      if (kit) {
-        try {
-          const holiday = !!kit.kit.blocks;
-          const details = holiday
-            ? { fields: cleanFields(draft.activityDetails), blocks: draft.blocks, program: draft.blocks.includes('program') ? sortProgram(draft.program) : [] }
-            : { fields: cleanFields(draft.activityDetails) };
-          await setDetails.mutateAsync({ eventId: result.eventId, type: kit.id, details, bring: !holiday && kit.kit.bring ? draft.bringItems : null });
-          // A holiday: the list with categories and amounts, and the menu questions with the invitation.
-          if (holiday && draft.blocks.includes('bring') && draft.bringItems.length) {
-            await repo.kitBringAddItems({ eventId: result.eventId }, holidayItems(kit, draft.bringItems));
-          }
-          if (holiday && draft.blocks.includes('polls') && draft.fixedDate) {
-            const closesAt = pollClosesAt(draft.fixedDate, new Date());
-            // Newest shows first: ask the dessert before the main course so the main course is on top.
-            for (const p of [...(kit.kit.polls ?? [])].filter((x) => draft.polls.includes(x.question)).reverse()) {
-              await repo.createPoll({ eventId: result.eventId, question: p.question, options: p.options, guestsCanAdd: true, closesAt, quiet: true });
-            }
-          }
-        } catch {
-          toast({ message: 'Arrangementet er sendt, men detaljene kunne ikke lagres. Legg dem til på arrangementet.', tone: 'error' });
-        }
-      }
-      // «La gjengen velge»: asked together with the invitation.
-      if (draft.choose) {
-        try {
-          await repo.createPoll({
-            eventId: result.eventId,
-            question: CHOOSE_QUESTION,
-            kind: 'idea',
-            options: draft.choose,
-            multiple: true,
-            guestsCanAdd: true,
-            closesAt: untilDays,
-            quiet: true,
-          });
-        } catch {
-          toast({ message: 'Arrangementet er sendt, men avstemningen kom ikke med. Lag den på arrangementet.', tone: 'error' });
-        }
-      }
-      if (draft.repeat.enabled && draft.dateMode !== 'undecided') {
-        const { enabled: _on, ...config } = draft.repeat;
-        try {
-          await createSeries.mutateAsync({ eventId: result.eventId, config });
-        } catch {
-          toast({ message: 'Arrangementet er sendt, men gjentakelsen kunne ikke lagres. Prøv fra «Mer».', tone: 'error' });
-        }
-      }
-      haptics.success();
-      countPlanStep('sent');
-      forgetSentDraft(draft);
-      dropSteps();
-      router.replace({
-        pathname: '/create/sent',
-        params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) },
-      });
-      return true;
-    } catch (e) {
-      toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
-      return false;
-    }
-  };
-
   // One plan, however many times «Send» is tapped: held until this page is gone, let go only when nothing was sent.
   const busy = useRef(false);
   const [sending, setSending] = useState(false);
-  const send = async () => {
+  const once = async (then: 'send' | 'later', job: () => Promise<boolean>) => {
     if (!signedIn) {
       countPlanStep('sign_in');
-      awaitingAuth.current = true;
+      awaitingAuth.current = then;
       router.push({ pathname: '/auth', params: { reason: 'send' } });
       return;
     }
     if (busy.current) return;
     busy.current = true;
     setSending(true);
-    const sent = await (type ? sendActivity() : draft.trip ? sendTrip(draft.trip) : draft.festival ? sendFestival(draft.festival) : sendPlan());
-    if (sent) return;
+    if (await job()) return;
     busy.current = false;
     setSending(false);
   };
+  // What is changed here goes into the kept plan first. Has a helper changed it meanwhile, it is looked over before it goes out.
+  const saved = async (): Promise<string | null> => {
+    try {
+      const { id, merged } = await keep();
+      if (merged) toast('Noen andre har også endret utkastet. Begge deler er med.');
+      return merged && kept?.mine ? null : id;
+    } catch (e) {
+      toast({ message: e instanceof Error ? e.message : 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
+      return null;
+    }
+  };
+  const send = () => once('send', async () => (type ? sendActivity() : kept && !(await saved()) ? false : sendPlan()));
+  const later = () =>
+    once('later', async () => {
+      const id = await saved();
+      if (!id) return false;
+      haptics.success();
+      // Kept with us now, not on this phone.
+      if (!kept) forgetSavedDraft();
+      draft.reset();
+      void leave(`/utkast/${id}`);
+      return true;
+    });
 
   // Continue automatically once the organizer has signed in. A new account first chooses its name
   // («Velkommen» opens on top of this): the invitation says who it is from.
   useEffect(() => {
     if (setUp && awaitingAuth.current) {
-      awaitingAuth.current = false;
-      send();
+      const then = awaitingAuth.current;
+      awaitingAuth.current = null;
+      if (then === 'later') later();
+      else send();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setUp]);
 
   const count = draft.memberIds.length + draft.guestIds.length + draft.guestNames.length;
-  const canSaveGroup = !draft.groupId && draft.memberIds.length + draft.guestNames.length >= 2;
+  const canSaveGroup = !helping && !draft.groupId && draft.memberIds.length + draft.guestNames.length >= 2;
   const hasMore = !draft.existingEventId || canSaveGroup;
   const groupMembers = selectedGroup?.members.filter((m) => m.id !== me?.id) ?? [];
   const otherGroups = groupList.filter((g) => g.id !== selectedGroup?.id);
+  // A kept plan: who is on it so far, by name. A helper may not know them all.
+  const inPlan = kept?.people.filter((p) => !groupMembers.some((m) => m.id === p.id)) ?? [];
+  const phoneNeed = phoneFor(draft);
   const selectedInGroup = groupMembers.filter((m) => selected.has(m.id)).length;
 
   return (
@@ -528,6 +353,15 @@ export default function CreateWho() {
           </>
         )}
 
+        {inPlan.length ? (
+          <Card style={{ marginTop: selectedGroup ? spacing.lg : 0 }}>
+            <Text variant="headline">Med så langt</Text>
+            {inPlan.map((p) => (
+              <PersonRow key={p.id} person={p} size={40} selected={selected.has(p.id)} onPress={() => toggle(p)} />
+            ))}
+          </Card>
+        ) : null}
+
         {otherGroups.length ? (
           <View style={{ marginTop: spacing.xl }}>
             <GroupPickList
@@ -547,8 +381,8 @@ export default function CreateWho() {
             selectedIds={[...selected]}
             onToggle={toggle}
             // Group members are toggled in the group card above; here they just show as "Med".
-            existingIds={groupMembers.map((m) => m.id)}
-            existingLabel="I gjengen"
+            existingIds={[...groupMembers, ...inPlan, ...(helping ? [kept.organizer] : [])].map((m) => m.id)}
+            existingLabel={selectedGroup ? 'I gjengen' : 'I utkastet'}
             guestNames={draft.guestNames}
             onGuestNamesChange={(names) => draft.set({ guestNames: names })}
           />
@@ -557,7 +391,7 @@ export default function CreateWho() {
         </>
         ) : null}
 
-        {asksGuests ? (
+        {asks ? (
           <Card style={{ marginTop: spacing.xl, paddingVertical: spacing.xs }}>
             <ListRow
               icon="message-circle"
@@ -637,17 +471,24 @@ export default function CreateWho() {
         ) : null}
       </ScreenScroll>
       <BottomBar>
-        {showPeople ? <SelectedSummary ids={[...draft.memberIds, ...draft.guestIds]} names={draft.guestNames} /> : null}
-        <Button
-          variant="ink"
-          title={type
-            ? `Send forespørsel til ${draft.roleCandidates.map((c) => firstName(c.name)).slice(0, 2).join(' og ')}${nowDates.length ? (count ? ` · inviter ${count}` : ' · lag invitasjon') : ''}`
-            : draft.clearance ? (count ? `Fortsett · ${count} valgt` : 'Velg senere') : draft.spontaneous ? (count ? `Spør hvem som er gira · ${count}` : 'Lag lenke – hvem er gira?') : count ? `Send invitasjon · ${count} ${count === 1 ? 'person' : 'personer'}` : 'Lag invitasjonslenke'}
-          icon={draft.clearance ? 'arrow-right' : 'send'}
-          loading={sending}
-          disabled={!draft.title.trim()}
-          onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && (priceToOrganizer(draft.price) || collectsEarly) ? phone.ensure(send, 'send', !priceToOrganizer(draft.price)) : send())}
-        />
+        {showPeople ? <SelectedSummary ids={[...draft.memberIds, ...draft.guestIds]} names={draft.guestNames} people={kept?.people} /> : null}
+        {helping ? (
+          <Button variant="ink" title="Lagre" icon="check" loading={sending} disabled={!draft.title.trim()} onPress={later} />
+        ) : (
+          <Button
+            variant="ink"
+            title={type
+              ? `Send forespørsel til ${draft.roleCandidates.map((c) => firstName(c.name)).slice(0, 2).join(' og ')}${nowDates.length ? (count ? ` · inviter ${count}` : ' · lag invitasjon') : ''}`
+              : draft.clearance ? (count ? `Fortsett · ${count} valgt` : 'Velg senere') : draft.spontaneous ? (count ? `Spør hvem som er gira · ${count}` : 'Lag lenke – hvem er gira?') : count ? `Send invitasjon · ${count} ${count === 1 ? 'person' : 'personer'}` : 'Lag invitasjonslenke'}
+            icon={draft.clearance ? 'arrow-right' : 'send'}
+            loading={sending}
+            disabled={!draft.title.trim()}
+            onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && phoneNeed.ask ? phone.ensure(send, 'send', phoneNeed.later) : send())}
+          />
+        )}
+        {!helping && canKeep(draft, !!type) ? (
+          <Button variant="ghost" size="sm" title={kept ? 'Lagre utkastet' : 'Lagre og send senere'} disabled={sending || !draft.title.trim()} onPress={later} style={{ alignSelf: 'center', marginTop: spacing.xs }} />
+        ) : null}
       </BottomBar>
       {phone.element}
     </Screen>

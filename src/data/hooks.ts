@@ -13,7 +13,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { BringEdit, BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringEdit, BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, SavePlanDraftInput, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export { queryClient };
 
@@ -628,6 +628,30 @@ export function useMarkNotificationsRead() {
   const qc = useQueryClient();
   return useMutation({ meta: { quiet: true }, mutationFn: () => repo.markNotificationsRead(), onSuccess: () => qc.invalidateQueries({ queryKey: keys.notifications }) });
 }
+
+// --- «Lagre og send senere» --------------------------------------------------
+
+export function usePlanDrafts() {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: ['planDrafts'], queryFn: () => repo.listPlanDrafts(), enabled: signedIn });
+}
+
+export function usePlanDraft(id: string | undefined) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: ['planDraft', id], queryFn: () => repo.getPlanDraft(id!), enabled: !!id && signedIn });
+}
+
+function usePlanDraftAction<T, R>(run: (input: T) => Promise<R>) {
+  const qc = useQueryClient();
+  // Also when it failed: someone else may have changed it or sent it.
+  return useMutation({
+    mutationFn: run,
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ['planDrafts'] }), qc.invalidateQueries({ queryKey: ['planDraft'] })]),
+  });
+}
+export const useSavePlanDraft = () => usePlanDraftAction((input: SavePlanDraftInput) => repo.savePlanDraft(input));
+export const useSetPlanEditors = () => usePlanDraftAction(({ id, userIds }: { id: string; userIds: string[] }) => repo.setPlanEditors(id, userIds));
+export const useLeavePlanDraft = () => usePlanDraftAction((id: string) => repo.leavePlanDraft(id));
 
 // --- «Avklar med noen først» ------------------------------------------------
 

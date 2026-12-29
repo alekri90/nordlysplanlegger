@@ -24,7 +24,8 @@ const inOrder = (job: () => Promise<unknown>) => {
   return queue;
 };
 
-function draftData(): CreateDraft {
+/** Everything in the plan, without what the store can do. */
+export function draftData(): CreateDraft {
   const state = useCreateDraft.getState() as unknown as Record<string, unknown>;
   return Object.fromEntries(Object.keys(blankDraft()).map((k) => [k, state[k]])) as CreateDraft;
 }
@@ -83,11 +84,11 @@ export function forgetSavedDraft() {
 }
 
 /**
- * The plan went out: its copy goes. A plan that found a date for an existing event was never kept,
+ * The plan went out: its copy goes. A plan that found a date for an existing event, or is kept with us, never had one,
  * and what is kept then is another plan, which stays.
  */
-export function forgetSentDraft(draft: Pick<CreateDraft, 'existingEventId'>) {
-  if (!draft.existingEventId) forgetSavedDraft();
+export function forgetSentDraft(draft: Pick<CreateDraft, 'existingEventId' | 'shared'>) {
+  if (!draft.existingEventId && !draft.shared) forgetSavedDraft();
 }
 
 /** The plan as it was. How far it had come is counted already. */
