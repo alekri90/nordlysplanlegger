@@ -40,6 +40,8 @@ export const ALWAYS_SENT_KINDS: readonly string[] = [
   // The organizer is asked to tell someone a push can't reach (migration 20261225000001).
   'place_without_push',
   'waitlisted_without_push',
+  // Something to bring or do: they have it unless they say no, so not hearing would be a yes (migration 20270108000001).
+  'bring_given',
   // A step in the 15-minute job failed: only ever sent to the owner (migration 20261222000002).
   'cron_failed',
 ];
@@ -48,6 +50,11 @@ export const ALWAYS_SENT_KINDS: readonly string[] = [
 const BY_KIND: Record<string, PreferenceColumn> = {
   // «Be om å invitere» is no invitation: it goes with the messages, like «Si fra om ledige plasser».
   invite_nudge: 'messages',
+  // The list of who brings what: being asked and told about it, and the answers (migration 20270108000001).
+  bring_ask: 'reminders',
+  bring_freed: 'reminders',
+  tasks_open: 'reminders',
+  bring_answer: 'responses',
 };
 
 /** The setting that can mute this notification, or null when it is always sent (or has no setting). */

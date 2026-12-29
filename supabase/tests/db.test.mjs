@@ -2498,8 +2498,8 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
     await q(`select send_event_reminders('2087-12-29 07:05+00')`);
     await q(`select send_event_reminders('2087-12-29 09:05+00')`);
     const dayBefore = async (u) => (await q(`select body from notifications where user_id = $1 and event_id = $2 and data ->> 'kind' = 'day_before'`, [u, ev]))[0]?.body ?? null;
-    assert.match(await dayBefore(kari), /Husk: du tar med raketter, kransekake og 2 flasker bobler$/);
-    assert.equal(await dayBefore(ola), null, 'nothing to bring: the weekly overview was enough');
+    assert.match(await dayBefore(kari), /Husk: dere tar med raketter, kransekake og 2 flasker bobler$/);
+    assert.match(await dayBefore(ola), /Velg noe å ta med\.$/, 'nothing to bring, and something is free');
     assert.match(await dayBefore(per), /Husk: du tar med raketter$/);
     await q(`update events set selected_date = '2087-12-31' where id = $1`, [ev]);
   });
@@ -7453,6 +7453,331 @@ console.log('\nThe number on the icon');
     assert.equal(await keeps(), false, 'and back again');
     assert.equal((await q(`select count(*)::int n from pg_proc where proname = 'register_push_token'`))[0].n, 1, 'one function, so no call fits two');
     assert.equal((await q(`select has_function_privilege('anon', 'public.register_push_token(text, text, boolean)', 'execute') s`))[0].s, false);
+  });
+}
+
+console.log('\nOppgaver: velg selv, få tildelt, og appen følger opp');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const p = {};
+  for (const [k, name] of [['vert', 'Emma Oppgave'], ['mann', 'Erik Oppgave'], ['kari', 'Kari Oppgave'], ['ola', 'Ola Oppgave'], ['per', 'Per Oppgave'], ['lise', 'Lise Oppgave'], ['sen', 'Sara Oppgave']]) {
+    p[k] = await newUser(`oppg-${k}@example.com`, { display_name: name, username: `oppg${k}` });
+  }
+  for (const k of ['mann', 'kari', 'ola', 'per', 'lise', 'sen']) { await as(p.vert); await q('select send_friend_request($1)', [p[k]]); await as(p[k]); await q('select send_friend_request($1)', [p.vert]); }
+  await phones(p.vert, p.mann, p.kari, p.ola, p.per, p.sen); // Lise has the app, but no notifications.
+  const guests = [p.mann, p.kari, p.ola, p.per, p.lise, p.sen];
+  const make = async (over = {}, type = 'new_year') => {
+    const [{ r }] = await asUser(p.vert, `select create_event($1) r`, [{ title: 'Nyttårsaften', category: 'party', date_mode: 'fixed', fixed_date: '2088-12-31', member_user_ids: guests, guest_names: ['Tiril'], ...over }]);
+    if (type) await asUser(p.vert, `select set_activity_details($1, $2, $3)`, [r.event_id, type, { fields: {} }]);
+    return { ev: r.event_id, tiril: r.guests[0].token };
+  };
+  const member = async (ev, u) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0].id;
+  const kit = async (ev, u) => (await asUser(u, `select get_event_kit($1) k`, [ev]))[0].k;
+  const item = async (ev, label, u = p.vert) => (await kit(ev, u)).bring.find((b) => b.label === label);
+  const add = (ev, items) => asUser(p.vert, `select kit_bring_add_items($1, $2)`, [ev, items]);
+  const says = (ev, u, s, at) => q(`update event_members set status = $3, responded_at = $4 where event_id = $1 and user_id = $2`, [ev, u, s, at ?? new Date().toISOString()]);
+  const seen = {};
+  /** What each person got on this plan since the last time this was asked: {kari: ['title | body']}. */
+  const news = async (ev, kinds = null) => {
+    const rows = await q(`select n.id, n.user_id, n.title, n.body, n.data ->> 'kind' kind from notifications n where n.event_id = $1 order by n.created_at, n.id`, [ev]);
+    const out = {};
+    for (const r of rows) {
+      if ((seen[ev] ??= new Set()).has(r.id)) continue;
+      seen[ev].add(r.id);
+      if (kinds && !kinds.includes(r.kind)) continue;
+      const who = Object.keys(p).find((k) => p[k] === r.user_id);
+      (out[who] ??= []).push(`${r.title} | ${r.body}`);
+    }
+    return out;
+  };
+  const job = (at) => q(`select send_event_reminders_with_series($1)`, [at]);
+  /** Moves what was sent «now» back to when it would have been sent, so the next reminder counts from there. */
+  const sentAt = (ev, at) => q(`update notifications set created_at = $2 where event_id = $1 and created_at > now() - interval '1 hour'`, [ev, at]);
+  const errors = async () => (await q(`select step, message from cron_errors where step in ('run_task_lists', 'run_missing_reminders', 'send_event_reminders') order by id desc limit 1`))[0] ?? null;
+  const errorsBefore = JSON.stringify(await errors());
+
+  await check('nyttårsaften from start to end: each person hears what they miss, once, and nothing more', async () => {
+    const { ev, tiril } = await make({ start_time: '18:00', time_hint: 'exact' });
+    await asUser(p.vert, `select kit_set_party($1, 2, 2, $2)`, [ev, [await member(ev, p.mann)]]);
+    await add(ev, [{ label: 'Snacks', category: 'food' }, { label: 'Lage quiz', category: 'task' }, { label: 'Raketter', category: 'other', open: true }]);
+    const poll = (await asUser(p.vert, `select create_poll($1) id`, [{ event_id: ev, question: 'Hva skal vi ha til middag?', options: ['Taco', 'Kalkun'] }]))[0].id;
+    // The plan and the list are from 1 December.
+    await q(`update events set created_at = '2088-12-01T12:00:00Z', locked_at = '2088-12-01T12:00:00Z' where id = $1`, [ev]);
+    await q(`update event_members set created_at = '2088-12-01T12:00:00Z' where event_id = $1`, [ev]);
+    await q(`update event_bring_items set created_at = '2088-12-01T12:00:00Z' where event_id = $1`, [ev]);
+    await q(`update polls set created_at = '2088-12-01T12:00:00Z' where id = $1`, [poll]);
+    await q(`update event_task_settings set changed_at = '2088-12-01T12:00:00Z' where event_id = $1`, [ev]);
+    await says(ev, p.mann, 'attending', '2088-12-01T13:00:00Z');
+    await sentAt(ev, '2088-12-01T12:00:00Z');
+    await news(ev);
+
+    // Nobody had said yes when the list came, so there is nothing to tell. Kari and Ola come together, with a child.
+    await says(ev, p.kari, 'attending', '2088-12-10T18:00:00Z');
+    await says(ev, p.ola, 'attending', '2088-12-10T18:00:00Z');
+    await asUser(p.kari, `select kit_set_party($1, 2, 1, $2)`, [ev, [await member(ev, p.ola)]]);
+    await says(ev, p.per, 'attending', '2088-12-10T18:00:00Z');
+    await says(ev, p.lise, 'attending', '2088-12-10T18:00:00Z');
+    await job('2088-12-10T19:00:00Z');
+    await sentAt(ev, '2088-12-10T18:00:00Z');
+    assert.deepEqual(await news(ev, ['tasks_open', 'missing_reminder']), {});
+
+    // The same evening nobody is reminded. Kari votes and takes the snacks, which answers for Ola too.
+    const [{ l }] = await asUser(p.kari, `select list_polls($1) l`, [ev]);
+    await asUser(p.kari, `select vote_poll($1, $2)`, [poll, [l[0].options.find((o) => o.label === 'Taco').id]]);
+    await asUser(p.kari, `select kit_bring($1, 'claim', $2)`, [ev, (await item(ev, 'Snacks')).id]);
+    assert.deepEqual((await kit(ev, p.ola)).waiting, ['diet']);
+    await asUser(p.ola, `select kit_set_diet($1, 'Ingen')`, [ev]);
+    assert.deepEqual((await kit(ev, p.kari)).waiting, []);
+    assert.deepEqual((await kit(ev, p.per)).waiting, ['tasks', 'party', 'polls', 'diet']);
+    assert.deepEqual((await kit(ev, p.vert)).waiting, ['polls'], 'the one who arranges is asked for a vote, not to pick or about allergies');
+
+    await job('2088-12-11T08:00:00Z');
+    assert.deepEqual(await news(ev, ['missing_reminder']), {}, 'not before 10');
+    await job('2088-12-11T09:00:00Z');
+    await job('2088-12-11T09:15:00Z');
+    const want = ['Du mangler fire svar | Nyttårsaften: velg noe å ta med, si hvor mange dere blir, stem i avstemningen og svar på om du har allergier.'];
+    // Sara was invited 1 December and hasn't answered. Erik comes with Emma: her vote is still missing, so his is.
+    const invited = ['Emma venter på svaret ditt | Nyttårsaften – kommer du?'];
+    assert.deepEqual(await news(ev, ['missing_reminder']), { mann: ['Stem i avstemningen | Nyttårsaften'], per: want, lise: want, sen: invited });
+    await sentAt(ev, '2088-12-11T09:00:00Z');
+
+    // Per answers everything but the list; he and Lise are reminded once more, two days later, and then never again.
+    await asUser(p.per, `select vote_poll($1, $2)`, [poll, [l[0].options[1].id]]);
+    await asUser(p.per, `select kit_set_party($1, 1, 0)`, [ev]);
+    await asUser(p.per, `select kit_set_diet($1, 'Nøtter')`, [ev]);
+    assert.deepEqual(await news(ev), { vert: ['Per har svart på allergier | Nyttårsaften'] }, 'that there is something, not what');
+    await job('2088-12-12T09:00:00Z');
+    assert.deepEqual(await news(ev, ['missing_reminder']), {});
+    await job('2088-12-13T09:00:00Z');
+    assert.deepEqual(await news(ev, ['missing_reminder']), { mann: ['Stem i avstemningen | Nyttårsaften'], per: ['Velg noe å ta med | Nyttårsaften · 1 ting er ledig'], lise: want, sen: invited });
+    await sentAt(ev, '2088-12-13T09:00:00Z');
+    for (const d of ['14', '15', '16', '20', '26']) await job(`2088-12-${d}T09:00:00Z`);
+    assert.deepEqual(await news(ev, ['missing_reminder']), {}, 'at most two');
+
+    // Three days before, the menu is decided and Emma puts the taco on the list: everyone who comes hears once, half an hour after.
+    await asUser(p.vert, `select close_poll($1, null)`, [poll]);
+    await add(ev, [{ label: 'Kjøttdeig og krydder', note: '6 pk kjøttdeig, tacokrydder', category: 'food', dish: 'Taco' }]);
+    await add(ev, [{ label: 'Grønnsaker', category: 'food', dish: 'Taco' }, { label: 'Lefser, skjell og chips', category: 'food', dish: 'Taco' }]);
+    await q(`update event_task_settings set changed_at = '2088-12-28T19:50:00Z' where event_id = $1`, [ev]);
+    await sentAt(ev, '2088-12-28T19:00:00Z');
+    await news(ev);
+    await job('2088-12-28T20:00:00Z');
+    assert.deepEqual(await news(ev, ['tasks_open']), {}, 'she may still be writing');
+    await job('2088-12-28T20:30:00Z');
+    assert.deepEqual(await news(ev, ['tasks_open']), {}, 'and not after 21');
+    // (list_news_for asks the real clock for «not over yet»; the date here is far ahead of it.)
+    await job('2088-12-29T08:00:00Z');
+    const list = (you) => [`Emma har lagt ut lista | Nyttårsaften: velg noe ${you} tar. 4 ting er ledige.`];
+    assert.deepEqual(await news(ev, ['tasks_open']), { mann: list('dere'), kari: list('dere'), ola: list('dere'), per: list('du'), lise: list('du') });
+    await q(`update event_task_settings set told_at = '2088-12-29T08:00:00Z' where event_id = $1`, [ev]);
+    await add(ev, [{ label: 'Servietter', category: 'other' }]);
+    await q(`update event_task_settings set changed_at = '2088-12-29T09:00:00Z' where event_id = $1`, [ev]);
+    await job('2088-12-29T10:00:00Z');
+    assert.deepEqual(await news(ev, ['tasks_open']), {}, 'one more thing is no news of its own');
+    assert.equal((await kit(ev, p.vert)).tasks.news, true, 'but Emma can say so');
+
+    // Emma gives out the rest. Lise can't be reached, so Emma is told who. Per says no to one of his.
+    const give = async (gifts) => (await asUser(p.vert, `select kit_bring_give($1, $2) g`, [ev, await Promise.all(gifts.map(async ([label, u]) => ({ item_id: (await item(ev, label)).id, member_id: await member(ev, u) })))]))[0].g;
+    const lisesId = await member(ev, p.lise);
+    await news(ev);
+    const g = await give([['Grønnsaker', p.per], ['Lage quiz', p.per], ['Kjøttdeig og krydder', p.lise], ['Lefser, skjell og chips', p.ola], ['Servietter', p.mann]]);
+    assert.deepEqual(g, { given: 5, skipped: [], unreached: [lisesId] });
+    assert.deepEqual(await news(ev), {
+      per: ['Du har fått to ting | Nyttårsaften: grønnsaker og lage quiz. Si fra hvis det ikke passer.'],
+      lise: ['Du har fått én ting | Nyttårsaften: kjøttdeig og krydder. Si fra hvis det ikke passer.'],
+      kari: ['Dere har fått én ting | Nyttårsaften: lefser, skjell og chips. Si fra hvis det ikke passer.'],
+      ola: ['Dere har fått én ting | Nyttårsaften: lefser, skjell og chips. Si fra hvis det ikke passer.'],
+    }, 'both who come together, and never her own household');
+    const chips = await item(ev, 'Lefser, skjell og chips', p.kari);
+    assert.deepEqual([chips.mine, chips.ours, chips.given, chips.who.map((w) => w.name)], [false, true, true, ['Kari og Ola']]);
+    assert.deepEqual([(await item(ev, 'Kjøttdeig og krydder', p.kari)).note, (await item(ev, 'Kjøttdeig og krydder', p.kari)).given], ['6 pk kjøttdeig, tacokrydder', false]);
+    await asUser(p.per, `select kit_bring($1, 'unclaim', $2)`, [ev, (await item(ev, 'Lage quiz')).id]);
+    assert.deepEqual(await news(ev), { vert: ['Per kan ikke: lage quiz | Nyttårsaften · Den er ledig igjen.'] });
+    assert.deepEqual((await item(ev, 'Lage quiz')).asked.map((a) => [a.name, a.declined]), [['Per', true]], 'so he is not given it again');
+    // Kari answers for Ola.
+    await asUser(p.kari, `select kit_bring($1, 'unclaim', $2)`, [ev, chips.id]);
+    assert.deepEqual(await news(ev), { vert: ['Kari kan ikke: lefser, skjell og chips | Nyttårsaften · Den er ledig igjen.'] });
+
+    // The day before: what they bring and what they haven't answered, in the one that comes anyway.
+    await q(`delete from notifications where event_id = $1 and type = 'event_reminder'`, [ev]);
+    await news(ev);
+    await job('2088-12-30T09:00:00Z');
+    const eve = await news(ev, ['day_before', 'missing_reminder', 'tasks_open']);
+    assert.deepEqual(eve, {
+      vert: ['I morgen: Nyttårsaften | Kl. 18:00 · Husk: dere tar med servietter'],
+      mann: ['I morgen: Nyttårsaften | Kl. 18:00 · Husk: dere tar med servietter'],
+      kari: ['I morgen: Nyttårsaften | Kl. 18:00 · Husk: dere tar med snacks'],
+      ola: ['I morgen: Nyttårsaften | Kl. 18:00 · Husk: dere tar med snacks'],
+      per: ['I morgen: Nyttårsaften | Kl. 18:00 · Husk: du tar med grønnsaker'],
+      lise: ['I morgen: Nyttårsaften | Kl. 18:00 · Husk: du tar med kjøttdeig og krydder · Si hvor mange dere blir og svar på om du har allergier.'],
+      sen: ['I morgen: Nyttårsaften | Kl. 18:00 · Svar på om du kommer.'],
+    });
+
+    // Tiril on the link does the same as everyone else.
+    await asAnon(`select respond_rsvp($1, true, null, null)`, [tiril]);
+    const [{ k: mine }] = await asAnon(`select get_event_kit(null, $1) k`, [tiril]);
+    assert.deepEqual([mine.waiting, mine.tasks, mine.diets], [['tasks', 'party', 'diet'], null, null]);
+    await asAnon(`select kit_bring(null, 'claim', $2, null, $1)`, [tiril, chips.id]);
+    await asAnon(`select kit_set_diet(null, 'ingen', $1)`, [tiril]);
+    const [{ k: after }] = await asAnon(`select get_event_kit(null, $1) k`, [tiril]);
+    assert.deepEqual([after.waiting, after.my_diet, after.my_diet_none], [['party'], null, true]);
+    const org = await kit(ev, p.vert);
+    assert.deepEqual(org.diets.map((d) => [d.name, d.diet]), [['Per', 'Nøtter']], '«Ingen» is no allergy');
+    assert.equal(JSON.stringify(await errors()), errorsBefore, 'every step ran');
+  });
+
+  await check('a plan from before this: nothing by itself, until the organizer adds a thing', async () => {
+    const { ev } = await make({ title: 'Gammel plan' }, null);
+    await q(`delete from event_task_settings where event_id = $1`, [ev]);
+    await q(`insert into event_bring_items (event_id, label, created_at) values ($1, 'Kake', '2088-12-01T12:00:00Z')`, [ev]);
+    await says(ev, p.per, 'attending', '2088-12-02T12:00:00Z');
+    await news(ev);
+    for (const d of ['03', '04', '10', '30']) await job(`2088-12-${d}T09:00:00Z`);
+    assert.deepEqual(await news(ev, ['missing_reminder', 'tasks_open']), {});
+    assert.deepEqual((await q(`select body from notifications where event_id = $1 and data ->> 'kind' = 'day_before' and user_id = $2`, [ev, p.per]))[0]?.body, 'Gleder du deg?');
+    const k = await kit(ev, p.vert);
+    assert.deepEqual([k.tasks.remind, k.tasks.next_reminder, k.tasks.tells_at, k.tasks.news], [false, null, null, false]);
+    assert.deepEqual((await kit(ev, p.per)).waiting, ['tasks'], 'the page itself says it');
+    await add(ev, [{ label: 'Kaffe' }]);
+    assert.equal((await kit(ev, p.vert)).tasks.remind, true);
+  });
+
+  await check('turned off, nobody is reminded; «Purr nå» still works, and not twice', async () => {
+    const { ev } = await make({ title: 'Grillfest' }, null);
+    await add(ev, [{ label: 'Pølser', amount: 3, unit: 'pk' }]);
+    await says(ev, p.per, 'attending');
+    await says(ev, p.lise, 'attending');
+    await asUser(p.vert, `select kit_set_remind($1, false)`, [ev]);
+    await news(ev);
+    const later = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
+    await job(`${later}T09:05:00Z`);
+    await job(`${later}T08:05:00Z`);
+    assert.deepEqual(await news(ev, ['missing_reminder']), {});
+    await assert.rejects(asUser(p.per, `select kit_remind($1)`, [ev]), /not_organizer/);
+    await assert.rejects(asUser(p.per, `select kit_set_remind($1, true)`, [ev]), /not_organizer/);
+    const [{ r }] = await asUser(p.vert, `select kit_remind($1) r`, [ev]);
+    const got = await news(ev);
+    assert.deepEqual(got.per, ['Velg noe å ta med | Grillfest · 1 ting er ledig']);
+    assert.deepEqual(got.kari, ['Emma venter på svaret ditt | Grillfest – kommer du?']);
+    assert.deepEqual([r.sent, r.without_account, r.unreached.includes(await member(ev, p.lise)), r.reached.includes(await member(ev, p.per))], [6, 1, true, true]);
+    const [{ r: again }] = await asUser(p.vert, `select kit_remind($1) r`, [ev]);
+    assert.equal(again.sent, 0);
+    assert.ok(again.recent.includes(await member(ev, p.per)));
+    // The one earlier apps have reminds of the invitation only, and counts the same.
+    assert.equal((await asUser(p.vert, `select remind_pending($1) r`, [ev]))[0].r.sent, 0);
+  });
+
+  await check('giving: only the organizer, only to those who come, and what was taken in the meantime is left alone', async () => {
+    const { ev } = await make({ title: 'Dugnad' }, null);
+    await add(ev, [{ label: 'Rive' }, { label: 'Male', category: 'task' }, { label: 'Boller', amount: 4, unit: 'poser' }, { label: 'Kaffe', open: true }]);
+    await says(ev, p.per, 'attending');
+    await says(ev, p.kari, 'attending');
+    const id = Object.fromEntries((await kit(ev, p.vert)).bring.map((b) => [b.label, b.id]));
+    const [perM, kariM, senM] = [await member(ev, p.per), await member(ev, p.kari), await member(ev, p.sen)];
+    const give = async (u, gifts) => (await asUser(u, `select kit_bring_give($1, $2) g`, [ev, gifts.map(([label, m]) => ({ item_id: id[label], member_id: m }))]))[0].g;
+    await assert.rejects(give(p.per, [['Rive', perM]]), /not_organizer/);
+    await assert.rejects(asUser(p.vert, `select kit_bring_give($1, '[]')`, [ev]), /bad_items/);
+    await asUser(p.kari, `select kit_bring($1, 'claim', $2)`, [ev, id.Rive]);
+    await asUser(p.kari, `select kit_bring_take($1, $2, 1)`, [ev, id.Boller]);
+    await news(ev);
+    const g = await give(p.vert, [['Rive', perM], ['Male', senM], ['Boller', perM], ['Kaffe', perM]]);
+    assert.deepEqual(g, { given: 2, skipped: [id.Rive, id.Male], unreached: [] });
+    assert.deepEqual(await news(ev), { per: ['Du har fått to ting | Dugnad: 3 poser boller og kaffe. Si fra hvis det ikke passer.'] });
+    let b = await item(ev, 'Boller', p.per);
+    assert.deepEqual([b.taken, b.my_count, b.our_count, b.given, b.who.map((w) => [w.name, w.count])], [4, 3, 3, true, [['Kari', 1], ['Per', 3]]]);
+    // None of it is «Kan ikke».
+    await asUser(p.per, `select kit_bring_take($1, $2, 0)`, [ev, id.Boller]);
+    b = await item(ev, 'Boller');
+    assert.deepEqual([b.taken, b.asked.map((a) => [a.name, a.declined])], [1, [['Per', true]]]);
+    assert.deepEqual(await news(ev), { vert: ['Per kan ikke: 3 poser boller | Dugnad · Den er ledig igjen.'] });
+    // Taken back by Emma: Kari hears. What she picked herself and gives back is nobody's business.
+    await asUser(p.vert, `select kit_bring($1, 'unclaim', $2)`, [ev, id.Rive]);
+    assert.deepEqual(await news(ev), { kari: ['Du slipper: rive | Dugnad'] });
+    await asUser(p.kari, `select kit_bring($1, 'claim', $2)`, [ev, id.Rive]);
+    await asUser(p.kari, `select kit_bring($1, 'unclaim', $2)`, [ev, id.Rive]);
+    assert.deepEqual(await news(ev), {});
+    // Picked again after having been given it: theirs, no longer given.
+    await give(p.vert, [['Rive', kariM]]);
+    assert.equal((await item(ev, 'Rive', p.kari)).given, true);
+    await asUser(p.vert, `select kit_bring($1, 'unclaim', $2)`, [ev, id.Rive]);
+    await asUser(p.kari, `select kit_bring($1, 'claim', $2)`, [ev, id.Rive]);
+    assert.equal((await item(ev, 'Rive', p.kari)).given, false);
+  });
+
+  await check('who can\'t come after all: the things are free, and that is in the one notification', async () => {
+    const { ev } = await make({ title: 'Hyttetur' }, null);
+    await add(ev, [{ label: 'Ved' }, { label: 'Egg', amount: 2, unit: 'kartonger' }, { label: 'Spill', open: true }]);
+    for (const u of [p.per, p.kari, p.ola]) await says(ev, u, 'attending');
+    await asUser(p.kari, `select kit_set_party($1, 2, 0, $2)`, [ev, [await member(ev, p.ola)]]);
+    const id = Object.fromEntries((await kit(ev, p.vert)).bring.map((b) => [b.label, b.id]));
+    await asUser(p.per, `select kit_bring($1, 'claim', $2)`, [ev, id.Spill]);
+    await asUser(p.per, `select kit_bring_take($1, $2, 2)`, [ev, id.Egg]);
+    await asUser(p.kari, `select kit_bring($1, 'claim', $2)`, [ev, id.Ved]);
+    await news(ev);
+    await asUser(p.per, `update event_members set status = 'declined', responded_at = now() where event_id = $1 and user_id = $2`, [ev, p.per]);
+    assert.deepEqual(await news(ev), { vert: ['Per kan ikke likevel | Hyttetur · Ledig igjen: 2 kartonger egg'] });
+    assert.deepEqual((await kit(ev, p.vert)).bring.map((b) => [b.label, b.taken]), [['Ved', 1], ['Egg', 0], ['Spill', 0]]);
+    await assert.rejects(asUser(p.per, `select kit_bring($1, 'claim', $2)`, [ev, id.Egg]), /not_coming/);
+    // Kari stays home, Ola comes: he brings it.
+    await asUser(p.kari, `update event_members set status = 'declined', responded_at = now() where event_id = $1 and user_id = $2`, [ev, p.kari]);
+    assert.deepEqual(await news(ev), { vert: ['Kari kan ikke likevel | Hyttetur'] });
+    assert.deepEqual((await item(ev, 'Ved', p.ola)).mine, true);
+  });
+
+  await check('«Si fra» tells everyone who comes, and the 30 minutes and the daytime hold', async () => {
+    const { ev } = await make({ title: 'Fjelltur' }, null);
+    await assert.rejects(asUser(p.vert, `select kit_tell($1)`, [ev]), /nothing_free/);
+    await says(ev, p.per, 'attending', '2088-01-01T12:00:00Z');
+    await q(`update event_members set responded_at = now() - interval '1 day' where event_id = $1 and user_id = $2`, [ev, p.per]);
+    await add(ev, [{ label: 'Termos' }]);
+    const at = async (changed, now) => {
+      await q(`update event_task_settings set changed_at = $2 where event_id = $1`, [ev, changed]);
+      return (await q(`select to_char(list_told_at($1, $2) at time zone 'Europe/Oslo', 'DD HH24:MI') t`, [ev, now]))[0].t;
+    };
+    assert.equal(await at('2088-06-10T10:00:00Z', '2088-06-10T10:01:00Z'), '10 12:30');
+    assert.equal(await at('2088-06-10T18:45:00Z', '2088-06-10T18:46:00Z'), '11 09:00', 'half past nine in the evening is tomorrow');
+    assert.equal(await at('2088-06-10T02:00:00Z', '2088-06-10T02:01:00Z'), '10 09:00');
+    assert.equal(await at('2088-06-01T10:00:00Z', '2088-06-10T10:00:00Z'), null, 'a week ago is no news');
+    await assert.rejects(asUser(p.per, `select kit_tell($1)`, [ev]), /not_organizer/);
+    await news(ev);
+    const [{ r }] = await asUser(p.vert, `select kit_tell($1) r`, [ev]);
+    assert.equal(r.sent, 1);
+    assert.deepEqual(await news(ev), { per: ['Emma har lagt ut lista | Fjelltur: velg noe du tar. 1 ting er ledig.'] });
+    assert.equal((await asUser(p.vert, `select kit_tell($1) r`, [ev]))[0].r.sent, 0, 'not again at once');
+    assert.equal(await at('2088-06-10T10:00:00Z', '2088-06-10T10:01:00Z'), null, 'and nothing left for the job');
+  });
+
+  await check('parts the holiday leaves out are not asked about; a dinner asks about allergies, a series and a holiday trip stay quiet', async () => {
+    const { ev } = await make();
+    await add(ev, [{ label: 'Snacks' }]);
+    await says(ev, p.per, 'attending');
+    const parts = (blocks) => asUser(p.vert, `select set_activity_details($1, 'new_year', $2)`, [ev, { fields: {}, blocks }]);
+    assert.deepEqual((await kit(ev, p.per)).waiting, ['tasks', 'party', 'diet']);
+    await parts(['program']);
+    assert.deepEqual((await kit(ev, p.per)).waiting, ['party']);
+    await parts(['bring']);
+    assert.deepEqual((await kit(ev, p.per)).waiting, ['tasks', 'party']);
+    const { ev: middag } = await make({ title: 'Middag' }, 'dinner');
+    await says(middag, p.per, 'attending');
+    assert.deepEqual((await kit(middag, p.per)).waiting, ['diet']);
+    const remind = async (id) => (await q(`select remind from event_task_settings where event_id = $1`, [id]))[0].remind;
+    assert.equal(await remind(middag), true);
+    const [{ s }] = await q(`select id s from event_series limit 1`);
+    await q(`update events set series_id = $2 where id = $1`, [middag, s]);
+    assert.equal(await remind(middag), false);
+  });
+
+  await check('a guest who logs in with an account that was invited keeps what they took', async () => {
+    const { ev, tiril } = await make({ title: 'Vaffelkveld' }, 'potluck');
+    await add(ev, [{ label: 'Røre' }, { label: 'Syltetøy', amount: 2 }]);
+    await asAnon(`select respond_rsvp($1, true, null, null)`, [tiril]);
+    const id = Object.fromEntries((await kit(ev, p.vert)).bring.map((b) => [b.label, b.id]));
+    for (const l of ['Røre', 'Syltetøy']) await asAnon(`select kit_bring(null, 'claim', $2, null, $1)`, [tiril, id[l]]);
+    await asAnon(`select kit_set_diet(null, 'Egg', $1)`, [tiril]);
+    await asUser(p.sen, `select claim_guest_invite($1)`, [tiril]);
+    const k = await kit(ev, p.sen);
+    assert.deepEqual([k.bring.map((b) => [b.label, b.mine]), k.my_diet], [[['Røre', true], ['Syltetøy', true]], 'Egg']);
   });
 }
 

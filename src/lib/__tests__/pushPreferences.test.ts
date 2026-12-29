@@ -15,7 +15,7 @@ describe('push preferences: which setting can mute a push', () => {
     for (const kind of ['payment_due', 'payment_reminder', 'payment_paid', 'payment_confirm_reminder', 'payments_collected', 'tickets_booked', 'ticket_paid', 'festival_seat', 'festival_unbooked', 'festival_released', 'cron_failed']) {
       assert.equal(preferenceFor('event_updated', kind), null, kind);
     }
-    assert.deepEqual([...ALWAYS_SENT_KINDS].sort(), ['cron_failed', 'festival_released', 'festival_seat', 'festival_unbooked', 'payment_confirm_reminder', 'payment_due', 'payment_paid', 'payment_reminder', 'payments_collected', 'place_without_push', 'ticket_paid', 'tickets_booked', 'waitlist_promoted', 'waitlisted_without_push']);
+    assert.deepEqual([...ALWAYS_SENT_KINDS].sort(), ['bring_given', 'cron_failed', 'festival_released', 'festival_seat', 'festival_unbooked', 'payment_confirm_reminder', 'payment_due', 'payment_paid', 'payment_reminder', 'payments_collected', 'place_without_push', 'ticket_paid', 'tickets_booked', 'waitlist_promoted', 'waitlisted_without_push']);
   });
 
   it('an invitation is never muted, also for those who switched it off in an earlier app', () => {
@@ -34,8 +34,15 @@ describe('push preferences: which setting can mute a push', () => {
     assert.equal(mutedBy({ date_locked: false }, 'event_updated', 'invite_nudge'), false);
   });
 
+  it('the list: being given something is always told, the rest is a reminder or an answer', () => {
+    assert.equal(preferenceFor('event_updated', 'bring_given'), null);
+    for (const kind of ['bring_ask', 'bring_freed', 'tasks_open']) assert.equal(preferenceFor('event_updated', kind), 'reminders', kind);
+    assert.equal(preferenceFor('event_updated', 'bring_answer'), 'responses');
+    assert.equal(mutedBy({ reminders: false, date_locked: false, responses: false }, 'event_updated', 'bring_given'), false);
+  });
+
   it('other changes to an event stay under «Datoer og endringer»', () => {
-    for (const kind of [undefined, null, 'waitlisted', 'poll_started', 'bring_ask', 'role_assigned', 'min_reached']) {
+    for (const kind of [undefined, null, 'waitlisted', 'poll_started', 'role_assigned', 'min_reached']) {
       assert.equal(preferenceFor('event_updated', kind), 'date_locked', String(kind));
     }
     assert.equal(preferenceFor('date_locked'), 'date_locked');

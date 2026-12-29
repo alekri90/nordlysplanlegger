@@ -11,7 +11,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export { queryClient };
 
@@ -327,9 +327,24 @@ export function useSetSeriesCover() {
   });
 }
 
-export function useRemindPending(eventId: string) {
+/** «Minn på» / «Purr nå». With a date set (`dated`), everyone who lacks something; else those who haven't answered. */
+export function useRemindPending(eventId: string, dated: boolean) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: () => repo.remindPending(eventId), onSuccess: () => qc.invalidateQueries({ queryKey: keys.event(eventId) }) });
+  return useMutation({
+    mutationFn: () => (dated ? repo.kitRemind(eventId) : repo.remindPending(eventId)),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: keys.event(eventId) }), qc.invalidateQueries({ queryKey: ['kit'] })]),
+  });
+}
+
+/** The organizer's side of the list: give things away, tell about it, and whether the app reminds by itself. */
+export function useTaskActions(eventId: string) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ['kit'] });
+  return {
+    give: useMutation({ mutationFn: (gifts: BringGift[]) => repo.kitBringGive(eventId, gifts), onSettled: done }),
+    tell: useMutation({ mutationFn: () => repo.kitTell(eventId), onSuccess: done }),
+    setRemind: useMutation({ mutationFn: (on: boolean) => repo.kitSetRemind(eventId, on), onSuccess: done }),
+  };
 }
 
 /** Organizer side: who gets notifications, and when each was last asked to invite. */
@@ -931,6 +946,8 @@ export function usePollActions(ref: PollRef) {
   const qc = useQueryClient();
   const done = () => {
     qc.invalidateQueries({ queryKey: ['polls'] });
+    // A vote is one thing less to wait for.
+    qc.invalidateQueries({ queryKey: ['kit'] });
     // «Hvor skal vi ha vorspiel?» decides that place.
     qc.invalidateQueries({ queryKey: ['festival'] });
     // A place question sets the place, and «Hva skal vi gjøre?» the name, so the event changes too.

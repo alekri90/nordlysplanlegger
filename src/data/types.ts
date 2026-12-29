@@ -348,9 +348,17 @@ export type KitRef = { eventId?: string | null; token?: string | null };
 
 export type BringCategory = 'food' | 'drink' | 'task' | 'other';
 
+/**
+ * What somebody still has to answer (event_missing in the database): the invitation · a question about a
+ * thing · take something · how many they are · a vote · allergies.
+ */
+export type TaskNeed = 'rsvp' | 'asked' | 'tasks' | 'party' | 'polls' | 'diet';
+
 export interface KitBringItem {
   id: string;
   label: string;
+  /** What it is made of: «6 pk kjøttdeig, tacokrydder». */
+  note: string | null;
   /** First name of the one bringing it (a single thing). */
   claimedBy: string | null;
   mine: boolean;
@@ -373,10 +381,18 @@ export interface KitBringItem {
   open: boolean;
   /** The dish it belongs to («Taco»): the list groups by it. */
   dish: string | null;
+  /** The households that have it, or a part of it, by the names of those who come. */
+  who: { household: string; memberId: string; name: string; count: number }[];
+  /** Somebody in my household has it, and how many. */
+  ours: boolean;
+  ourCount: number;
+  /** The organizer gave it to us: ours unless we say «Kan ikke». */
+  given: boolean;
 }
 
 /** Those who come together (a couple both invited, with their children). */
 export interface KitHousehold {
+  id: string;
   members: { memberId: string; name: string; attending: boolean }[];
   /** Counted: those who said yes, and adults without an invitation of their own. */
   adults: number;
@@ -435,11 +451,50 @@ export interface EventKit {
   poker: KitPokerRow[];
   /** Adults and children per household; null for someone who hasn't answered (or an old server). */
   party: KitParty | null;
+  /** My household's id. */
+  household: string | null;
+  /** «Ingen» is an answer about allergies too. */
+  myDietNone: boolean;
+  /** What my household hasn't answered yet. */
+  waiting: TaskNeed[];
+  /** Only for the organizer. */
+  tasks: KitTasks | null;
+}
+
+/** For the one arranging: who lacks what, and what the app does about it. */
+export interface KitTasks {
+  /** Those who lack something are reminded the day after, at most twice. */
+  remind: boolean;
+  /** When the next of those goes out; null when none will. */
+  nextReminder: string | null;
+  /** When those who come were last told about the list, and when they will be. */
+  toldAt: string | null;
+  tellsAt: string | null;
+  /** Something is on the list that those who come haven't been told about. */
+  news: boolean;
+  missing: { memberId: string; household: string; needs: TaskNeed[] }[];
+  /** Households that come and where a notification reaches nobody. */
+  unreached: string[];
+}
+
+/** One thing to one person (or whoever they come with). */
+export interface BringGift {
+  itemId: string;
+  memberId: string;
+}
+
+/** What giving came to: `skipped` was taken in the meantime, `unreached` are members the organizer has to tell. */
+export interface GiveResult {
+  given: number;
+  skipped: string[];
+  unreached: string[];
 }
 
 /** A thing for the list, several at once. */
 export interface BringItemInput {
   label: string;
+  /** What it is made of. */
+  note?: string | null;
   category?: BringCategory | null;
   amount?: number;
   unit?: string | null;

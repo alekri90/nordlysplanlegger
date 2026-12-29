@@ -212,8 +212,8 @@ describe('julaften og nyttårsaften', () => {
     const ny = kitActivity('new_year')!;
     const middag = ny.kit.polls![0].question;
     const taco = menuFor(ny, middag, 'Taco');
-    assert.ok(taco.some((i) => i.label === 'Kjøttdeig'));
-    assert.ok(taco.some((i) => i.label.startsWith('Avocado')));
+    assert.deepEqual(taco.map((i) => i.label), ['Kjøttdeig og krydder', 'Lefser, skjell og chips', 'Grønnsaker', 'Rømme, ost og salsa'], 'few enough to choose from');
+    assert.equal(taco[0].note, 'Kjøttdeig, tacokrydder');
     assert.deepEqual(menuFor(ny, middag, 'Tacos'), taco);
     assert.deepEqual(menuFor(ny, middag, ' TACO '), taco);
     assert.deepEqual(menuFor(ny, middag, 'Mormors suppe'), []);

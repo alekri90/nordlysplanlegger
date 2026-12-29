@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { withAmounts } from '../dishes.ts';
+import { dishItems, notListed, withAmounts } from '../dishes.ts';
 import { expenseWeights, paymentPlan } from '../payments.ts';
 import { settleExpenses } from '../planning.ts';
 import { drawTeams, extraNames, maxTeams, suggestedTeamCount, teamNames, type TeamPerson } from '../teams.ts';
@@ -82,6 +82,22 @@ describe('amounts by headcount', () => {
       ['Tortillalefser', 7, 'pk à 8'],
       ['Avocado / guacamole', 8, 'avocadoer'],
     ]);
+  });
+  it('says how much of each when several things are one to bring', () => {
+    const out = withAmounts(dishItems('Taco'), { adults: 10, children: 11 });
+    assert.deepEqual(out.map((x) => [x.label, x.amount ?? 1, x.note]), [
+      ['Kjøttdeig og krydder', 1, '6 pk kjøttdeig, tacokrydder'],
+      ['Lefser, skjell og chips', 1, '7 pk tortillalefser, 5 pk tacoskjell, 4 poser nachochips'],
+      ['Grønnsaker', 1, '8 avocado, 4 bokser mais, salat, tomat, agurk, rødløk'],
+      ['Rømme, ost og salsa', 1, '3 beger rømme, 3 pk revet ost, 3 glass salsa'],
+    ]);
+    assert.equal(withAmounts(dishItems('Taco'), { adults: 2, children: 0 })[0].note, 'Kjøttdeig, tacokrydder');
+  });
+  it('does not offer again what is on the list from before, one by one', () => {
+    const taco = dishItems('Taco');
+    assert.deepEqual(notListed(taco, []), taco);
+    assert.deepEqual(notListed(taco, ['kjøttdeig og krydder', 'Rømme', 'Revet ost', 'Salsa']).map((x) => x.label), ['Lefser, skjell og chips', 'Grønnsaker']);
+    assert.deepEqual(notListed(taco, ['Kjøttdeig']).map((x) => [x.label, x.parts]).slice(0, 2), [['Tacokrydder', undefined], ['Lefser, skjell og chips', ['Tortillalefser', 'Tacoskjell', 'Nachochips']]]);
   });
   it('no one counted yet: as it was', () => {
     assert.deepEqual(withAmounts(taco, { adults: 0, children: 0 }), taco);

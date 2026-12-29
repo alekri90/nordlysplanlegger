@@ -60,6 +60,9 @@ export type KitField = {
 /** A thing for the bring list, with where it belongs and how many («Juleøl – 4 kasser»). */
 export interface BringSuggestion {
   label: string;
+  /** What it is made of, when several things are one to bring («Kjøttdeig og krydder»): the note says how much of each. */
+  parts?: string[];
+  note?: string;
   category: BringCategory;
   amount?: number;
   unit?: string;
@@ -746,6 +749,12 @@ export function blockOn(type: KitActivityType, details: ActivityDetails | null |
 export function kitFields(type: KitActivityType, details: ActivityDetails | null | undefined): KitField[] {
   return [...type.kit.fields, ...(type.kit.blocks ?? []).filter((b) => b.fields && blockOn(type, details, b.id)).flatMap((b) => b.fields!)];
 }
+
+/** The list of what to bring and do is on every plan; a holiday can leave it out (event_part_on in the database). */
+export const tasksOn = (type: ActivityType | null, details: ActivityDetails | null | undefined): boolean => (type?.kind === 'kit' && type.kit.blocks ? blockOn(type, details, 'bring') : true);
+
+/** Whether the plan asks about allergies. */
+export const dietOn = (type: ActivityType | null, details: ActivityDetails | null | undefined): boolean => type?.kind === 'kit' && blockOn(type, details, 'diet');
 
 /** The next time the holiday comes round, as YYYY-MM-DD (today counts). */
 export function nextHoliday(holiday: { month: number; day: number }, today: string): string {
