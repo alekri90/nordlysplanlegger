@@ -1,4 +1,4 @@
-import { formatTime } from './dates.ts';
+import { formatTime, parseISODate } from './dates.ts';
 
 /**
  * When a plan ends. What is stored is how long it lasts from the start, so a new start moves the end along and a party can
@@ -46,6 +46,15 @@ export const lengthTo = (start: string, end: string): number => (minutesOf(end) 
 
 /** Ends on another day than it starts. Midnight itself is still the same evening. */
 export const endsNextDay = (start: string, minutes: number): boolean => minutesOf(start) + minutes > DAY;
+
+/** Between the start and the end that is set, also after midnight. Without an end nobody knows, so then it is not said. */
+export function isOn(e: Timed, at: Date = new Date()): boolean {
+  const minutes = lengthOf(e);
+  if (!minutes || !e.startTime || !e.selectedDate) return false;
+  const start = parseISODate(e.selectedDate);
+  start.setHours(0, minutesOf(e.startTime), 0, 0);
+  return at >= start && at.getTime() < start.getTime() + minutes * 60_000;
+}
 
 /** «19:00–22:00», or «19:00» when no end is set. Null without a start. */
 export function clockSpan(e: Timed): string | null {

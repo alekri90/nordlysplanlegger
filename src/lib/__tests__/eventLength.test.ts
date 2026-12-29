@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import type { PlannerEvent } from '../../data/types.ts';
 import { conflictsFor, eventWindow } from '../calendarConflicts.ts';
 import { calendarEntries, calendarFingerprint } from '../calendarPlan.ts';
-import { clockSpan, endsNextDay, endTime, lengthLabel, lengthOf, LENGTHS, lengthTo, sentLength } from '../eventLength.ts';
+import { clockSpan, endsNextDay, endTime, isOn, lengthLabel, lengthOf, LENGTHS, lengthTo, sentLength } from '../eventLength.ts';
 import { eventWhenLong, timePart } from '../eventText.ts';
 import { liveCandidate } from '../liveActivity.ts';
 import { widgetProps } from '../widget.ts';
@@ -52,6 +52,23 @@ describe('the length and the clock', () => {
     assert.equal(sentLength({ ...d, dateMode: 'poll', optionDays: 3 }), null, 'a weekend to vote on');
     assert.equal(sentLength({ ...d, dateMode: 'fixed', optionDays: 3 }), 180, 'left from a poll they went away from');
     assert.equal(sentLength({ ...d, dateMode: 'fixed', startTime: null }), null);
+  });
+});
+
+describe('on right now', () => {
+  const party = { selectedDate: '2026-12-31', startTime: '22:00:00', durationMinutes: 300 };
+
+  it('from the start to the end, also after midnight', () => {
+    assert.equal(isOn(party, new Date(2026, 11, 31, 21, 59)), false);
+    assert.equal(isOn(party, new Date(2026, 11, 31, 22, 0)), true);
+    assert.equal(isOn(party, new Date(2027, 0, 1, 2, 59)), true);
+    assert.equal(isOn(party, new Date(2027, 0, 1, 3, 0)), false);
+  });
+
+  it('is not said when no end is set, or no day', () => {
+    assert.equal(isOn({ ...party, durationMinutes: null }, new Date(2026, 11, 31, 23, 0)), false);
+    assert.equal(isOn({ ...party, startTime: null }, new Date(2026, 11, 31, 23, 0)), false);
+    assert.equal(isOn({ ...party, selectedDate: null }, new Date(2026, 11, 31, 23, 0)), false);
   });
 });
 

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -20,6 +20,7 @@ import { haptics } from '@/lib/haptics';
 import { givenName } from '@/lib/names';
 import { optionLabel } from '@/lib/planning';
 import { onEnter } from '@/lib/onEnter';
+import { isOver } from '@/lib/trip';
 import { useOnce } from '@/lib/useOnce';
 import { useMe } from '@/state/session';
 import { spacing } from '@/theme';
@@ -32,6 +33,8 @@ export default function Respond() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const invite = useInvite(token);
   if (!invite.data) return <Screen><PageSkeleton /></Screen>;
+  // An old link straight here: the invitation says that it's over.
+  if (isOver({ ...invite.data.event, activityType: invite.data.activity?.activityType })) return <Redirect href={`/i/${invite.data.token}`} />;
   return <RespondForm invite={invite.data} />;
 }
 

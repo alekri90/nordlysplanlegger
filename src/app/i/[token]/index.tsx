@@ -33,7 +33,7 @@ import { Avatar, AvatarStack, Button, Icon, IconButton, LinkedText, PressableSca
 import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useFestivalActions, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium } from '@/lib/dates';
-import { lengthOf } from '@/lib/eventLength';
+import { isOn, lengthOf } from '@/lib/eventLength';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timePart } from '@/lib/eventText';
 import { getGuestName, getGuestSecret } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
@@ -316,7 +316,8 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
               </>
             ) : over ? (
               <Text variant="headline" align="center" style={{ color: '#fff' }}>
-                Arrangementet er over
+                {/* Too late to answer from midnight, but a party that ends at three is not over yet. */}
+                {isOn(e) ? 'Arrangementet pågår nå' : 'Arrangementet er over'}
               </Text>
             ) : isPoll ? (
               <>
