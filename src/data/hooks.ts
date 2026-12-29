@@ -36,7 +36,7 @@ export const keys = {
 };
 
 /** Everything that depends on events/groups. Called after any write. (Who owns the app doesn't.) */
-function invalidateAll(qc: QueryClient) {
+export function invalidateAll(qc: QueryClient) {
   return qc.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'appOwner' });
 }
 

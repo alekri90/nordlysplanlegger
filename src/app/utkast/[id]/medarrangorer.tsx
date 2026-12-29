@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { Missing } from '@/components/Missing';
+import { NoPlanDraft } from '@/components/create/NoPlanDraft';
 import { PeoplePicker } from '@/components/people/PeoplePicker';
-import { BottomBar, Button, Header, PageSkeleton, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
+import { BottomBar, Button, Header, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { usePlanDraft, useSetPlanEditors } from '@/data/hooks';
 import type { PlanDraft } from '@/data/types';
 import { haptics } from '@/lib/haptics';
@@ -13,7 +13,7 @@ import { spacing } from '@/theme';
 export default function PlanHelpers() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = usePlanDraft(id);
-  if (!q.data?.mine) return q.isLoading ? <Screen><PageSkeleton /></Screen> : <Missing query={q} back="close" title="Fant ikke utkastet" />;
+  if (!q.data?.mine) return <NoPlanDraft query={q} back="close" />;
   return <Pick d={q.data} />;
 }
 

@@ -49,6 +49,14 @@ export function useLeaveCreate() {
       }
       // Started from that very event («Finn dato»): it is already there underneath.
       if (isPlanDraft(under, next) || (under?.name === 'event/[id]/index' && next === `/event/${(under.params as { id?: string } | undefined)?.id}`)) root?.goBack();
+      // Opened from the kept plan, which is sent now: that page goes too.
+      else if (under?.name === 'utkast/[id]/index') {
+        const back = wentBack();
+        root?.goBack();
+        await back;
+        // It may have gone on to the event by itself.
+        if (window.location.pathname !== next) router.replace(next);
+      }
       // Takes the place of the flow. (Not back and then on: the front page, once signed in, sends you home at once.)
       else router.replace(next);
     },

@@ -7,7 +7,7 @@ import { defaultCoverFor } from '@/lib/categories';
 import { planStepOf, resumedAt } from '@/lib/planSteps';
 import { isFreshStart, resumeStep, SAVED_DRAFT_VERSION, shouldSave, usableSaved, type SavedDraft } from '@/lib/savedDraft';
 import { draftData, useCreateDraft, type CreateDraft } from '@/state/createDraft';
-import { forgetKeptCopies, putCopyBack } from '@/state/planDraft';
+import { forgetKeptCopies, keptCopy } from '@/state/planDraft';
 import { useSession } from '@/state/session';
 
 /**
@@ -124,12 +124,14 @@ export function useWebDraftRestore() {
     let here = true;
     const load = async () => {
       if (!first) return null;
-      // One that is kept with us, open here when the page was loaded again, comes before one that lies on the device.
-      return (await putCopyBack({ step: pathname }, ownerId)) ? null : loadSavedDraft(ownerId);
+      // One that is kept with us may have been open here too: the one that was changed last.
+      const [kept, own] = await Promise.all([keptCopy({ step: pathname }, ownerId), loadSavedDraft(ownerId)]);
+      const here = own && resumeStep(own.step) === resumeStep(pathname) ? own : null;
+      return kept && here ? (kept.savedAt > here.savedAt ? kept : here) : (kept ?? here);
     };
     void load().then((saved) => {
       if (!isFreshStart(useCreateDraft.getState())) return;
-      if (saved && resumeStep(saved.step) === resumeStep(pathname)) putBack(saved);
+      if (saved) putBack(saved);
       else if (here) router.replace('/create');
     });
     return () => {

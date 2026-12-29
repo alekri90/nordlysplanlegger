@@ -74,8 +74,6 @@ begin
   if v_uid is null then raise exception 'not_authenticated' using errcode = '42501'; end if;
 
   if v_id is null then
-    -- Names of people who are to be invited: not kept longer than they are of use.
-    delete from plan_drafts where organizer_id = v_uid and (updated_at < now() - interval '180 days' or (status = 'sent' and updated_at < now() - interval '30 days'));
     if (select count(*) from plan_drafts where organizer_id = v_uid and status <> 'sent') >= 30 then
       raise exception 'Du har mange utkast fra før. Slett ett, og prøv igjen.' using errcode = 'P0001', hint = 'too_many';
     end if;
@@ -297,3 +295,84 @@ begin
 end $$;
 revoke all on function public.leave_plan_draft(uuid) from public, anon;
 grant execute on function public.leave_plan_draft(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Names of people who are to be invited are not kept longer than they are of use: the privacy page says 180 days.
+-- ---------------------------------------------------------------------------
+create function public.forget_old_plan_drafts(p_now timestamptz default now())
+returns void language sql security definer set search_path = public as $$
+  delete from plan_drafts where updated_at < p_now - case when status = 'sent' then interval '30 days' else interval '180 days' end;
+$$;
+revoke all on function public.forget_old_plan_drafts(timestamptz) from public, anon, authenticated;
+
+-- As in 20270108000001, with that as the last step.
+create or replace function public.send_event_reminders_with_series(p_now timestamptz default now())
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  begin
+    perform run_event_series(p_now);
+  exception when others then
+    perform log_cron_error('run_event_series', sqlstate, sqlerrm);
+  end;
+  begin
+    perform send_event_reminders(p_now);
+  exception when others then
+    perform log_cron_error('send_event_reminders', sqlstate, sqlerrm);
+  end;
+  begin
+    perform remind_seen_unanswered(p_now);
+  exception when others then
+    perform log_cron_error('remind_seen_unanswered', sqlstate, sqlerrm);
+  end;
+  begin
+    perform run_answer_deadlines(p_now);
+  exception when others then
+    perform log_cron_error('run_answer_deadlines', sqlstate, sqlerrm);
+  end;
+  begin
+    perform close_due_polls(p_now);
+  exception when others then
+    perform log_cron_error('close_due_polls', sqlstate, sqlerrm);
+  end;
+  begin
+    perform run_trips(p_now);
+  exception when others then
+    perform log_cron_error('run_trips', sqlstate, sqlerrm);
+  end;
+  begin
+    perform run_festival_votes(p_now);
+  exception when others then
+    perform log_cron_error('run_festival_votes', sqlstate, sqlerrm);
+  end;
+  begin
+    perform run_event_payments(p_now);
+  exception when others then
+    perform log_cron_error('run_event_payments', sqlstate, sqlerrm);
+  end;
+  begin
+    perform run_task_lists(p_now);
+  exception when others then
+    perform log_cron_error('run_task_lists', sqlstate, sqlerrm);
+  end;
+  begin
+    perform run_missing_reminders(p_now);
+  exception when others then
+    perform log_cron_error('run_missing_reminders', sqlstate, sqlerrm);
+  end;
+  begin
+    perform forget_unconfirmed(p_now);
+  exception when others then
+    perform log_cron_error('forget_unconfirmed', sqlstate, sqlerrm);
+  end;
+  begin
+    perform forget_old_interest(p_now);
+  exception when others then
+    perform log_cron_error('forget_old_interest', sqlstate, sqlerrm);
+  end;
+  begin
+    perform forget_old_plan_drafts(p_now);
+  exception when others then
+    perform log_cron_error('forget_old_plan_drafts', sqlstate, sqlerrm);
+  end;
+end $$;
+revoke all on function public.send_event_reminders_with_series(timestamptz) from public, anon, authenticated;

@@ -1,11 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useSendPlan, phoneFor } from '@/components/create/useSendPlan';
-import { Missing } from '@/components/Missing';
+import { NoPlanDraft } from '@/components/create/NoPlanDraft';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { PersonRow } from '@/components/people/PersonRow';
@@ -21,7 +21,7 @@ import { asksGuests, guestQuestionsLine } from '@/lib/guestQuestions';
 import { invitePreview } from '@/lib/invitePreview';
 import { dayStep, dayTrouble, whoSees } from '@/lib/planDraft';
 import { blankDraft, useCreateDraft, type CreateDraft } from '@/state/createDraft';
-import { closePlanDraft, isUnsaved, openPlanDraft, putCopyBack, useKeepPlan } from '@/state/planDraft';
+import { closePlanDraft, isUnsaved, keptCopy, openPlanDraft, useKeepPlan } from '@/state/planDraft';
 import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -32,24 +32,28 @@ import { radius, spacing, useColors } from '@/theme';
 export default function PlanDraftPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = usePlanDraft(id);
-  const eventId = q.data?.eventId ?? null;
-  // Sent, and the notification or an old page led here.
-  useEffect(() => {
-    if (eventId) router.replace(`/event/${eventId}`);
-  }, [eventId]);
-  if (q.isLoading || eventId) return <Screen><PageSkeleton /></Screen>;
-  if (!q.data) return <Missing query={q} title="Fant ikke utkastet" body="Det kan være slettet, eller du er ikke med på det lenger." />;
-  return <DraftView d={q.data} refetch={q.refetch} />;
+  const [sending, setSending] = useState(false);
+  // Sent, and the notification or an old page led here. Not while it lies under «Sendt», or is being sent from here.
+  const eventId = sending ? null : (q.data?.eventId ?? null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!eventId) return;
+      closePlanDraft(id);
+      router.replace(`/event/${eventId}`);
+    }, [eventId, id]),
+  );
+  if (eventId) return <Screen><PageSkeleton /></Screen>;
+  if (!q.data) return <NoPlanDraft query={q} />;
+  return <DraftView d={q.data} refetch={q.refetch} sending={sending} setSending={setSending} />;
 }
 
-function DraftView({ d, refetch }: { d: PlanDraft; refetch: () => unknown }) {
+function DraftView({ d, refetch, sending, setSending }: { d: PlanDraft; refetch: () => unknown; sending: boolean; setSending: (on: boolean) => void }) {
   const colors = useColors();
   const toast = useToast();
   const keep = useKeepPlan();
   const phone = usePhoneRequired();
   const remove = useLeavePlanDraft();
   const [unsaved, setUnsaved] = useState(false);
-  const [sending, setSending] = useState(false);
   const busy = useRef(false);
   const saving = useRef<Promise<void>>(Promise.resolve());
   const qc = useQueryClient();
@@ -69,7 +73,10 @@ function DraftView({ d, refetch }: { d: PlanDraft; refetch: () => unknown }) {
     const save = async () => {
       if (busy.current) return;
       // The app was closed, or the net was gone, before it could be saved: the copy on the phone.
-      if (useCreateDraft.getState().shared?.id !== d.id) await putCopyBack({ id: d.id }, meId);
+      if (useCreateDraft.getState().shared?.id !== d.id) {
+        const copy = await keptCopy({ id: d.id }, meId);
+        if (copy) useCreateDraft.getState().restore(copy.draft);
+      }
       if (isUnsaved(d.id)) {
         try {
           const { merged } = await keep();

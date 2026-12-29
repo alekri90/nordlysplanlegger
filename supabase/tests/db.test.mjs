@@ -8338,6 +8338,18 @@ console.log('\nUtkast: planen lagres, flere lager den, og den sendes når arrang
     await forget();
   });
 
+  await check('one that nobody has touched for half a year goes by itself', async () => {
+    const { id: old } = await save(p.emma, { draft: { memberIds: [p.per] } });
+    const { id: fresh } = await save(p.emma, { draft: { memberIds: [p.per] } });
+    await q(`update plan_drafts set updated_at = now() - interval '181 days' where id = $1`, [old]);
+    await q(`update plan_drafts set updated_at = now() - interval '179 days' where id = $1`, [fresh]);
+    await q('select send_event_reminders_with_series()');
+    assert.deepEqual((await q('select id from plan_drafts where id = any ($1)', [[old, fresh]])).map((x) => x.id), [fresh]);
+    assert.equal((await q(`select count(*)::int n from cron_errors where step = 'forget_old_plan_drafts'`))[0].n, 0);
+    await assert.rejects(asUser(p.emma, 'select forget_old_plan_drafts()'), /permission denied/);
+    await forget();
+  });
+
   await check('blocked meanwhile: a helper is out, and a guest is not invited', async () => {
     const { id } = await save(p.emma, { draft: { memberIds: [] } });
     await asUser(p.emma, 'select set_plan_editors($1, $2)', [id, [p.kari]]);

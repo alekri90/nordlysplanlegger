@@ -63,7 +63,7 @@ export function useKeptCopy() {
         timer = null;
         const draft = draftData();
         const id = draft.shared?.id;
-        if (!id || !pathname.startsWith('/create')) return;
+        if (!id || (pathname !== '/create' && !resumeStep(pathname))) return;
         void onCopies((copies) => {
           copies[id] = { v: SAVED_DRAFT_VERSION, savedAt: new Date().toISOString(), ownerId, step: pathname, draft };
         }, true);
@@ -74,21 +74,19 @@ export function useKeptCopy() {
   }, [pathname, ownerId]);
 }
 
-/** Puts a copy back: the one for this plan, or (after a reload on the web) the last one that was on this step. */
-export async function putCopyBack(at: { id: string } | { step: string }, ownerId: string | null): Promise<boolean> {
-  const copy = await onCopies((copies) => {
+/** The copy of this plan, or (after a reload on the web) the last one that was on this step. */
+export function keptCopy(at: { id: string } | { step: string }, ownerId: string | null): Promise<SavedDraft | null> {
+  return onCopies((copies) => {
     const mine = Object.entries(copies).flatMap(([id, raw]) => {
       const s = usableSaved(raw, ownerId, new Date());
       return s?.draft.shared && ('id' in at ? id === at.id : resumeStep(s.step) === resumeStep(at.step)) ? [s] : [];
     });
     return mine.sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1))[0] ?? null;
   });
-  if (!copy) return false;
-  useCreateDraft.getState().restore(copy.draft);
-  return true;
 }
 
-function forgetCopy(id: string) {
+/** Sent, saved or thrown away: the copy on the device goes. */
+export function forgetKeptCopy(id: string) {
   if (timer) clearTimeout(timer);
   timer = null;
   void onCopies((copies) => {
@@ -120,7 +118,7 @@ function put(shared: Omit<NonNullable<CreateDraft['shared']>, 'base'>, content: 
 /** Out of the flow again, so the next «Planlegg noe» starts empty. */
 export function closePlanDraft(id: string) {
   if (useCreateDraft.getState().shared?.id === id) useCreateDraft.getState().reset();
-  forgetCopy(id);
+  forgetKeptCopy(id);
 }
 
 /**

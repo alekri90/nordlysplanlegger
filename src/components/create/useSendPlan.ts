@@ -1,9 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useRef } from 'react';
 
 import { useToast } from '@/components/ui';
 import { repo } from '@/data';
-import { useCreateEvent, useCreateEventSeries, useCreateFestival, useCreateTrip, useSetActivityDetails } from '@/data/hooks';
+import { invalidateAll, useCreateEvent, useCreateEventSeries, useCreateFestival, useCreateTrip, useSetActivityDetails } from '@/data/hooks';
 import type { GuestInvite } from '@/data/types';
 import { holidayItems, kitActivity, pollClosesAt, sortProgram } from '@/lib/activities';
 import { cleanFields } from '@/components/event/ActivityKit';
@@ -18,6 +19,7 @@ import { dayTrouble } from '@/lib/planDraft';
 import { CHOOSE_QUESTION, deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { suggestDeadline } from '@/lib/trip';
 import { useCreateDraft, type CreateDraft, type FestivalDraft, type TripDraft } from '@/state/createDraft';
+import { closePlanDraft, forgetKeptCopy } from '@/state/planDraft';
 import { countPlanStep } from '@/state/planSteps';
 import { forgetSentDraft } from '@/state/savedDraft';
 
@@ -41,6 +43,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
   const createTrip = useCreateTrip();
   const createFestival = useCreateFestival();
   const setDetails = useSetActivityDetails();
+  const qc = useQueryClient();
   // The event is made: from here the kept plan must not be opened for changes again.
   const made = useRef(false);
 
@@ -49,6 +52,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
     made.current = true;
     const { shared } = useCreateDraft.getState();
     if (!shared) return;
+    forgetKeptCopy(shared.id);
     try {
       // Once more if the net was gone for a moment: finishing twice changes nothing.
       const guests = await repo.finishPlanDraft(shared.id, result.eventId).catch(() => repo.finishPlanDraft(shared.id, result.eventId));
@@ -275,7 +279,8 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
     // Sent already: from another phone, or the answer got lost on the way.
     const wasSent = (eventId: string) => {
       toast({ message: 'Invitasjonen er sendt. Se over at alt kom med.', tone: 'success' });
-      draft.reset();
+      closePlanDraft(shared.id);
+      void invalidateAll(qc);
       onSentBefore(eventId);
       return true;
     };
@@ -291,7 +296,11 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
       return false;
     }
     const sent = await go();
-    if (sent || made.current) return sent;
+    if (sent || made.current) {
+      // The event was fetched before the helpers came along, and the draft is no longer one.
+      void invalidateAll(qc);
+      return sent;
+    }
     // Without an answer it may have been made all the same: we ask, so it isn't sent twice.
     const eventId = await repo.releasePlanDraft(shared.id).catch(() => null);
     return eventId ? wasSent(eventId) : false;
