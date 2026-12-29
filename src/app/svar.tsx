@@ -44,7 +44,8 @@ export default function Answers() {
   }, [status, load]);
 
   useEffect(() => {
-    useQuestionCards.setState({ shown: true });
+    useQuestionCards.setState({ open: true, shown: true });
+    return () => useQuestionCards.setState({ open: false });
   }, []);
 
   if (status === 'signedOut') return <Redirect href="/" />;

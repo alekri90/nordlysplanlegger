@@ -30,12 +30,12 @@ export function myCards(mine: MyQuestions, scope: Scope = {}): Question[] {
 }
 
 /** One card on Hjem: a plan, or a gang, and what it asks me. */
-export type Waiting = { eventId: string | null; groupId: string | null; cards: Question[] };
+export type Waiting = { eventId: string | null; groupId: string | null; title: string; cards: Question[] };
 
 /** `invitations`: plans whose invitation stands on Hjem already. Their other questions come with the yes. */
 export function waitingOnHome(mine: MyQuestions | undefined, invitations: string[]): Waiting[] {
   if (!mine) return [];
-  const places = [...mine.events.map((e) => ({ eventId: e.eventId, groupId: null })), ...mine.groups.map((g) => ({ eventId: null, groupId: g.groupId }))];
+  const places = [...mine.events.map((e) => ({ eventId: e.eventId, groupId: null, title: e.title })), ...mine.groups.map((g) => ({ eventId: null, groupId: g.groupId, title: g.name }))];
   return places
     .filter((p) => !p.eventId || !invitations.includes(p.eventId))
     .map((p) => ({ ...p, cards: myCards(mine, p) }))

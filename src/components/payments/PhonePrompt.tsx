@@ -48,7 +48,7 @@ export function PhonePrompt() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') setNow(Date.now());
-      if (state === 'background') useQuestionCards.setState({ shown: false });
+      if (state === 'background') useQuestionCards.setState((s) => ({ shown: s.open }));
     });
     return () => sub.remove();
   }, []);

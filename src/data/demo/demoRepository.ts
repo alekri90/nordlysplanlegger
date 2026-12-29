@@ -858,7 +858,7 @@ export const demoRepository: Repository = {
       .map(({ e, m }) => {
         const invited = m!.role === 'guest' && (m!.status === 'invited' || m!.status === 'opened' || !!trip.waitingOn(e)?.some((x) => x.id === m!.id));
         const missing = tasks.waiting(e, m!.id).filter((n): n is QuestionNeed => n !== 'rsvp' && cards.includes(n));
-        return { eventId: e.id, needs: [...(invited ? (['rsvp'] as const) : []), ...missing], polls: planning.waitingPolls({ eventId: e.id }) };
+        return { eventId: e.id, title: e.title, needs: [...(invited ? (['rsvp'] as const) : []), ...missing], polls: planning.waitingPolls({ eventId: e.id }) };
       });
     const gangs = state.groups.filter((g) => userMemberIds(g).includes(meId())).map((g) => ({ groupId: g.id, name: g.name, polls: planning.waitingPolls({ groupId: g.id }) }));
     return { events: events.filter((x) => x.needs.length || x.polls.length), groups: gangs.filter((g) => g.polls.length) };

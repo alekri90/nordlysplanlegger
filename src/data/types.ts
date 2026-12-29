@@ -361,7 +361,7 @@ export type QuestionNeed = Exclude<TaskNeed, 'tasks' | 'polls'>;
 
 /** Everything that waits for my answer (my_questions in the database): per plan, and the votes in my gangs. */
 export interface MyQuestions {
-  events: { eventId: string; needs: QuestionNeed[]; polls: { id: string; question: string }[] }[];
+  events: { eventId: string; title: string; needs: QuestionNeed[]; polls: { id: string; question: string }[] }[];
   groups: { groupId: string; name: string; polls: { id: string; question: string }[] }[];
 }
 

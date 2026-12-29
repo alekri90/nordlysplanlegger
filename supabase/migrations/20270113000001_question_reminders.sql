@@ -17,6 +17,12 @@ language sql stable security definer set search_path = public as $$
     join event_members m on m.event_id = e.id and m.user_id is not null and m.role::text = 'guest' and not m.is_cohost cross join clock
     where (e.status::text in ('draft', 'polling') or (e.status::text in ('date_selected', 'confirmed') and e.activity_type in ('trip', 'festival')))
       and coalesce(e.selected_date >= clock.t::date + 2, true)
+      -- A time limit that is told about later today («Svarfrist i morgen») comes alone.
+      and not exists (
+        select 1 from (select e.answer_deadline as until where e.status::text = 'polling'
+                       union all select f.vote_until from event_festival_setup f where f.event_id = e.id and f.decided is null
+                       union all select case t.phase when 'collect' then t.suggest_until when 'vote' then t.vote_until end from event_trips t where t.event_id = e.id) x
+        where x.until > p_now and x.until <= p_now + interval '38 hours')
   ),
   waiting as (
     -- One vote from those who come together is enough not to be reminded, as in event_missing.

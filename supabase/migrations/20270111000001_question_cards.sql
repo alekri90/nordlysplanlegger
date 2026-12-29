@@ -59,7 +59,7 @@ $$;
 create function public.my_questions()
 returns jsonb language sql stable security definer set search_path = public as $$
   with plan as (
-    select e.id, e.selected_date, e.start_time, m.id as member,
+    select e.id, e.title, e.selected_date, e.start_time, m.id as member,
            m.role::text = 'guest' and (m.status::text in ('invited', 'opened') or (e.activity_type = 'trip' and m.id in (select event_waiting(e.id)))) as rsvp
     from event_members m join events e on e.id = m.event_id
     where m.user_id = auth.uid() and m.status::text not in ('declined', 'waitlisted') and e.status::text not in ('cancelled', 'completed')
@@ -80,7 +80,7 @@ returns jsonb language sql stable security definer set search_path = public as $
     group by g.id, g.name
   )
   select jsonb_build_object(
-    'events', coalesce((select jsonb_agg(jsonb_build_object('event_id', a.id, 'needs', to_jsonb(a.needs), 'polls', a.polls) order by a.selected_date nulls last, a.start_time nulls last, a.id)
+    'events', coalesce((select jsonb_agg(jsonb_build_object('event_id', a.id, 'title', a.title, 'needs', to_jsonb(a.needs), 'polls', a.polls) order by a.selected_date nulls last, a.start_time nulls last, a.id)
                         from asks a where cardinality(a.needs) > 0 or a.polls <> '[]'::jsonb), '[]'::jsonb),
     'groups', coalesce((select jsonb_agg(jsonb_build_object('group_id', g.id, 'name', g.name, 'polls', g.polls) order by g.since, g.id) from gang g), '[]'::jsonb));
 $$;

@@ -9,8 +9,8 @@ const keys = (cards: Question[]) => cards.map((c) => c.key);
 const none = new Set<string>();
 const mine: MyQuestions = {
   events: [
-    { eventId: 'nyttar', needs: ['asked', 'party', 'diet'], polls: [{ id: 'dessert', question: 'Hva skal vi ha til dessert?' }, { id: 'film', question: 'Film?' }] },
-    { eventId: 'padel', needs: ['rsvp'], polls: [] },
+    { eventId: 'nyttar', title: 'nyttar', needs: ['asked', 'party', 'diet'], polls: [{ id: 'dessert', question: 'Hva skal vi ha til dessert?' }, { id: 'film', question: 'Film?' }] },
+    { eventId: 'padel', title: 'padel', needs: ['rsvp'], polls: [] },
   ],
   groups: [{ groupId: 'gjengen', name: 'Gjengen', polls: [{ id: 'neste', question: 'Hva gjør vi neste gang?' }] }],
 };
@@ -38,22 +38,22 @@ describe('what waits for my answer, one card at a time', () => {
 });
 
 describe('the cards after an answer', () => {
-  const start = myCards({ events: [{ eventId: 'a', needs: ['rsvp'], polls: [] }, { eventId: 'b', needs: ['party'], polls: [] }], groups: [] });
+  const start = myCards({ events: [{ eventId: 'a', title: 'a', needs: ['rsvp'], polls: [] }, { eventId: 'b', title: 'b', needs: ['party'], polls: [] }], groups: [] });
 
   it('a yes brings the plan’s own questions before the next plan', () => {
-    const fresh = myCards({ events: [{ eventId: 'b', needs: ['party'], polls: [] }, { eventId: 'a', needs: ['party'], polls: [{ id: 'film', question: 'Film?' }] }], groups: [] });
+    const fresh = myCards({ events: [{ eventId: 'b', title: 'b', needs: ['party'], polls: [] }, { eventId: 'a', title: 'a', needs: ['party'], polls: [{ id: 'film', question: 'Film?' }] }], groups: [] });
     assert.deepEqual(keys(cardsAfter(start, 0, fresh, none)), ['rsvp:a', 'party:a', 'poll:film', 'party:b']);
   });
 
   it('a no goes on to the next plan, and with nothing left it is over', () => {
-    const fresh = myCards({ events: [{ eventId: 'b', needs: ['party'], polls: [] }], groups: [] });
+    const fresh = myCards({ events: [{ eventId: 'b', title: 'b', needs: ['party'], polls: [] }], groups: [] });
     assert.deepEqual(keys(cardsAfter(start, 0, fresh, none)), ['rsvp:a', 'party:b']);
     assert.deepEqual(keys(cardsAfter(start.slice(0, 1), 0, [], none)), ['rsvp:a']);
   });
 
   it('never asks again what is behind us, or skipped, and leaves out what somebody else has answered', () => {
     const cards = myCards(mine);
-    const next = cardsAfter(cards, 1, myCards({ ...mine, events: [{ eventId: 'nyttar', needs: ['party'], polls: mine.events[0].polls }] }), new Set(['poll:neste']));
+    const next = cardsAfter(cards, 1, myCards({ ...mine, events: [{ eventId: 'nyttar', title: 'nyttar', needs: ['party'], polls: mine.events[0].polls }] }), new Set(['poll:neste']));
     assert.deepEqual(keys(next), ['party:nyttar', 'poll:dessert', 'poll:film']);
   });
 
@@ -68,7 +68,7 @@ describe('the cards after an answer', () => {
 
 describe('the cards on Hjem', () => {
   it('one for each plan and each gang that asks me something', () => {
-    assert.deepEqual(waitingOnHome(mine, []).map((w) => [w.eventId ?? w.groupId, w.cards.length]), [['nyttar', 5], ['padel', 1], ['gjengen', 1]]);
+    assert.deepEqual(waitingOnHome(mine, []).map((w) => [w.title, w.cards.length]), [['nyttar', 5], ['padel', 1], ['Gjengen', 1]]);
   });
 
   it('not a plan whose invitation stands there already', () => {

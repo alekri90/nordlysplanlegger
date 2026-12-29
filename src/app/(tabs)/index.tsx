@@ -57,12 +57,10 @@ export default function Home() {
   // What waits for my answer stands first: the invitations, then the questions on plans I am in and in my gangs.
   const toAnswer = [
     ...invitations.map((e) => ({ key: e.id, card: (style?: ViewStyle) => <InvitationCard key={e.id} event={e} style={style} /> })),
-    ...waitingOnHome(questions.data, invitations.map((e) => e.id)).flatMap((w) => {
-      const event = events.data?.find((e) => e.id === w.eventId);
-      const gang = groups.data?.find((g) => g.id === w.groupId);
-      const title = event?.title ?? gang?.name;
+    ...waitingOnHome(questions.data, invitations.map((e) => e.id)).map((w) => {
+      const place = events.data?.find((e) => e.id === w.eventId) ?? groups.data?.find((g) => g.id === w.groupId);
       const key = `svar:${w.eventId ?? w.groupId}`;
-      return title ? [{ key, card: (style?: ViewStyle) => <QuestionsCard key={key} waiting={w} title={title} imageUrl={event?.coverImageUrl ?? gang?.coverImageUrl} style={style} /> }] : [];
+      return { key, card: (style?: ViewStyle) => <QuestionsCard key={key} waiting={w} imageUrl={place?.coverImageUrl} style={style} /> };
     }),
   ];
   // An unanswered invitation with a date is shown as an invitation here, not as «Neste».

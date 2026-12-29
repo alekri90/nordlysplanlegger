@@ -11,8 +11,9 @@ import { radius, spacing, useColors } from '@/theme';
  * Questions I haven't answered on a plan I am in, or in a gang: beside the invitations on Hjem and in the same shape, until
  * all of them are answered. «Svar» asks them one at a time (src/app/svar.tsx).
  */
-export function QuestionsCard({ waiting: w, title, imageUrl, style }: { waiting: Waiting; title: string; imageUrl?: string; style?: StyleProp<ViewStyle> }) {
+export function QuestionsCard({ waiting: w, imageUrl, style }: { waiting: Waiting; imageUrl?: string; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
+  const { title } = w;
   const count = `${w.cards.length} spørsmål til deg`;
   const line = questionsLine(w.cards);
   const open = () => router.push(w.eventId ? `/event/${w.eventId}` : `/group/${w.groupId}`);
