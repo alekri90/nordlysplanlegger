@@ -21,6 +21,8 @@ type Props = {
   along?: Map<string, string[]>;
   /** Given when the viewer may invite: «Inviter flere» in the header of the first group. */
   onInvite?: () => void;
+  /** They stand as families above. */
+  hideComing?: boolean;
 };
 
 type Press = (m: EventMember, e: GestureResponderEvent) => void;
@@ -75,7 +77,7 @@ function Group({ title, members, names, invitedBy, along, dim, onPress, action, 
  * What the guests see: Kommer · Kan ikke · Har ikke svart — status is in the heading text, never only
  * colour. Tap someone for their profile. The organizer side has its own list (OrganizerGuestList).
  */
-export function GuestList({ event, meId, onPressMember, interest, along, onInvite }: Props) {
+export function GuestList({ event, meId, onPressMember, interest, along, onInvite, hideComing }: Props) {
   const { members } = event;
   const invitedBy = inviters(event, meId);
   const { coming, notComing, waitlist, unseen } = guestGroups(members, false, isTrip(event) && event.status === 'draft');
@@ -84,7 +86,7 @@ export function GuestList({ event, meId, onPressMember, interest, along, onInvit
     <View>
       <Group
         title={interest ? 'Er med' : 'Kommer'}
-        members={coming}
+        members={hideComing ? [] : coming}
         names={names}
         invitedBy={invitedBy}
         along={along}

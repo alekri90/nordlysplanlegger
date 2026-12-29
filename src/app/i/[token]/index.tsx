@@ -27,6 +27,7 @@ import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { asksDays, DayVote } from '@/components/kit/FestivalDays';
 import { prePollIds } from '@/components/kit/FestivalPre';
 import { PollCard } from '@/components/poll/PollCard';
+import { LinkPlan } from '@/components/tasks/LinkPlan';
 import { TripInvitation } from '@/components/trip/TripInvitation';
 import { Avatar, AvatarStack, Button, Icon, IconButton, LinkedText, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useFestivalActions, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
@@ -83,8 +84,8 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const me = useMe();
   const rsvp = useSubmitRsvp(invite.token);
   const polls = usePolls({ token: invite.token });
-  // A holiday's parts (is «Spleis» on?) — the same read the activity card below makes.
-  const kitData = useEventKit({ token: kitActivity(invite.activity?.activityType) ? invite.token : null });
+  // The list, who comes and what is still to answer: on every plan.
+  const kitData = useEventKit({ token: invite.token });
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [whoOpen, setWhoOpen] = useState(false);
   // What «Kommer» still needs: a name, and a number when someone lays out the money and the app can't tell them.
@@ -210,6 +211,18 @@ function InvitationView({ invite }: { invite: InviteView }) {
       toast({ message: err instanceof Error ? err.message : 'Noe gikk galt', tone: 'error' });
     }
   };
+
+  // What the plan holds. Signed-in members also see the organizer's updates here while the date is being found.
+  const planPart = (
+    <>
+      {kit ? <ActivityKit type={kit} event={null} token={invite.token} date={e.selectedDate} priceOre={pricing?.price?.mode === 'per_person' ? pricing.price.amountOre : null} /> : null}
+      {me ? <EventMessages eventId={e.id} isOrganizer={false} /> : null}
+      {ownPolls?.map((p) => <PollCard key={p.id} poll={p} pollRef={{ token: invite.token }} />)}
+      {member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} onlyOwing={festival && !atTable} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} /> : null}
+      {member && isDated && !cinema ? <PaymentCard kitRef={{ token: invite.token }} /> : null}
+      {member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split')) ? <ExpenseCard kitRef={{ token: invite.token }} /> : null}
+    </>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: INK }}>
@@ -379,28 +392,13 @@ function InvitationView({ invite }: { invite: InviteView }) {
               <Icon name="chevron-right" size={16} tint="rgba(255,255,255,0.6)" />
             </PressableScale>
           </View>
-          {/* Signed-in members also see the organizer's updates here while the date is being found. */}
-          {kit && !isOrganizer ? (
-            <ActivityKit
-              type={kit}
-              event={null}
-              token={invite.token}
-              date={e.selectedDate}
-              priceOre={pricing?.price?.mode === 'per_person' ? pricing.price.amountOre : null}
-              style={{ marginTop: spacing.lg }}
-            />
-          ) : null}
-          {me && !isOrganizer ? <EventMessages eventId={e.id} isOrganizer={false} style={{ marginTop: spacing.lg }} /> : null}
-          {!isOrganizer && ownPolls?.length ? (
-            <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
-              {ownPolls.map((p) => (
-                <PollCard key={p.id} poll={p} pollRef={{ token: invite.token }} />
-              ))}
-            </View>
-          ) : null}
-          {!isOrganizer && member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} onlyOwing={festival && !atTable} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} style={{ marginTop: spacing.lg }} /> : null}
-          {!isOrganizer && member && isDated && !cinema ? <PaymentCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
-          {!isOrganizer && member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split')) ? <ExpenseCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
+          {isOrganizer ? null : invite.myResponse?.status === 'attending' ? (
+            <LinkPlan kit={kitData.data} kitRef={{ token: invite.token }} type={activityType(invite.activity?.activityType)} by={firstName(invite.organizer.name)} polls={ownPolls ?? []} attendees={attendees} dated={isDated} closed={e.status === 'completed' || e.status === 'cancelled'}>
+              {planPart}
+            </LinkPlan>
+          ) : (
+            <View style={{ marginTop: spacing.lg, gap: spacing.lg }}>{planPart}</View>
+          )}
           {/* Someone who got a link from a friend: what this is, in one line. */}
           {!me ? (
             <Text variant="caption" align="center" style={{ color: 'rgba(255,255,255,0.65)', marginTop: spacing.xxl }}>

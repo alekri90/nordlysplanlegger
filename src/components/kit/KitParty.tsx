@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, Divider, Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
+import { Button, Chip, Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import type { EventKit, KitHousehold, KitRef } from '@/data/types';
 import { useKitActions } from '@/data/hooks';
 import { haptics } from '@/lib/haptics';
@@ -10,19 +10,13 @@ import { spacing, useColors } from '@/theme';
 
 import { kitError } from './kitShared';
 
-type Props = {
-  kit: EventKit;
-  kitRef: KitRef;
-  /** Right after saying yes: only «Hvor mange blir dere?» (or what you said), not everyone. */
-  compact?: boolean;
-};
+type Props = { kit: EventKit; kitRef: KitRef };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** «2 voksne · 2 barn», or what is known so far. */
-export function householdLine(h: KitHousehold): string {
-  if (!h.set) return h.adults > 1 ? `${h.adults} voksne · har ikke sagt om det blir flere` : 'Har ikke sagt hvor mange de blir';
-  return [plural(h.adults, 'voksen', 'voksne'), h.children ? plural(h.children, 'barn', 'barn') : 'ingen barn'].join(' · ');
+/** «2 voksne og 3 barn», «1 voksen». */
+export function householdLine(h: Pick<KitHousehold, 'adults' | 'children'>): string {
+  return [plural(h.adults, 'voksen', 'voksne'), h.children ? plural(h.children, 'barn', 'barn') : null].filter(Boolean).join(' og ');
 }
 
 /** Totals for a list of households: families, adults, children, and how many haven't said. */
@@ -35,53 +29,16 @@ export function partyTotals(households: KitHousehold[]) {
   };
 }
 
-/**
- * «Hvem kommer?»: each household says how many adults and children they bring, and who they come
- * with, so a couple both invited count as one family. Everyone sees «5 familier · 10 voksne ·
- * 12 barn»; the organizer can set it for anyone.
- */
-export function KitParty({ kit, kitRef, compact }: Props) {
+/** Right after saying yes: «Hvor mange blir dere?», or what the household has said. */
+export function KitParty({ kit, kitRef }: Props) {
   const colors = useColors();
-  const [editing, setEditing] = useState<string | null>(null);
-  const party = kit.party;
-  if (!party) return null;
-
-  const households = party.households;
-  const t = partyTotals(households);
-  const mine = kit.me ? households.find((h) => h.members.some((m) => m.memberId === kit.me)) : undefined;
-  const meComing = !!mine?.members.find((m) => m.memberId === kit.me)?.attending;
-  const others = households.filter((h) => h !== mine);
-  const label = (h: KitHousehold) =>
-    namesText(h.members.map((m) => (m.memberId === kit.me ? 'Du' : m.name))) + (h.members.length === 1 && h.adults > 1 ? ` +${h.adults - 1}` : '');
-  if (compact && !(mine && meComing)) return null;
-
-  // Right after answering it stands on its own, not as a card in a card.
-  const Wrap = compact ? View : Card;
+  const [open, setOpen] = useState(false);
+  const mine = kit.me ? kit.party?.households.find((h) => h.members.some((m) => m.memberId === kit.me)) : undefined;
+  if (!mine?.members.find((m) => m.memberId === kit.me)?.attending) return null;
+  const names = namesText(mine.members.map((m) => (m.memberId === kit.me ? 'Du' : m.name)));
   return (
-    <Wrap style={{ gap: spacing.md }}>
-      {compact ? null : (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <Icon name="users" size={16} color="primary" />
-            <Text variant="headline" style={{ flex: 1 }}>
-              Hvem kommer
-            </Text>
-          </View>
-
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Stat value={t.families} label={t.families === 1 ? 'familie' : 'familier'} />
-            <Stat value={t.adults} label={t.adults === 1 ? 'voksen' : 'voksne'} />
-            <Stat value={t.children} label="barn" />
-          </View>
-        </>
-      )}
-      {t.unknown && !compact ? (
-        <Text variant="footnote" color="textSecondary">
-          {t.unknown === 1 ? '1 har' : `${t.unknown} har`} ikke sagt hvor mange de blir, så det kan bli flere.
-        </Text>
-      ) : null}
-
-      {mine && meComing && !mine.set ? (
+    <View>
+      {!mine.set ? (
         <View style={{ backgroundColor: colors.primarySoft, borderRadius: 16, padding: spacing.md, gap: spacing.sm }}>
           <Text variant="headline" style={{ color: colors.primaryOnSoft }}>
             Hvor mange blir dere?
@@ -89,20 +46,18 @@ export function KitParty({ kit, kitRef, compact }: Props) {
           <Text variant="footnote" style={{ color: colors.primaryOnSoft }}>
             Si fra om du tar med kjæreste eller barn, så vet alle hvor mange det skal lages mat til.
           </Text>
-          <Button title="Si fra" size="sm" fullWidth={false} onPress={() => setEditing(kit.me)} />
+          <Button title="Si fra" size="sm" fullWidth={false} onPress={() => setOpen(true)} />
         </View>
-      ) : null}
-
-      {mine && meComing && mine.set ? (
+      ) : (
         <PressableScale
-          onPress={() => setEditing(kit.me)}
+          onPress={() => setOpen(true)}
           scaleTo={0.985}
           accessibilityRole="button"
           accessibilityLabel={`Dere: ${householdLine(mine)}. Endre`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surfaceMuted, borderRadius: 16, padding: spacing.md }}
         >
           <View style={{ flex: 1 }}>
-            <Text variant="callout">{mine.members.length > 1 ? label(mine) : mine.adults > 1 || mine.children ? 'Dere' : 'Du'}</Text>
+            <Text variant="callout">{mine.members.length > 1 ? names : mine.adults > 1 || mine.children ? 'Dere' : 'Du'}</Text>
             <Text variant="footnote" color="textSecondary">
               {householdLine(mine)}
             </Text>
@@ -111,60 +66,14 @@ export function KitParty({ kit, kitRef, compact }: Props) {
             Endre
           </Text>
         </PressableScale>
-      ) : null}
-
-      {others.length && !compact ? (
-        <View>
-          {others.map((h, i) => {
-            const target = h.members.find((m) => m.attending) ?? h.members[0];
-            return (
-              <View key={target.memberId}>
-                {i ? <Divider /> : null}
-                <PressableScale
-                  onPress={kit.organizer ? () => setEditing(target.memberId) : undefined}
-                  disabled={!kit.organizer}
-                  scaleTo={0.985}
-                  accessibilityRole={kit.organizer ? 'button' : undefined}
-                  accessibilityLabel={`${label(h)}: ${householdLine(h)}`}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 48 }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text variant="callout">{label(h)}</Text>
-                    <Text variant="footnote" color={h.set ? 'textSecondary' : 'textTertiary'}>
-                      {householdLine(h)}
-                    </Text>
-                  </View>
-                  {kit.organizer ? <Icon name="chevron-right" size={16} color="textTertiary" /> : null}
-                </PressableScale>
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
-      {kit.organizer && others.length && !compact ? (
-        <Text variant="footnote" color="textTertiary">
-          Trykk på en familie for å endre for dem – for eksempel koble sammen et par.
-        </Text>
-      ) : null}
-
-      <PartySheet kit={kit} kitRef={kitRef} memberId={editing} onClose={() => setEditing(null)} />
-    </Wrap>
-  );
-}
-
-function Stat({ value, label }: { value: number; label: string }) {
-  const colors = useColors();
-  return (
-    <View style={{ flex: 1, alignItems: 'center', backgroundColor: colors.surfaceMuted, borderRadius: 16, paddingVertical: spacing.md }}>
-      <Text variant="title2">{value}</Text>
-      <Text variant="footnote" color="textSecondary">
-        {label}
-      </Text>
+      )}
+      <PartySheet kit={kit} kitRef={kitRef} memberId={open ? kit.me : null} onClose={() => setOpen(false)} />
     </View>
   );
 }
 
-function PartySheet({ kit, kitRef, memberId, onClose }: { kit: EventKit; kitRef: KitRef; memberId: string | null; onClose: () => void }) {
+/** How many adults and children come, and with whom: one's own household, or (the organizer) anybody's. Open while `memberId` is set. */
+export function PartySheet({ kit, kitRef, memberId, onClose }: { kit: EventKit; kitRef: KitRef; memberId: string | null; onClose: () => void }) {
   const self = memberId === kit.me;
   const person = kit.party?.people.find((p) => p.memberId === memberId);
   return (

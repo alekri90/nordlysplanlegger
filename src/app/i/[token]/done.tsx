@@ -129,7 +129,7 @@ export default function Done() {
 
         {partyKit && kit.data && attending === '1' && !waitlisted ? (
           <Animated.View entering={FadeInDown.delay(220).duration(380)} style={{ marginTop: spacing.xxxl }}>
-            <KitParty kit={kit.data} kitRef={{ token }} compact />
+            <KitParty kit={kit.data} kitRef={{ token }} />
           </Animated.View>
         ) : null}
 

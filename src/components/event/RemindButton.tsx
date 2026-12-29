@@ -40,7 +40,7 @@ export function RemindButton({ event, onUnreached }: { event: PlannerEvent; onUn
   const reminder = useSendReminder(event, onUnreached ?? setResult);
   return (
     <>
-      {canRemind(event) ? <Button title="Minn på" size="sm" variant="secondary" icon="bell" loading={reminder.pending} onPress={reminder.send} /> : null}
+      {canRemind(event) ? <Button title={isDated(event) ? 'Purr nå' : 'Minn på'} size="sm" variant="secondary" icon="bell" loading={reminder.pending} onPress={reminder.send} /> : null}
       <RemindSheet event={event} result={result} onClose={() => setResult(null)} />
     </>
   );

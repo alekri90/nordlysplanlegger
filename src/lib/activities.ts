@@ -710,6 +710,20 @@ export function firstBring(type: ActivityType | null): string[] {
   return type.kit.bring ? type.kit.bring.suggestions.slice(0, 4) : [];
 }
 
+/** For a plan without ideas of its own. */
+const ANY_PLAN: BringSuggestion[] = [
+  { label: 'Snacks', category: 'food' },
+  { label: 'Drikke', category: 'drink' },
+  { label: 'Kake', category: 'food' },
+  { label: 'Musikk', category: 'task' },
+  { label: 'Handle inn', category: 'task' },
+  { label: 'Rydde etterpå', category: 'task' },
+];
+
+/** What the organizer is offered with a tap, when something new goes on the list. */
+export const taskIdeas = (type: ActivityType | null): BringSuggestion[] =>
+  (type?.kind === 'kit' ? (type.kit.items ?? type.kit.bring?.suggestions.map((label): BringSuggestion => ({ label, category: label === 'Drikke' ? 'drink' : 'food' }))) : null) ?? ANY_PLAN;
+
 /** What is stored on the event: the type's own fields as text, and for a holiday its parts. */
 export interface ActivityDetails {
   fields?: Record<string, string>;

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSetting';
 import { PlacesSetting } from '@/components/event/PlacesSetting';
-import { canRemind } from '@/components/event/RemindButton';
+import { canRemind, isDated } from '@/components/event/RemindButton';
 import { Card, Divider, Icon, ListRow, PressableScale, Text, Toggle, useToast, type IconName } from '@/components/ui';
 import { useUpdateEvent } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
@@ -24,6 +24,10 @@ type Props = {
   onRemind: () => void;
   /** «Nora får ikke varsler, så si fra selv.» */
   tellThem: string | null;
+  /** The app reminds those who lack something, by itself. Left out where it doesn't (a trip, a festival, no list yet from the server). */
+  autoRemind?: { on: boolean; onChange: (on: boolean) => Promise<unknown> };
+  /** A holiday: «Velg hva som skal være med». */
+  onParts?: () => void;
   onCalendar: () => void;
   onEdit: () => void;
   onTheme: () => void;
@@ -50,7 +54,7 @@ export function EventMenu(p: Props) {
 
   const tiles: { key: string; icon: IconName; label: string; onPress: () => void; strong?: boolean }[] = [
     p.canInvite ? { key: 'share', icon: 'share-2' as const, label: 'Del invitasjon', onPress: p.onShare, strong: true } : null,
-    p.isOrganizer && canRemind(e) ? { key: 'remind', icon: 'bell' as const, label: 'Minn på', onPress: p.onRemind } : null,
+    p.isOrganizer && canRemind(e) ? { key: 'remind', icon: 'bell' as const, label: isDated(e) ? 'Purr nå' : 'Minn på', onPress: p.onRemind } : null,
     p.canAddToCalendar ? { key: 'calendar', icon: 'calendar' as const, label: 'I kalenderen', onPress: p.onCalendar } : null,
   ].filter((t): t is NonNullable<typeof t> => !!t);
 
@@ -64,7 +68,7 @@ export function EventMenu(p: Props) {
         </View>
       ) : null}
 
-      {p.isOrganizer && active ? <QuickSettings event={e} theme={p.theme} onTheme={p.onTheme} /> : null}
+      {p.isOrganizer && active ? <QuickSettings event={e} theme={p.theme} onTheme={p.onTheme} autoRemind={p.autoRemind} onParts={p.onParts} /> : null}
       {!p.isOrganizer && p.theme ? (
         <MenuGroup>{[<ListRow key="theme" icon="star" title={p.theme.label} subtitle={e.activityTheme ?? 'Ikke satt'} chevron onPress={p.onTheme} />]}</MenuGroup>
       ) : null}
@@ -109,7 +113,7 @@ export function EventMenu(p: Props) {
 }
 
 /** Settings people change on the fly, saved as you flip them. */
-function QuickSettings({ event: e, theme, onTheme }: { event: PlannerEvent; theme: { label: string } | null; onTheme: () => void }) {
+function QuickSettings({ event: e, theme, onTheme, autoRemind, onParts }: { event: PlannerEvent } & Pick<Props, 'theme' | 'onTheme' | 'autoRemind' | 'onParts'>) {
   const update = useUpdateEvent(e.id);
   const toast = useToast();
   const kit = kitActivity(e.activityType);
@@ -117,6 +121,7 @@ function QuickSettings({ event: e, theme, onTheme }: { event: PlannerEvent; them
   const [places, setPlaces] = useState<number | null>(e.maxParticipants ?? null);
   const [guestsCanInvite, setGuestsCanInvite] = useState(!!e.guestsCanInvite);
   const [pending, setPending] = useState(!!e.location?.detailsPending);
+  const [reminds, setReminds] = useState(!!autoRemind?.on);
 
   /** Saves; if it fails, the switch goes back to what is saved. */
   const save = async (patch: Parameters<typeof update.mutateAsync>[0], undo?: () => void) => {
@@ -169,6 +174,28 @@ function QuickSettings({ event: e, theme, onTheme }: { event: PlannerEvent; them
             void save({ guestsCanInvite: v }, () => setGuestsCanInvite(!v));
           }}
         />,
+        autoRemind ? (
+          <ListRow
+            key="auto"
+            icon="bell"
+            title="Purr automatisk"
+            subtitle="Bare dem som mangler noe, og høyst to ganger"
+            trailing={
+              <Toggle
+                value={reminds}
+                onValueChange={(v) => {
+                  setReminds(v);
+                  autoRemind.onChange(v).catch(() => {
+                    setReminds(!v);
+                    toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
+                  });
+                }}
+                accessibilityLabel="Purr automatisk"
+              />
+            }
+          />
+        ) : null,
+        onParts ? <ListRow key="parts" icon="check-square" title="Velg hva som skal være med" subtitle="Program, oppgaver, allergier og mer" chevron onPress={onParts} /> : null,
         e.location && !kit?.kit.trip ? (
           <ListRow
             key="pending"

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Button, Divider, Icon, Input, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import type { EventKit, KitBringItem, KitRef } from '@/data/types';
 import { useKitActions } from '@/data/hooks';
+import { inSentence } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
 
@@ -22,7 +23,7 @@ type Props = {
  */
 export function AskSheet({ item, kit, kitRef, onClose }: Props) {
   return (
-    <Sheet visible={!!item} onClose={onClose} title={item ? `Hvem vil du spørre om ${item.label.toLowerCase()}?` : ''} subtitle="De får et varsel og svarer ja eller nei. Sier de nei, blir den ledig igjen." scroll>
+    <Sheet visible={!!item} onClose={onClose} title={item ? `Hvem vil du spørre om ${inSentence(item.label)}?` : ''} subtitle="De får et varsel og svarer ja eller nei. Sier de nei, blir den ledig igjen." scroll>
       {item ? <AskForm key={item.id} item={item} kit={kit} kitRef={kitRef} onDone={onClose} /> : null}
     </Sheet>
   );

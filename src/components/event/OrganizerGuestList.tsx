@@ -36,13 +36,15 @@ type Props = {
   /** Member id → names of those who come with them, without an answer of their own. They count too. */
   along?: Map<string, string[]>;
   onInvite?: () => void;
+  /** Those who come stand as families above: one line until it is opened. */
+  foldComing?: boolean;
 };
 
 /**
  * The guest list for the organizer side: one row per person, so there is room for «Gjest», «Får ikke varsler»
  * and «Be om å invitere». Everyone else sees the pictures (GuestList).
  */
-export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, along, onInvite }: Props) {
+export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, along, onInvite, foldComing }: Props) {
   const g = guestGroups(e.members, true, isTrip(e) && e.status === 'draft');
   const invitedBy = inviters(e, meId);
   const interest = e.status === 'draft';
@@ -132,7 +134,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
   const note = reachNote(e.members.map((m) => reachOf(m, noPush, status)));
   return (
     <View>
-      <Part title={interest ? 'Er med' : 'Kommer'} members={first(g.coming, noPush)} count={g.coming.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} />
+      <Part title={interest ? 'Er med' : 'Kommer'} members={first(g.coming, noPush)} count={g.coming.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} closed={foldComing} />
       <Part title="Venteliste" members={g.waitlist} row={row} />
       <Part title={interest ? 'Ikke denne gangen' : 'Kan ikke'} members={g.notComing} row={row} />
       <Part title="Har sett, ikke svart" members={first(g.seen, noPush)} row={row} action={pendingAction} />
@@ -155,9 +157,22 @@ function first(members: EventMember[], noPush: Set<string>): EventMember[] {
   return [...members].sort((a, b) => rank(a) - rank(b));
 }
 
-function Part({ title, members, count = members.length, row, action, keepEmpty }: { title: string; members: EventMember[]; /** People, when that is more than the rows. */ count?: number; row: (m: EventMember) => ReactNode; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
+function Part({ title, members, count = members.length, row, action, keepEmpty, closed }: { /** Starts as one line to open. */ closed?: boolean; title: string; members: EventMember[]; /** People, when that is more than the rows. */ count?: number; row: (m: EventMember) => ReactNode; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
   const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(!closed);
   if (!members.length && !keepEmpty) return null;
+  if (!open) {
+    return (
+      <Card style={{ paddingVertical: spacing.xs, marginBottom: spacing.xl }}>
+        <PressableScale onPress={() => setOpen(true)} scaleTo={0.985} accessibilityRole="button" accessibilityState={{ expanded: false }} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <Text variant="callout" style={{ flex: 1 }}>
+            Alle som {title.toLowerCase()} ({count})
+          </Text>
+          <Icon name="chevron-down" size={18} color="textSecondary" />
+        </PressableScale>
+      </Card>
+    );
+  }
   const folded = !all && members.length > FOLD_OVER;
   const shown = folded ? members.slice(0, FOLDED) : members;
   return (

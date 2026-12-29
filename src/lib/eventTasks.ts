@@ -6,6 +6,7 @@
  * Self-contained so it runs in the Node test runner.
  */
 import type { EventKit, KitBringItem, KitHousehold, TaskNeed } from '../data/types';
+import { formatDayMonth, toISODate, WEEKDAYS, weekday } from './dates.ts';
 import { namesText } from './planning.ts';
 
 const WORDS = ['null', 'én', 'to', 'tre', 'fire', 'fem', 'seks', 'sju', 'åtte', 'ni', 'ti', 'elleve', 'tolv'];
@@ -14,6 +15,8 @@ export const numberWord = (n: number): string => WORDS[n] ?? `${n}`;
 /** «én ting», «to ting». */
 export const thingsText = (n: number): string => `${numberWord(n)} ting`;
 export const upperFirst = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+/** A thing inside a sentence: «grønnsaker», but still «DJ-utstyr». */
+export const inSentence = (label: string): string => (/^\p{Lu}(\p{Ll}|\s|$)/u.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label);
 
 /** Everything needed is taken. What several can bring is never full. */
 export const isFull = (b: KitBringItem): boolean => !b.open && b.taken >= b.amount;
@@ -52,13 +55,16 @@ export function taskGroups(items: KitBringItem[]): TaskGroups {
 }
 
 /** Those who come, my household among them. */
-const coming = (kit: EventKit): KitHousehold[] => (kit.party?.households ?? []).filter((h) => h.members.some((m) => m.attending));
+export const comingHouseholds = (kit: EventKit): KitHousehold[] => (kit.party?.households ?? []).filter((h) => h.members.some((m) => m.attending));
 
 /** More than one person, also when only one of them has the app. */
 export const isSeveral = (h: Pick<KitHousehold, 'adults' | 'children'> | null | undefined): boolean => !!h && h.adults + h.children > 1;
 
 /** My household on this plan: «Vi tar det» for several, «Jeg tar det» for one alone. */
 export const myHousehold = (kit: EventKit): KitHousehold | null => (kit.household ? (kit.party?.households.find((h) => h.id === kit.household) ?? null) : null);
+
+/** I have said yes to this plan myself. */
+export const amComing = (kit: EventKit): boolean => !!kit.me && !!kit.party?.people.find((p) => p.memberId === kit.me)?.attending;
 
 /** «Ola og Kari», or «Per». */
 export const householdName = (h: KitHousehold, me?: string | null): string => {
@@ -76,7 +82,7 @@ export function thingsPerHousehold(items: KitBringItem[]): Map<string, number> {
 /** «10 ting på 5 familier. To hver, så går det opp.»; null when there is nothing to share. */
 export function shareHint(kit: EventKit): string | null {
   const things = kit.bring.filter((b) => !b.open).length;
-  const homes = coming(kit);
+  const homes = comingHouseholds(kit);
   if (!things || homes.length < 2) return null;
   const who = homes.some(isSeveral) ? `${homes.length} familier` : `${homes.length} stykker`;
   const each = Math.floor(things / homes.length);
@@ -96,7 +102,7 @@ export interface Gift {
  * nobody can take stays free. Things with the fewest left to choose from go first.
  */
 export function suggestDistribution(kit: EventKit): Gift[] {
-  const homes = coming(kit);
+  const homes = comingHouseholds(kit);
   const count = thingsPerHousehold(kit.bring);
   const homeOf = new Map(kit.party?.households.flatMap((h) => h.members.map((m) => [m.memberId, h.id] as const)));
   const can = (b: KitBringItem) => {
@@ -118,7 +124,7 @@ export function suggestDistribution(kit: EventKit): Gift[] {
 
 /** What the sharing comes to: «Da har alle familiene to ting hver.» */
 export function distributionLine(kit: EventKit, gifts: Gift[]): string {
-  const homes = coming(kit);
+  const homes = comingHouseholds(kit);
   const count = thingsPerHousehold(kit.bring);
   for (const g of gifts) if (!kit.bring.find((b) => b.id === g.itemId)?.who.some((w) => w.household === g.household)) count.set(g.household, (count.get(g.household) ?? 0) + 1);
   const each = homes.map((h) => count.get(h.id) ?? 0);
@@ -155,14 +161,16 @@ export interface MissingHousehold {
 }
 
 /** One line per household: what one of them lacks, they lack together. Those who have only not answered the invitation come last. */
-export function missingHouseholds(kit: EventKit): MissingHousehold[] {
+export function missingHouseholds(kit: EventKit, only?: TaskNeed[]): MissingHousehold[] {
   const out = new Map<string, MissingHousehold>();
   for (const m of kit.tasks?.missing ?? []) {
+    const needs = only ? m.needs.filter((n) => only.includes(n)) : m.needs;
+    if (!needs.length) continue;
     const h = out.get(m.household);
-    if (!h) out.set(m.household, { household: m.household, memberIds: [m.memberId], needs: [...m.needs] });
+    if (!h) out.set(m.household, { household: m.household, memberIds: [m.memberId], needs: [...needs] });
     else {
       h.memberIds.push(m.memberId);
-      for (const n of m.needs) if (!h.needs.includes(n)) h.needs.push(n);
+      for (const n of needs) if (!h.needs.includes(n)) h.needs.push(n);
     }
   }
   return [...out.values()].sort((a, b) => Number(a.needs[0] === 'rsvp') - Number(b.needs[0] === 'rsvp'));
@@ -171,4 +179,40 @@ export function missingHouseholds(kit: EventKit): MissingHousehold[] {
 /** «Lise, Ola og 2 til». */
 export function shortNames(names: string[], max = 3): string {
   return names.length <= max ? namesText(names) : `${names.slice(0, max - 1).join(', ')} og ${names.length - max + 1} til`;
+}
+
+/** Who has a thing, by household: «Emma og Erik», and with amounts «Emma 2 og Per 1». */
+export function whoText(kit: EventKit, item: KitBringItem): string {
+  const homes = new Map<string, { name: string; count: number }>();
+  for (const w of item.who) {
+    const h = homes.get(w.household);
+    const home = kit.party?.households.find((x) => x.id === w.household);
+    if (h) h.count += w.count;
+    else homes.set(w.household, { name: home ? householdName(home, kit.me) : w.name, count: w.count });
+  }
+  return namesText([...homes.values()].map((h) => (item.amount > 1 && !item.open ? `${h.name} ${h.count}` : h.name)));
+}
+
+/** What the organizer reads about those who lack something, one line for each kind of lack. `rest`: how many households are left out. */
+export function missingLines(kit: EventKit, only?: TaskNeed[], max = 3): { lines: string[]; rest: number } {
+  const name = (id: string) => kit.people?.find((p) => p.memberId === id)?.name ?? kit.party?.people.find((p) => p.memberId === id)?.name ?? 'Noen';
+  const groups = new Map<string, { needs: TaskNeed[]; names: string[]; homes: number }>();
+  for (const h of missingHouseholds(kit, only)) {
+    const key = [...h.needs].sort().join();
+    const g = groups.get(key) ?? { needs: h.needs, names: [], homes: 0 };
+    g.names.push(...h.memberIds.map(name));
+    g.homes += 1;
+    groups.set(key, g);
+  }
+  const all = [...groups.values()];
+  return { lines: all.slice(0, max).map((g) => `${shortNames(g.names)} ${missingLine(g.needs)}`), rest: all.slice(max).reduce((n, g) => n + g.homes, 0) };
+}
+
+/** When something goes out: «i dag kl. 14:30», «i morgen kl. 10», «på torsdag kl. 10», «3. januar kl. 10». */
+export function whenText(iso: string, now: Date = new Date()): string {
+  const at = new Date(iso);
+  const day = toISODate(at);
+  const days = Math.round((new Date(at).setHours(12, 0, 0, 0) - new Date(now).setHours(12, 0, 0, 0)) / 86_400_000);
+  const time = `kl. ${at.getHours()}${at.getMinutes() ? `:${String(at.getMinutes()).padStart(2, '0')}` : ''}`;
+  return `${days <= 0 ? 'i dag' : days === 1 ? 'i morgen' : days < 7 ? `på ${WEEKDAYS[weekday(day)]}` : formatDayMonth(day)} ${time}`;
 }
