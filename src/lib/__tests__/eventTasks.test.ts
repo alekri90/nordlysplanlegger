@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventKit, KitBringItem, KitHousehold, TaskNeed } from '../../data/types';
-import { amComing, comingHouseholds, distributionLine, inSentence, isFree, missingHouseholds, missingLine, missingLines, receiverOf, shareHint, shortNames, suggestDistribution, taskGroups, thingsPerHousehold, thingText, whenText, whoText } from '../eventTasks.ts';
+import { amComing, askedText, comingHouseholds, concerned, distributionLine, inSentence, isFree, missingHouseholds, missingLine, missingLines, reachText, receiverOf, shareHint, shortNames, suggestDistribution, taskGroups, thingsPerHousehold, thingText, whenText, whoText } from '../eventTasks.ts';
 
 const home = (id: string, names: string[], over: Partial<KitHousehold> = {}): KitHousehold => ({
   id,
@@ -31,8 +31,8 @@ describe('the list', () => {
       thing('Snacks', { ...has('b'), ours: true }),
       thing('Is', has('c')),
       thing('Kake'),
-      thing('Quiz', { asked: [{ memberId: 'm-Per', name: 'Per', declined: false }] }),
-      thing('Salat', { asked: [{ memberId: 'm-Per', name: 'Per', declined: true }] }),
+      thing('Quiz', { asked: [{ memberId: 'm-Per', household: 'c', name: 'Per', declined: false }] }),
+      thing('Salat', { asked: [{ memberId: 'm-Per', household: 'c', name: 'Per', declined: true }] }),
       thing('Brus', { amount: 4, ...has('b', 2), ours: true }),
       thing('Raketter', { open: true, ...has('c') }),
     ];
@@ -70,7 +70,7 @@ describe('sharing out the rest', () => {
   });
 
   it('never gives somebody what they, or whoever they come with, said no to', () => {
-    const no = (name: string) => ({ memberId: `m-${name}`, name, declined: true });
+    const no = (name: string) => ({ memberId: `m-${name}`, household: null, name, declined: true });
     const k = kit(five.slice(1, 3), [thing('Quiz', { asked: [no('Ola')] }), thing('Kake'), thing('Tale', { asked: [no('Kari'), no('Per')] })]);
     assert.deepEqual(suggestDistribution(k), [
       { itemId: 'Quiz', household: 'c' },
@@ -81,12 +81,19 @@ describe('sharing out the rest', () => {
 
   it('leaves out what somebody is asked about, what several can bring, and those who are not coming', () => {
     const away = home('x', ['Bo'], { members: [{ memberId: 'm-Bo', name: 'Bo', attending: false }] });
-    const k = kit([away, five[2]], [thing('A', { asked: [{ memberId: 'm-Per', name: 'Per', declined: false }] }), thing('B', { open: true }), thing('C'), thing('D', { amount: 3, ...has('c') })]);
+    const k = kit([away, five[2]], [thing('A', { asked: [{ memberId: 'm-Per', household: 'c', name: 'Per', declined: false }] }), thing('B', { open: true }), thing('C'), thing('D', { amount: 3, ...has('c') })]);
     assert.deepEqual(suggestDistribution(k), [
       { itemId: 'C', household: 'c' },
       { itemId: 'D', household: 'c' },
     ]);
     assert.deepEqual(suggestDistribution(kit([], things(3))), []);
+  });
+
+  it('counts what they are asked about as theirs, so nobody is asked about one more than the others', () => {
+    const asked = (household: string, name: string) => ({ asked: [{ memberId: `m-${household}`, household, name, declined: false }] });
+    const k = kit(five.slice(1, 3), [thing('Is', asked('b', 'Kari og Ola')), thing('Kake'), thing('Brus', { amount: 4, ...has('b', 1), ...asked('b', 'Kari og Ola') })]);
+    assert.deepEqual(Object.fromEntries(thingsPerHousehold(k.bring)), { b: 2 });
+    assert.deepEqual(suggestDistribution(k), [{ itemId: 'Kake', household: 'c' }]);
   });
 
   it('says what it comes to when it does not go up, and who gets it', () => {
@@ -109,11 +116,37 @@ describe('sharing out the rest', () => {
   });
 });
 
+describe('who hears about a thing', () => {
+  const tasks = (quiet: string[], unreached: string[] = []) => ({ remind: true, nextReminder: null, toldAt: null, tellsAt: null, news: false, missing: [], unreached, quiet });
+  const asked = (household: string, name: string) => ({ memberId: `m-${name}`, household, name, declined: false });
+
+  it('those who have not answered, else those who have it, never my own household', () => {
+    const k = kit(five, [], { household: 'a', me: 'm-Emma' });
+    const ids = (b: KitBringItem) => concerned(k, b).map((h) => h.id);
+    assert.deepEqual(ids(thing('Is', has('b'))), ['b']);
+    assert.deepEqual(ids(thing('Brus', { amount: 4, ...has('c'), asked: [asked('b', 'Kari')] })), ['b']);
+    assert.deepEqual(ids(thing('Kake', has('a'))), []);
+    assert.deepEqual(ids(thing('Kake', { asked: [{ ...asked('b', 'Kari'), declined: true }] })), []);
+  });
+
+  it('says who of them does not get notifications', () => {
+    const k = kit(five, [], { household: 'a', tasks: tasks(['m-Ola', 'm-Per', 'm-Erik'], ['c']) });
+    assert.deepEqual(five.map((h) => reachText(k, h)), [null, 'Bare Kari får varsel', 'Får ikke varsler. Si fra selv.', null, null]);
+    assert.equal(reachText(k, { ...five[4], adults: 2 }), 'Bare Siv får varsel', 'an adult without an invitation of their own');
+  });
+
+  it('names a household as one, told apart by the comma', () => {
+    assert.equal(askedText(thing('Is', { asked: [asked('b', 'Kari og Ola')] })), 'Kari og Ola');
+    assert.equal(askedText(thing('Is', { asked: [asked('b', 'Kari og Ola'), asked('c', 'Per')] })), 'Kari og Ola, Per');
+    assert.equal(askedText(thing('Is', { asked: [asked('d', 'Lise'), asked('c', 'Per')] })), 'Lise og Per');
+  });
+});
+
 describe('who lacks what', () => {
   it('is one line per household, the unanswered invitations last', () => {
     const missing = (memberId: string, household: string, needs: TaskNeed[]) => ({ memberId, household, needs });
     const k = kit(five, [], {
-      tasks: { remind: true, nextReminder: null, toldAt: null, tellsAt: null, news: false, unreached: [], missing: [missing('m1', 'x', ['rsvp']), missing('m2', 'd', ['tasks', 'diet']), missing('m3', 'd', ['tasks', 'polls'])] },
+      tasks: { remind: true, nextReminder: null, toldAt: null, tellsAt: null, news: false, unreached: [], quiet: [], missing: [missing('m1', 'x', ['rsvp']), missing('m2', 'd', ['tasks', 'diet']), missing('m3', 'd', ['tasks', 'polls'])] },
     });
     assert.deepEqual(missingHouseholds(k), [
       { household: 'd', memberIds: ['m2', 'm3'], needs: ['tasks', 'diet', 'polls'] },
@@ -152,7 +185,7 @@ describe('what the pages say', () => {
     const people = ['Emma', 'Kari', 'Per', 'Lise', 'Siv'].map((name) => ({ memberId: `m-${name}`, name, household: name, attending: true }));
     const k = kit(five, [], {
       people: people as unknown as EventKit['people'],
-      tasks: { remind: true, nextReminder: null, toldAt: null, tellsAt: null, news: false, unreached: [], missing: [missing('b', 'Kari', ['diet']), missing('c', 'Per', ['diet']), missing('d', 'Lise', ['tasks']), missing('e', 'Siv', ['tasks', 'diet'])] },
+      tasks: { remind: true, nextReminder: null, toldAt: null, tellsAt: null, news: false, unreached: [], quiet: [], missing: [missing('b', 'Kari', ['diet']), missing('c', 'Per', ['diet']), missing('d', 'Lise', ['tasks']), missing('e', 'Siv', ['tasks', 'diet'])] },
     });
     assert.deepEqual(missingLines(k), { lines: ['Kari og Per har ikke svart på allergier', 'Lise har ikke valgt noe', 'Siv har ikke valgt noe og svart på allergier'], rest: 0 });
     assert.deepEqual(missingLines(k, undefined, 1).rest, 2);

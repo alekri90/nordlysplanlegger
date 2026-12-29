@@ -6,7 +6,7 @@ import { kitError } from '@/components/kit/kitShared';
 import { useTaskActions } from '@/data/hooks';
 import type { EventKit, KitBringItem } from '@/data/types';
 import { amountText } from '@/lib/activities';
-import { comingHouseholds, distributionLine, householdName, isFree, numberWord, receiverOf, suggestDistribution, thingsText, thingText, upperFirst, type Gift } from '@/lib/eventTasks';
+import { comingHouseholds, distributionLine, householdName, isFree, numberWord, reachText, receiverOf, suggestDistribution, theirs, thingsText, thingText, upperFirst, type Gift } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { spacing } from '@/theme';
 
@@ -72,7 +72,7 @@ function Form({ kit, eventId, faces, onDone }: { kit: EventKit; eventId: string;
       if (!r.given) toast('Ingenting ble fordelt. Alt ble tatt i mellomtiden.');
       else {
         haptics.success();
-        const done = `${upperFirst(thingsText(r.given))} er fordelt`;
+        const done = `${upperFirst(thingsText(r.given))} er fordelt. De svarer ja eller nei`;
         toast({ message: r.skipped.length ? `${done}. ${upperFirst(numberWord(r.skipped.length))} ble tatt i mellomtiden.` : done, tone: 'success', icon: 'check' });
       }
       onDone(r.unreached);
@@ -121,7 +121,7 @@ function Form({ kit, eventId, faces, onDone }: { kit: EventKit; eventId: string;
       {homes
         .filter((h) => now.some((g) => g.household === h.id))
         .map((h) => {
-          const before = kit.bring.filter((b) => !b.open && b.who.some((w) => w.household === h.id));
+          const before = kit.bring.filter((b) => !b.open && theirs(b, h.id));
           return (
             <Card key={h.id} style={{ paddingVertical: spacing.sm }}>
               <View style={{ minHeight: 52, justifyContent: 'center', paddingBottom: spacing.sm }}>
@@ -130,7 +130,7 @@ function Form({ kit, eventId, faces, onDone }: { kit: EventKit; eventId: string;
                   me={kit.me}
                   faces={faces}
                   note={!before.length ? 'Har ingenting fra før' : before.length === 1 ? `Har ${thingText(before[0])} fra før` : `Har ${thingsText(before.length)} fra før`}
-                  warn={h.id !== kit.household && !!kit.tasks?.unreached.includes(h.id)}
+                  reach={reachText(kit, h)}
                 />
               </View>
               {free.filter((b) => now.some((g) => g.itemId === b.id && g.household === h.id)).map((b) => row(b, h.id))}
@@ -146,9 +146,9 @@ function Form({ kit, eventId, faces, onDone }: { kit: EventKit; eventId: string;
         </Card>
       ) : null}
       <Text variant="footnote" color="textSecondary">
-        De får ett varsel hver og kan svare «Kan ikke». Da blir tingen ledig igjen, og du får beskjed.
+        De får ett varsel hver, og svarer ja eller nei på det de har fått. Du får vite hva de svarer.
       </Text>
-      <Button title="Fordel og gi beskjed" disabled={!now.length} loading={give.isPending} onPress={() => void send()} />
+      <Button title="Fordel og spør dem" disabled={!now.length} loading={give.isPending} onPress={() => void send()} />
     </View>
   );
 }

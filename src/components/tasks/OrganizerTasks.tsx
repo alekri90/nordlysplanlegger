@@ -8,12 +8,14 @@ import { Button, Card, Icon, PressableScale, Text, useToast } from '@/components
 import { useTaskActions } from '@/data/hooks';
 import type { EventKit, KitBringItem, KitRef, PlannerEvent, RemindResult, TaskNeed } from '@/data/types';
 import type { ActivityType } from '@/lib/activities';
-import { askedNow, comingHouseholds, isFull, missingHouseholds, taskGroups, whenText } from '@/lib/eventTasks';
+import { askedNow, askedText, comingHouseholds, concerned, householdName, isFull, missingHouseholds, taskGroups, thingText, whenText } from '@/lib/eventTasks';
+import { haptics } from '@/lib/haptics';
 import { namesText } from '@/lib/planning';
 import { spacing, useColors } from '@/theme';
 
 import { AskedMe } from './AskedMe';
 import { DistributeSheet } from './DistributeSheet';
+import { EditSheet } from './EditSheet';
 import { FollowUp } from './FollowUp';
 import { GiveSheet } from './GiveSheet';
 import { ItemSheet } from './ItemSheet';
@@ -33,7 +35,7 @@ type Props = {
   addHere: boolean;
   remind: { send: () => void; pending: boolean };
   /** Those a notification didn't reach. */
-  onUnreached: (result: RemindResult, about: 'list' | 'gift') => void;
+  onUnreached: (result: RemindResult, about: 'list' | 'gift' | 'notice') => void;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -46,10 +48,11 @@ export function OrganizerTasks({ kit, event, type, tasks, faces, closed, onAdd, 
   const colors = useColors();
   const toast = useToast();
   const kitRef: KitRef = { eventId: event.id };
-  const { tell } = useTaskActions(event.id);
+  const { tell, give, notify } = useTaskActions(event.id);
   const [managing, setManaging] = useState<string | null>(null);
   const [giving, setGiving] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const find = (id: string | null) => (id ? (kit.bring.find((b) => b.id === id) ?? null) : null);
 
@@ -71,6 +74,21 @@ export function OrganizerTasks({ kit, event, type, tasks, faces, closed, onAdd, 
       toast({ message: kitError(e), tone: 'error' });
     }
   };
+
+  /** One thing, to everyone in the household: to answer, or to remember it. Whoever it doesn't reach gets a link. */
+  const sendNotice = async (b: KitBringItem) => {
+    if (notify.isPending) return;
+    haptics.light();
+    try {
+      const r = await notify.mutateAsync(b.id);
+      const names = namesText(concerned(kit, b).map((h) => householdName(h)));
+      if (r.unreached.length) onUnreached(r, 'notice');
+      else toast(r.sent ? { message: `${names} har fått varsel`, tone: 'success', icon: 'bell' } : `${names} fikk varsel for under en time siden`);
+    } catch (e) {
+      toast({ message: kitError(e), tone: 'error' });
+    }
+  };
+  const confirm = (b: KitBringItem, memberId: string, name: string) => tasks.run(() => give.mutateAsync([{ itemId: b.id, memberId, confirmed: true }]), `${name} tar ${thingText(b)}`);
 
   const row = (b: KitBringItem, status?: string | null, right?: ReactNode) => (
     <ItemRow key={b.id} item={b} status={status} right={right} onPress={closed ? undefined : () => setManaging(b.id)} hint="Gi til noen, endre eller fjerne" />
@@ -103,7 +121,7 @@ export function OrganizerTasks({ kit, event, type, tasks, faces, closed, onAdd, 
       ) : g.total ? (
         <Card style={{ gap: spacing.md }}>
           <Text variant="title3">{g.done === g.total ? 'Alt er tatt' : `${g.done} av ${g.total} er tatt`}</Text>
-          <TakenBar done={g.done} total={g.total} />
+          <TakenBar done={g.done} waiting={g.asked.length} total={g.total} />
           {news ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
               <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
@@ -135,14 +153,18 @@ export function OrganizerTasks({ kit, event, type, tasks, faces, closed, onAdd, 
       ) : null}
 
       {g.asked.length ? (
-        <Section title="Spurt">
-          <Rows>{g.asked.map((b) => row(b, `Venter på svar fra ${namesText(askedNow(b).map((a) => a.name))}`))}</Rows>
+        <Section title="Venter på svar">
+          <Rows>
+            {g.asked.map((b) =>
+              row(b, askedText(b), closed ? null : <Button title="Send varsel" size="sm" variant="soft" accessibilityLabel={`Send varsel til ${askedText(b)} om ${thingText(b)}`} disabled={notify.isPending} onPress={() => void sendNotice(b)} />),
+            )}
+          </Rows>
         </Section>
       ) : null}
 
       {open.length ? (
         <Section title="Flere kan ta med">
-          <Rows>{open.map((b) => row(b, b.who.length ? null : 'Ingen ennå', <Who kit={kit} item={b} faces={faces} />))}</Rows>
+          <Rows>{open.map((b) => row(b, askedNow(b).length ? `Venter på svar fra ${askedText(b)}` : b.who.length ? null : 'Ingen ennå', <Who kit={kit} item={b} faces={faces} />))}</Rows>
         </Section>
       ) : null}
 
@@ -154,7 +176,8 @@ export function OrganizerTasks({ kit, event, type, tasks, faces, closed, onAdd, 
 
       {addHere && kit.bring.length && !closed ? <Button title="Ny oppgave" icon="plus" variant="secondary" onPress={onAdd} /> : null}
 
-      <ItemSheet item={find(managing)} kit={kit} tasks={tasks} onClose={() => setManaging(null)} onGive={(b) => setGiving(b.id)} onAsk={(b) => setAsking(b.id)} />
+      <ItemSheet item={find(managing)} kit={kit} tasks={tasks} onClose={() => setManaging(null)} onGive={(b) => setGiving(b.id)} onAsk={(b) => setAsking(b.id)} onEdit={(b) => setEditing(b.id)} onNotify={(b) => void sendNotice(b)} onConfirm={(b, id, name) => void confirm(b, id, name)} />
+      <EditSheet item={find(editing)} kit={kit} eventId={event.id} onClose={() => setEditing(null)} />
       <GiveSheet item={find(giving)} kit={kit} eventId={event.id} faces={faces} onClose={() => setGiving(null)} onUnreached={gifted} />
       <DistributeSheet visible={sharing} kit={kit} eventId={event.id} faces={faces} onClose={() => setSharing(false)} onUnreached={gifted} />
       <AskSheet item={find(asking)} kit={kit} kitRef={kitRef} onClose={() => setAsking(null)} />

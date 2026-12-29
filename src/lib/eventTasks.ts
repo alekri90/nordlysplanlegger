@@ -23,6 +23,9 @@ export const isFull = (b: KitBringItem): boolean => !b.open && b.taken >= b.amou
 export const askedNow = (b: KitBringItem) => b.asked.filter((a) => !a.declined);
 /** Needs somebody, and nobody is thinking about it: the same as bring_free() in the database. */
 export const isFree = (b: KitBringItem): boolean => !b.open && !isFull(b) && !askedNow(b).length;
+/** «Kari og Ola», «Per»: those who are asked and haven't answered. A pair among several is told apart by the comma. */
+export const askedText = (b: KitBringItem): string => joinHomes(askedNow(b).map((a) => a.name));
+const joinHomes = (names: string[]): string => (names.length > 1 && names.some((n) => n.includes(' og ')) ? names.join(', ') : namesText(names));
 export const isTask = (b: Pick<KitBringItem, 'category'>): boolean => b.category === 'task';
 
 /** A thing in the middle of a sentence: «Vi tar kransekake», but «Vi tar «Hente is»», as something to do is a verb. */
@@ -75,11 +78,35 @@ export const householdName = (h: KitHousehold, me?: string | null): string => {
   return namesText((here.length ? here : h.members).map((m) => (m.memberId === me ? 'Du' : m.name)));
 };
 
-/** How many of the things that need somebody each household has. */
+/** A household has it, or is asked about it: theirs as far as the sharing goes. */
+export const theirs = (b: KitBringItem, household: string): boolean => b.who.some((w) => w.household === household) || askedNow(b).some((a) => a.household === household);
+
+/** How many of the things that need somebody each household has, or is asked about. */
 export function thingsPerHousehold(items: KitBringItem[]): Map<string, number> {
   const n = new Map<string, number>();
-  for (const b of items) if (!b.open) for (const w of b.who) n.set(w.household, (n.get(w.household) ?? 0) + 1);
+  for (const b of items) {
+    if (b.open) continue;
+    for (const h of new Set([...b.who.map((w) => w.household), ...askedNow(b).flatMap((a) => a.household ?? [])])) n.set(h, (n.get(h) ?? 0) + 1);
+  }
   return n;
+}
+
+/** What is worth knowing about notifications before asking a household: who doesn't get them. Null when everyone does. */
+export function reachText(kit: EventKit, h: KitHousehold): string | null {
+  if (!kit.tasks || h.id === kit.household) return null;
+  const quiet = new Set(kit.tasks.quiet);
+  const here = h.members.filter((m) => m.attending);
+  const reached = here.filter((m) => !quiet.has(m.memberId));
+  if (!reached.length || kit.tasks.unreached.includes(h.id)) return 'Får ikke varsler. Si fra selv.';
+  // Also an adult without an invitation of their own.
+  return reached.length < Math.max(h.adults, here.length) ? `Bare ${namesText(reached.map((m) => m.name))} får varsel` : null;
+}
+
+/** Those a notification about this thing is for: the ones who haven't answered, else the ones who have it. Never my own household. */
+export function concerned(kit: EventKit, b: KitBringItem): KitHousehold[] {
+  const asked = askedNow(b).flatMap((a) => a.household ?? []);
+  const ids = new Set(asked.length ? asked : b.who.map((w) => w.household));
+  return comingHouseholds(kit).filter((h) => ids.has(h.id) && h.id !== kit.household);
 }
 
 /** «10 ting på 5 familier. To hver, så går det opp.»; null when there is nothing to share. */
@@ -119,7 +146,7 @@ export function suggestDistribution(kit: EventKit): Gift[] {
     const others = able.filter((h) => !item.who.some((w) => w.household === h.id));
     const pick = (others.length ? others : able).reduce<KitHousehold | null>((best, h) => (!best || (count.get(h.id) ?? 0) < (count.get(best.id) ?? 0) ? h : best), null);
     if (!pick) continue;
-    if (!item.who.some((w) => w.household === pick.id)) count.set(pick.id, (count.get(pick.id) ?? 0) + 1);
+    if (!theirs(item, pick.id)) count.set(pick.id, (count.get(pick.id) ?? 0) + 1);
     given.set(item.id, { itemId: item.id, household: pick.id });
   }
   return free.flatMap(({ item }) => given.get(item.id) ?? []);
@@ -195,8 +222,7 @@ export function whoText(kit: EventKit, item: KitBringItem): string {
     else homes.set(w.household, { name: home ? householdName(home, kit.me) : w.name, count: w.count });
   }
   const names = [...homes].sort(([a], [b]) => Number(b === kit.household) - Number(a === kit.household)).map(([, h]) => (item.amount > 1 && !item.open ? `${h.name} ${h.count}` : h.name));
-  // «Maja og Marius, Jonas»: a pair among several is told apart by the comma.
-  return names.length > 1 && names.some((n) => n.includes(' og ')) ? names.join(', ') : namesText(names);
+  return joinHomes(names);
 }
 
 /** What somebody is called here, by their place in the event. */

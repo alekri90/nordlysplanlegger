@@ -122,21 +122,22 @@ export function Fold({ title, open, onToggle, children }: { title: string; open:
   );
 }
 
-/** «7 av 10»: one piece for each thing, or one bar when they are many. */
-export function TakenBar({ done, total }: { done: number; total: number }) {
+/** «7 av 10»: one piece for each thing, or one bar when they are many. `waiting`: asked, and not answered. */
+export function TakenBar({ done, waiting = 0, total }: { done: number; waiting?: number; total: number }) {
   const colors = useColors();
-  const label = `${done} av ${total} er tatt`;
+  const label = [`${done} av ${total} er tatt`, waiting ? `${waiting} venter på svar` : null].filter(Boolean).join(', ');
   if (total > 14) {
     return (
-      <View accessible accessibilityLabel={label} style={{ height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' }}>
-        <View style={{ height: 8, borderRadius: 4, width: `${Math.round((done / total) * 100)}%`, backgroundColor: colors.success }} />
+      <View accessible accessibilityLabel={label} style={{ height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden', flexDirection: 'row' }}>
+        <View style={{ height: 8, width: `${Math.round((done / total) * 100)}%`, backgroundColor: colors.success }} />
+        <View style={{ height: 8, width: `${Math.round((waiting / total) * 100)}%`, backgroundColor: colors.warning }} />
       </View>
     );
   }
   return (
     <View accessible accessibilityLabel={label} style={{ flexDirection: 'row', gap: 4 }}>
       {Array.from({ length: total }, (_, i) => (
-        <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < done ? colors.success : colors.border }} />
+        <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < done ? colors.success : i < done + waiting ? colors.warning : colors.border }} />
       ))}
     </View>
   );

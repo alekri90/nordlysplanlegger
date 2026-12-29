@@ -13,7 +13,7 @@ import { createDemoFestival } from './demoFestival';
 import { createDemoMoney } from './demoMoney';
 import { createDemoPayments } from './demoPayments';
 import { createDemoPlanning } from './demoPlanning';
-import { bringFull, bringSetShare, bringShares, bringTaken, createDemoTasks, newKit, type DemoKit } from './demoTasks';
+import { bringFull, bringSetShare, bringShares, bringTaken, createDemoTasks, newKit, type DemoBring, type DemoKit } from './demoTasks';
 import { createDemoTrip } from './demoTrip';
 import { demoOwnerStats } from './demoStats';
 import type {
@@ -457,6 +457,9 @@ const kitOf = (eventId: string): DemoKit => {
   return k;
 };
 
+/** Asked yesterday, and not answered. */
+const waiting = (by: string) => ({ note: null, by, declined: false, at: Date.now() - 24 * 3600_000 });
+
 /** The demo nyttårsaften: Maja and Marius with two children, rockets several bring, a few things taken. */
 function seedNewYearKit(k: DemoKit) {
   const m = (u: string) => `${NEW_YEAR_ID}-m-${u}`;
@@ -466,24 +469,24 @@ function seedNewYearKit(k: DemoKit) {
   k.bring.push(
     { id: 'bring-ny-bobler', label: 'Bobler', category: 'drink', amount: 6, unit: 'flasker', claimedBy: null, addedBy: null, claims: new Map([[m('u-sofie'), 2]]) },
     { id: 'bring-ny-alkoholfritt', label: 'Alkoholfritt', category: 'drink', claimedBy: m('u-marius'), addedBy: null },
-    { id: 'bring-ny-kransekake', label: 'Kransekake', category: 'food', claimedBy: null, addedBy: null },
+    { id: 'bring-ny-kransekake', label: 'Kransekake', category: 'food', claimedBy: null, addedBy: null, asks: new Map([[m('u-sofie'), waiting('Emma')]]) },
     { id: 'bring-ny-dekke', label: 'Dekke bord', category: 'task', claimedBy: null, addedBy: null },
     { id: 'bring-ny-raketter', label: 'Raketter', category: 'other', claimedBy: null, addedBy: null, open: true, claims: new Map([[m('u-marius'), 1], [m('u-jonas'), 1]]) },
   );
 }
 
-/** The demo tacokveld at Sofie's: I am a guest, a couple of things are taken, one is given to me and the rest is free. */
+/** The demo tacokveld at Sofie's: I am a guest, a couple of things are taken, I am asked about one and the rest is free. */
 function seedTacoKit(k: DemoKit) {
   const m = (u: string) => `${TACO_ID}-m-${u}`;
   k.party.set(m('u-maja'), { household: 'h-taco', extraAdults: 0, children: 2, set: true });
   k.party.set(m('u-marius'), { household: 'h-taco', extraAdults: 0, children: 2, set: true });
   k.diets.set(m('u-maja'), 'Laktose');
   k.tasks.toldAt = now();
-  const food = (id: string, label: string, note: string, claimedBy: string | null) => ({ id: `bring-taco-${id}`, label, note, category: 'food' as const, dish: 'Taco', claimedBy, addedBy: m('u-sofie') });
+  const food = (id: string, label: string, note: string, claimedBy: string | null, asks?: DemoBring['asks']) => ({ id: `bring-taco-${id}`, label, note, category: 'food' as const, dish: 'Taco', claimedBy, addedBy: m('u-sofie'), asks });
   k.bring.push(
     food('kjott', 'Kjøttdeig og krydder', '3 pk kjøttdeig, tacokrydder', m('u-maja')),
     food('lefser', 'Lefser, skjell og chips', '3 pk tortillalefser, 2 pk tacoskjell, 2 poser nachochips', null),
-    food('gront', 'Grønnsaker', 'Avocado, mais, salat, tomat, agurk, rødløk', null),
+    food('gront', 'Grønnsaker', 'Avocado, mais, salat, tomat, agurk, rødløk', null, new Map([[m(ME.id), waiting('Sofie')]])),
     food('romme', 'Rømme, ost og salsa', '2 beger rømme, revet ost, salsa', null),
     { id: 'bring-taco-brus', label: 'Brus', category: 'drink', amount: 4, unit: 'flasker', claimedBy: null, addedBy: m('u-sofie'), claims: new Map([[m('u-jonas'), 2]]) },
     { id: 'bring-taco-dessert', label: 'Dessert', category: 'food', claimedBy: null, addedBy: m('u-sofie') },
@@ -605,6 +608,15 @@ const tasks = createDemoTasks({
   getsPush: (m) => demoGetsPush(m),
   voteWaits: (eventId, members) => planning.voteWaits(eventId, members),
   remindPending: (eventId) => demoRepository.remindPending(eventId),
+  findItem: (itemId) => {
+    for (const [eventId, k] of kits) {
+      const b = k.bring.find((x) => x.id === itemId);
+      if (b) return { e: findEvent(eventId), b };
+    }
+    throw new Error('not_found');
+  },
+  setOpen: (itemId, open) => demoRepository.kitBringSetOpen(itemId, open),
+  setAmount: (itemId, amount) => demoRepository.kitBringSetAmount(itemId, amount),
 });
 
 const payments = createDemoPayments({
@@ -1700,7 +1712,6 @@ export const demoRepository: Repository = {
       diets: org ? [...k.diets].map(([memberId, diet]) => ({ memberId, name: kitFirst(e, memberId), diet })).sort((a, b) => a.name.localeCompare(b.name)) : null,
       bring: k.bring.map((b) => {
         const myCount = !me ? 0 : b.open || (b.amount ?? 1) > 1 ? (b.claims?.get(me.id) ?? 0) : b.claimedBy === me.id ? 1 : 0;
-        const ask = me ? b.asks?.get(me.id) : undefined;
         const who = tasks.who(e, b);
         const ourHouse = me ? (k.party.get(me.id)?.household ?? me.id) : null;
         const ourShare = who.find((w) => w.household === ourHouse);
@@ -1717,8 +1728,8 @@ export const demoRepository: Repository = {
           taken: bringTaken(b),
           myCount,
           parts: [...(b.claims ?? new Map())].map(([m, count]) => ({ name: kitFirst(e, m), count, mine: m === me?.id })),
-          asked: [...(b.asks ?? new Map())].filter(([, a]) => !a.declined || org).map(([m, a]) => ({ memberId: m, name: kitFirst(e, m), declined: a.declined })),
-          askMe: ask && !ask.declined ? { note: ask.note, by: ask.by } : null,
+          asked: tasks.asked(e, b, org),
+          askMe: me ? tasks.askMe(e, b, me) : null,
           open: !!b.open,
           dish: b.dish ?? null,
           who,
@@ -1911,8 +1922,8 @@ export const demoRepository: Repository = {
       if (!asked.length) throw new Error('no_one');
       item.asks ??= new Map();
       for (const m of asked) {
-        item.asks.set(m.id, { note: note?.trim() || null, by, declined: false });
-        if (m.userId) notify(m.userId, { type: 'event_updated', title: `${by ?? 'Arrangøren'} spør om du kan ta med ${item.label.toLowerCase()}`, body: note?.trim() || e.title, url: `/event/${e.id}` });
+        item.asks.set(m.id, { note: note?.trim() || null, by, declined: false, at: Date.now() });
+        if (m.userId) notify(m.userId, { type: 'event_updated', kind: 'bring_ask', title: `Kan du ta ${item.label.toLowerCase()}?`, body: `${by ?? 'Arrangøren'} spør · ${e.title}. Svar ja eller nei.`, url: `/event/${e.id}?fane=oppgaver` });
       }
       return;
     }
@@ -1921,7 +1932,11 @@ export const demoRepository: Repository = {
 
   async kitBringCancelAsk(itemId, memberId) {
     await wait(80);
-    for (const k of kits.values()) k.bring.find((b) => b.id === itemId)?.asks?.delete(memberId);
+    for (const k of kits.values()) {
+      const asks = k.bring.find((b) => b.id === itemId)?.asks;
+      const home = (id: string) => k.party.get(id)?.household ?? id;
+      for (const m of [...(asks?.keys() ?? [])]) if (home(m) === home(memberId)) asks!.delete(m);
+    }
   },
 
   async kitBringAnswer(ref, itemId, accept) {
@@ -1930,26 +1945,7 @@ export const demoRepository: Repository = {
     if (!me) throw new Error('not_member');
     const item = kitOf(e.id).bring.find((b) => b.id === itemId);
     if (!item) throw new Error('not_found');
-    const ask = item.asks?.get(me.id);
-    if (!ask || ask.declined) throw new Error('not_asked');
-    if (accept && item.open) bringSetShare(item, me.id, 1);
-    else if (accept) {
-      const left = (item.amount ?? 1) - bringTaken(item) + (item.claims?.get(me.id) ?? 0);
-      if (left <= 0) {
-        item.asks!.delete(me.id);
-        throw new Error('taken');
-      }
-      bringSetShare(item, me.id, left);
-    } else ask.declined = true;
-    const name = kitFirst(e, me.id);
-    if (e.organizer.id !== me.userId) {
-      notify(e.organizer.id, {
-        type: 'event_updated',
-        title: accept ? `${name} tar med ${item.label.toLowerCase()}` : `${name} kan ikke ta med ${item.label.toLowerCase()}`,
-        body: accept ? e.title : 'Den er ledig igjen – spør noen andre.',
-        url: `/event/${e.id}`,
-      });
-    }
+    tasks.answer(e, item, me, accept);
   },
 
   async kitRide(ref, action, input) {

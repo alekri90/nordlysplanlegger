@@ -11,7 +11,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringEdit, BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export { queryClient };
 
@@ -342,6 +342,8 @@ export function useTaskActions(eventId: string) {
   const done = () => qc.invalidateQueries({ queryKey: ['kit'] });
   return {
     give: useMutation({ mutationFn: (gifts: BringGift[]) => repo.kitBringGive(eventId, gifts), onSettled: done }),
+    edit: useMutation({ mutationFn: ({ itemId, edit }: { itemId: string; edit: BringEdit }) => repo.kitBringEdit(itemId, edit), onSettled: done }),
+    notify: useMutation({ mutationFn: (itemId: string) => repo.kitBringNotify(itemId) }),
     tell: useMutation({ mutationFn: () => repo.kitTell(eventId), onSuccess: done }),
     setRemind: useMutation({ mutationFn: (on: boolean) => repo.kitSetRemind(eventId, on), onSuccess: done }),
   };

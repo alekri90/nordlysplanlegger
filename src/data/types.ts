@@ -373,9 +373,9 @@ export interface KitBringItem {
   myCount: number;
   /** Who takes a part of a thing with an amount. */
   parts: { name: string; count: number; mine: boolean }[];
-  /** Asked and waiting (and, for the organizer, those who said no). */
-  asked: { memberId: string; name: string; declined: boolean }[];
-  /** I have been asked about it and haven't answered. */
+  /** Asked and waiting (and, for the organizer, those who said no): one line per household, by the names of those who come. */
+  asked: { memberId: string; household: string | null; name: string; declined: boolean }[];
+  /** I, or somebody I come with, have been asked about it, and nobody has answered. */
   askMe: { note: string | null; by: string | null } | null;
   /** Anyone can bring some («Raketter»): never full; `parts` are those bringing. */
   open: boolean;
@@ -386,7 +386,7 @@ export interface KitBringItem {
   /** Somebody in my household has it, and how many. */
   ours: boolean;
   ourCount: number;
-  /** The organizer gave it to us: ours unless we say «Kan ikke». */
+  /** We said yes when the organizer asked: if it doesn't suit after all, they hear about it. */
   given: boolean;
 }
 
@@ -475,12 +475,26 @@ export interface KitTasks {
   missing: { memberId: string; household: string; needs: TaskNeed[] }[];
   /** Households that come and where a notification reaches nobody. */
   unreached: string[];
+  /** Those who come and whom a notification doesn't reach, also when it reaches somebody they come with. */
+  quiet: string[];
 }
 
-/** One thing to one person (or whoever they come with). */
+/** One thing to one person (or whoever they come with). They are asked, unless they have said yes already. */
 export interface BringGift {
   itemId: string;
   memberId: string;
+  confirmed?: boolean;
+}
+
+/** A thing on the list as the organizer wants it. */
+export interface BringEdit {
+  label: string;
+  note: string | null;
+  /** Null: as it was. */
+  category: BringCategory | null;
+  amount: number;
+  /** Several can bring some: it has no amount. */
+  open: boolean;
 }
 
 /** What giving came to: `skipped` was taken in the meantime, `unreached` are members the organizer has to tell. */

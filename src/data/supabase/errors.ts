@@ -17,6 +17,8 @@ const CODES: Record<string, string> = {
   own_ride: 'Du kjører selv – avlys turen din først',
   bad_seats: 'Velg mellom 1 og 8 seter',
   not_asked: 'Spørsmålet er allerede besvart',
+  bad_label: 'Skriv hva det er',
+  label_used: 'Det står allerede på lista',
   no_one: 'Velg noen som er med på arrangementet',
   too_many: 'Listen er full',
   several: 'Flere tar med denne – be dem angre først, så bare én har den',

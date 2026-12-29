@@ -11,8 +11,8 @@ const MUST: [string, (string | null)[]][] = [
   ['reminder_respond', [null, 'respond', 'seen_reminder', 'manual_reminder', 'missing_reminder', 'deadline_reminder', 'trip_deadline', 'festival_reminder', 'autolock_warning']],
   ['event_reminder', ['confirm']],
   ['all_can', [null, 'deadline_passed', 'festival_vote_open']],
-  // The list, and what you have been given: not hearing would be a yes.
-  ['event_updated', ['tasks_open', 'bring_given', 'bring_ask', 'bring_freed']],
+  // The list, and what you are asked to take.
+  ['event_updated', ['tasks_open', 'bring_given', 'bring_ask', 'bring_freed', 'bring_changed', 'bring_remind']],
   // The plan changes.
   ['date_locked', [null, 'deadline_locked', 'trip_decided', 'festival_decided']],
   ['event_updated', [null, 'poll', 'poll_closed', 'answer_set', 'waitlisted', 'role_assigned', 'min_reached', 'trip_changed', 'festival_changed', 'festival_closed']],

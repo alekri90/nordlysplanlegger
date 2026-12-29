@@ -1,16 +1,12 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { View } from 'react-native';
 
 import { confirmDestructive } from '@/components/people/PersonSheet';
-import { Button, Icon, ListRow, Sheet, Text, Toggle } from '@/components/ui';
+import { ListRow, Sheet } from '@/components/ui';
 import type { EventKit, KitBringItem } from '@/data/types';
-import { amountText } from '@/lib/activities';
-import { askedNow, isFull, thingText, whoText } from '@/lib/eventTasks';
-import { haptics } from '@/lib/haptics';
+import { askedNow, askedText, concerned, isFull, reachText, thingText, whoText } from '@/lib/eventTasks';
 import { namesText } from '@/lib/planning';
-import { spacing, useColors } from '@/theme';
 
-import { Stepper } from './TaskBits';
 import type { useTasks } from './useTasks';
 
 type Props = {
@@ -21,29 +17,40 @@ type Props = {
   /** After this sheet has closed. */
   onGive: (item: KitBringItem) => void;
   onAsk: (item: KitBringItem) => void;
+  onEdit: (item: KitBringItem) => void;
+  onNotify: (item: KitBringItem) => void;
+  /** They have said yes some other way: theirs, without asking. */
+  onConfirm: (item: KitBringItem, memberId: string, name: string) => void;
 };
 
 /** What the organizer can do with one thing on the list. */
-export function ItemSheet({ item, kit, tasks, onClose, onGive, onAsk }: Props) {
+export function ItemSheet({ item, kit, tasks, onClose, onGive, onAsk, onEdit, onNotify, onConfirm }: Props) {
   const next = useRef<(() => void) | null>(null);
   const then = (go: () => void) => {
     next.current = go;
     onClose();
   };
-  const { actions, run } = tasks;
-  const busy = tasks.busy || actions.setOpen.isPending || actions.setAmount.isPending;
-  const several = !!item?.open && item.taken > 1;
+  const { actions, run, busy } = tasks;
   const who = item?.who.length ? whoText(kit, item) : null;
-  const asked = item ? askedNow(item) : [];
+  const asked = item && !isFull(item) ? askedNow(item) : [];
   const said = item?.asked.filter((a) => a.declined) ?? [];
+  const told = item ? concerned(kit, item) : [];
+  const reach = told.length === 1 ? reachText(kit, told[0]) : null;
   const lines = item
     ? [
         item.note,
         who ? `${who} tar ${item.open ? 'med' : 'den'}.` : null,
-        asked.length ? `${namesText(asked.map((a) => a.name))} er spurt og har ikke svart.` : null,
+        asked.length ? `${askedText(item)} er spurt og har ikke svart.` : null,
         said.length ? `${namesText(said.map((a) => a.name))} kunne ikke.` : null,
       ].filter(Boolean)
     : [];
+
+  /** Nobody is asked about it, and nobody has it. */
+  const free = (b: KitBringItem) =>
+    run(async () => {
+      for (const a of askedNow(b)) await actions.cancelAsk.mutateAsync({ itemId: b.id, memberId: a.memberId });
+      if (b.who.length && !b.open) await actions.bring.mutateAsync({ action: 'unclaim', itemId: b.id });
+    }, `${b.label} er ledig igjen`);
 
   return (
     <Sheet
@@ -60,30 +67,28 @@ export function ItemSheet({ item, kit, tasks, onClose, onGive, onAsk }: Props) {
     >
       {item ? (
         <View>
-          {!item.open && !isFull(item) ? <ListRow icon="gift" title="Gi til noen" subtitle="De har den, med mindre de svarer «Kan ikke»" chevron onPress={() => then(() => onGive(item))} /> : null}
-          {!isFull(item) && kit.people?.length ? <ListRow icon="help-circle" title="Spør noen" subtitle="De svarer ja eller nei først" chevron onPress={() => then(() => onAsk(item))} /> : null}
-          {who && !item.open ? (
+          {told.length ? <ListRow icon="bell" title="Send varsel" subtitle={reach ?? (asked.length ? 'Spør dem en gang til' : 'Minner dem på det')} onPress={() => then(() => onNotify(item))} /> : null}
+          {asked.map((a) => (
+            <ListRow key={a.memberId} icon="check" title={`${a.name} har sagt ja`} subtitle="Hvis du har fått svaret på en annen måte" onPress={() => then(() => onConfirm(item, a.memberId, a.name))} />
+          ))}
+          {!isFull(item) ? <ListRow icon="gift" title={asked.length ? 'Gi til noen andre' : 'Gi til noen'} subtitle={asked.length ? undefined : 'De får varsel og svarer ja eller nei'} chevron onPress={() => then(() => onGive(item))} /> : null}
+          {!isFull(item) && !asked.length && (kit.people?.length ?? 0) > 1 ? <ListRow icon="users" title="Spør flere" subtitle="Den som svarer ja først, får den" chevron onPress={() => then(() => onAsk(item))} /> : null}
+          {asked.length || (who && !item.open) ? (
             <ListRow
               icon="rotate-ccw"
               title="Gjør ledig igjen"
-              subtitle={item.ours ? undefined : `${who} får beskjed`}
+              subtitle={who && !item.open && !item.ours ? `${who} får beskjed` : undefined}
               onPress={
                 busy
                   ? undefined
                   : () => {
                       onClose();
-                      void run(() => actions.bring.mutateAsync({ action: 'unclaim', itemId: item.id }), `${item.label} er ledig igjen`);
+                      void free(item);
                     }
               }
             />
           ) : null}
-          {!item.open ? <Amount key={`${item.id}-${item.amount}`} item={item} busy={busy} onSave={(n) => run(() => actions.setAmount.mutateAsync({ itemId: item.id, amount: n }), 'Lagret')} /> : null}
-          <ListRow
-            icon="users"
-            title="Flere kan ta med"
-            subtitle={several ? `${item.taken} tar med nå. De må angre før bare én kan ta den.` : 'For det alle kan ta litt av: snacks, raketter, drikke'}
-            trailing={<Toggle value={item.open} onValueChange={(v) => (several && !v ? null : void run(() => actions.setOpen.mutateAsync({ itemId: item.id, open: v })))} accessibilityLabel="Flere kan ta med" />}
-          />
+          <ListRow icon="edit-2" title="Endre" subtitle="Navn, detaljer og hvor mye som trengs" chevron onPress={() => then(() => onEdit(item))} />
           <ListRow
             icon="trash-2"
             title="Fjern fra lista"
@@ -104,37 +109,5 @@ export function ItemSheet({ item, kit, tasks, onClose, onGive, onAsk }: Props) {
         </View>
       ) : null}
     </Sheet>
-  );
-}
-
-/** «Hvor mye trengs?»: more than one can be shared, never below what is taken. */
-function Amount({ item, busy, onSave }: { item: KitBringItem; busy: boolean; onSave: (amount: number) => Promise<unknown> }) {
-  const colors = useColors();
-  const [n, setN] = useState(item.amount);
-  const min = Math.max(1, item.taken);
-  const step = (d: number) => {
-    haptics.light();
-    setN((x) => Math.min(50, Math.max(min, x + d)));
-  };
-  return (
-    <View style={{ gap: spacing.sm, paddingVertical: spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="package" size={18} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text variant="callout">Hvor mye trengs?</Text>
-          <Text variant="footnote" color="textSecondary">
-            {item.taken > 1 && n <= min ? `${item.taken} er tatt, så lavere går ikke` : n > 1 ? `${amountText(n, item.unit)}. Hver kan ta en del.` : 'Én tar alt'}
-          </Text>
-        </View>
-        <Stepper icon="minus" label="Trengs mindre" disabled={busy || n <= min} onPress={() => step(-1)} />
-        <Text variant="headline" style={{ minWidth: 28, textAlign: 'center' }}>
-          {n}
-        </Text>
-        <Stepper icon="plus" label="Trengs mer" disabled={busy || n >= 50} onPress={() => step(1)} />
-      </View>
-      {n !== item.amount ? <Button title="Lagre mengden" size="sm" variant="ink" loading={busy} onPress={() => void onSave(n)} /> : null}
-    </View>
   );
 }

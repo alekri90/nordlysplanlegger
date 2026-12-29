@@ -18,6 +18,11 @@ export function AskedMe({ item, tasks }: { item: KitBringItem; tasks: ReturnType
           {item.askMe?.by ?? 'Arrangøren'} spør: Kan {tasks.us ? 'dere' : 'du'} {isTask(item) ? 'ta' : 'ta med'} {thingText(item)}
           {item.amount > 1 && !item.open ? ` (${amountText(left, item.unit) || `1 ${item.unit ?? ''}`.trim()})` : ''}?
         </Text>
+        {item.note ? (
+          <Text variant="footnote" color="textSecondary">
+            {item.note}
+          </Text>
+        ) : null}
         {item.askMe?.note ? (
           <Text variant="footnote" color="textSecondary">
             «{item.askMe.note}»

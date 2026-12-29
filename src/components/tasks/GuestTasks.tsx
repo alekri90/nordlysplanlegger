@@ -3,8 +3,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button, Card, Divider, Icon, PressableScale, Text } from '@/components/ui';
 import type { EventKit, KitBringItem } from '@/data/types';
-import { askedNow, numberWord, shareHint, taskGroups, thingText, upperFirst, whoText } from '@/lib/eventTasks';
-import { namesText } from '@/lib/planning';
+import { askedNow, askedText, numberWord, shareHint, taskGroups, thingText, upperFirst, whoText } from '@/lib/eventTasks';
 import { spacing } from '@/theme';
 
 import { AskedMe } from './AskedMe';
@@ -136,7 +135,7 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
           {rest.map((b) => (
             <View key={b.id}>
               <Divider />
-              <ItemRow item={b} status={askedNow(b).length ? `${namesText(askedNow(b).map((a) => a.name))} er spurt` : undefined} right={<Who kit={kit} item={b} faces={faces} />} />
+              <ItemRow item={b} status={askedNow(b).length ? `${askedText(b)} er spurt` : undefined} right={<Who kit={kit} item={b} faces={faces} />} />
             </View>
           ))}
         </Fold>
