@@ -49,6 +49,7 @@ import type { ISODate, ActivityDetailsData, BringEdit, BringGift, BringItemInput
   EventPersonStatus,
   RemindResult,
   MyPhone,
+  MyQuestions,
   FriendRequest,
   FriendshipInfo,
   FriendshipState,
@@ -299,6 +300,8 @@ export interface Repository {
   kitPokerSet(eventId: string, memberId: string, buyIns: number | null, cashOutOre?: number | null): Promise<void>;
 
   // --- Avstemning -------------------------------------------------------------
+  /** Everything that waits for my answer, for the question cards. */
+  myQuestions(): Promise<MyQuestions>;
   /** Newest first. */
   listPolls(ref: PollRef): Promise<Poll[]>;
   createPoll(input: CreatePollInput): Promise<string>;

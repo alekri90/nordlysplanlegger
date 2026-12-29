@@ -5,6 +5,7 @@ import { deadlineFor } from '@/lib/planning';
 import { addDays, daysBetween, periodLabelFor, today } from '@/lib/dates';
 import { expenseWeights } from '@/lib/payments';
 import { dateStatus } from '@/lib/roleRequest';
+import { isOver } from '@/lib/trip';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
 import { friendlyError } from '../supabase/errors';
@@ -38,6 +39,7 @@ import type {
   CatalogInterest,
   DoneMarks,
   InterestStatus,
+  QuestionNeed,
 } from '../types';
 import { createSeed, DEMO_DONE, DEMO_INTERESTS, FESTIVAL_ID, ME, NEW_YEAR_ID, PEOPLE, TACO_ID, seedFestivalAnswers, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
 
@@ -824,6 +826,24 @@ export const demoRepository: Repository = {
   collectPayments: payments.collectPayments,
   getPayPhone: payments.getPayPhone,
   getMyMoney: money.getMyMoney,
+
+  /** Mirrors my_questions (20270111000001_question_cards.sql). */
+  async myQuestions() {
+    await wait(120);
+    if (!state.signedIn) return { events: [], groups: [] };
+    const cards = ['rsvp', 'asked', 'party', 'diet'];
+    const events = state.events
+      .map((e) => ({ e, m: e.members.find((x) => x.userId === meId()) }))
+      .filter(({ e, m }) => m && m.status !== 'declined' && m.status !== 'waitlisted' && e.status !== 'cancelled' && !isOver(e))
+      .sort((a, b) => `${a.e.selectedDate ?? '9999'}${a.e.startTime ?? '99'}`.localeCompare(`${b.e.selectedDate ?? '9999'}${b.e.startTime ?? '99'}`))
+      .map(({ e, m }) => {
+        const invited = m!.role === 'guest' && (m!.status === 'invited' || m!.status === 'opened' || !!trip.waitingOn(e)?.some((x) => x.id === m!.id));
+        const missing = tasks.waiting(e, m!.id).filter((n): n is QuestionNeed => n !== 'rsvp' && cards.includes(n));
+        return { eventId: e.id, needs: [...(invited ? (['rsvp'] as const) : []), ...missing], polls: planning.waitingPolls({ eventId: e.id }) };
+      });
+    const gangs = state.groups.filter((g) => userMemberIds(g).includes(meId())).map((g) => ({ groupId: g.id, name: g.name, polls: planning.waitingPolls({ groupId: g.id }) }));
+    return { events: events.filter((x) => x.needs.length || x.polls.length), groups: gangs.filter((g) => g.polls.length) };
+  },
 
   async getMe() {
     await hydrated;

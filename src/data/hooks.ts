@@ -26,6 +26,7 @@ export const keys = {
   friendRequests: ['friendRequests'] as const,
   notifications: ['notifications'] as const,
   prefs: ['prefs'] as const,
+  questions: ['questions'] as const,
   eventPeople: (id: string) => ['eventPeople', id] as const,
   canGetPush: ['canGetPush'] as const,
   appOwner: (userId: string) => ['appOwner', userId] as const,
@@ -816,7 +817,7 @@ export function useEventKit(ref: KitRef) {
 
 export function useKitActions(ref: KitRef) {
   const qc = useQueryClient();
-  const done = () => qc.invalidateQueries({ queryKey: ['kit'] });
+  const done = () => Promise.all([qc.invalidateQueries({ queryKey: ['kit'] }), qc.invalidateQueries({ queryKey: keys.questions })]);
   return {
     diet: useMutation({ mutationFn: (diet: string | null) => repo.kitSetDiet(ref, diet), onSuccess: done }),
     bring: useMutation({ mutationFn: ({ action, itemId, label }: { action: 'claim' | 'unclaim' | 'add' | 'remove'; itemId?: string; label?: string }) => repo.kitBring(ref, action, { itemId, label }), onSettled: done }),
@@ -949,6 +950,12 @@ export function useCreateActivityPlan() {
 
 const pollKey = (ref: PollRef) => ['polls', ref.eventId ?? null, ref.token ?? null, ref.groupId ?? null] as const;
 
+/** Everything that waits for my answer (lib/questions.ts makes the cards of it). */
+export function useMyQuestions(enabled = true) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: keys.questions, queryFn: () => repo.myQuestions(), enabled: enabled && signedIn });
+}
+
 export function usePolls(ref: PollRef) {
   return useQuery({ queryKey: pollKey(ref), queryFn: () => repo.listPolls(ref), enabled: !!(ref.eventId || ref.token || ref.groupId) });
 }
@@ -959,6 +966,7 @@ export function usePollActions(ref: PollRef) {
     qc.invalidateQueries({ queryKey: ['polls'] });
     // A vote is one thing less to wait for.
     qc.invalidateQueries({ queryKey: ['kit'] });
+    qc.invalidateQueries({ queryKey: keys.questions });
     // «Hvor skal vi ha vorspiel?» decides that place.
     qc.invalidateQueries({ queryKey: ['festival'] });
     // A place question sets the place, and «Hva skal vi gjøre?» the name, so the event changes too.

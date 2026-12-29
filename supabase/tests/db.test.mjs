@@ -8043,5 +8043,164 @@ console.log('\nOppgaver: velg selv, få tildelt, og appen følger opp');
   });
 }
 
+console.log('\nSpørsmålskort: alt som venter på svar, samlet');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const p = {};
+  for (const [k, name] of [['vert', 'Emma Kort'], ['kari', 'Kari Kort'], ['ola', 'Ola Kort'], ['per', 'Per Kort']]) p[k] = await newUser(`kort-${k}@example.com`, { display_name: name, username: `kort${k}` });
+  for (const k of ['kari', 'ola', 'per']) { await as(p.vert); await q('select send_friend_request($1)', [p[k]]); await as(p[k]); await q('select send_friend_request($1)', [p.vert]); }
+  const mine = async (u) => (await asUser(u, 'select my_questions() r'))[0].r;
+  /** What waits for this person on one plan: ['party', 'Dessert?']. Null when the plan isn't in the list. */
+  const on = async (ev, u) => {
+    const row = (await mine(u)).events.find((e) => e.event_id === ev);
+    if (!row) return null;
+    const asked = Object.fromEntries((await q('select id, question from polls where event_id = $1', [ev])).map((x) => [x.id, x.question]));
+    return [...row.needs, ...row.polls.map((id) => asked[id])];
+  };
+  /** The same as the plan's own page says it: the kit and the polls. */
+  const page = async (ev, u) => {
+    const { waiting } = (await asUser(u, 'select get_event_kit($1) k', [ev]))[0].k;
+    const polls = (await asUser(u, 'select list_polls($1) l', [ev]))[0].l.filter((x) => x.waits).reverse();
+    return [...waiting.filter((n) => n !== 'tasks' && n !== 'polls'), ...polls.map((x) => x.question)];
+  };
+  const make = async (over = {}, type = null, u = p.vert) => {
+    const [{ r }] = await asUser(u, 'select create_event($1) r', [{ title: 'Nyttårsaften', category: 'party', date_mode: 'fixed', fixed_date: '2088-12-31', member_user_ids: [p.kari, p.ola, p.per], ...over }]);
+    if (type) await asUser(u, 'select set_activity_details($1, $2, $3)', [r.event_id, type, { fields: {} }]);
+    return r;
+  };
+  const says = (ev, u, s) => q('update event_members set status = $3, responded_at = now() where event_id = $1 and user_id = $2', [ev, u, s]);
+  const ask = async (ev, question, over = {}) => (await asUser(p.vert, 'select create_poll($1) id', [{ event_id: ev, question, options: ['A', 'B'], ...over }]))[0].id;
+  const vote = async (u, poll) => {
+    const [{ id }] = await q('select id from poll_options where poll_id = $1 order by seq limit 1', [poll]);
+    await asUser(u, 'select vote_poll($1, array[$2::uuid])', [poll, id]);
+  };
+
+  await check('a new year: the invitation first, then what is asked of those who come, and each answer takes one away', async () => {
+    const { event_id: ev } = await make({}, 'new_year');
+    const dessert = await ask(ev, 'Dessert?');
+    const film = await ask(ev, 'Film?');
+    assert.deepEqual(await on(ev, p.kari), ['rsvp']);
+    await says(ev, p.kari, 'attending');
+    assert.deepEqual(await on(ev, p.kari), ['party', 'diet', 'Dessert?', 'Film?'], '«Velg noe å ta med» is no question');
+    assert.deepEqual(await on(ev, p.kari), await page(ev, p.kari));
+    await vote(p.kari, dessert);
+    await asUser(p.kari, `select kit_set_diet($1, 'Ingen')`, [ev]);
+    assert.deepEqual(await on(ev, p.kari), ['party', 'Film?']);
+    await asUser(p.vert, 'select close_poll($1, null)', [film]);
+    assert.deepEqual(await on(ev, p.kari), ['party'], 'a vote that is over is nothing to answer');
+    await says(ev, p.ola, 'declined');
+    assert.equal(await on(ev, p.ola), null);
+    await q(`update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.equal(await on(ev, p.kari), null);
+  });
+
+  await check('everyone has a vote of their own, also when somebody they come with has voted; what is asked of the home is asked once', async () => {
+    const { event_id: ev } = await make({}, 'new_year');
+    const poll = await ask(ev, 'Dessert?');
+    await q(`update event_members set status = 'attending', responded_at = now(), household_id = (select id from event_members where event_id = $1 and user_id = $2) where event_id = $1 and user_id in ($2, $3)`, [ev, p.kari, p.ola]);
+    await vote(p.kari, poll);
+    await asUser(p.kari, `select kit_set_diet($1, 'Ingen')`, [ev]);
+    assert.deepEqual([await on(ev, p.kari), await on(ev, p.ola)], [['party'], ['party', 'Dessert?']]);
+    assert.deepEqual(await on(ev, p.ola), await page(ev, p.ola));
+    const reminded = (await q('select needs from event_missing($1) where user_id = $2', [ev, p.ola]))[0].needs;
+    assert.ok(!reminded.includes('polls'), 'and nobody is reminded of it');
+  });
+
+  await check('votes event_missing leaves out: while the day is being found, on a festival, and for the one arranging', async () => {
+    const { event_id: ev } = await make({ title: 'Noe gøy sammen', date_mode: 'poll', fixed_date: null, option_dates: ['2088-05-05', '2088-05-06'] });
+    await ask(ev, 'Hva skal vi gjøre?', { kind: 'idea' });
+    assert.deepEqual(await on(ev, p.kari), ['rsvp'], 'which days first');
+    await says(ev, p.kari, 'responded');
+    assert.deepEqual([await on(ev, p.kari), await on(ev, p.vert)], [['Hva skal vi gjøre?'], ['Hva skal vi gjøre?']]);
+    const { event_id: fest } = await make({ title: 'Festival' });
+    await q(`update events set activity_type = 'festival' where id = $1`, [fest]);
+    await says(fest, p.kari, 'attending');
+    await ask(fest, 'Hvilket telt?');
+    const pre = await ask(fest, 'Hvor skal vi ha vorspiel?');
+    await q('update polls set festival_pre = true where id = $1', [pre]);
+    assert.deepEqual(await on(fest, p.kari), ['Hvilket telt?'], 'where the vorspiel is, is asked with the vorspiel');
+    assert.deepEqual(await on(fest, p.kari), await page(fest, p.kari));
+  });
+
+  await check('a vote with one option waits for a second', async () => {
+    const { event_id: ev } = await make();
+    await says(ev, p.kari, 'attending');
+    const poll = await ask(ev, 'Film?', { options: ['A'], guests_can_add: true });
+    assert.equal(await on(ev, p.kari), null);
+    await asUser(p.per, 'select add_poll_option($1, $2)', [poll, 'B']);
+    assert.deepEqual(await on(ev, p.kari), ['Film?']);
+    const { event_id: open } = await make({ title: 'Noe gøy sammen', date_mode: 'poll', fixed_date: null, option_dates: ['2088-05-05', '2088-05-06'] });
+    await says(open, p.kari, 'responded');
+    const idea = await ask(open, 'Hva skal vi gjøre?', { kind: 'idea', options: [], multiple: true, guests_can_add: true });
+    assert.deepEqual(await on(open, p.kari), ['Hva skal vi gjøre?'], 'but «Hva skal vi gjøre?» asks for the first idea');
+    await asUser(p.kari, 'select add_poll_option($1, $2)', [idea, 'Bowling']);
+    assert.equal(await on(open, p.kari), null);
+  });
+
+  await check('«Kan dere ta med rødkål?» is asked of both, also before they have said they are coming', async () => {
+    const { event_id: ev } = await make();
+    await asUser(p.vert, 'select kit_bring_add_items($1, $2)', [ev, [{ label: 'Rødkål' }]]);
+    const [{ id }] = await q('select id from event_bring_items where event_id = $1', [ev]);
+    const [{ id: kari }] = await q('select id from event_members where event_id = $1 and user_id = $2', [ev, p.kari]);
+    await asUser(p.vert, 'select kit_bring_ask($1, array[$2::uuid], null)', [id, kari]);
+    assert.deepEqual(await on(ev, p.kari), ['rsvp', 'asked']);
+    await says(ev, p.kari, 'attending');
+    assert.deepEqual(await on(ev, p.kari), ['asked']);
+  });
+
+  await check('a holiday: the next step waits, also for those who have answered the first', async () => {
+    const [{ r }] = await asUser(p.vert, 'select create_trip($1, $2) r', [{ title: 'Kreta', category: 'hangout', member_user_ids: [p.kari] }, { when_open: true, where_open: true, what_open: true, weeks: ['2027-06-07'] }]);
+    assert.deepEqual([await on(r.event_id, p.kari), await on(r.event_id, p.vert)], [['rsvp'], null]);
+    await q(`update event_members set status = 'responded', responded_at = now() where event_id = $1 and user_id = $2`, [r.event_id, p.kari]);
+    await q(`insert into event_trip_answers (member_id, answered_at) select id, now() from event_members where event_id = $1 and user_id = $2`, [r.event_id, p.kari]);
+    assert.equal(await on(r.event_id, p.kari), null);
+    await q(`update event_trips set phase = 'vote' where event_id = $1`, [r.event_id]);
+    assert.deepEqual(await on(r.event_id, p.kari), ['rsvp']);
+  });
+
+  await check('the invitations are those of the number on the icon, and a plan that is over asks nothing', async () => {
+    for (const u of [p.kari, p.ola, p.per]) {
+      const [{ n }] = await q(`select waiting_invitations($1) n`, [u]);
+      const invited = (await mine(u)).events.filter((e) => e.needs.includes('rsvp')).map((e) => e.event_id);
+      const open = (await q(`select count(*)::int n from event_members where user_id = $1 and event_id = any($2) and status in ('invited', 'opened')`, [u, invited]))[0].n;
+      assert.equal(open, n);
+    }
+    const { event_id: ev } = await make({ title: 'Quiz' });
+    await says(ev, p.kari, 'attending');
+    await ask(ev, 'Lagnavn?');
+    assert.deepEqual(await on(ev, p.kari), ['Lagnavn?']);
+    const day = async (n) => q(`update events set selected_date = (now() at time zone 'Europe/Oslo')::date + $2::int where id = $1`, [ev, n]);
+    await day(0);
+    assert.deepEqual(await on(ev, p.kari), ['Lagnavn?'], 'the same day it still can be answered');
+    await day(-1);
+    assert.equal(await on(ev, p.kari), null);
+  });
+
+  await check('a vote in a gang waits for its members', async () => {
+    const [{ id: g }] = await q(`insert into groups (name, created_by) values ('Kortgjengen', $1) returning id`, [p.vert]);
+    await q(`insert into group_members (group_id, user_id) select $1, u from unnest($2::uuid[]) u on conflict do nothing`, [g, [p.vert, p.kari]]);
+    const [{ id: poll }] = await asUser(p.vert, 'select create_poll($1) id', [{ group_id: g, question: 'Hva gjør vi?', options: ['Bowling', 'Kino'] }]);
+    assert.deepEqual((await mine(p.kari)).groups, [{ group_id: g, name: 'Kortgjengen', polls: [poll] }]);
+    assert.deepEqual((await mine(p.per)).groups, [], 'not for others');
+    await vote(p.kari, poll);
+    assert.deepEqual((await mine(p.kari)).groups, []);
+    await q('update groups set archived_at = now() where id = $1', [g]);
+    assert.deepEqual((await mine(p.vert)).groups, []);
+  });
+
+  await check('a guest on a link sees which votes wait for them, and only somebody signed in can ask for everything', async () => {
+    const { event_id: ev, guests } = await make({ member_user_ids: [], guest_names: ['Tiril'] });
+    await ask(ev, 'Film?');
+    const waits = async () => (await asAnon('select list_polls(null, $1) l', [guests[0].token]))[0].l.map((x) => x.waits);
+    assert.deepEqual(await waits(), [false], 'not before they have said they are coming');
+    await asAnon('select respond_rsvp($1, true, null, null)', [guests[0].token]);
+    assert.deepEqual(await waits(), [true]);
+    const can = async (role, f) => (await q('select has_function_privilege($1, $2, $3) s', [role, f, 'execute']))[0].s;
+    assert.deepEqual([await can('anon', 'public.my_questions()'), await can('authenticated', 'public.my_questions()')], [false, true]);
+    for (const role of ['anon', 'authenticated']) assert.equal(await can(role, 'public.poll_waits(polls, uuid, uuid)'), false, role);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

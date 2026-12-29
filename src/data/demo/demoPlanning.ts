@@ -96,6 +96,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       createdByName: p.createdByName,
       canManage: canManage(p),
       canVote: !!voter,
+      waits: waitsFor(p, voter?.key),
       voters: new Set(p.votes.map((v) => v.voter)).size,
       options: p.options.map((o) => {
         const votes = p.votes.filter((v) => v.optionId === o.id).sort((a, b) => a.at - b.at);
@@ -205,6 +206,24 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     const p = polls.find((x) => x.id === id);
     if (!p) throw new Error('Fant ikke avstemningen');
     return p;
+  };
+
+  /** Open, and this voter hasn't voted (poll_waits). Not before they have said they are coming, or which days suit them. */
+  const waitsFor = (p: DemoPoll, voter: string | undefined) => {
+    if (!voter || isClosed(p) || p.festivalPre || p.votes.some((v) => v.voter === voter)) return false;
+    if (p.options.length < 2 && !(p.kind === 'idea' && p.guestsCanAdd)) return false;
+    if (!p.eventId) return true;
+    const e = d.findEvent(p.eventId);
+    const status = e.members.find((m) => m.id === voter)?.status;
+    return e.status !== 'cancelled' && e.status !== 'completed' && (status === 'attending' || status === 'responded');
+  };
+  /** The votes that wait for me, oldest first: on a plan, or in a gang. */
+  const waitingPolls = (ref: PollRef): string[] => {
+    seed();
+    return polls
+      .filter((p) => (ref.eventId ? p.eventId === ref.eventId : p.groupId === ref.groupId) && waitsFor(p, voterOf(p, ref)?.key))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((p) => p.id);
   };
 
   /** An open vote on the plan that none of these members has answered. */
@@ -479,6 +498,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
   return Object.assign(methods, {
     festivalPolls,
     voteWaits,
+    waitingPolls,
     expensesOf: (eventId: string) => {
       seed();
       return (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre }));

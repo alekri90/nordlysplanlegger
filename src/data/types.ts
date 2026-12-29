@@ -356,6 +356,15 @@ export type BringCategory = 'food' | 'drink' | 'task' | 'other';
  */
 export type TaskNeed = 'rsvp' | 'asked' | 'tasks' | 'party' | 'polls' | 'diet';
 
+/** What gets a card of its own (lib/questions.ts), beside the votes. «Velg noe å ta med» is not a question. */
+export type QuestionNeed = Exclude<TaskNeed, 'tasks' | 'polls'>;
+
+/** Everything that waits for my answer (my_questions in the database): per plan, and the votes in my gangs. Ids of the polls. */
+export interface MyQuestions {
+  events: { eventId: string; needs: QuestionNeed[]; polls: string[] }[];
+  groups: { groupId: string; name: string; polls: string[] }[];
+}
+
 export interface KitBringItem {
   id: string;
   label: string;
@@ -1070,6 +1079,8 @@ export interface Poll {
   createdByName: string | null;
   canManage: boolean;
   canVote: boolean;
+  /** Open, and I haven't voted. */
+  waits: boolean;
   /** People who have voted. */
   voters: number;
   options: PollOption[];
