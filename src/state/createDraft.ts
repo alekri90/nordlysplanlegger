@@ -117,7 +117,7 @@ export type CreateDraft = {
   festival: FestivalDraft | null;
   /** «La gjengen velge» what to do: the ideas to begin with. Null when the organizer knows. */
   choose: ChooseIdea[] | null;
-  /** Asked together with the invitation («Spørsmål til gjestene»). */
+  /** Asked together with the invitation («Avstemninger og spørsmål»). */
   ownQuestions: OwnQuestion[];
   /** From «Forslag til dere» or an evening in Oppdag: the last step says what it is and when, as nobody has filled it in on the way. */
   suggested: boolean;

@@ -17,7 +17,7 @@ import { kitActivity } from '@/lib/activities';
 import { thumb } from '@/lib/categories';
 import { today } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
-import { asksGuests, guestQuestionsLine } from '@/lib/guestQuestions';
+import { asksGuests, guestQuestionsRow } from '@/lib/guestQuestions';
 import { invitePreview } from '@/lib/invitePreview';
 import { dayStep, dayTrouble, whoSees } from '@/lib/planDraft';
 import { blankDraft, useCreateDraft, type CreateDraft } from '@/state/createDraft';
@@ -188,7 +188,7 @@ function DraftView({ d, refetch, sending, setSending }: { d: PlanDraft; refetch:
           {asksGuests(plan, false) ? (
             <>
               <Divider />
-              <ListRow icon="message-circle" title="Gjestene blir spurt om" subtitle={guestQuestionsLine(plan)} chevron onPress={() => void open('/create/ask')} />
+              <ListRow icon="bar-chart-2" title="Avstemninger og spørsmål" subtitle={guestQuestionsRow(plan)} chevron onPress={() => void open('/create/ask')} />
             </>
           ) : null}
           <Divider />
@@ -211,7 +211,7 @@ function DraftView({ d, refetch, sending, setSending }: { d: PlanDraft; refetch:
                 <ListRow
                   icon="user-plus"
                   title={d.editors.length ? 'Legg til eller ta bort' : 'Planlegg sammen med noen'}
-                  subtitle={d.editors.length ? undefined : 'De ser utkastet med en gang, og kan legge til folk og spørsmål'}
+                  subtitle={d.editors.length ? undefined : 'De ser utkastet med en gang, og kan legge til folk og avstemninger'}
                   chevron
                   onPress={() => router.push({ pathname: '/utkast/[id]/medarrangorer', params: { id: d.id } })}
                 />

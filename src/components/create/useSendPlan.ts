@@ -202,7 +202,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
             await repo.createPoll({ eventId: result.eventId, question: q.question, kind: q.kind, options: q.options, guestsCanAdd: q.canAdd, closesAt: untilDays, quiet: true });
           }
         } catch {
-          toast({ message: 'Arrangementet er sendt, men ikke alle spørsmålene kom med. Lag dem på arrangementet.', tone: 'error' });
+          toast({ message: 'Arrangementet er sendt, men ikke alle avstemningene kom med. Lag dem på arrangementet.', tone: 'error' });
         }
       }
       // A building-block type: its details and the first bring list, before a series copies them.

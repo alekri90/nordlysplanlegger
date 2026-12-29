@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { activityType, defaultBlocks, defaultPolls, type KitActivityType } from '../activities.ts';
-import { guestQuestions, guestQuestionsLine, ownQuestion, questionIdeas } from '../guestQuestions.ts';
+import { addQuestion, guestQuestions, guestQuestionsLine, guestQuestionsRow, ownQuestion, questionIdeas } from '../guestQuestions.ts';
+import { CHOOSE_QUESTION, OPEN_TITLE } from '../planning.ts';
 
 type Asked = Parameters<typeof questionIdeas>[0];
-const plan = (patch: Partial<Asked> = {}): Asked => ({ dateMode: 'fixed', optionDates: [], fixedDate: '2027-02-12', activityType: null, blocks: [], polls: [], placeOptions: null, choose: null, ownQuestions: [], placeName: '', startTime: null, ...patch });
+const plan = (patch: Partial<Asked> = {}): Asked => ({ title: 'Kveld med gjengen', source: 'new', picked: null, suggested: false, dateMode: 'fixed', optionDates: [], fixedDate: '2027-02-12', activityType: null, blocks: [], polls: [], placeOptions: null, choose: null, ownQuestions: [], placeName: '', startTime: null, ...patch });
 const newYear = activityType('new_year') as KitActivityType;
 const eve = (patch: Partial<Asked> = {}) => plan({ activityType: 'new_year', blocks: defaultBlocks(newYear), polls: defaultPolls(newYear), fixedDate: '2026-12-31', startTime: '18:00', ...patch });
 const titles = (d: Asked) => guestQuestions(d).map((q) => q.title);
@@ -57,10 +58,39 @@ describe('what the guests are asked', () => {
   });
 
   it('suggests only what is still open', () => {
-    assert.deepEqual(labels(plan()), ['Mat', 'Sted', 'Tidspunkt']);
-    assert.deepEqual(labels(plan({ placeName: 'Hjemme', startTime: '18:00' })), ['Mat']);
-    assert.deepEqual(labels(plan({ placeOptions: ['A', 'B'], startTime: '18:00' })), ['Mat']);
+    assert.deepEqual(labels(plan()), ['Hva dere skal gjøre', 'Mat', 'Sted', 'Tidspunkt']);
+    assert.deepEqual(labels(plan({ placeName: 'Hjemme', startTime: '18:00' })), ['Hva dere skal gjøre', 'Mat']);
+    assert.deepEqual(labels(plan({ placeOptions: ['A', 'B'], startTime: '18:00' })), ['Hva dere skal gjøre', 'Mat']);
     assert.ok(!labels(eve()).includes('Mat'), 'the holiday has its own menu');
+  });
+
+  it('what to do can be voted on, as on step 1, and is taken away again', () => {
+    const idea = questionIdeas(plan()).find((i) => 'own' in i && i.own.question === CHOOSE_QUESTION)!;
+    assert.ok('own' in idea);
+    const patch = addQuestion(plan(), { ...idea.own, options: ['Bowling', ' ', 'Badstu'] })!;
+    assert.deepEqual(patch, { choose: [{ label: 'Bowling', url: null }, { label: 'Badstu', url: null }] }, 'kept as the plan has it, so it is asked once');
+    const d = plan(patch as Partial<Asked>);
+    assert.deepEqual(titles(d), ['Om de kommer', CHOOSE_QUESTION]);
+    assert.ok(!labels(d).includes('Hva dere skal gjøre'));
+    assert.deepEqual(guestQuestions(d)[1].without, { choose: null });
+    assert.equal(guestQuestions({ ...d, title: OPEN_TITLE })[1].without, null, 'without it the plan has no name');
+    assert.deepEqual(addQuestion(plan(), idea.own), { choose: [] }, 'the guests may begin');
+  });
+
+  it('what to do is not asked when it is chosen', () => {
+    for (const chosen of [{ activityType: 'dinner' }, { source: 'event' }, { suggested: true }, { picked: { place: '' } }] as Partial<Asked>[]) assert.ok(!labels(plan(chosen)).includes('Hva dere skal gjøre'), JSON.stringify(chosen));
+  });
+
+  it('a vote of your own is added to those there are', () => {
+    const q = { question: 'Hva skal vi spise?', options: ['Pizza', 'Taco'], kind: 'general' as const, canAdd: false };
+    assert.equal(addQuestion(plan({ ownQuestions: [q] }), { ...q, question: 'Når?' })?.ownQuestions?.length, 2);
+    assert.equal(addQuestion(plan(), { ...q, options: ['Pizza'] }), null);
+  });
+
+  it('the row says what they are asked, or what they could vote on', () => {
+    assert.equal(guestQuestionsRow(plan()), 'La dem stemme over hva dere skal gjøre, mat eller sted');
+    assert.equal(guestQuestionsRow(plan({ placeName: 'Hjemme', startTime: '18:00' })), 'La dem stemme over hva dere skal gjøre eller mat');
+    assert.equal(guestQuestionsRow(plan({ choose: [] })), 'Om de kommer · Hva dere gjør');
   });
 
   it('a typed question needs something to choose between, or guests who can suggest', () => {

@@ -23,7 +23,7 @@ import { formatLong } from '@/lib/dates';
 import { clockSpan, sentLength } from '@/lib/eventLength';
 import { firstName, sentTimeHint } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
-import { asksGuests, guestQuestions, guestQuestionsLine } from '@/lib/guestQuestions';
+import { asksGuests, guestQuestionsRow } from '@/lib/guestQuestions';
 import { canKeep } from '@/lib/planDraft';
 import { useCreateDraft } from '@/state/createDraft';
 import { useDropSteps, useLeaveCreate } from '@/state/leaveCreate';
@@ -282,6 +282,20 @@ export default function CreateWho() {
             </Card>
           ) : null}
 
+          {/* On top: below everyone there is to pick, nobody would find it. */}
+          {asks ? (
+            <Card style={{ marginBottom: spacing.xl, paddingVertical: spacing.xs }}>
+              <ListRow
+                icon="bar-chart-2"
+                title="Avstemninger og spørsmål"
+                subtitle={guestQuestionsRow(draft)}
+                chevron
+                onPress={() => router.push('/create/ask')}
+                accessibilityHint="Se hva gjestene blir spurt om, legg til og ta bort"
+              />
+            </Card>
+          ) : null}
+
           {type ? (
             <View style={{ marginBottom: spacing.xl }}>
               <InviteTiming inviteNow={draft.inviteNow} overrides={draft.inviteOverrides} dates={eventDates} roleLabel={type.role.lower} roleDefinite={type.role.definite} onChange={(patch) => draft.set(patch)} />
@@ -400,19 +414,6 @@ export default function CreateWho() {
           </View>
 
           </>
-          ) : null}
-
-          {asks ? (
-            <Card style={{ marginTop: spacing.xl, paddingVertical: spacing.xs }}>
-              <ListRow
-                icon="message-circle"
-                title="Gjestene blir spurt om"
-                subtitle={guestQuestions(draft).length > 1 ? guestQuestionsLine(draft) : `${guestQuestionsLine(draft)}. Vil du spørre om mer?`}
-                chevron
-                onPress={() => router.push('/create/ask')}
-                accessibilityHint="Åpner spørsmålene, der du kan legge til og ta bort"
-              />
-            </Card>
           ) : null}
 
           {hasMore ? (
