@@ -8292,20 +8292,49 @@ console.log('\nUtkast: planen lagres, flere lager den, og den sendes når arrang
     await forget();
   });
 
-  await check('the app was closed halfway: open again if nothing was made, otherwise what was made is it', async () => {
+  await check('the app never heard the answer: open again if nothing was made, otherwise what was made is it', async () => {
+    const make = async (extra = {}) => (await asUser(p.emma, 'select create_event($1) r', [{ title: 'Hagefest', cover_image_url: 'https://x.test/a.jpg', category: 'party', date_mode: 'fixed', fixed_date: '2088-06-12', member_user_ids: [p.per], ...extra }]))[0].r.event_id;
+    const release = async (id) => (await asUser(p.emma, 'select release_plan_draft($1) r', [id]))[0].r;
     const { id } = await save(p.emma, { draft: { memberIds: [p.per] } });
     await claim(p.emma, id, 1);
-    await asUser(p.emma, 'select release_plan_draft($1)', [id]);
+    // The same name, but not this one: another picture.
+    await make({ cover_image_url: 'https://x.test/b.jpg' });
+    assert.equal(await release(id), null);
     assert.equal((await save(p.emma, { id, rev: 1, draft: { memberIds: [p.per] } })).rev, 2);
     await claim(p.emma, id, 2);
-    const old = () => q(`update plan_drafts set sending_at = now() - interval '5 minutes' where id = $1`, [id]);
-    await old();
-    assert.equal((await claim(p.emma, id, 2)).event_id, null, 'nothing was made: may be sent');
-    const [{ r }] = await asUser(p.emma, 'select create_event($1) r', [{ title: 'Hagefest', category: 'party', date_mode: 'fixed', fixed_date: '2088-06-12', member_user_ids: [p.per] }]);
-    await old();
-    await q(`update events set created_at = now() - interval '4 minutes' where id = $1`, [r.event_id]);
-    await q(`update plan_drafts set created_at = now() - interval '10 minutes' where id = $1`, [id]);
-    assert.equal((await claim(p.emma, id, 2)).event_id, r.event_id);
+    const ev = await make();
+    await assert.rejects(asUser(p.per, 'select release_plan_draft($1)', [id]), /not_found/);
+    assert.equal(await release(id), ev, 'made, only the answer got lost');
+    assert.equal((await claim(p.emma, id, 2)).event_id, ev);
+    // It was made after the app had given up: found by the next «Send». And not taken by another plan with the same name.
+    const { id: two } = await save(p.emma, { draft: { memberIds: [p.per] } });
+    await claim(p.emma, two, 1);
+    assert.equal(await release(two), null, 'the first one belongs to the other plan');
+    const late = await make();
+    assert.equal((await claim(p.emma, two, 1)).event_id, late);
+    // Closed for good halfway, with nothing made: free again after a few minutes.
+    const { id: three } = await save(p.emma, { draft: { memberIds: [p.per] } });
+    await claim(p.emma, three, 1);
+    await assert.rejects(claim(p.emma, three, 1), /plan_sending/);
+    await q(`update plan_drafts set sending_at = now() - interval '5 minutes' where id = $1`, [three]);
+    assert.equal((await claim(p.emma, three, 1)).event_id, null);
+    await forget();
+  });
+
+  await check('someone without an account whom only the helper knows gets a link, also when the answer got lost', async () => {
+    const [{ r: gang }] = await asUser(p.kari, `select create_group('Karis gjeng', null, null, null, '{}', '{}', array['Tante Utkast']) r`);
+    const [{ guest_id: tante }] = await q(`select guest_id from group_members where group_id = $1 and guest_id is not null`, [gang?.id ?? gang]);
+    const { id } = await save(p.emma, { draft: {} });
+    await asUser(p.emma, 'select set_plan_editors($1, $2)', [id, [p.kari]]);
+    await save(p.kari, { id, rev: 1, draft: { guestIds: [tante] } });
+    assert.deepEqual((await get(p.emma, id)).people.map((x) => [x.name, x.guest]), [['Tante Utkast', true]]);
+    await claim(p.emma, id, 2);
+    const [{ r }] = await asUser(p.emma, 'select create_event($1) r', [{ title: 'Hagefest', category: 'party', date_mode: 'fixed', fixed_date: '2088-06-12', guest_ids: [tante] }]);
+    const finish = async () => (await asUser(p.emma, 'select finish_plan_draft($1, $2) r', [id, r.event_id]))[0].r;
+    const first = await finish();
+    assert.deepEqual(first.map((g) => g.name), ['Tante Utkast']);
+    assert.ok(first[0].token);
+    assert.deepEqual(await finish(), first);
     await forget();
   });
 
@@ -8327,7 +8356,7 @@ console.log('\nUtkast: planen lagres, flere lager den, og den sendes når arrang
     const can = async (role, f) => (await q('select has_function_privilege($1, $2, $3) s', [role, f, 'execute']))[0].s;
     for (const f of ['save_plan_draft(jsonb)', 'get_plan_draft(uuid)', 'list_plan_drafts()', 'set_plan_editors(uuid, uuid[])', 'finish_plan_draft(uuid, uuid)', 'claim_plan_draft(uuid, int)', 'release_plan_draft(uuid)', 'leave_plan_draft(uuid)'])
       assert.deepEqual([await can('anon', `public.${f}`), await can('authenticated', `public.${f}`)], [false, true], f);
-    for (const f of ['plan_draft_role(plan_drafts)', 'plan_draft_sending(plan_drafts)', 'plan_draft_added(jsonb, jsonb)']) assert.equal(await can('authenticated', `public.${f}`), false, f);
+    for (const f of ['plan_draft_role(plan_drafts)', 'plan_draft_event(plan_drafts)', 'plan_draft_sending(plan_drafts)', 'plan_draft_added(jsonb, jsonb)']) assert.equal(await can('authenticated', `public.${f}`), false, f);
     for (const role of ['anon', 'authenticated']) for (const a of ['select', 'insert', 'update', 'delete']) assert.equal((await q(`select has_table_privilege($1, 'public.plan_drafts', $2) s`, [role, a]))[0].s, false);
   });
 }

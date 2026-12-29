@@ -132,8 +132,9 @@ export default function CreateWhat() {
                 }}
               />
             ) : null}
-            <LinkRow icon={<Ionicons name="bulb-outline" size={18} color={colors.primary} />} label="Trenger du inspirasjon?" onPress={() => router.push('/create/inspiration')} />
-            {earlier.length && draft.source === 'new' && !draft.groupId ? (
+            {/* These start on a new plan. One that is kept with us stays the same one. */}
+            {draft.shared ? null : <LinkRow icon={<Ionicons name="bulb-outline" size={18} color={colors.primary} />} label="Trenger du inspirasjon?" onPress={() => router.push('/create/inspiration')} />}
+            {!draft.shared && earlier.length && draft.source === 'new' && !draft.groupId ? (
               <LinkRow icon={<Icon name="copy" size={17} color="textSecondary" />} label="Gjenta et tidligere arrangement" onPress={() => setAgainOpen(true)} />
             ) : null}
           </View>

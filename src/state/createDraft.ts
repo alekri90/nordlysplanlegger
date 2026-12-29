@@ -486,3 +486,9 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     if (picked && title !== picked.title) get().setTitle(title);
   },
 }));
+
+/** Everything in the plan, without what the store can do. */
+export function draftData(): CreateDraft {
+  const state = useCreateDraft.getState() as unknown as Record<string, unknown>;
+  return Object.fromEntries(Object.keys(blankDraft()).map((k) => [k, state[k]])) as CreateDraft;
+}

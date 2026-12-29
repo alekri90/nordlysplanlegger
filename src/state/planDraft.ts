@@ -1,11 +1,14 @@
-import { useCallback } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { usePathname } from 'expo-router';
+import { useCallback, useEffect } from 'react';
 
 import { repo } from '@/data';
 import { useSavePlanDraft } from '@/data/hooks';
 import type { PlanDraft } from '@/data/types';
 import { mergePlans, sameContent, type PlanContent } from '@/lib/planDraft';
-import { useCreateDraft, type CreateDraft } from '@/state/createDraft';
-import { draftData } from '@/state/savedDraft';
+import { resumeStep, usableSaved, SAVED_DRAFT_VERSION, type SavedDraft } from '@/lib/savedDraft';
+import { draftData, useCreateDraft, type CreateDraft } from '@/state/createDraft';
+import { useSession } from '@/state/session';
 
 /**
  * A plan that is kept with us («Lagre og send senere») while it lies in the create flow: opened, saved, and put together
@@ -19,28 +22,105 @@ function contentNow(): PlanContent {
   return JSON.parse(JSON.stringify(content)) as PlanContent;
 }
 
-const inFlow = (id: string) => useCreateDraft.getState().shared?.id === id;
-
 /** Something is changed here that isn't saved. */
 export function isUnsaved(id: string): boolean {
   const { shared } = useCreateDraft.getState();
   return shared?.id === id && !sameContent(contentNow(), shared.base);
 }
 
+// --- The copy on the device ---------------------------------------------------------------------------------------------
+// While it is in the flow: a reload on the web, a closed app or a net that is gone must not take the changes. One per plan.
+
+const KEY = 'planDraft.open';
+let queue: Promise<unknown> = Promise.resolve();
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+function onCopies<T>(job: (copies: Record<string, SavedDraft>) => T, write = false): Promise<T> {
+  const run = async () => {
+    let copies: Record<string, SavedDraft> = {};
+    try {
+      copies = (JSON.parse((await AsyncStorage.getItem(KEY)) ?? '{}') as Record<string, SavedDraft> | null) ?? {};
+    } catch {
+      // Broken: start over.
+    }
+    const out = job(copies);
+    if (write) await AsyncStorage.setItem(KEY, JSON.stringify(copies)).catch(() => {});
+    return out;
+  };
+  const next = queue.then(run, run);
+  queue = next.catch(() => {});
+  return next;
+}
+
+/** Mounted in the create flow, beside the ordinary autosave. */
+export function useKeptCopy() {
+  const pathname = usePathname();
+  const ownerId = useSession((s) => s.profile?.id ?? null);
+  useEffect(() => {
+    const save = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        const draft = draftData();
+        const id = draft.shared?.id;
+        if (!id || !pathname.startsWith('/create')) return;
+        void onCopies((copies) => {
+          copies[id] = { v: SAVED_DRAFT_VERSION, savedAt: new Date().toISOString(), ownerId, step: pathname, draft };
+        }, true);
+      }, 400);
+    };
+    save();
+    return useCreateDraft.subscribe(save);
+  }, [pathname, ownerId]);
+}
+
+/** Puts a copy back: the one for this plan, or (after a reload on the web) the last one that was on this step. */
+export async function putCopyBack(at: { id: string } | { step: string }, ownerId: string | null): Promise<boolean> {
+  const copy = await onCopies((copies) => {
+    const mine = Object.entries(copies).flatMap(([id, raw]) => {
+      const s = usableSaved(raw, ownerId, new Date());
+      return s?.draft.shared && ('id' in at ? id === at.id : resumeStep(s.step) === resumeStep(at.step)) ? [s] : [];
+    });
+    return mine.sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1))[0] ?? null;
+  });
+  if (!copy) return false;
+  useCreateDraft.getState().restore(copy.draft);
+  return true;
+}
+
+function forgetCopy(id: string) {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  void onCopies((copies) => {
+    delete copies[id];
+  }, true);
+}
+
+/** Signed out: names of people don't stay on the device. */
+export function forgetKeptCopies() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  queue = queue.then(() => AsyncStorage.removeItem(KEY)).catch(() => {});
+}
+
+// --- In and out of the flow ---------------------------------------------------------------------------------------------
+
 /** Into the create flow. What is there already for this plan, and couldn't be saved, stays. */
 export function openPlanDraft(d: PlanDraft) {
   if (isUnsaved(d.id)) return;
-  put(d, d.draft as PlanContent);
+  put({ id: d.id, rev: d.rev, mine: d.mine, organizer: d.organizer, people: d.people, editorIds: d.editors.map((e) => e.id) }, d.draft as PlanContent);
 }
 
-function put(d: Pick<PlanDraft, 'id' | 'rev' | 'mine' | 'organizer' | 'people'>, content: PlanContent) {
+function put(shared: Omit<NonNullable<CreateDraft['shared']>, 'base'>, content: PlanContent) {
   useCreateDraft.getState().restore(content as Partial<CreateDraft>);
-  useCreateDraft.getState().set({ shared: { id: d.id, rev: d.rev, mine: d.mine, organizer: d.organizer, people: d.people, base: contentNow() } });
+  useCreateDraft.getState().set({ shared: { ...shared, base: {} } });
+  useCreateDraft.getState().set({ shared: { ...shared, base: contentNow() } });
 }
 
 /** Out of the flow again, so the next «Planlegg noe» starts empty. */
 export function closePlanDraft(id: string) {
-  if (inFlow(id)) useCreateDraft.getState().reset();
+  if (useCreateDraft.getState().shared?.id === id) useCreateDraft.getState().reset();
+  forgetCopy(id);
 }
 
 /**

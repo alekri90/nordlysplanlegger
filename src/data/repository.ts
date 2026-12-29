@@ -246,8 +246,8 @@ export interface Repository {
   setPlanEditors(id: string, userIds: string[]): Promise<void>;
   /** Right before sending: nobody else can change or send it. An event when it is sent already. */
   claimPlanDraft(id: string, rev: number): Promise<{ eventId: string | null } | 'changed'>;
-  /** It couldn't be sent after all. */
-  releasePlanDraft(id: string): Promise<void>;
+  /** It couldn't be sent after all. An event when it turns out that it was: only the answer got lost. */
+  releasePlanDraft(id: string): Promise<string | null>;
   /** Right after the event is made: those a helper added, and the helpers as co-hosts. Returns guests who got a link here. */
   finishPlanDraft(id: string, eventId: string): Promise<GuestInvite[]>;
   /** Deletes mine; takes me off somebody else's. */

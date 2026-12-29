@@ -43,11 +43,13 @@ export default function CreateWhen() {
   const set = useCreateDraft((s) => s.set);
   const chosen = useCreateDraft((s) => s.activityType);
   const choosing = useCreateDraft((s) => !!s.choose);
+  // Kept with us until it is sent: not for tonight, and not to ask somebody else first.
+  const kept = useCreateDraft((s) => !!s.shared);
   const type = roleActivity(chosen);
   const kit = kitActivity(chosen);
   // A building-block type needs a date to put its details on: find one, or set it.
   const options = type ? activityOptions(type.role.label) : kit ? OPTIONS.filter((o) => o.id === 'poll' || o.id === 'fixed') : choosing ? OPTIONS.filter((o) => o.id !== 'clearance') : OPTIONS;
-  const [best, ...others] = options;
+  const [best, ...others] = kept ? options.filter((o) => o.id !== 'spontaneous' && o.id !== 'clearance') : options;
   // The words come first: the calendar goes when «Hvordan vil du» (about 185 wide) no longer fits on a line beside it.
   const roomy = width - gutter * 2 - spacing.md - CALENDAR_SIZE.width >= 190 * fontScale;
 

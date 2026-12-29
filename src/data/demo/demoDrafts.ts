@@ -129,6 +129,7 @@ export function createDemoDrafts(d: DemoDraftsDeps): Pick<Repository, 'savePlanD
     async releasePlanDraft(id) {
       const x = mine(id);
       if (x.status === 'sending') x.status = 'open';
+      return x.eventId;
     },
     async finishPlanDraft(id, eventId) {
       await d.wait(100);

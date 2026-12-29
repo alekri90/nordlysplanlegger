@@ -15,6 +15,8 @@ export interface SharedPlan {
   organizer: Person;
   /** Everyone who is to be invited: a helper may not know them all. */
   people: Person[];
+  /** Those who help are invited when it is sent. */
+  editorIds: string[];
   base: PlanContent;
 }
 
@@ -50,12 +52,13 @@ export function mergePlans(base: PlanContent, mine: PlanContent, theirs: PlanCon
 
 type Days = Pick<CreateDraft, 'dateMode' | 'fixedDate' | 'optionDates' | 'trip' | 'festival'>;
 
-/** It lay too long: a day that has been can't be sent out. */
-export function dayHasBeen(d: Days, today: string): boolean {
-  if (d.trip) return !d.trip.whenOpen && !!d.trip.startDate && d.trip.startDate < today;
-  if (d.festival) return !!d.festival.startDate && d.festival.startDate < today;
-  if (d.dateMode === 'fixed') return !!d.fixedDate && d.fixedDate < today;
-  return d.dateMode === 'poll' && d.optionDates.some((x) => x < today);
+/** Why it can't be sent yet: it lay so long that the day has been, or what they do was changed and no day chosen for it. */
+export function dayTrouble(d: Days, today: string): 'been' | 'missing' | null {
+  const days = d.trip ? (d.trip.whenOpen ? d.trip.weeks : [d.trip.startDate]) : d.festival ? [d.festival.startDate] : d.dateMode === 'fixed' ? [d.fixedDate] : d.dateMode === 'poll' ? d.optionDates : null;
+  if (!days) return null;
+  if (!days.length || days.some((x) => !x)) return 'missing';
+  // The weeks of a holiday are checked where they are kept.
+  return !d.trip?.whenOpen && days.some((x) => x! < today) ? 'been' : null;
 }
 
 /** The step where the day is chosen. */

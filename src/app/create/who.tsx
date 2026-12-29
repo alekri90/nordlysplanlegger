@@ -27,7 +27,7 @@ import { asksGuests, guestQuestions, guestQuestionsLine } from '@/lib/guestQuest
 import { canKeep } from '@/lib/planDraft';
 import { useCreateDraft } from '@/state/createDraft';
 import { useDropSteps, useLeaveCreate } from '@/state/leaveCreate';
-import { useKeepPlan } from '@/state/planDraft';
+import { closePlanDraft, useKeepPlan } from '@/state/planDraft';
 import { countPlanStep } from '@/state/planSteps';
 import { forgetSavedDraft, forgetSentDraft } from '@/state/savedDraft';
 import { useIsSetUp, useIsSignedIn, useMe } from '@/state/session';
@@ -55,7 +55,7 @@ export default function CreateWho() {
   const sendPlan = useSendPlan((made) => {
     dropSteps();
     router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests) } });
-  });
+  }, (id) => void leave(`/event/${id}`));
   // «Lagre og send senere»: from then on it is kept with us, and others can help. A helper can't send it.
   const keep = useKeepPlan();
   const kept = draft.shared;
@@ -198,27 +198,36 @@ export default function CreateWho() {
     busy.current = false;
     setSending(false);
   };
-  // What is changed here goes into the kept plan first. Has a helper changed it meanwhile, it is looked over before it goes out.
-  const saved = async (): Promise<string | null> => {
+  const saved = async () => {
     try {
-      const { id, merged } = await keep();
-      if (merged) toast('Noen andre har også endret utkastet. Begge deler er med.');
-      return merged && kept?.mine ? null : id;
+      return await keep();
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
       return null;
     }
   };
-  const send = () => once('send', async () => (type ? sendActivity() : kept && !(await saved()) ? false : sendPlan()));
+  const send = () =>
+    once('send', async () => {
+      if (type) return sendActivity();
+      if (kept) {
+        // What is changed here goes in first. Has a helper changed it meanwhile, it is looked over before it goes out.
+        const r = await saved();
+        if (r?.merged) toast('Noen andre har også endret utkastet. Se over, og send på nytt.');
+        if (!r || r.merged) return false;
+      }
+      return sendPlan();
+    });
   const later = () =>
     once('later', async () => {
-      const id = await saved();
-      if (!id) return false;
+      const r = await saved();
+      if (!r) return false;
       haptics.success();
+      if (r.merged) toast('Lagret. Noen andre har også endret utkastet, så se over.');
       // Kept with us now, not on this phone.
       if (!kept) forgetSavedDraft();
-      draft.reset();
-      void leave(`/utkast/${id}`);
+      closePlanDraft(r.id);
+      if (!kept) draft.reset();
+      void leave(`/utkast/${r.id}`);
       return true;
     });
 
@@ -234,7 +243,7 @@ export default function CreateWho() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setUp]);
 
-  const count = draft.memberIds.length + draft.guestIds.length + draft.guestNames.length;
+  const count = draft.memberIds.length + draft.guestIds.length + draft.guestNames.length + (kept?.editorIds.filter((id) => !draft.memberIds.includes(id)).length ?? 0);
   const canSaveGroup = !helping && !draft.groupId && draft.memberIds.length + draft.guestNames.length >= 2;
   const hasMore = !draft.existingEventId || canSaveGroup;
   const groupMembers = selectedGroup?.members.filter((m) => m.id !== me?.id) ?? [];

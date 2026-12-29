@@ -187,7 +187,12 @@ declare
 begin
   select * into v_row from plan_drafts where id = p_id for update;
   if not found or v_row.organizer_id is distinct from v_uid then raise exception 'not_found' using errcode = 'P0002'; end if;
-  if v_row.status = 'sent' then return v_guests; end if;
+  -- Asked once more because the answer got lost: the same links again.
+  if v_row.status = 'sent' then
+    return coalesce((select jsonb_agg(jsonb_build_object('guest_id', g.id, 'name', g.display_name, 'token', ensure_guest_invite(v_row.event_id, g.id, v_uid)))
+                     from event_members m join guest_profiles g on g.id = m.guest_id
+                     where m.event_id = v_row.event_id and v_row.event_id = p_event_id and is_event_organizer(p_event_id)), v_guests);
+  end if;
   select title into v_title from events where id = p_event_id and organizer_id = v_uid and created_at >= v_row.created_at;
   if not found then raise exception 'not_organizer' using errcode = '42501'; end if;
   select display_name into v_me from profiles where id = v_uid;
@@ -222,6 +227,18 @@ end $$;
 revoke all on function public.finish_plan_draft(uuid, uuid) from public, anon;
 grant execute on function public.finish_plan_draft(uuid, uuid) to authenticated;
 
+-- The event that was made when it was last sent, if the app never heard about it (closed, or the net was gone): the same
+-- name and picture, right after «Send», and not another plan's.
+create function public.plan_draft_event(p plan_drafts)
+returns uuid language sql stable security definer set search_path = public as $$
+  select e.id from events e
+  where e.organizer_id = p.organizer_id and e.created_at >= p.sending_at and e.created_at < p.sending_at + interval '3 minutes'
+    and btrim(e.title) = p.title and e.cover_image_url is not distinct from p.cover_image_url
+    and not exists (select 1 from plan_drafts o where o.event_id = e.id)
+  order by e.created_at limit 1;
+$$;
+revoke all on function public.plan_draft_event(plan_drafts) from public, anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- «Send»: from here nobody else can change or send it. → {event_id}: null, or the event when it turns out to be sent already.
 -- ---------------------------------------------------------------------------
@@ -234,16 +251,13 @@ begin
   select * into v_row from plan_drafts where id = p_id for update;
   if not found or v_row.organizer_id is distinct from auth.uid() then raise exception 'not_found' using errcode = 'P0002'; end if;
   if v_row.status = 'sent' then return jsonb_build_object('event_id', v_row.event_id); end if;
-  if plan_draft_sending(v_row) then raise exception 'plan_sending' using errcode = '22023'; end if;
-  -- The app was closed right after the event was made: that one is it, not a second.
-  if v_row.status = 'sending' then
-    select id into v_event from events where organizer_id = auth.uid() and created_at >= v_row.sending_at and created_at < v_row.sending_at + interval '3 minutes' and btrim(title) = v_row.title
-    order by created_at limit 1;
-    if v_event is not null then
-      perform finish_plan_draft(p_id, v_event);
-      return jsonb_build_object('event_id', v_event);
-    end if;
+  -- It was made the last time, without the app knowing: that one is it, not a second.
+  v_event := plan_draft_event(v_row);
+  if v_event is not null then
+    perform finish_plan_draft(p_id, v_event);
+    return jsonb_build_object('event_id', v_event);
   end if;
+  if plan_draft_sending(v_row) then raise exception 'plan_sending' using errcode = '22023'; end if;
   if v_row.rev is distinct from p_rev then raise exception 'plan_changed' using errcode = '22023'; end if;
   update plan_drafts set status = 'sending', sending_at = now() where id = p_id;
   return jsonb_build_object('event_id', null);
@@ -251,11 +265,25 @@ end $$;
 revoke all on function public.claim_plan_draft(uuid, int) from public, anon;
 grant execute on function public.claim_plan_draft(uuid, int) to authenticated;
 
--- It couldn't be made after all: open for changes again.
+-- It couldn't be made after all: open for changes again. → the event, when it was made and only the answer got lost.
 create function public.release_plan_draft(p_id uuid)
-returns void language sql security definer set search_path = public as $$
-  update plan_drafts set status = 'open', sending_at = null where id = p_id and organizer_id = auth.uid() and status = 'sending';
-$$;
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_row plan_drafts;
+  v_event uuid;
+begin
+  select * into v_row from plan_drafts where id = p_id for update;
+  if not found or v_row.organizer_id is distinct from auth.uid() then raise exception 'not_found' using errcode = 'P0002'; end if;
+  if v_row.status <> 'sending' then return v_row.event_id; end if;
+  v_event := plan_draft_event(v_row);
+  if v_event is not null then
+    perform finish_plan_draft(p_id, v_event);
+    return v_event;
+  end if;
+  -- sending_at stays: an event that comes a moment later is still found by the next «Send».
+  update plan_drafts set status = 'open' where id = p_id;
+  return null;
+end $$;
 revoke all on function public.release_plan_draft(uuid) from public, anon;
 grant execute on function public.release_plan_draft(uuid) to authenticated;
 

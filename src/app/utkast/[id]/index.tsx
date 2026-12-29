@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,9 +19,10 @@ import { today } from '@/lib/dates';
 import { firstName } from '@/lib/eventText';
 import { asksGuests, guestQuestionsLine } from '@/lib/guestQuestions';
 import { invitePreview } from '@/lib/invitePreview';
-import { dayHasBeen, dayStep, whoSees } from '@/lib/planDraft';
-import { blankDraft, type CreateDraft } from '@/state/createDraft';
-import { closePlanDraft, isUnsaved, openPlanDraft, useKeepPlan } from '@/state/planDraft';
+import { dayStep, dayTrouble, whoSees } from '@/lib/planDraft';
+import { blankDraft, useCreateDraft, type CreateDraft } from '@/state/createDraft';
+import { closePlanDraft, isUnsaved, openPlanDraft, putCopyBack, useKeepPlan } from '@/state/planDraft';
+import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
@@ -49,35 +51,42 @@ function DraftView({ d, refetch }: { d: PlanDraft; refetch: () => unknown }) {
   const [unsaved, setUnsaved] = useState(false);
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
-  const send = useSendPlan((made) => router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests) } }));
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const qc = useQueryClient();
+  const meId = useMe()?.id ?? null;
+  const send = useSendPlan((made) => router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests) } }), (eventId) => router.replace(`/event/${eventId}`));
 
   const plan = useMemo(() => ({ ...blankDraft(), ...(d.draft as Partial<CreateDraft>) }), [d.draft]);
   const seen = invitePreview(plan, d.organizer.name);
-  const been = dayHasBeen(plan, today());
+  const trouble = dayTrouble(plan, today());
   const who = [...d.people.filter((p) => plan.memberIds.includes(p.id) || plan.guestIds.includes(p.id)).map((p) => p.name), ...plan.guestNames];
   // Those who help are invited too.
   const invited = who.length + d.editors.filter((e) => !plan.memberIds.includes(e.id)).length;
   const organizer = firstName(d.organizer.name);
 
   // Back from the create flow, whichever way: what was changed there is saved, so nobody has to remember to.
-  const settle = useCallback(async () => {
-    if (busy.current) return;
-    if (isUnsaved(d.id)) {
-      busy.current = true;
-      try {
-        const { merged } = await keep();
-        toast(merged ? 'Lagret. Noen andre har også endret utkastet, og begge deler er med.' : { message: 'Utkastet er lagret', tone: 'success' });
-      } catch (e) {
-        setUnsaved(true);
-        toast({ message: e instanceof Error ? e.message : 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
-        return;
-      } finally {
-        busy.current = false;
+  const settle = useCallback(() => {
+    const save = async () => {
+      if (busy.current) return;
+      // The app was closed, or the net was gone, before it could be saved: the copy on the phone.
+      if (useCreateDraft.getState().shared?.id !== d.id) await putCopyBack({ id: d.id }, meId);
+      if (isUnsaved(d.id)) {
+        try {
+          const { merged } = await keep();
+          toast(merged ? 'Lagret. Noen andre har også endret utkastet, så se over.' : { message: 'Utkastet er lagret', tone: 'success' });
+        } catch (e) {
+          setUnsaved(true);
+          toast({ message: e instanceof Error ? e.message : 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
+          return;
+        }
       }
-    }
-    setUnsaved(false);
-    closePlanDraft(d.id);
-  }, [d.id, keep, toast]);
+      setUnsaved(false);
+      closePlanDraft(d.id);
+    };
+    // One at a time, and whoever opens or sends it waits for the last.
+    saving.current = saving.current.then(save, save);
+    return saving.current;
+  }, [d.id, keep, toast, meId]);
   useFocusEffect(
     useCallback(() => {
       void settle();
@@ -85,8 +94,14 @@ function DraftView({ d, refetch }: { d: PlanDraft; refetch: () => unknown }) {
     }, [settle, refetch]),
   );
 
-  const open = (step: Href) => {
-    openPlanDraft(d);
+  /** As it is after what was just saved. */
+  const ready = async () => {
+    await saving.current;
+    openPlanDraft(qc.getQueryData<PlanDraft>(['planDraft', d.id]) ?? d);
+  };
+  const open = async (step: Href) => {
+    if (busy.current) return;
+    await ready();
     router.push(step);
   };
 
@@ -94,10 +109,10 @@ function DraftView({ d, refetch }: { d: PlanDraft; refetch: () => unknown }) {
     if (busy.current) return;
     busy.current = true;
     setSending(true);
-    openPlanDraft(d);
+    await ready();
     const sent = await send();
-    if (sent) return;
     closePlanDraft(d.id);
+    if (sent) return;
     void refetch();
     busy.current = false;
     setSending(false);
@@ -108,7 +123,12 @@ function DraftView({ d, refetch }: { d: PlanDraft; refetch: () => unknown }) {
       ? confirmDestructive('Slette utkastet?', d.editors.length ? 'Det blir borte for medarrangørene også. Ingen gjester har fått vite om det.' : 'Ingen gjester har fått vite om det.', 'Slett utkastet', leave)
       : confirmDestructive('Ikke være med på planleggingen?', `Du ser ikke utkastet lenger. ${organizer} kan legge deg til igjen.`, 'Meld meg av', leave);
   const leave = async () => {
-    await remove.mutateAsync(d.id);
+    try {
+      await remove.mutateAsync(d.id);
+    } catch {
+      // Said already (data/queryClient.ts), and it is still here.
+      return;
+    }
     closePlanDraft(d.id);
     router.dismissTo('/(tabs)');
   };
@@ -131,31 +151,31 @@ function DraftView({ d, refetch }: { d: PlanDraft; refetch: () => unknown }) {
         ) : null}
 
         <Card style={{ paddingVertical: spacing.xs }}>
-          <ListRow icon="edit-2" title="Hva" subtitle="Navn og bilde" chevron onPress={() => open('/create')} />
+          <ListRow icon="edit-2" title="Hva" subtitle="Navn og bilde" chevron onPress={() => void open('/create')} />
           <Divider />
           <ListRow
             icon="calendar"
-            title={been ? 'Dagen har vært' : 'Når og hvor'}
-            subtitle={been ? 'Velg en ny før du sender' : [seen.when, seen.place].filter(Boolean).join(' · ')}
+            title={trouble === 'been' ? 'Dagen har vært' : 'Når og hvor'}
+            subtitle={trouble ? (trouble === 'been' ? 'Velg en ny før du sender' : 'Velg en dag før du sender') : [seen.when, seen.place].filter(Boolean).join(' · ')}
             chevron
-            onPress={() => open(dayStep(plan))}
+            onPress={() => void open(dayStep(plan))}
           />
           {kitActivity(plan.activityType) ? (
             <>
               <Divider />
-              <ListRow icon="list" title="Detaljer" subtitle={plan.bringItems.length ? `${plan.bringItems.length} ting på lista` : undefined} chevron onPress={() => open('/create/details')} />
+              <ListRow icon="list" title="Detaljer" subtitle={plan.bringItems.length ? `${plan.bringItems.length} ting på lista` : undefined} chevron onPress={() => void open('/create/details')} />
             </>
           ) : null}
           <Divider />
-          <ListRow icon="users" title="Hvem" subtitle={who.length ? namesLine(who) : 'Ingen er valgt ennå'} chevron onPress={() => open('/create/who')} />
+          <ListRow icon="users" title="Hvem" subtitle={who.length ? namesLine(who) : 'Ingen er valgt ennå'} chevron onPress={() => void open('/create/who')} />
           {asksGuests(plan, false) ? (
             <>
               <Divider />
-              <ListRow icon="message-circle" title="Gjestene blir spurt om" subtitle={guestQuestionsLine(plan)} chevron onPress={() => open('/create/ask')} />
+              <ListRow icon="message-circle" title="Gjestene blir spurt om" subtitle={guestQuestionsLine(plan)} chevron onPress={() => void open('/create/ask')} />
             </>
           ) : null}
           <Divider />
-          <ListRow icon="eye" title="Se hvordan invitasjonen ser ut" chevron onPress={() => open('/create/preview')} />
+          <ListRow icon="eye" title="Se hvordan invitasjonen ser ut" chevron onPress={() => void open('/create/preview')} />
         </Card>
         {d.updatedByName ? (
           <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.sm }}>
@@ -189,11 +209,11 @@ function DraftView({ d, refetch }: { d: PlanDraft; refetch: () => unknown }) {
         {d.mine ? (
           <Button
             variant="ink"
-            icon={been ? 'calendar' : 'send'}
-            title={been ? 'Velg en ny dag' : invited ? `Send invitasjon · ${invited} ${invited === 1 ? 'person' : 'personer'}` : 'Lag invitasjonslenke'}
+            icon={trouble ? 'calendar' : 'send'}
+            title={trouble ? 'Velg dag' : invited ? `Send invitasjon · ${invited} ${invited === 1 ? 'person' : 'personer'}` : 'Lag invitasjonslenke'}
             loading={sending}
             disabled={unsaved}
-            onPress={() => (been ? open(dayStep(plan)) : need.ask ? phone.ensure(go, 'send', need.later) : void go())}
+            onPress={() => (trouble ? void open(dayStep(plan)) : need.ask ? phone.ensure(go, 'send', need.later) : void go())}
           />
         ) : (
           <Text variant="callout" color="textSecondary" align="center">

@@ -14,6 +14,7 @@ import { usePlaceCatalog } from '@/data/places';
 import { useRestaurantCatalog } from '@/data/restaurants';
 import { showCover, useShowCatalog } from '@/data/shows';
 import { ideaCover } from '@/lib/catalog';
+import { roleActivity } from '@/lib/activities';
 import { defaultCoverFor, thumb } from '@/lib/categories';
 import { formatLong, today } from '@/lib/dates';
 import { festivalPreset } from '@/lib/festivalCatalog';
@@ -83,7 +84,10 @@ export function PlanHits({ text, only, onPicked, empty = null }: { text: string;
   const me = useMe();
   // The letters come first, then what fits them.
   const written = useDeferredValue(text);
-  const all = usePlanHits(written);
+  const found = usePlanHits(written);
+  // One that is kept with us is sent as it is: an activity where somebody is asked first goes another way.
+  const kept = useCreateDraft((s) => !!s.shared);
+  const all = kept ? found.filter((h) => !roleActivity(h.kind === 'kit' ? h.type.id : h.kind === 'idea' ? h.idea.kit : null)) : found;
   const [open, setOpen] = useState('');
   const hits = only ? all.filter(only) : all;
   if (!hits.length) return empty;

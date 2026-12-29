@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { canKeep, dayHasBeen, dayStep, mergePlans, sameContent, whoSees } from '../planDraft.ts';
+import { canKeep, dayStep, dayTrouble, mergePlans, sameContent, whoSees } from '../planDraft.ts';
 
 describe('two change the same plan', () => {
   const base = { title: 'Hagefest', placeName: '', memberIds: ['per', 'ola'], startTime: '18:00', ownQuestions: [] };
@@ -28,12 +28,16 @@ describe('two change the same plan', () => {
 describe('a plan that has waited', () => {
   const plan = { dateMode: 'fixed' as const, fixedDate: '2027-01-10', optionDates: [], trip: null, festival: null };
   it('is not sent with a day that has been', () => {
-    assert.equal(dayHasBeen(plan, '2027-01-10'), false);
-    assert.equal(dayHasBeen(plan, '2027-01-11'), true);
+    assert.equal(dayTrouble(plan, '2027-01-10'), null);
+    assert.equal(dayTrouble(plan, '2027-01-11'), 'been');
     const poll = { ...plan, dateMode: 'poll' as const, optionDates: ['2027-01-08', '2027-01-20'] };
-    assert.equal(dayHasBeen(poll, '2027-01-08'), false);
-    assert.equal(dayHasBeen(poll, '2027-01-09'), true);
-    assert.equal(dayHasBeen({ ...plan, dateMode: 'undecided' }, '2030-01-01'), false);
+    assert.equal(dayTrouble(poll, '2027-01-08'), null);
+    assert.equal(dayTrouble(poll, '2027-01-09'), 'been');
+    assert.equal(dayTrouble({ ...plan, dateMode: 'undecided' }, '2030-01-01'), null);
+  });
+  it('is not sent without a day it says it has', () => {
+    assert.equal(dayTrouble({ ...plan, fixedDate: null }, '2027-01-10'), 'missing');
+    assert.equal(dayTrouble({ ...plan, dateMode: 'poll' }, '2027-01-10'), 'missing');
   });
   it('knows where the day is chosen', () => {
     assert.equal(dayStep(plan), '/create/fixed');

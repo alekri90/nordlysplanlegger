@@ -6,7 +6,8 @@ import { Platform } from 'react-native';
 import { defaultCoverFor } from '@/lib/categories';
 import { planStepOf, resumedAt } from '@/lib/planSteps';
 import { isFreshStart, resumeStep, SAVED_DRAFT_VERSION, shouldSave, usableSaved, type SavedDraft } from '@/lib/savedDraft';
-import { blankDraft, useCreateDraft, type CreateDraft } from '@/state/createDraft';
+import { draftData, useCreateDraft, type CreateDraft } from '@/state/createDraft';
+import { forgetKeptCopies, putCopyBack } from '@/state/planDraft';
 import { useSession } from '@/state/session';
 
 /**
@@ -23,12 +24,6 @@ const inOrder = (job: () => Promise<unknown>) => {
   queue = queue.then(job, job).catch(() => {});
   return queue;
 };
-
-/** Everything in the plan, without what the store can do. */
-export function draftData(): CreateDraft {
-  const state = useCreateDraft.getState() as unknown as Record<string, unknown>;
-  return Object.fromEntries(Object.keys(blankDraft()).map((k) => [k, state[k]])) as CreateDraft;
-}
 
 function saveSoon(step: string, ownerId: string | null) {
   if (timer) clearTimeout(timer);
@@ -127,7 +122,12 @@ export function useWebDraftRestore() {
     tried.current = true;
     if (!resumeStep(pathname) || !isFreshStart(useCreateDraft.getState())) return;
     let here = true;
-    (first ? loadSavedDraft(ownerId) : Promise.resolve(null)).then((saved) => {
+    const load = async () => {
+      if (!first) return null;
+      // One that is kept with us, open here when the page was loaded again, comes before one that lies on the device.
+      return (await putCopyBack({ step: pathname }, ownerId)) ? null : loadSavedDraft(ownerId);
+    };
+    void load().then((saved) => {
       if (!isFreshStart(useCreateDraft.getState())) return;
       if (saved && resumeStep(saved.step) === resumeStep(pathname)) putBack(saved);
       else if (here) router.replace('/create');
@@ -198,6 +198,7 @@ export function useForgetDraftOnSignOut() {
         const otherAccount = !!prev.profile?.id && !!s.profile?.id && prev.profile.id !== s.profile.id;
         if (signedOut || otherAccount) {
           forgetSavedDraft();
+          forgetKeptCopies();
           useCreateDraft.getState().reset();
         }
       }),

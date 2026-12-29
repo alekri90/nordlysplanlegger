@@ -71,8 +71,9 @@ export const draftMethods = (
   },
 
   async releasePlanDraft(id) {
-    const { error } = await getSupabase().rpc('release_plan_draft', { p_id: id });
+    const { data, error } = await getSupabase().rpc('release_plan_draft', { p_id: id });
     fail(error);
+    return (data as string | null) ?? null;
   },
 
   async finishPlanDraft(id, eventId) {

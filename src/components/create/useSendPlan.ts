@@ -14,7 +14,7 @@ import { festivalChoices } from '@/lib/festivalChoices';
 import { asksGuests } from '@/lib/guestQuestions';
 import { haptics } from '@/lib/haptics';
 import { priceToOrganizer } from '@/lib/payments';
-import { dayHasBeen } from '@/lib/planDraft';
+import { dayTrouble } from '@/lib/planDraft';
 import { CHOOSE_QUESTION, deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { suggestDeadline } from '@/lib/trip';
 import { useCreateDraft, type CreateDraft, type FestivalDraft, type TripDraft } from '@/state/createDraft';
@@ -32,9 +32,9 @@ export function phoneFor(draft: CreateDraft): { ask: boolean; later: boolean } {
 
 /**
  * Sends the plan that is in the create flow, with everything chosen for it: from the last step, and from a plan that was kept
- * («Lagre og send senere»). Says whether it went out. (An activity type with a role is sent from create/who.tsx.)
+ * («Lagre og send senere»), which may turn out to be sent already (`onSentBefore`). Says whether it went out. (An activity type with a role is sent from create/who.tsx.)
  */
-export function useSendPlan(onSent: (result: Made) => void) {
+export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (eventId: string) => void) {
   const toast = useToast();
   const createEvent = useCreateEvent();
   const createSeries = useCreateEventSeries();
@@ -52,7 +52,7 @@ export function useSendPlan(onSent: (result: Made) => void) {
     try {
       // Once more if the net was gone for a moment: finishing twice changes nothing.
       const guests = await repo.finishPlanDraft(shared.id, result.eventId).catch(() => repo.finishPlanDraft(shared.id, result.eventId));
-      result.guests.push(...guests);
+      result.guests.push(...guests.filter((g) => !result.guests.some((x) => x.guestId === g.guestId)));
     } catch {
       toast({ message: 'Arrangementet er sendt, men medarrangørene kom ikke med. Legg dem til på arrangementet.', tone: 'error' });
     }
@@ -266,29 +266,34 @@ export function useSendPlan(onSent: (result: Made) => void) {
     const go = () => (draft.trip ? sendTrip(draft, draft.trip) : draft.festival ? sendFestival(draft, draft.festival) : sendPlan(draft));
     if (!shared) return go();
     if (!shared.mine) return false;
-    if (dayHasBeen(draft, today())) {
-      toast({ message: 'Dagen har vært. Velg en ny før du sender.', tone: 'error' });
+    const trouble = dayTrouble(draft, today());
+    if (trouble) {
+      toast({ message: trouble === 'been' ? 'Dagen har vært. Velg en ny før du sender.' : 'Velg en dag før du sender.', tone: 'error' });
       return false;
     }
     made.current = false;
+    // Sent already: from another phone, or the answer got lost on the way.
+    const wasSent = (eventId: string) => {
+      toast({ message: 'Invitasjonen er sendt. Se over at alt kom med.', tone: 'success' });
+      draft.reset();
+      onSentBefore(eventId);
+      return true;
+    };
     try {
       const claim = await repo.claimPlanDraft(shared.id, shared.rev);
       if (claim === 'changed') {
         toast({ message: 'Noen endret utkastet akkurat nå. Se over, og send på nytt.', tone: 'error' });
         return false;
       }
-      if (claim.eventId) {
-        // Sent already, from another phone or before the app was closed.
-        draft.reset();
-        router.replace(`/event/${claim.eventId}`);
-        return true;
-      }
+      if (claim.eventId) return wasSent(claim.eventId);
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
       return false;
     }
     const sent = await go();
-    if (!sent && !made.current) await repo.releasePlanDraft(shared.id).catch(() => {});
-    return sent;
+    if (sent || made.current) return sent;
+    // Without an answer it may have been made all the same: we ask, so it isn't sent twice.
+    const eventId = await repo.releasePlanDraft(shared.id).catch(() => null);
+    return eventId ? wasSent(eventId) : false;
   };
 }
