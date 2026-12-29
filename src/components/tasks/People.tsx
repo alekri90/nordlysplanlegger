@@ -108,7 +108,7 @@ export function People({ kit, kitRef, by, us, families, diet, closed, declined, 
                   </View>
                 ))
               : null}
-            {kit.organizer && !diets.length ? <ListRow icon="heart" title="Ingen allergier" subtitle={noDiet.length ? 'Så langt' : undefined} /> : null}
+            {kit.organizer && !diets.length ? <ListRow icon="heart" title="Ingen har meldt allergier" /> : null}
             {!kit.organizer ? (
               <ListRow
                 icon="heart"
