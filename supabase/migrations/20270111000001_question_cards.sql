@@ -1,5 +1,5 @@
--- «Spørsmålskort»: what somebody hasn't answered yet comes one card at a time when they open the app, on the plan and on the
--- link (src/app/svar.tsx).
+-- «Spørsmålskort»: what somebody hasn't answered yet stands on Hjem and on the plan, and is asked one card at a time, there and
+-- on the link (src/app/svar.tsx).
 --
 -- What is missing on a plan with a date is still said by event_missing(), which the reminders and the organizer's list also go
 -- by. This adds what it leaves out: a vote on a holiday, on a festival, while the day is being found, and in a gang.
@@ -70,11 +70,11 @@ returns jsonb language sql stable security definer set search_path = public as $
            case when plan.rsvp then array['rsvp'] else '{}' end
              || coalesce((select array_agg(n.what order by n.pos) from event_missing(plan.id) x, unnest(x.needs) with ordinality n(what, pos)
                           where x.member_id = plan.member and n.what in ('asked', 'party', 'diet')), '{}') as needs,
-           coalesce((select jsonb_agg(p.id order by p.created_at desc, p.id) from polls p where p.event_id = plan.id and poll_waits(p, plan.member, auth.uid())), '[]'::jsonb) as polls
+           coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'question', p.question) order by p.created_at desc, p.id) from polls p where p.event_id = plan.id and poll_waits(p, plan.member, auth.uid())), '[]'::jsonb) as polls
     from plan
   ),
   gang as (
-    select g.id, g.name, jsonb_agg(p.id order by p.created_at desc, p.id) as polls, min(p.created_at) as since
+    select g.id, g.name, jsonb_agg(jsonb_build_object('id', p.id, 'question', p.question) order by p.created_at desc, p.id) as polls, min(p.created_at) as since
     from group_members gm join groups g on g.id = gm.group_id join polls p on p.group_id = g.id
     where gm.user_id = auth.uid() and g.archived_at is null and poll_waits(p, null, auth.uid())
     group by g.id, g.name

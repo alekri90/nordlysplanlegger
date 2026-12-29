@@ -22,5 +22,5 @@ type Props = {
 export function WaitingRow({ eventId, kit, polls, us, onAnswer, style }: Props) {
   const cards = linkCards(eventId, kit, polls);
   if (!cards.length) return null;
-  return <AskRow title={waitingTitle(cards, us, (id) => polls?.find((p) => p.id === id)?.question)} button="Svar" onPress={onAnswer} style={style} />;
+  return <AskRow title={waitingTitle(cards, us)} button="Svar" onPress={onAnswer} style={style} />;
 }

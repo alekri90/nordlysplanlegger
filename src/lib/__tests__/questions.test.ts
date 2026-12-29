@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { MyQuestions } from '../../data/types.ts';
-import { cardsAfter, dueCards, linkCards, myCards, notificationPath, planKey, putOffOn, stepOf, waitingTitle, type Question } from '../questions.ts';
+import { cardsAfter, linkCards, myCards, notificationPath, questionsLine, stepOf, waitingOnHome, waitingTitle, type Question } from '../questions.ts';
 
 const keys = (cards: Question[]) => cards.map((c) => c.key);
 const none = new Set<string>();
 const mine: MyQuestions = {
   events: [
-    { eventId: 'nyttar', needs: ['asked', 'party', 'diet'], polls: ['dessert', 'film'] },
+    { eventId: 'nyttar', needs: ['asked', 'party', 'diet'], polls: [{ id: 'dessert', question: 'Hva skal vi ha til dessert?' }, { id: 'film', question: 'Film?' }] },
     { eventId: 'padel', needs: ['rsvp'], polls: [] },
   ],
-  groups: [{ groupId: 'gjengen', name: 'Gjengen', polls: ['neste'] }],
+  groups: [{ groupId: 'gjengen', name: 'Gjengen', polls: [{ id: 'neste', question: 'Hva gjør vi neste gang?' }] }],
 };
 
 describe('what waits for my answer, one card at a time', () => {
@@ -28,9 +28,9 @@ describe('what waits for my answer, one card at a time', () => {
 
   it('on a link: what the plan says itself, the newest vote first, and the invitation is the page', () => {
     const polls = [
-      { id: 'ny', waits: true, createdAt: '2027-01-02' },
-      { id: 'stemt', waits: false, createdAt: '2027-01-01' },
-      { id: 'gammel', waits: true, createdAt: '2026-12-30' },
+      { id: 'ny', question: '?', waits: true, createdAt: '2027-01-02' },
+      { id: 'stemt', question: '?', waits: false, createdAt: '2027-01-01' },
+      { id: 'gammel', question: '?', waits: true, createdAt: '2026-12-30' },
     ];
     assert.deepEqual(keys(linkCards('e', { waiting: ['rsvp', 'polls', 'tasks', 'party'] }, polls)), ['party:e', 'poll:ny', 'poll:gammel']);
     assert.deepEqual(linkCards('e', null, undefined), []);
@@ -41,7 +41,7 @@ describe('the cards after an answer', () => {
   const start = myCards({ events: [{ eventId: 'a', needs: ['rsvp'], polls: [] }, { eventId: 'b', needs: ['party'], polls: [] }], groups: [] });
 
   it('a yes brings the plan’s own questions before the next plan', () => {
-    const fresh = myCards({ events: [{ eventId: 'b', needs: ['party'], polls: [] }, { eventId: 'a', needs: ['party'], polls: ['film'] }], groups: [] });
+    const fresh = myCards({ events: [{ eventId: 'b', needs: ['party'], polls: [] }, { eventId: 'a', needs: ['party'], polls: [{ id: 'film', question: 'Film?' }] }], groups: [] });
     assert.deepEqual(keys(cardsAfter(start, 0, fresh, none)), ['rsvp:a', 'party:a', 'poll:film', 'party:b']);
   });
 
@@ -51,9 +51,9 @@ describe('the cards after an answer', () => {
     assert.deepEqual(keys(cardsAfter(start.slice(0, 1), 0, [], none)), ['rsvp:a']);
   });
 
-  it('never asks again what is behind us, or put off, and leaves out what somebody else has answered', () => {
+  it('never asks again what is behind us, or skipped, and leaves out what somebody else has answered', () => {
     const cards = myCards(mine);
-    const next = cardsAfter(cards, 1, myCards({ ...mine, events: [{ eventId: 'nyttar', needs: ['party'], polls: ['dessert', 'film'] }] }), new Set(['poll:neste']));
+    const next = cardsAfter(cards, 1, myCards({ ...mine, events: [{ eventId: 'nyttar', needs: ['party'], polls: mine.events[0].polls }] }), new Set(['poll:neste']));
     assert.deepEqual(keys(next), ['party:nyttar', 'poll:dessert', 'poll:film']);
   });
 
@@ -66,41 +66,42 @@ describe('the cards after an answer', () => {
   });
 });
 
-describe('«Senere»', () => {
-  const cards = myCards(mine);
-
-  it('is quiet the same day, and asks again the next', () => {
-    const later = putOffOn(null, '2027-01-01', ['party:nyttar']);
-    assert.ok(!keys(dueCards(cards, later, '2027-01-01')).includes('party:nyttar'));
-    assert.deepEqual(dueCards(cards, later, '2027-01-02'), cards);
+describe('the cards on Hjem', () => {
+  it('one for each plan and each gang that asks me something', () => {
+    assert.deepEqual(waitingOnHome(mine, []).map((w) => [w.eventId ?? w.groupId, w.cards.length]), [['nyttar', 5], ['padel', 1], ['gjengen', 1]]);
   });
 
-  it('adds to what was put off today, and forgets yesterday', () => {
-    const later = putOffOn(putOffOn(null, '2027-01-01', ['a']), '2027-01-01', ['b', 'a']);
-    assert.deepEqual(later, { day: '2027-01-01', keys: ['a', 'b'] });
-    assert.deepEqual(putOffOn(later, '2027-01-02', ['c']), { day: '2027-01-02', keys: ['c'] });
+  it('not a plan whose invitation stands there already', () => {
+    assert.deepEqual(waitingOnHome(mine, ['padel']).map((w) => w.eventId ?? w.groupId), ['nyttar', 'gjengen']);
   });
 
-  it('a whole plan can wait: whoever has just made it', () => {
-    assert.deepEqual(keys(dueCards(cards, putOffOn(null, 'x', [planKey('nyttar')]), 'x')), ['rsvp:padel', 'poll:neste']);
+  it('none before we know, and none when all is answered', () => {
+    assert.deepEqual(waitingOnHome(undefined, []), []);
+    assert.deepEqual(waitingOnHome({ events: [], groups: [] }, []), []);
+  });
+
+  it('says what it is about', () => {
+    const [nyttar, padel, gjengen] = waitingOnHome(mine, []);
+    assert.equal(questionsLine(nyttar.cards), 'Hvor mange blir dere? · Hva skal vi ha til dessert? · Film? · Har du allergier? · Kan du ta med noe?');
+    assert.equal(questionsLine(padel.cards), 'Ferien venter på svar fra deg');
+    assert.equal(questionsLine(gjengen.cards), 'Hva gjør vi neste gang?');
   });
 });
 
 describe('words', () => {
-  const question = () => 'Hva skal vi ha til dessert?';
   it('one question by its own name, several by how many', () => {
     const [party, dessert, , diet, asked] = myCards(mine);
-    assert.equal(waitingTitle([dessert], false, question), 'Hva skal vi ha til dessert?');
-    assert.equal(waitingTitle([party], false, question), 'Hvor mange blir dere?');
-    assert.equal(waitingTitle([diet], true, question), 'Har dere allergier?');
-    assert.equal(waitingTitle([asked], false, question), 'Kan du ta med noe?');
-    assert.equal(waitingTitle([party, dessert], true, question), '2 spørsmål venter på dere');
+    assert.equal(waitingTitle([dessert], false), 'Hva skal vi ha til dessert?');
+    assert.equal(waitingTitle([party], false), 'Hvor mange blir dere?');
+    assert.equal(waitingTitle([diet], true), 'Har dere allergier?');
+    assert.equal(waitingTitle([asked], false), 'Kan du ta med noe?');
+    assert.equal(waitingTitle([party, dessert], true), '2 spørsmål venter på dere');
   });
 
   it('a push that asks for an answer opens the cards; others open their page as before', () => {
     assert.equal(notificationPath('/event/1', 'poll'), '/event/1?svar=1');
     assert.equal(notificationPath('/group/1', 'poll'), '/group/1?svar=1');
-    assert.equal(notificationPath('/event/1', 'manual_reminder'), '/event/1?svar=1');
+    for (const kind of ['manual_reminder', 'question_reminder']) assert.equal(notificationPath('/event/1', kind), '/event/1?svar=1');
     assert.equal(notificationPath('/event/1?fane=oppgaver', 'missing_reminder'), '/event/1?fane=oppgaver');
     assert.equal(notificationPath('/event/1', 'day_before'), '/event/1');
     assert.equal(notificationPath('/event/1', undefined), '/event/1');

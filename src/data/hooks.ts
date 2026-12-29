@@ -1,8 +1,6 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
-import { planKey, pollKeyOf } from '@/lib/questions';
-import { putOff } from '@/state/questionCards';
 import { useIsSignedIn, useMe } from '@/state/session';
 import { repo } from './index';
 import { queryClient } from './queryClient';
@@ -38,12 +36,6 @@ export const keys = {
 /** Everything that depends on events/groups. Called after any write. (Who owns the app doesn't.) */
 export function invalidateAll(qc: QueryClient) {
   return qc.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'appOwner' });
-}
-
-/** Whoever has just made something isn't asked about it by themselves the same day (src/state/questionCards). */
-function justMade(qc: QueryClient, key: string) {
-  void putOff([key]);
-  return invalidateAll(qc);
 }
 
 // --- Queries ---------------------------------------------------------------
@@ -302,7 +294,7 @@ export function useNotificationPreferences() {
 
 export function useCreateEvent() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (input: CreateEventInput) => repo.createEvent(input), onSuccess: (made) => justMade(qc, planKey(made.eventId)) });
+  return useMutation({ mutationFn: (input: CreateEventInput) => repo.createEvent(input), onSuccess: () => invalidateAll(qc) });
 }
 
 export function useUpdateEvent(id: string) {
@@ -1024,10 +1016,7 @@ export function usePollActions(ref: PollRef) {
   return {
     create: useMutation({
       mutationFn: (input: CreatePollInput) => repo.createPoll(input),
-      onSuccess: (id) => {
-        void putOff([pollKeyOf(id)]);
-        done();
-      },
+      onSuccess: done,
     }),
     vote: useMutation({ mutationFn: ({ pollId, optionIds }: { pollId: string; optionIds: string[] }) => repo.votePoll(pollId, optionIds, ref), onSuccess: done }),
     add: useMutation({ mutationFn: ({ pollId, label, url }: { pollId: string; label: string; url?: string | null }) => repo.addPollOption(pollId, label, ref, url), onSuccess: done }),
@@ -1105,7 +1094,7 @@ export function useFestival(ref: KitRef, enabled = true) {
 
 export function useCreateFestival() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: ({ event, festival }: { event: CreateEventInput; festival: FestivalSetup }) => repo.createFestival(event, festival), onSuccess: (made) => justMade(qc, planKey(made.eventId)) });
+  return useMutation({ mutationFn: ({ event, festival }: { event: CreateEventInput; festival: FestivalSetup }) => repo.createFestival(event, festival), onSuccess: () => invalidateAll(qc) });
 }
 
 export function useFestivalActions(ref: KitRef) {
@@ -1132,7 +1121,7 @@ export function useTrip(ref: KitRef, enabled = true) {
 
 export function useCreateTrip() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: ({ event, trip }: { event: CreateEventInput; trip: TripSetup }) => repo.createTrip(event, trip), onSuccess: (made) => justMade(qc, planKey(made.eventId)) });
+  return useMutation({ mutationFn: ({ event, trip }: { event: CreateEventInput; trip: TripSetup }) => repo.createTrip(event, trip), onSuccess: () => invalidateAll(qc) });
 }
 
 export function useTripActions(ref: KitRef) {

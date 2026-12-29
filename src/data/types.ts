@@ -359,10 +359,10 @@ export type TaskNeed = 'rsvp' | 'asked' | 'tasks' | 'party' | 'polls' | 'diet';
 /** What gets a card of its own (lib/questions.ts), beside the votes. «Velg noe å ta med» is not a question. */
 export type QuestionNeed = Exclude<TaskNeed, 'tasks' | 'polls'>;
 
-/** Everything that waits for my answer (my_questions in the database): per plan, and the votes in my gangs. Ids of the polls. */
+/** Everything that waits for my answer (my_questions in the database): per plan, and the votes in my gangs. */
 export interface MyQuestions {
-  events: { eventId: string; needs: QuestionNeed[]; polls: string[] }[];
-  groups: { groupId: string; name: string; polls: string[] }[];
+  events: { eventId: string; needs: QuestionNeed[]; polls: { id: string; question: string }[] }[];
+  groups: { groupId: string; name: string; polls: { id: string; question: string }[] }[];
 }
 
 export interface KitBringItem {

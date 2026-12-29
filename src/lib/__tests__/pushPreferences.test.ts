@@ -8,7 +8,7 @@ import { kindOf, mutedBy, preferenceFor } from '../../../supabase/functions/push
 const MUST: [string, (string | null)[]][] = [
   // Somebody waits for an answer, or the organizer has to decide.
   ['invited', [null, 'series_poll', 'poll_started', 'role_request']],
-  ['reminder_respond', [null, 'respond', 'seen_reminder', 'manual_reminder', 'missing_reminder', 'deadline_reminder', 'trip_deadline', 'festival_reminder', 'autolock_warning']],
+  ['reminder_respond', [null, 'respond', 'seen_reminder', 'manual_reminder', 'missing_reminder', 'question_reminder', 'deadline_reminder', 'trip_deadline', 'festival_reminder', 'autolock_warning']],
   ['event_reminder', ['confirm']],
   ['all_can', [null, 'deadline_passed', 'festival_vote_open']],
   // The list, and what you are asked to take.

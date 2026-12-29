@@ -48,6 +48,7 @@ export function PhonePrompt() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') setNow(Date.now());
+      if (state === 'background') useQuestionCards.setState({ shown: false });
     });
     return () => sub.remove();
   }, []);
@@ -58,7 +59,7 @@ export function PhonePrompt() {
   const started = !!useEvents().data?.length;
   const permission = usePushPermission();
   const asking = Platform.OS !== 'web' && (permission === null || permission === 'undetermined');
-  const cards = useQuestionCards((s) => s.looked < s.turn || s.shown === s.turn);
+  const cards = useQuestionCards((s) => s.shown);
   const open = missing && !quiet && started && !asking && !cards && segment === '(tabs)';
   const later = () => {
     if (!userId) return;

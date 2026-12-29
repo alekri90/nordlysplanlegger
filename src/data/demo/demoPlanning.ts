@@ -218,12 +218,12 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     return e.status !== 'cancelled' && e.status !== 'completed' && (status === 'attending' || status === 'responded');
   };
   /** The votes that wait for me, newest first, as on the page: on a plan, or in a gang. */
-  const waitingPolls = (ref: PollRef): string[] => {
+  const waitingPolls = (ref: PollRef) => {
     seed();
     return polls
       .filter((p) => (ref.eventId ? p.eventId === ref.eventId : p.groupId === ref.groupId) && waitsFor(p, voterOf(p, ref)?.key))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map((p) => p.id);
+      .map((p) => ({ id: p.id, question: p.question }));
   };
 
   /** An open vote on the plan that none of these members has answered. */

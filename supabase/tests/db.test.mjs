@@ -8055,8 +8055,7 @@ console.log('\nSpørsmålskort: alt som venter på svar, samlet');
   const on = async (ev, u) => {
     const row = (await mine(u)).events.find((e) => e.event_id === ev);
     if (!row) return null;
-    const asked = Object.fromEntries((await q('select id, question from polls where event_id = $1', [ev])).map((x) => [x.id, x.question]));
-    return [...row.needs, ...row.polls.map((id) => asked[id])];
+    return [...row.needs, ...row.polls.map((x) => x.question)];
   };
   /** The same as the plan's own page says it: the kit and the polls. */
   const page = async (ev, u) => {
@@ -8181,7 +8180,7 @@ console.log('\nSpørsmålskort: alt som venter på svar, samlet');
     const [{ id: g }] = await q(`insert into groups (name, created_by) values ('Kortgjengen', $1) returning id`, [p.vert]);
     await q(`insert into group_members (group_id, user_id) select $1, u from unnest($2::uuid[]) u on conflict do nothing`, [g, [p.vert, p.kari]]);
     const [{ id: poll }] = await asUser(p.vert, 'select create_poll($1) id', [{ group_id: g, question: 'Hva gjør vi?', options: ['Bowling', 'Kino'] }]);
-    assert.deepEqual((await mine(p.kari)).groups, [{ group_id: g, name: 'Kortgjengen', polls: [poll] }]);
+    assert.deepEqual((await mine(p.kari)).groups, [{ group_id: g, name: 'Kortgjengen', polls: [{ id: poll, question: 'Hva gjør vi?' }] }]);
     assert.deepEqual((await mine(p.per)).groups, [], 'not for others');
     await vote(p.kari, poll);
     assert.deepEqual((await mine(p.kari)).groups, []);
@@ -8199,6 +8198,111 @@ console.log('\nSpørsmålskort: alt som venter på svar, samlet');
     const can = async (role, f) => (await q('select has_function_privilege($1, $2, $3) s', [role, f, 'execute']))[0].s;
     assert.deepEqual([await can('anon', 'public.my_questions()'), await can('authenticated', 'public.my_questions()')], [false, true]);
     for (const role of ['anon', 'authenticated']) assert.equal(await can(role, 'public.poll_waits(polls, uuid, uuid)'), false, role);
+  });
+}
+
+console.log('\nPåminnelser om det som ellers aldri ble purret på');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const p = {};
+  for (const [k, name] of [['vert', 'Emma Purr'], ['kari', 'Kari Purr'], ['ola', 'Ola Purr']]) p[k] = await newUser(`purr-${k}@example.com`, { display_name: name, username: `purr${k}` });
+  for (const k of ['kari', 'ola']) { await as(p.vert); await q('select send_friend_request($1)', [p[k]]); await as(p[k]); await q('select send_friend_request($1)', [p.vert]); }
+  const TIDY = 'delete from notifications where user_id = any($1)';
+  const make = async (over = {}, type = null) => {
+    const [{ r }] = await asUser(p.vert, 'select create_event($1) r', [{ title: 'Noe gøy sammen', category: 'party', date_mode: 'poll', option_dates: ['2088-05-05', '2088-05-06'], member_user_ids: [p.kari, p.ola], ...over }]);
+    if (type) await q('update events set activity_type = $2 where id = $1', [r.event_id, type]);
+    await q(TIDY, [Object.values(p)]);
+    return r.event_id;
+  };
+  const says = (ev, u, s) => q('update event_members set status = $3, responded_at = now() where event_id = $1 and user_id = $2', [ev, u, s]);
+  const ask = async (over) => (await asUser(p.vert, 'select create_poll($1) id', [{ question: 'Hva skal vi gjøre?', options: ['Bowling', 'Kino'], quiet: true, ...over }]))[0].id;
+  /** The job at this time so many days from now. The database's own now() stands still, so what it sends is dated by hand. */
+  const at = async (days, time = '10:05') => (await q(`select ((now() at time zone 'Europe/Oslo')::date + $1::int + $2::time) at time zone 'Europe/Oslo' as t`, [days, time]))[0].t;
+  const run = async (days, time) => {
+    const t = await at(days, time);
+    const before = (await q('select coalesce(array_agg(id), $1) ids from notifications', ['{}']))[0].ids;
+    await q('select run_question_reminders($1)', [t]);
+    const sent = await q(`update notifications set created_at = $2 where not id = any($1::uuid[]) returning user_id, title, body, type, data`, [before, t]);
+    return sent.filter((n) => Object.values(p).includes(n.user_id));
+  };
+  const to = (sent, u) => sent.filter((n) => n.user_id === u);
+
+  await check('a vote while the day is being found: the morning after, once more two days later, and then never again', async () => {
+    const ev = await make();
+    await says(ev, p.kari, 'responded');
+    await says(ev, p.ola, 'declined');
+    await ask({ event_id: ev });
+    assert.deepEqual(await run(0, '23:00'), []);
+    assert.deepEqual(await run(1, '09:50'), []);
+    assert.deepEqual(await run(1, '10:20'), []);
+    const [n, ...more] = await run(1);
+    assert.deepEqual([more, n.user_id, n.type, n.title, n.body, n.data], [[], p.kari, 'reminder_respond', 'Husk å stemme: Hva skal vi gjøre?', 'Noe gøy sammen', { kind: 'question_reminder', url: `/event/${ev}` }]);
+    assert.deepEqual(await run(2), []);
+    assert.equal((await run(3)).length, 1);
+    for (const d of [4, 5, 6, 10]) assert.deepEqual(await run(d), [], `day ${d}`);
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('not somebody who has voted, nor whom they come with, and not when the organizer has turned reminders off', async () => {
+    const ev = await make();
+    for (const u of [p.kari, p.ola]) await says(ev, u, 'responded');
+    const poll = await ask({ event_id: ev });
+    await ask({ event_id: ev, question: 'Hvem kjører?' });
+    const first = to(await run(1), p.kari);
+    assert.deepEqual(first.map((n) => n.title), ['Du mangler to svar'], 'both in one message');
+    // (Made in the same moment here, so either may be first.)
+    assert.match(first[0].body, /^Noe gøy sammen: (Hvem kjører\? · Hva skal vi gjøre\?|Hva skal vi gjøre\? · Hvem kjører\?)$/);
+    await q('update event_members set household_id = (select id from event_members where event_id = $1 and user_id = $2) where event_id = $1 and user_id in ($2, $3)', [ev, p.kari, p.ola]);
+    const [{ id: option }] = await q('select id from poll_options where poll_id = $1 limit 1', [poll]);
+    await asUser(p.kari, 'select vote_poll($1, array[$2::uuid])', [poll, option]);
+    assert.deepEqual((await run(3)).map((n) => n.title), ['Husk å stemme: Hvem kjører?', 'Husk å stemme: Hvem kjører?']);
+    await q(TIDY, [Object.values(p)]);
+    await asUser(p.vert, 'select kit_set_remind($1, false)', [ev]);
+    assert.deepEqual(await run(5), []);
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('an invitation without a date that nobody has opened: after two days, and the reminder that was there counts', async () => {
+    const ev = await make();
+    assert.deepEqual(await run(1), []);
+    const [n] = to(await run(2), p.kari);
+    assert.deepEqual([n.title, n.body], ['Emma venter på svaret ditt', 'Noe gøy sammen – trykk på dagene du ikke kan']);
+    await q(TIDY, [Object.values(p)]);
+    await q(`insert into notifications (user_id, type, event_id, title, data, created_at) select $1, 'reminder_respond', $2, 'x', jsonb_build_object('kind', k), $3 from unnest(array['seen_reminder', 'respond']) k`, [p.kari, ev, await at(2, '12:00')]);
+    assert.deepEqual(to(await run(5), p.kari), [], 'two are enough, whoever sent them');
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('a festival: its votes and an unopened invitation, but not on the last day; a plan with a date is left to the reminders it has', async () => {
+    const fest = await make({ title: 'Festival', date_mode: 'fixed', fixed_date: '2088-07-01', option_dates: null }, 'festival');
+    await says(fest, p.kari, 'attending');
+    await ask({ event_id: fest, question: 'Hvilket telt?' });
+    const sent = await run(2);
+    assert.deepEqual([to(sent, p.kari)[0].title, to(sent, p.ola)[0].body], ['Husk å stemme: Hvilket telt?', 'Festival – kommer du?']);
+    await q(TIDY, [Object.values(p)]);
+    await q(`update events set selected_date = (now() at time zone 'Europe/Oslo')::date + 3 where id = $1`, [fest]);
+    assert.deepEqual(await run(2), []);
+    await q('delete from events where id = $1', [fest]);
+    const dated = await make({ title: 'Middag', date_mode: 'fixed', fixed_date: '2088-07-01', option_dates: null });
+    await says(dated, p.kari, 'attending');
+    await ask({ event_id: dated });
+    assert.deepEqual(await run(2), []);
+    await q('delete from events where id = $1', [dated]);
+  });
+
+  await check('a vote in a gang: those who have not voted, not the one who asked', async () => {
+    const [{ id: g }] = await q(`insert into groups (name, created_by) values ('Purregjengen', $1) returning id`, [p.vert]);
+    await q(`insert into group_members (group_id, user_id) select $1, u from unnest($2::uuid[]) u on conflict do nothing`, [g, [p.vert, p.kari]]);
+    await ask({ group_id: g });
+    await q(TIDY, [Object.values(p)]);
+    assert.deepEqual((await run(1)).map((n) => [n.user_id, n.title, n.body, n.data.url]), [[p.kari, 'Husk å stemme: Hva skal vi gjøre?', 'Purregjengen', `/group/${g}`]]);
+    await q('update groups set archived_at = now() where id = $1', [g]);
+    assert.deepEqual(await run(3), []);
+  });
+
+  await check('only the job can send them, and the job does', async () => {
+    for (const role of ['anon', 'authenticated']) for (const f of ['run_question_reminders', 'question_reminders_due']) assert.equal((await q('select has_function_privilege($1, $2, $3) s', [role, `public.${f}(timestamptz)`, 'execute']))[0].s, false, `${role} ${f}`);
+    assert.match((await q(`select pg_get_functiondef('public.send_event_reminders_with_series'::regproc) d`))[0].d, /perform run_question_reminders\(p_now\)/);
   });
 }
 

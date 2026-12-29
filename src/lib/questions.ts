@@ -2,21 +2,21 @@ import type { EventKit, MyQuestions, Poll, QuestionNeed } from '../data/types.ts
 
 /**
  * «Spørsmålskort»: everything that waits for my answer, one card at a time (src/components/questions). What waits is the
- * server's word (my_questions, and on a link the kit and the polls); this is the order they come in, and what «Senere»
- * means. No React Native here, so the Node tests can run it.
+ * server's word (my_questions, and on a link the kit and the polls); this is the order they come in, and their names on
+ * Hjem. No React Native here, so the Node tests can run it.
  */
-export type Question = { key: string; kind: QuestionNeed | 'poll'; eventId: string | null; groupId: string | null; pollId: string | null };
+export type Question = { key: string; kind: QuestionNeed | 'poll'; eventId: string | null; groupId: string | null; pollId: string | null; /** What the vote is about, where it is known. */ question?: string };
 
 /** The invitation first, then how many we are, the votes, allergies, and last what we are asked to bring. */
 const BEFORE_POLLS: QuestionNeed[] = ['rsvp', 'party'];
 const AFTER_POLLS: QuestionNeed[] = ['diet', 'asked'];
 
-export const pollKeyOf = (pollId: string) => `poll:${pollId}`;
-const pollCard = (pollId: string, eventId: string | null, groupId: string | null): Question => ({ key: pollKeyOf(pollId), kind: 'poll', eventId, groupId, pollId });
+type Asked = { id: string; question: string };
+const pollCard = ({ id, question }: Asked, eventId: string | null, groupId: string | null): Question => ({ key: `poll:${id}`, kind: 'poll', eventId, groupId, pollId: id, question });
 
-function onPlan(eventId: string, needs: string[], polls: string[]): Question[] {
+function onPlan(eventId: string, needs: string[], polls: Asked[]): Question[] {
   const has = (kinds: QuestionNeed[]) => kinds.filter((k) => needs.includes(k)).map((kind): Question => ({ key: `${kind}:${eventId}`, kind, eventId, groupId: null, pollId: null }));
-  return [...has(BEFORE_POLLS), ...polls.map((id) => pollCard(id, eventId, null)), ...has(AFTER_POLLS)];
+  return [...has(BEFORE_POLLS), ...polls.map((p) => pollCard(p, eventId, null)), ...has(AFTER_POLLS)];
 }
 
 /** Only one plan's or one gang's, or all of them. */
@@ -25,14 +25,27 @@ export type Scope = { eventId?: string | null; groupId?: string | null };
 export function myCards(mine: MyQuestions, scope: Scope = {}): Question[] {
   return [
     ...mine.events.filter((e) => !scope.groupId && (!scope.eventId || e.eventId === scope.eventId)).flatMap((e) => onPlan(e.eventId, e.needs, e.polls)),
-    ...mine.groups.filter((g) => !scope.eventId && (!scope.groupId || g.groupId === scope.groupId)).flatMap((g) => g.polls.map((id) => pollCard(id, null, g.groupId))),
+    ...mine.groups.filter((g) => !scope.eventId && (!scope.groupId || g.groupId === scope.groupId)).flatMap((g) => g.polls.map((p) => pollCard(p, null, g.groupId))),
   ];
 }
 
+/** One card on Hjem: a plan, or a gang, and what it asks me. */
+export type Waiting = { eventId: string | null; groupId: string | null; cards: Question[] };
+
+/** `invitations`: plans whose invitation stands on Hjem already. Their other questions come with the yes. */
+export function waitingOnHome(mine: MyQuestions | undefined, invitations: string[]): Waiting[] {
+  if (!mine) return [];
+  const places = [...mine.events.map((e) => ({ eventId: e.eventId, groupId: null })), ...mine.groups.map((g) => ({ eventId: null, groupId: g.groupId }))];
+  return places
+    .filter((p) => !p.eventId || !invitations.includes(p.eventId))
+    .map((p) => ({ ...p, cards: myCards(mine, p) }))
+    .filter((w) => w.cards.length);
+}
+
 /** On a link there is no account to ask about: the plan's own answers. The invitation is the page itself. */
-export function linkCards(eventId: string, kit: Pick<EventKit, 'waiting'> | null | undefined, polls: Pick<Poll, 'id' | 'waits' | 'createdAt'>[] | undefined): Question[] {
+export function linkCards(eventId: string, kit: Pick<EventKit, 'waiting'> | null | undefined, polls: Pick<Poll, 'id' | 'question' | 'waits' | 'createdAt'>[] | undefined): Question[] {
   const waiting = (polls ?? []).filter((p) => p.waits).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return onPlan(eventId, (kit?.waiting ?? []).filter((w) => w !== 'rsvp'), waiting.map((p) => p.id));
+  return onPlan(eventId, (kit?.waiting ?? []).filter((w) => w !== 'rsvp'), waiting);
 }
 
 /** Where the question is asked: a plan, or a gang. */
@@ -59,31 +72,14 @@ export function stepOf(cards: Question[], at: number): { index: number; count: n
   return same.length > 1 ? { index: same.indexOf(q), count: same.length } : null;
 }
 
-// «Senere» -------------------------------------------------------------------------------------------------------------
-
-/** What was put off, and on which day. The next day it is asked again; something new is asked at once. */
-export type PutOff = { day: string; keys: string[] };
-
-/** All of a plan's questions: whoever has just made it isn't asked about it the same day. */
-export const planKey = (eventId: string) => `event:${eventId}`;
-
-export const putOffOn = (old: PutOff | null, day: string, keys: string[]): PutOff => ({ day, keys: [...new Set([...(old?.day === day ? old.keys : []), ...keys])] });
-
-export function dueCards(cards: Question[], later: PutOff | null, day: string): Question[] {
-  if (later?.day !== day) return cards;
-  return cards.filter((q) => !later.keys.includes(q.key) && !(q.eventId && later.keys.includes(planKey(q.eventId))));
-}
-
 // Words ----------------------------------------------------------------------------------------------------------------
 
-/** One question by its own name, several by how many: the row on the plan. */
-export function waitingTitle(cards: Question[], us: boolean, pollQuestion: (id: string) => string | undefined): string {
-  if (cards.length !== 1) return `${cards.length} spørsmål venter på ${us ? 'dere' : 'deg'}`;
-  const [q] = cards;
+/** One question by its own name. `us`: several who come together. */
+export function questionTitle(q: Question, us: boolean): string {
   const you = us ? 'dere' : 'du';
   switch (q.kind) {
     case 'poll':
-      return pollQuestion(q.pollId!) ?? 'En avstemning venter på deg';
+      return q.question ?? 'En avstemning venter på deg';
     case 'party':
       return 'Hvor mange blir dere?';
     case 'diet':
@@ -95,11 +91,20 @@ export function waitingTitle(cards: Question[], us: boolean, pollQuestion: (id: 
   }
 }
 
+/** The row on the plan: one question by its name, several by how many. */
+export const waitingTitle = (cards: Question[], us: boolean): string => (cards.length === 1 ? questionTitle(cards[0], us) : `${cards.length} spørsmål venter på ${us ? 'dere' : 'deg'}`);
+
 /**
- * Opened from a push that asks for an answer: the cards come at once, also when they were put off. What is asked about a
+ * The card on Hjem: all of them by name, as far as there is room. An invitation has a card of its own there, so what is left
+ * under that name is the next step of a holiday one is in on.
+ */
+export const questionsLine = (cards: Question[]): string => cards.map((q) => (q.kind === 'rsvp' ? 'Ferien venter på svar fra deg' : questionTitle(q, false))).join(' · ');
+
+/**
+ * Opened from a push that asks for an answer: the cards come at once. What is asked about a
  * task goes to «Oppgaver», where the question stands on top.
  */
-const ASKING = ['poll', 'missing_reminder', 'manual_reminder'];
+const ASKING = ['poll', 'missing_reminder', 'question_reminder', 'manual_reminder'];
 
 export function notificationPath(url: string, kind: unknown): string {
   if (typeof kind !== 'string' || !ASKING.includes(kind) || !/^\/(event|group)\/[^/?]+$/.test(url)) return url;

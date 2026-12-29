@@ -15,24 +15,22 @@ type Props = {
   load: () => Promise<Question[]>;
   /** On a link: the answers go with it. */
   token?: string;
-  /** Closed or put off with these unanswered. */
-  onLater?: (keys: string[]) => void;
   onClose: () => void;
   /** Nothing more to ask. `all`: every one of them is answered. */
   onFinish: (cards: Question[], all: boolean, declined: ReadonlySet<string | null>) => void;
 };
 
 /** Everything that waits for an answer, one card at a time. After each answer the server says what comes next. */
-export function QuestionDeck({ start, load, token, onLater, onClose, onFinish }: Props) {
+export function QuestionDeck({ start, load, token, onClose, onFinish }: Props) {
   const [deck, setDeck] = useState({ cards: start, at: 0, back: false });
   const [moving, setMoving] = useState(false);
   const { cards, at } = deck;
   const q = cards[at];
 
   // For what happens after a wait, or when the deck goes away.
-  const now = useRef({ cards, at, load, onLater, onFinish });
+  const now = useRef({ cards, at, load, onFinish });
   useEffect(() => {
-    now.current = { cards, at, load, onLater, onFinish };
+    now.current = { cards, at, load, onFinish };
   });
   const skipped = useRef(new Set<string>());
   const declined = useRef(new Set<string | null>());
@@ -61,7 +59,6 @@ export function QuestionDeck({ start, load, token, onLater, onClose, onFinish }:
 
   const later = () => {
     skipped.current.add(q.key);
-    onLater?.([q.key]);
     void next();
   };
   const answered = (no?: boolean) => {
@@ -85,12 +82,10 @@ export function QuestionDeck({ start, load, token, onLater, onClose, onFinish }:
     onClose();
   };
 
-  // However it is closed (✕, pulled down, the phone's own back): what is left is put off.
+  // Closed (✕, pulled down, the phone's own back): nothing the server says after that is for us. What is left stays on Hjem.
   useEffect(
     () => () => {
       turn.current += 1;
-      const d = now.current;
-      if (!over.current) d.onLater?.(d.cards.slice(d.at).map((c) => c.key));
     },
     [],
   );
