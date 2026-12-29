@@ -27,6 +27,7 @@ import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { asksDays, DayVote } from '@/components/kit/FestivalDays';
 import { prePollIds } from '@/components/kit/FestivalPre';
 import { PollCard } from '@/components/poll/PollCard';
+import { LinkPlan } from '@/components/tasks/LinkPlan';
 import { TripInvitation } from '@/components/trip/TripInvitation';
 import { Avatar, AvatarStack, Button, Icon, IconButton, LinkedText, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useFestivalActions, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
@@ -53,7 +54,7 @@ const INK = '#16120F';
  * Works without an account, in the app and as a mobile web page.
  */
 export default function Invitation() {
-  const { token, c } = useLocalSearchParams<{ token: string; c?: string }>();
+  const { token, c, fane } = useLocalSearchParams<{ token: string; c?: string; fane?: string }>();
   const invite = useInvite(token);
   // Which channel the link came through (?c=whatsapp): counted once per invitation, numbers only.
   const loaded = !!invite.data;
@@ -73,18 +74,18 @@ export default function Invitation() {
   }
   // «Ferie» has questions, a vote and a page of its own.
   if (kitActivity(invite.data.activity?.activityType)?.kit.trip) return <TripInvitation invite={invite.data} />;
-  return <InvitationView invite={invite.data} />;
+  return <InvitationView invite={invite.data} toTasks={fane === 'oppgaver'} />;
 }
 
-function InvitationView({ invite }: { invite: InviteView }) {
+function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight to the list, further down. */ toTasks?: boolean }) {
   const insets = useSafeAreaInsets();
   const { height, kind } = useFrame();
   const toast = useToast();
   const me = useMe();
   const rsvp = useSubmitRsvp(invite.token);
   const polls = usePolls({ token: invite.token });
-  // A holiday's parts (is «Spleis» on?) — the same read the activity card below makes.
-  const kitData = useEventKit({ token: kitActivity(invite.activity?.activityType) ? invite.token : null });
+  // The list, who comes and what is still to answer: on every plan.
+  const kitData = useEventKit({ token: invite.token });
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [whoOpen, setWhoOpen] = useState(false);
   // What «Kommer» still needs: a name, and a number when someone lays out the money and the app can't tell them.
@@ -99,6 +100,14 @@ function InvitationView({ invite }: { invite: InviteView }) {
   const cinemaQ = useCinema({ token: invite.token }, cinema);
   const cinemaActions = useCinemaActions({ token: invite.token });
   const [joinOpen, setJoinOpen] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  const planAt = useRef<View>(null);
+  const wentThere = useRef(false);
+  const showTasks = () => {
+    if (!toTasks || wentThere.current) return;
+    wentThere.current = true;
+    setTimeout(() => planAt.current?.measureInWindow((_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 40), animated: true })), 350);
+  };
   const ticketCounts = useRef<TicketCounts>(ONE_ADULT);
   const joinNext = useRef(false);
   const ticketsBooked = cinema && !!cinemaQ.data?.booked;
@@ -211,10 +220,22 @@ function InvitationView({ invite }: { invite: InviteView }) {
     }
   };
 
+  // What the plan holds. Signed-in members also see the organizer's updates here while the date is being found.
+  const planPart = (
+    <>
+      {kit ? <ActivityKit type={kit} event={null} token={invite.token} date={e.selectedDate} priceOre={pricing?.price?.mode === 'per_person' ? pricing.price.amountOre : null} /> : null}
+      {me ? <EventMessages eventId={e.id} isOrganizer={false} /> : null}
+      {ownPolls?.map((p) => <PollCard key={p.id} poll={p} pollRef={{ token: invite.token }} fold />)}
+      {member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} onlyOwing={festival && !atTable} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} /> : null}
+      {member && isDated && !cinema ? <PaymentCard kitRef={{ token: invite.token }} /> : null}
+      {member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split')) ? <ExpenseCard kitRef={{ token: invite.token }} /> : null}
+    </>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: INK }}>
       <StatusBar style="light" />
-      <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ minHeight: height, paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.lg }}>
+      <ScrollView ref={scroll} bounces={false} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ minHeight: height, paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.lg }}>
         <View style={{ minHeight: Math.max(320, height * 0.42), justifyContent: 'flex-end', paddingTop: insets.top + 64, paddingBottom: spacing.lg, paddingHorizontal: gutter }}>
           <Image source={{ uri: e.coverImageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
           <LinearGradient colors={['rgba(22,18,15,0.45)', 'rgba(22,18,15,0)', 'rgba(22,18,15,0.6)', INK]} locations={[0, 0.25, 0.7, 1]} style={StyleSheet.absoluteFill} />
@@ -379,28 +400,24 @@ function InvitationView({ invite }: { invite: InviteView }) {
               <Icon name="chevron-right" size={16} tint="rgba(255,255,255,0.6)" />
             </PressableScale>
           </View>
-          {/* Signed-in members also see the organizer's updates here while the date is being found. */}
-          {kit && !isOrganizer ? (
-            <ActivityKit
-              type={kit}
-              event={null}
-              token={invite.token}
-              date={e.selectedDate}
-              priceOre={pricing?.price?.mode === 'per_person' ? pricing.price.amountOre : null}
-              style={{ marginTop: spacing.lg }}
-            />
-          ) : null}
-          {me && !isOrganizer ? <EventMessages eventId={e.id} isOrganizer={false} style={{ marginTop: spacing.lg }} /> : null}
-          {!isOrganizer && ownPolls?.length ? (
-            <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
-              {ownPolls.map((p) => (
-                <PollCard key={p.id} poll={p} pollRef={{ token: invite.token }} />
-              ))}
+          {isOrganizer ? null : invite.myResponse?.status === 'attending' ? (
+            <View ref={planAt} onLayout={showTasks} collapsable={false}>
+              <LinkPlan
+                startAtTasks={toTasks}
+                kit={kitData.data}
+                kitRef={{ token: invite.token }}
+                type={activityType(invite.activity?.activityType)}
+                by={firstName(invite.organizer.name)}
+                polls={ownPolls ?? []}
+                attendees={attendees}
+                closed={e.status === 'completed' || e.status === 'cancelled'}
+              >
+                {planPart}
+              </LinkPlan>
             </View>
-          ) : null}
-          {!isOrganizer && member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} onlyOwing={festival && !atTable} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} style={{ marginTop: spacing.lg }} /> : null}
-          {!isOrganizer && member && isDated && !cinema ? <PaymentCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
-          {!isOrganizer && member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split')) ? <ExpenseCard kitRef={{ token: invite.token }} style={{ marginTop: spacing.lg }} /> : null}
+          ) : (
+            <View style={{ marginTop: spacing.lg, gap: spacing.lg }}>{planPart}</View>
+          )}
           {/* Someone who got a link from a friend: what this is, in one line. */}
           {!me ? (
             <Text variant="caption" align="center" style={{ color: 'rgba(255,255,255,0.65)', marginTop: spacing.xxl }}>

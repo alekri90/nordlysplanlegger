@@ -7,7 +7,8 @@ import { AppleIcon } from '@/components/brand/BrandIcons';
 import { AppLogo } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { KitFestival } from '@/components/kit/KitFestival';
-import { KitParty } from '@/components/kit/KitParty';
+import { useTasks } from '@/components/tasks/useTasks';
+import { WaitingCard } from '@/components/tasks/WaitingCard';
 import { prePollIds } from '@/components/kit/FestivalPre';
 import { PollCard } from '@/components/poll/PollCard';
 import { WebPushCard } from '@/components/WebPushCard';
@@ -57,12 +58,13 @@ export default function Done() {
   const appStore = whereAmI() === 'android-web' ? null : APP_STORE_URL;
   const polls = usePolls({ token });
   // Julaften, nyttårsaften: how many adults and children they bring, asked while they're here.
-  const partyKit = !!kitActivity(invite.data?.activity?.activityType)?.kit.party;
   // A festival: which days they can, and a table or not.
   const festival = !!kitActivity(invite.data?.activity?.activityType)?.kit.festival;
   const festivalQ = useFestival({ token }, festival && attending === '1');
   const inPlan = prePollIds(festivalQ.data);
-  const kit = useEventKit({ token: (partyKit || festival) && attending === '1' ? token : null });
+  const kit = useEventKit({ token: attending === '1' ? token : null });
+  // Said yes: how many they are, something to bring, allergies. Votes have their own cards below.
+  const tasks = useTasks(kit.data, { token }, organizer);
   const [secret, setSecret] = useState<string | null>(null);
   useEffect(() => {
     getGuestSecret().then(setSecret);
@@ -127,9 +129,9 @@ export default function Done() {
           </Animated.View>
         ) : null}
 
-        {partyKit && kit.data && attending === '1' && !waitlisted ? (
-          <Animated.View entering={FadeInDown.delay(220).duration(380)} style={{ marginTop: spacing.xxxl }}>
-            <KitParty kit={kit.data} kitRef={{ token }} compact />
+        {kit.data?.waiting.some((w) => w !== 'polls' && w !== 'rsvp') && !waitlisted ? (
+          <Animated.View entering={FadeInDown.delay(220).duration(380)} style={{ marginTop: spacing.xxl }}>
+            <WaitingCard kit={kit.data} kitRef={{ token }} tasks={tasks} by={organizer} polls={[]} onTasks={() => router.replace({ pathname: '/i/[token]', params: { token, fane: 'oppgaver' } })} />
           </Animated.View>
         ) : null}
 

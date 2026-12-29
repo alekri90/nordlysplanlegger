@@ -3,21 +3,27 @@ import type { BringSuggestion } from './activities.ts';
 /**
  * What usually goes into a dish, so «Taco vant!» can become «hvem ordner kjøttdeig, hvem tar
  * avocado …». Only a start: the organizer ticks off what they don't need and adds their own.
- * Keys are lower case; `also` are other ways people write it.
+ * Keys are lower case; `also` are other ways people write it. What is bought and prepared together is one thing
+ * to bring, with what it is made of: fourteen small things for a taco is a lot to choose from, four are not.
  */
-const DISHES: { name: string; also?: string[]; items: string[] }[] = [
+const DISHES: { name: string; also?: string[]; items: (string | [label: string, parts: string[]])[] }[] = [
   {
     name: 'taco',
     also: ['tacos', 'tacokveld', 'fredagstaco'],
-    items: ['Kjøttdeig', 'Tacokrydder', 'Tortillalefser', 'Tacoskjell', 'Avocado / guacamole', 'Salsa', 'Rømme', 'Revet ost', 'Mais', 'Salat', 'Tomat', 'Agurk', 'Rødløk', 'Nachochips'],
+    items: [
+      ['Kjøttdeig og krydder', ['Kjøttdeig', 'Tacokrydder']],
+      ['Lefser, skjell og chips', ['Tortillalefser', 'Tacoskjell', 'Nachochips']],
+      ['Grønnsaker', ['Avocado', 'Mais', 'Salat', 'Tomat', 'Agurk', 'Rødløk']],
+      ['Rømme, ost og salsa', ['Rømme', 'Revet ost', 'Salsa']],
+    ],
   },
-  { name: 'pizza', also: ['pizzakveld', 'hjemmelaget pizza'], items: ['Pizzadeig', 'Tomatsaus', 'Revet ost', 'Skinke', 'Pepperoni', 'Sopp', 'Paprika', 'Løk', 'Ruccola'] },
+  { name: 'pizza', also: ['pizzakveld', 'hjemmelaget pizza'], items: [['Pizzadeig og tomatsaus', ['Pizzadeig', 'Tomatsaus']], ['Ost og kjøtt til pizza', ['Revet ost', 'Skinke', 'Pepperoni']], ['Grønnsaker til pizza', ['Sopp', 'Paprika', 'Løk', 'Ruccola']]] },
   { name: 'lasagne', also: ['lasagna'], items: ['Lasagne', 'Hvitløksbrød', 'Salat', 'Parmesan'] },
   { name: 'tapas', items: ['Spekeskinke', 'Chorizo', 'Oliven', 'Manchego', 'Aioli', 'Patatas bravas', 'Kjøttboller', 'Brød', 'Scampi'] },
   { name: 'raclette', items: ['Racletteost', 'Småpoteter', 'Spekemat', 'Sylteagurk', 'Perleløk', 'Brød'] },
   { name: 'fondue', also: ['ostefondue'], items: ['Fondueost', 'Hvitvin', 'Brød', 'Grønnsaker', 'Poteter'] },
-  { name: 'grill', also: ['grillmat', 'grilling', 'bbq'], items: ['Grillpølser', 'Burgere', 'Kyllingspyd', 'Pølsebrød', 'Hamburgerbrød', 'Potetsalat', 'Salat', 'Grillkull', 'Dressinger'] },
-  { name: 'burger', also: ['burgere', 'hamburger', 'hamburgere'], items: ['Burgere', 'Hamburgerbrød', 'Cheddar', 'Bacon', 'Salat', 'Tomat', 'Rødløk', 'Dressing', 'Pommes frites'] },
+  { name: 'grill', also: ['grillmat', 'grilling', 'bbq'], items: [['Pølser og pølsebrød', ['Grillpølser', 'Pølsebrød']], ['Burgere og brød', ['Burgere', 'Hamburgerbrød']], 'Kyllingspyd', ['Salater og dressing', ['Potetsalat', 'Salat', 'Dressinger']], 'Grillkull'] },
+  { name: 'burger', also: ['burgere', 'hamburger', 'hamburgere'], items: [['Burgere og brød', ['Burgere', 'Hamburgerbrød']], ['Ost og bacon', ['Cheddar', 'Bacon']], ['Grønnsaker og dressing', ['Salat', 'Tomat', 'Rødløk', 'Dressing']], 'Pommes frites'] },
   { name: 'sushi', items: ['Sushiris', 'Laks', 'Nori', 'Avocado', 'Agurk', 'Soyasaus', 'Wasabi', 'Ingefær'] },
   { name: 'chili', also: ['chili con carne', 'chili sin carne'], items: ['Kjøttdeig', 'Bønner', 'Hakkede tomater', 'Rømme', 'Revet ost', 'Ris', 'Nachochips'] },
   { name: 'pasta', also: ['pastakveld', 'carbonara', 'bolognese'], items: ['Pasta', 'Saus', 'Parmesan', 'Salat', 'Hvitløksbrød'] },
@@ -34,12 +40,15 @@ const DISHES: { name: string; also?: string[]; items: string[] }[] = [
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
+/** «Kjøttdeig, tacokrydder». */
+const listText = (words: string[]) => words.map((w, i) => (i ? w.toLowerCase() : w)).join(', ');
+
 /** What goes into a dish people know («Taco», «tacos»): empty for one we don't. */
 export function dishItems(dish: string): BringSuggestion[] {
   const n = norm(dish);
   if (!n) return [];
   const hit = DISHES.find((d) => d.name === n || d.also?.includes(n)) ?? DISHES.find((d) => n.split(/[\s,/&+-]+/).includes(d.name));
-  return (hit?.items ?? []).map((label) => ({ label, category: 'food' }));
+  return (hit?.items ?? []).map((x) => (typeof x === 'string' ? { label: x, category: 'food' } : { label: x[0], category: 'food', parts: x[1], note: listText(x[1]) }));
 }
 
 /** A question about food («Hva skal vi ha til middag?»), so its winner gets «hvem lager hva». */
@@ -88,13 +97,34 @@ const QUANTITIES: Record<string, { adult: number; child: number; pack: number; u
   vaffelrøre: { adult: 0.25, child: 0.2, pack: 1, unit: 'liter' },
 };
 
-/** «Kjøttdeig» for 10 adults and 12 children: 7 pk à 400 g (never more than 50, never 0). */
+/** «Kjøttdeig» for 10 adults and 12 children: 7 pk à 400 g (never more than 50, never 0); one that is made of several says how much of each. */
 export function withAmounts(items: BringSuggestion[], people: { adults: number; children: number }): BringSuggestion[] {
   if (people.adults + people.children <= 0) return items;
+  const needed = (label: string) => {
+    const q = QUANTITIES[norm(label)];
+    return q ? { unit: q.unit, amount: Math.min(50, Math.max(1, Math.ceil((people.adults * q.adult + people.children * q.child) / q.pack - 1e-9))) } : null;
+  };
   return items.map((item) => {
-    const q = QUANTITIES[norm(item.label)];
-    if (!q || item.open) return item;
-    const amount = Math.min(50, Math.max(1, Math.ceil((people.adults * q.adult + people.children * q.child) / q.pack - 1e-9)));
-    return amount > 1 ? { ...item, amount, unit: q.unit } : item;
+    if (item.parts) {
+      // Short, as you would write it on a shopping list: «7 pk kjøttdeig, tacokrydder».
+      const words = item.parts.map((p) => {
+        const n = needed(p);
+        return n && n.amount > 1 ? [n.amount, n.unit.replace(/ à .*/, '').replace(/^stk$/, ''), p.toLowerCase()].filter(Boolean).join(' ') : p;
+      });
+      return { ...item, note: listText(words) };
+    }
+    const n = item.open ? null : needed(item.label);
+    return n && n.amount > 1 ? { ...item, ...n } : item;
+  });
+}
+
+/** What is not on the list yet. When a part of something is there already, only the other parts are offered, each by itself. */
+export function notListed(items: BringSuggestion[], onList: string[]): BringSuggestion[] {
+  const there = new Set(onList.map(norm));
+  return items.flatMap((item): BringSuggestion[] => {
+    if (there.has(norm(item.label))) return [];
+    const left = item.parts?.filter((p) => !there.has(norm(p)));
+    if (!left || left.length === item.parts!.length) return [item];
+    return left.map((label) => ({ label, category: item.category }));
   });
 }

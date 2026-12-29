@@ -2,18 +2,14 @@ import { useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { BlockToggles } from '@/components/kit/BlockToggles';
-import { HolidayStatus } from '@/components/kit/HolidayStatus';
-import { KitBring } from '@/components/kit/KitBring';
 import { KitCinema } from '@/components/kit/KitCinema';
-import { KitDiet } from '@/components/kit/KitDiet';
 import { KitFestival } from '@/components/kit/KitFestival';
 import { KitFieldsForm } from '@/components/kit/KitFieldsForm';
-import { KitParty, partyTotals } from '@/components/kit/KitParty';
+import { partyTotals } from '@/components/kit/KitParty';
 import { KitPoker } from '@/components/kit/KitPoker';
 import { KitProgram } from '@/components/kit/KitProgram';
 import { KitRides } from '@/components/kit/KitRides';
 import { KitTeams } from '@/components/kit/KitTeams';
-import { MenuFromPoll } from '@/components/kit/MenuFromPoll';
 import { Button, Card, Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import type { ActivityDetailsData, KitRef, PlannerEvent } from '@/data/types';
 import { useEventKit, useSetActivityDetails, useUpdateEvent } from '@/data/hooks';
@@ -30,24 +26,21 @@ type Props = {
   /** Details when there is no event object (invite page). */
   details?: ActivityDetailsData | null;
   isOrganizer?: boolean;
-  isMember?: boolean;
   /** The day (invite page; the event has its own), to mark what is going on now in the program. */
   date?: string | null;
   /** The price per person when there is no event object (invite page): a cinema ticket. */
   priceOre?: number | null;
-  /** «Minn på» for people without an account opens their links. */
   style?: StyleProp<ViewStyle>;
 };
 
 /**
- * A building-block activity on the event and the invite: its own details (the table, the menu,
- * the route), then the parts people use — diets, the bring list, rides, the poker pot.
+ * What a building-block activity adds to the plan itself: the program, its own details (the table, the menu,
+ * the route), teams, rides, the poker pot. The list stands under «Oppgaver», who comes under «Folk».
  */
 export function ActivityKit({ type, event, token, details, isOrganizer, date, priceOre, style }: Props) {
   const ref: KitRef = token ? { token } : { eventId: event?.id };
   const kit = useEventKit(ref);
   const [editOpen, setEditOpen] = useState(false);
-  const [partsOpen, setPartsOpen] = useState(false);
   const shownDetails = event?.activityDetails ?? kit.data?.details ?? details ?? null;
   const holiday = !!type.kit.blocks;
   const on = (id: BlockId) => blockOn(type, shownDetails, id);
@@ -62,10 +55,11 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
     else groups.push({ group: l.group, lines: [l] });
   }
   const k = kit.data;
+  // Nothing of its own (a dinner nobody has written anything about): no empty room on the page.
+  if (!holiday && !lines.length && !(isOrganizer && fields.length) && !type.kit.poker && !type.kit.cinema && !type.kit.festival && !on('rides')) return null;
 
   return (
     <View style={[{ gap: spacing.md }, style]}>
-      {holiday && isOrganizer && event && k ? <HolidayStatus event={event} kit={k} bringOn={on('bring')} /> : null}
       {holiday && on('program') ? (
         <KitProgram
           program={shownDetails?.program ?? []}
@@ -76,7 +70,6 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
           kidsComing={k?.party ? partyTotals(k.party.households).children : 0}
         />
       ) : null}
-      {k && type.kit.party ? <KitParty kit={k} kitRef={ref} /> : null}
       {k && holiday ? <KitTeams kit={k} event={isOrganizer ? event : null} typeId={type.id} details={shownDetails} gamesOn={on('games')} /> : null}
 
       {lines.length || (isOrganizer && fields.length) ? (
@@ -131,38 +124,22 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
         />
       ) : null}
       {type.kit.festival ? <KitFestival kitRef={ref} event={isOrganizer ? event : null} details={shownDetails} /> : null}
-      {k && holiday && isOrganizer && event && on('bring') ? <MenuFromPoll type={type} event={event} kit={k} /> : null}
-      {k && (holiday ? on('bring') : type.kit.bring || k.bring.length) ? (
-        <KitBring kit={k} kitRef={ref} rich={holiday} title={holiday ? 'Hvem tar med og ordner hva' : undefined} />
-      ) : null}
       {k && on('rides') ? <KitRides kit={k} kitRef={ref} /> : null}
-      {k && on('diet') ? <KitDiet kit={k} kitRef={ref} /> : null}
-
-      {holiday && isOrganizer && event ? (
-        <PressableScale
-          onPress={() => setPartsOpen(true)}
-          scaleTo={0.985}
-          accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 48 }}
-        >
-          <Icon name="sliders" size={16} color="primary" />
-          <Text variant="callout" color="primary">
-            Velg hva som skal være med
-          </Text>
-        </PressableScale>
-      ) : null}
 
       {isOrganizer && event ? <EditSheet visible={editOpen} onClose={() => setEditOpen(false)} type={type} event={event} values={shownDetails?.fields ?? {}} /> : null}
-      {holiday && isOrganizer && event ? (
-        <Sheet visible={partsOpen} onClose={() => setPartsOpen(false)} title="Hva skal være med?" subtitle="Det som er av, synes ikke for gjestene." scroll>
-          <PartsForm key={`${partsOpen}`} type={type} event={event} onDone={() => setPartsOpen(false)} />
-        </Sheet>
-      ) : null}
     </View>
   );
 }
 
-/** Turn a holiday's parts on and off after the invitation has gone out. */
+/** Turn a holiday's parts on and off after the invitation has gone out: behind the gear. */
+export function PartsSheet({ visible, onClose, type, event }: { visible: boolean; onClose: () => void; type: KitActivityType; event: PlannerEvent }) {
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Hva skal være med?" subtitle="Det som er av, synes ikke for gjestene." scroll>
+      <PartsForm key={`${visible}`} type={type} event={event} onDone={onClose} />
+    </Sheet>
+  );
+}
+
 function PartsForm({ type, event, onDone }: { type: KitActivityType; event: PlannerEvent; onDone: () => void }) {
   const toast = useToast();
   const save = useSetActivityDetails();

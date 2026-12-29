@@ -207,6 +207,12 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     return p;
   };
 
+  /** An open vote on the plan that none of these members has answered. */
+  const voteWaits = (eventId: string, members: string[]) => {
+    seed();
+    return polls.some((p) => p.eventId === eventId && !isClosed(p) && p.options.length >= 2 && !p.votes.some((v) => members.includes(v.voter)));
+  };
+
   /** Poll id → the place it came to, for polls deleted afterwards: the place stays (polls_festival_pre_keep in the database). */
   const placesKept = new Map<string, string>();
 
@@ -472,6 +478,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
 
   return Object.assign(methods, {
     festivalPolls,
+    voteWaits,
     expensesOf: (eventId: string) => {
       seed();
       return (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre }));

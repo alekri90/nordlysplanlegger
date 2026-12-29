@@ -7,7 +7,7 @@ import { Icon, type IconName } from './Icon';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
 
-export type ButtonVariant = 'primary' | 'ink' | 'secondary' | 'outline' | 'ghost' | 'light' | 'danger';
+export type ButtonVariant = 'primary' | 'ink' | 'secondary' | 'outline' | 'ghost' | 'light' | 'danger' | 'soft';
 export type ButtonSize = 'lg' | 'md' | 'sm';
 
 type Props = {
@@ -63,6 +63,8 @@ export function Button({
     ghost: { bg: 'transparent', fg: colors.text },
     light: { bg: '#FFFFFF', fg: '#16120F' },
     danger: { bg: colors.dangerSoft, fg: colors.danger },
+    // One on every row of a list: the call to action without a page full of gradients.
+    soft: { bg: colors.primarySoft, fg: colors.primaryOnSoft },
   };
   const s = surfaces[variant];
   const textVariant = size === 'sm' ? 'footnote' : 'headline';

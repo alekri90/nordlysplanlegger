@@ -19,7 +19,7 @@ import { festivalMethods, festivalRow } from './festivalMethods';
 import { paymentMethods } from './paymentMethods';
 import { planningMethods } from './planningMethods';
 import { setupRow, tripMethods } from './tripMethods';
-import type { ActivityDetailsData, BringCategory, EventKit,
+import type { ActivityDetailsData, BringCategory, EventKit, RemindResult, TaskNeed,
   AppNotification,
   CategoryId,
   ClaimResult,
@@ -578,10 +578,22 @@ type KitRow = {
     ask_me?: { note: string | null; by: string | null } | null;
     open?: boolean;
     dish?: string | null;
+    // Missing before the event tasks migration, like the fields for them below.
+    note?: string | null;
+    who?: { household: string; member_id: string; name: string; count: number }[];
+    ours?: boolean; our_count?: number; given?: boolean;
   }[];
+  household?: string | null;
+  my_diet_none?: boolean;
+  waiting?: TaskNeed[];
+  tasks?: {
+    remind: boolean; next_reminder: string | null; told_at: string | null; tells_at: string | null; news: boolean;
+    missing: { member_id: string; household: string; needs: TaskNeed[] }[];
+    unreached: string[];
+  } | null;
   // Missing before the nyttårsaften migration; null for someone who only looks.
   party?: {
-    households: { members: { member_id: string; name: string; attending: boolean }[]; adults: number; declared_adults: number; children: number; set: boolean }[];
+    households: { id?: string; members: { member_id: string; name: string; attending: boolean }[]; adults: number; declared_adults: number; children: number; set: boolean }[];
     people: { member_id: string; name: string; attending: boolean; household: string }[];
   } | null;
   people?: { member_id: string; name: string; attending: boolean; things: number }[] | null;
@@ -593,11 +605,12 @@ const toKit = (k: KitRow): EventKit => ({
   me: k.me,
   organizer: k.organizer,
   details: k.details,
-  myDiet: k.my_diet,
+  myDiet: k.my_diet_none ? null : k.my_diet,
   diets: k.diets?.map((d) => ({ memberId: d.member_id, name: d.name, diet: d.diet })) ?? null,
   bring: (k.bring ?? []).map((b) => ({
     id: b.id,
     label: b.label,
+    note: b.note ?? null,
     claimedBy: b.claimed_by,
     mine: b.mine,
     addedByMe: b.added_by_me,
@@ -611,6 +624,10 @@ const toKit = (k: KitRow): EventKit => ({
     askMe: b.ask_me ?? null,
     open: !!b.open,
     dish: b.dish ?? null,
+    who: (b.who ?? []).map((w) => ({ household: w.household, memberId: w.member_id, name: w.name, count: w.count })),
+    ours: b.ours ?? b.mine,
+    ourCount: b.our_count ?? b.my_count ?? (b.mine ? 1 : 0),
+    given: !!b.given,
   })),
   people: k.people ? k.people.map((p) => ({ memberId: p.member_id, name: p.name, attending: p.attending, things: p.things })) : null,
   rides: (k.rides ?? []).map((r) => ({ id: r.id, driver: r.driver, mine: r.mine, seats: r.seats, from: r.from, passengers: r.passengers ?? [], joined: r.joined })),
@@ -618,6 +635,7 @@ const toKit = (k: KitRow): EventKit => ({
   party: k.party
     ? {
         households: k.party.households.map((h) => ({
+          id: h.id ?? h.members[0]?.member_id ?? '',
           members: h.members.map((m) => ({ memberId: m.member_id, name: m.name, attending: m.attending })),
           adults: h.adults,
           declaredAdults: h.declared_adults,
@@ -627,7 +645,24 @@ const toKit = (k: KitRow): EventKit => ({
         people: k.party.people.map((x) => ({ memberId: x.member_id, name: x.name, attending: x.attending, household: x.household })),
       }
     : null,
+  household: k.household ?? null,
+  myDietNone: !!k.my_diet_none,
+  waiting: k.waiting ?? [],
+  tasks: k.tasks
+    ? {
+        remind: k.tasks.remind,
+        nextReminder: k.tasks.next_reminder,
+        toldAt: k.tasks.told_at,
+        tellsAt: k.tasks.tells_at,
+        news: k.tasks.news,
+        missing: k.tasks.missing.map((m) => ({ memberId: m.member_id, household: m.household, needs: m.needs })),
+        unreached: k.tasks.unreached,
+      }
+    : null,
 });
+
+type RemindRow = { sent: number; without_account: number; reached: string[] | null; recent: string[] | null; unreached: string[] | null };
+const toRemindResult = (r: RemindRow): RemindResult => ({ sent: r.sent, withoutAccount: r.without_account, reached: r.reached ?? [], recent: r.recent ?? [], unreached: r.unreached ?? [] });
 
 type CreatedRow = { event_id: string; invite_token: string; group_id: string | null; guests: { guest_id: string; name: string; token: string }[] };
 
@@ -975,8 +1010,7 @@ export const supabaseRepository: Repository = {
   async remindPending(eventId) {
     const { data, error } = await getSupabase().rpc('remind_pending', { p_event_id: eventId });
     fail(error);
-    const r = data as { sent: number; without_account: number; reached: string[]; recent: string[]; unreached: string[] };
-    return { sent: r.sent, withoutAccount: r.without_account, reached: r.reached ?? [], recent: r.recent ?? [], unreached: r.unreached ?? [] };
+    return toRemindResult(data as RemindRow);
   },
 
   async getEventPeopleStatus(eventId) {
@@ -1366,7 +1400,7 @@ export const supabaseRepository: Repository = {
     const secret = ref.token ? await getGuestSecret() : null;
     const { data, error } = await getSupabase().rpc('kit_bring_add_items', {
       p_event_id: ref.eventId ?? null,
-      p_items: items.map((i) => ({ label: i.label.trim(), category: i.category ?? null, amount: i.amount ?? 1, unit: i.unit?.trim() || null, open: !!i.open, dish: i.dish?.trim() || null })),
+      p_items: items.map((i) => ({ label: i.label.trim(), note: i.note?.trim() || null, category: i.category ?? null, amount: i.amount ?? 1, unit: i.unit?.trim() || null, open: !!i.open, dish: i.dish?.trim() || null })),
       p_token: ref.token ?? null,
       p_secret: secret,
     });
@@ -1411,6 +1445,30 @@ export const supabaseRepository: Repository = {
   async kitBringAnswer(ref, itemId, accept) {
     const secret = ref.token ? await getGuestSecret() : null;
     const { error } = await getSupabase().rpc('kit_bring_answer', { p_item_id: itemId, p_accept: accept, p_token: ref.token ?? null, p_secret: secret });
+    fail(error);
+  },
+
+  async kitBringGive(eventId, gifts) {
+    const { data, error } = await getSupabase().rpc('kit_bring_give', { p_event_id: eventId, p_gifts: gifts.map((g) => ({ item_id: g.itemId, member_id: g.memberId })) });
+    fail(error);
+    const r = data as { given: number; skipped: string[] | null; unreached: string[] | null };
+    return { given: r.given, skipped: r.skipped ?? [], unreached: r.unreached ?? [] };
+  },
+
+  async kitTell(eventId) {
+    const { data, error } = await getSupabase().rpc('kit_tell', { p_event_id: eventId });
+    fail(error);
+    return toRemindResult(data as RemindRow);
+  },
+
+  async kitRemind(eventId) {
+    const { data, error } = await getSupabase().rpc('kit_remind', { p_event_id: eventId });
+    fail(error);
+    return toRemindResult(data as RemindRow);
+  },
+
+  async kitSetRemind(eventId, on) {
+    const { error } = await getSupabase().rpc('kit_set_remind', { p_event_id: eventId, p_on: on });
     fail(error);
   },
 
@@ -1919,7 +1977,6 @@ export const supabaseRepository: Repository = {
     const p: NotificationPreferences = {
       responses: data?.responses ?? true,
       yesResponses: data?.yes_responses ?? true,
-      dateLocked: data?.date_locked ?? true,
       messages: data?.messages ?? true,
       reminders: data?.reminders ?? true,
       groupNudges: data?.group_nudges ?? true,
@@ -1931,7 +1988,7 @@ export const supabaseRepository: Repository = {
     const userId = await requireUserId();
     const { error } = await getSupabase()
       .from('notification_preferences')
-      .update({ responses: p.responses, yes_responses: p.yesResponses, date_locked: p.dateLocked, messages: p.messages, reminders: p.reminders, group_nudges: p.groupNudges, updated_at: new Date().toISOString() })
+      .update({ responses: p.responses, yes_responses: p.yesResponses, messages: p.messages, reminders: p.reminders, group_nudges: p.groupNudges, updated_at: new Date().toISOString() })
       .eq('user_id', userId);
     fail(error);
   },

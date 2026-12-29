@@ -9,8 +9,16 @@ import { spacing, useColors } from '@/theme';
 import { ReachTags } from './NoPushSheet';
 import { useMemberLink } from './useMemberLink';
 
+/** What went out: a reminder, word about the list, or something somebody has been given. */
+export type RemindAbout = 'reminder' | 'list' | 'gift';
+const SENT: Record<RemindAbout, { title: string; what: string }> = {
+  reminder: { title: 'Påminnelse sendt', what: 'påminnelsen' },
+  list: { title: 'Beskjed sendt', what: 'beskjeden' },
+  gift: { title: 'Fordelt', what: 'beskjeden' },
+};
+
 /** After «Minn på», when some of them can't be reached: who got it, and a link for each of the rest. */
-export function RemindSheet({ event, result, onClose }: { event: PlannerEvent; /** Open while set. */ result: RemindResult | null; onClose: () => void }) {
+export function RemindSheet({ event, result, about = 'reminder', onClose }: { event: PlannerEvent; /** Open while set. */ result: RemindResult | null; about?: RemindAbout; onClose: () => void }) {
   const colors = useColors();
   const [shown, setShown] = useState(result);
   if (result && result !== shown) setShown(result);
@@ -23,7 +31,7 @@ export function RemindSheet({ event, result, onClose }: { event: PlannerEvent; /
   const status = useEventPeopleStatus(event.id, !!result);
 
   return (
-    <Sheet visible={!!result} onClose={onClose} title={reached.length ? 'Påminnelse sendt' : unreached.length === 1 ? 'Si fra selv' : 'Si fra til dem selv'} scroll>
+    <Sheet visible={!!result} onClose={onClose} title={reached.length ? SENT[about].title : unreached.length === 1 ? 'Si fra selv' : 'Si fra til dem selv'} scroll>
       <View style={{ gap: spacing.md }}>
         {reached.length || recent.length ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -31,7 +39,7 @@ export function RemindSheet({ event, result, onClose }: { event: PlannerEvent; /
               <Icon name="check" size={16} color="success" />
             </View>
             <Text variant="body" style={{ flex: 1 }}>
-              {[reached.length ? `${firstNames(reached)} fikk påminnelse i appen.` : null, recent.length ? `${firstNames(recent)} fikk en påminnelse nylig, så det går ikke ut en ny nå.` : null].filter(Boolean).join(' ')}
+              {[reached.length ? `${firstNames(reached)} fikk ${SENT[about].what} i appen.` : null, recent.length ? `${firstNames(recent)} fikk en påminnelse nylig, så det går ikke ut en ny nå.` : null].filter(Boolean).join(' ')}
             </Text>
           </View>
         ) : null}
@@ -54,7 +62,7 @@ export function RemindSheet({ event, result, onClose }: { event: PlannerEvent; /
           </View>
         ))}
         <Text variant="footnote" color="textSecondary">
-          {unreached.length === 1 ? `${firstNames(unreached)} får ikke påminnelsen fra appen. Send lenken selv.` : 'De får ikke påminnelsen fra appen. Send dem lenken selv.'}
+          {unreached.length === 1 ? `${firstNames(unreached)} får ikke ${SENT[about].what} fra appen. Send lenken selv.` : `De får ikke ${SENT[about].what} fra appen. Send dem lenken selv.`}
         </Text>
         <Button title="Ferdig" variant="ink" onPress={onClose} />
       </View>

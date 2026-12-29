@@ -112,6 +112,8 @@ const AUFGUSS_ID = 'ev-aufguss';
 export const NEW_YEAR_ID = 'ev-nyttar';
 /** «Ferie 2027»: collecting answers and suggestions. Its questions and suggestions live with the trip. */
 export const FERIE_ID = 'ev-ferie';
+/** A taco evening at Sofie's, where I am a guest and there is something to answer. */
+export const TACO_ID = 'ev-taco';
 /** «Kreta»: decided, the organizer's own. */
 export const KRETA_ID = 'ev-kreta';
 /** A festival Marius is planning: they are voting over the days. */
@@ -459,6 +461,37 @@ export function createSeed(): DemoState {
         { time: '00:00', title: 'Godt nytt år!' },
       ],
     },
+  };
+
+  // --- Tacokveld: I am a guest, and haven't picked anything yet -----------------
+  const taco: PlannerEvent = {
+    id: TACO_ID,
+    title: 'Tacokveld hos Sofie',
+    category: 'dinner',
+    coverImageUrl: defaultCoverFor('Tacokveld', 'dinner', 'dinner'),
+    status: 'confirmed',
+    dateMode: 'fixed',
+    organizer: P.sofie,
+    groupId: null,
+    periodLabel: monthName(monthKey(addDays(t, 9))),
+    timeHint: 'exact',
+    startTime: '17:00',
+    selectedDate: addDays(t, 9),
+    location: { name: 'Hjemme hos Sofie' },
+    description: 'Vi dekker på kjøkkenet. Barna er velkomne.',
+    options: [],
+    members: [
+      member(TACO_ID, P.sofie, 'attending', { organizer: true }),
+      member(TACO_ID, ME, 'attending', { by: P.sofie }),
+      member(TACO_ID, P.maja, 'attending', { by: P.sofie }),
+      member(TACO_ID, P.marius, 'attending', { by: P.sofie }),
+      member(TACO_ID, P.jonas, 'attending', { by: P.sofie }),
+    ],
+    inviteToken: 'taco-demo',
+    photos: [],
+    createdAt: iso(60 * 24 * 3),
+    activityType: 'dinner',
+    activityDetails: {},
   };
 
   // --- Kortkveld: polling, 5 of 8 answered ----------------------------------
@@ -842,7 +875,7 @@ export function createSeed(): DemoState {
     signedIn: false,
     me: { ...ME },
     friendships: seedFriendships(),
-    events: [padel, aufguss, nyttar, badstu, poker, middag, pokerPast, familyPast, ferie, kreta, ...festival],
+    events: [padel, aufguss, nyttar, taco, badstu, poker, middag, pokerPast, familyPast, ferie, kreta, ...festival],
     groups,
     notifications,
     guestName: null,

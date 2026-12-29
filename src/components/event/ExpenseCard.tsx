@@ -90,6 +90,8 @@ export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: 
   const [amount, setAmount] = useState('');
   // The kroner typed by hand, when the rate is not what the bank took. Null: the kroner from the rate.
   const [kroner, setKroner] = useState<string | null>(null);
+  // One line until somebody has paid for something.
+  const [open, setOpen] = useState(false);
   const isForeign = currency !== 'NOK';
   // Only fetched once a foreign currency is picked.
   const rates = useRates(isForeign);
@@ -158,6 +160,27 @@ export function ExpenseCard({ kitRef, split, style }: { kitRef: KitRef; split?: 
       toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
     }
   };
+
+  if (!data.expenses.length && data.me && !open) {
+    return (
+      <Card style={[{ paddingVertical: spacing.sm }, style]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 }}>
+          <Icon name="credit-card" size={16} color="primary" />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text variant="headline">Utlegg</Text>
+            <Text variant="footnote" color="textSecondary">
+              Har noen lagt ut for noe?
+            </Text>
+          </View>
+          <PressableScale onPress={() => setOpen(true)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Legg til utlegg" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text variant="footnote" color="primary">
+              Legg til
+            </Text>
+          </PressableScale>
+        </View>
+      </Card>
+    );
+  }
 
   return (
     <Card style={[{ gap: spacing.md }, style]}>

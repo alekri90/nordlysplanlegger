@@ -1,43 +1,55 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, Icon, Input, PressableScale, Text, useToast } from '@/components/ui';
+import { Button, Card, Divider, Icon, Input, PressableScale, Text, useToast } from '@/components/ui';
 import type { EventKit, PlannerEvent, Poll } from '@/data/types';
 import { useKitActions, usePolls, useSetActivityDetails } from '@/data/hooks';
-import { amountText, menuFor, menuQuestion, type BringSuggestion, type KitActivityType } from '@/lib/activities';
-import { withAmounts } from '@/lib/dishes';
+import { amountText, menuFor, menuQuestion, type ActivityType, type BringSuggestion, type KitActivityType } from '@/lib/activities';
+import { notListed, withAmounts } from '@/lib/dishes';
+import { inSentence } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
 
 import { partyTotals } from './KitParty';
 import { kitError } from './kitShared';
 
+export interface ReadyMenu {
+  poll: Poll;
+  winner: string;
+  items: BringSuggestion[];
+}
+
+/** Food questions that are decided, where what goes into the winner isn't on the list yet. */
+export function useReadyMenus(type: ActivityType | null, event: PlannerEvent, kit: EventKit | null | undefined): ReadyMenu[] {
+  const polls = usePolls({ eventId: event.id });
+  if (type?.kind !== 'kit' || type.kit.trip || !kit?.organizer) return [];
+  const done = new Set((event.activityDetails ?? kit.details ?? {}).menuDone ?? []);
+  const onList = kit.bring.map((b) => b.label);
+  return (
+    (polls.data ?? [])
+      .filter((p) => p.closed && p.winnerOptionId && !done.has(p.id) && menuQuestion(type, p.question))
+      .map((p) => {
+        const winner = p.options.find((o) => o.id === p.winnerOptionId)?.label ?? '';
+        const menu = menuFor(type, p.question, winner);
+        return { poll: p, winner, known: menu.length > 0, items: notListed(menu, onList) };
+      })
+      // A known dish that is all on the list already is done; an unknown one asks what it needs, unless it is there itself.
+      .filter((x) => x.winner && (x.items.length || (!x.known && notListed([{ label: x.winner, category: 'food' }], onList).length)))
+  );
+}
+
 /**
  * When a food question is decided («Taco» won, also one a guest suggested), the organizer gets what
- * usually goes into it — kjøttdeig, avocado, rømme … — to tick off, add to, and put on the list
- * under «Til taco», so everyone can take a part (or be asked).
+ * usually goes into it, in a few packages with amounts, to tick off, add to, and put on the list.
  */
-export function MenuFromPoll({ type, event, kit }: { type: KitActivityType; event: PlannerEvent; kit: EventKit }) {
-  const polls = usePolls({ eventId: event.id });
-  const details = event.activityDetails ?? kit.details ?? {};
-  const done = new Set(details.menuDone ?? []);
-  const onList = new Set(kit.bring.map((b) => b.label.toLowerCase()));
-
-  const ready = (polls.data ?? [])
-    .filter((p) => p.closed && p.winnerOptionId && !done.has(p.id) && menuQuestion(type, p.question))
-    .map((p) => {
-      const winner = p.options.find((o) => o.id === p.winnerOptionId)?.label ?? '';
-      const menu = menuFor(type, p.question, winner);
-      return { poll: p, winner, known: menu.length > 0, items: menu.filter((i) => !onList.has(i.label.toLowerCase())) };
-    })
-    // A known dish that is all on the list already is done; an unknown one asks what it needs.
-    .filter((x) => x.winner && (x.items.length || !x.known));
-  if (!ready.length) return null;
-
+export function MenuFromPoll({ type, event, kit }: { type: ActivityType | null; event: PlannerEvent; kit: EventKit }) {
+  const ready = useReadyMenus(type, event, kit);
+  if (type?.kind !== 'kit' || !ready.length) return null;
+  const done = (event.activityDetails ?? kit.details ?? {}).menuDone ?? [];
   return (
     <>
       {ready.map((r) => (
-        <MenuCard key={r.poll.id} poll={r.poll} winner={r.winner} items={r.items} type={type} event={event} kit={kit} done={[...done]} />
+        <MenuCard key={r.poll.id} poll={r.poll} winner={r.winner} items={r.items} type={type} event={event} kit={kit} done={done} />
       ))}
     </>
   );
@@ -57,10 +69,10 @@ const peopleText = (p: { adults: number; children: number }) =>
 
 function MenuCard({ poll, winner, items: plain, type, event, kit, done }: CardProps) {
   const colors = useColors();
-  // How much is needed, for the people coming: «Kjøttdeig · 7 pk à 400 g».
+  // How much is needed, for the people coming.
   const people = headcount(event, kit);
   const items = withAmounts(plain, people);
-  const sized = items.some((i) => (i.amount ?? 1) > 1);
+  const sized = items.some((i) => (i.amount ?? 1) > 1 || i.note);
   const toast = useToast();
   const actions = useKitActions({ eventId: event.id });
   const save = useSetActivityDetails();
@@ -91,48 +103,63 @@ function MenuCard({ poll, winner, items: plain, type, event, kit, done }: CardPr
     try {
       const list = picked.map((label) => {
         const s = items.find((i) => i.label === label);
-        return { label, category: s?.category ?? 'food', amount: s?.amount, unit: s?.unit, dish: single ? null : winner };
+        return { label, category: s?.category ?? 'food', amount: s?.amount, unit: s?.unit, note: s?.note, dish: single ? null : winner };
       });
       if (list.length) await actions.addItems.mutateAsync(list);
       await mark();
       haptics.success();
-      toast({ message: list.length ? `${list.length} ting lagt på lista – nå kan gjestene ta hver sin del` : 'Lagret', tone: 'success', icon: 'check' });
+      toast({ message: list.length ? `${list.length} ting lagt på lista` : 'Lagret', tone: 'success', icon: 'check' });
     } catch (e) {
       toast({ message: kitError(e), tone: 'error' });
     }
   };
 
   return (
-    <Card style={{ gap: spacing.md, backgroundColor: colors.successSoft, borderColor: colors.successSoft }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Icon name="award" size={18} tint={colors.success} />
-        <Text variant="headline" style={{ flex: 1 }}>
-          {winner} vant! Hvem lager hva?
+    <Card style={{ gap: spacing.md }}>
+      <View style={{ gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <Icon name="award" size={18} color="primary" />
+          <Text variant="headline" style={{ flex: 1 }}>
+            {winner} vant
+          </Text>
+        </View>
+        <Text variant="footnote" color="textSecondary">
+          {items.length ? `Legg det som trengs på lista${sized ? `. Regnet for ${peopleText(people)}` : ''}.` : `Hva trengs til ${inSentence(winner)}?`}
         </Text>
       </View>
-      <Text variant="callout">
-        {items.length
-          ? `Velg det som trengs til ${winner.toLowerCase()}. Det havner på lista, så kan gjestene ta hver sin del – eller du spør noen.`
-          : `Hva trengs til ${winner.toLowerCase()}? Skriv det inn, så kan gjestene ta hver sin del.`}
-      </Text>
 
       {all.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-          {all.map((l) => {
-            const s = items.find((i) => i.label === l);
-            const amount = s?.amount ? amountText(s.amount, s.unit) : '';
-            return <Chip key={l} label={amount ? `${l} · ${amount}` : l} selected={!off.includes(l)} onPress={() => toggle(l)} />;
+        <View>
+          {all.map((l, i) => {
+            const s = items.find((x) => x.label === l);
+            const on = !off.includes(l);
+            const under = [s?.amount ? amountText(s.amount, s.unit) : '', s?.note].filter(Boolean).join(' · ');
+            return (
+              <View key={l}>
+                {i ? <Divider /> : null}
+                <PressableScale
+                  onPress={() => toggle(l)}
+                  scaleTo={0.985}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={[l, under].filter(Boolean).join(', ')}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingVertical: spacing.sm }}
+                >
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text variant="callout">{l}</Text>
+                    {under ? (
+                      <Text variant="footnote" color="textSecondary">
+                        {under}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: on ? colors.primary : colors.borderStrong, backgroundColor: on ? colors.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                    {on ? <Icon name="check" size={15} tint={colors.textOnPrimary} /> : null}
+                  </View>
+                </PressableScale>
+              </View>
+            );
           })}
-        </View>
-      ) : null}
-      {sized ? (
-        <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
-          <View style={{ marginTop: 3 }}>
-            <Icon name="users" size={14} color="textSecondary" />
-          </View>
-          <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
-            {`Mengdene er regnet for ${peopleText(people)}. Det som trengs mye av, kan deles – og du kan endre mengden i lista etterpå.`}
-          </Text>
         </View>
       ) : null}
 
@@ -144,14 +171,14 @@ function MenuCard({ poll, winner, items: plain, type, event, kit, done }: CardPr
           onChangeText={(t) => setText(t.slice(0, 80))}
           returnKeyType="done"
           onSubmitEditing={addOwn}
-          accessibilityLabel={`Legg til noe til ${winner.toLowerCase()}`}
+          accessibilityLabel={`Legg til noe til ${inSentence(winner)}`}
         />
         <PressableScale
           onPress={addOwn}
           disabled={!text.trim()}
           accessibilityRole="button"
           accessibilityLabel="Legg til"
-          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', opacity: text.trim() ? 1 : 0.5 }}
+          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center', opacity: text.trim() ? 1 : 0.5 }}
         >
           <Icon name="plus" size={18} />
         </PressableScale>

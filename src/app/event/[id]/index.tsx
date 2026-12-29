@@ -9,7 +9,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RepeatEditor } from '@/components/create/RepeatEditor';
-import { ActivityKit } from '@/components/event/ActivityKit';
+import { ActivityKit, PartsSheet } from '@/components/event/ActivityKit';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { ActivityRoleCard, RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
 import { AttendeesSheet } from '@/components/event/AttendeesSheet';
@@ -30,7 +30,7 @@ import { GuestList } from '@/components/event/GuestList';
 import type { Company } from '@/components/event/CompanyRow';
 import { NoPushSheet } from '@/components/event/NoPushSheet';
 import { OrganizerGuestList } from '@/components/event/OrganizerGuestList';
-import { RemindSheet } from '@/components/event/RemindSheet';
+import { RemindSheet, type RemindAbout } from '@/components/event/RemindSheet';
 import { UpdateAppCard } from '@/components/event/UpdateAppCard';
 import { useWaitlistGate } from '@/components/event/useWaitlistGate';
 import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
@@ -39,18 +39,25 @@ import { profilePath } from '@/lib/username';
 import { EventFacts } from '@/components/event/EventFacts';
 import { InviteRightsCard } from '@/components/event/InviteRightsCard';
 import { datePassed, inviteRightView } from '@/lib/inviteRights';
+import { householdLine, PartySheet } from '@/components/kit/KitParty';
+import { useReadyMenus } from '@/components/kit/MenuFromPoll';
+import { FollowUpCard } from '@/components/tasks/FollowUp';
+import { People } from '@/components/tasks/People';
+import { TaskTab } from '@/components/tasks/TaskTab';
+import { useTasks } from '@/components/tasks/useTasks';
+import { WaitingCard } from '@/components/tasks/WaitingCard';
 import { useMemberActions } from '@/components/event/MemberMenu';
 import { CompanionsSheet, type CompanyOf } from '@/components/festival/CompanionsSheet';
-import { RemindButton, useSendReminder } from '@/components/event/RemindButton';
+import { isDated, RemindButton, useSendReminder } from '@/components/event/RemindButton';
 import { ResultsView } from '@/components/event/ResultsView';
 import { SeriesPeopleEditor } from '@/components/event/SeriesPeopleEditor';
 import { ShareSheet } from '@/components/event/ShareSheet';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
-import { Avatar, AvatarStack, BottomBar, Button, Card, EmptyState, Icon, IconButton, InlineActions, LinkedText, ListRow, PageSkeleton, PressableScale, Screen, Segmented, Sheet, Tag, Text, useToast } from '@/components/ui';
+import { Avatar, AvatarStack, BottomBar, Button, Card, Icon, IconButton, InlineActions, LinkedText, ListRow, PageSkeleton, PillTabs, PressableScale, Screen, Sheet, Tag, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
-import { queryClient, useAddEventPhotos, useCancelEvent, useDeleteEvent, useEventPeopleStatus, useFestival, useCinema, useCinemaActions, useEvent, usePolls, useSetActivityTheme, useSetRsvp, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
+import { queryClient, useAddEventPhotos, useCancelEvent, useDeleteEvent, useEventPeopleStatus, useFestival, useCinema, useCinemaActions, useEvent, useEventKit, usePolls, useSetActivityTheme, useSetRsvp, useTaskActions, useUpdateEvent, useUpdateEventSeries } from '@/data/hooks';
 import type { EventMember, EventSeriesInfo, PlannerEvent, RemindResult, SeriesPeople } from '@/data/types';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
@@ -60,7 +67,8 @@ import { addEventToCalendar } from '@/lib/eventActions';
 import { invitedLine, inviters } from '@/lib/inviters';
 import { countdown, firstName, timeHintLabel } from '@/lib/eventText';
 import { isNoNetwork } from '@/lib/network';
-import { activityType, blockOn, isNewerType, kitActivity, roleActivity } from '@/lib/activities';
+import { activityType, blockOn, dietOn, isNewerType, kitActivity, roleActivity, tasksOn } from '@/lib/activities';
+import { myHousehold } from '@/lib/eventTasks';
 import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
@@ -69,7 +77,7 @@ import { lastsDays } from '@/lib/trip';
 import { useIsInCalendar } from '@/state/calendarSync';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
-import { gutter, radius, spacing, useColors } from '@/theme';
+import { gutter, radius, spacing, useColors, useTheme } from '@/theme';
 
 /**
  * One route, one goal per state:
@@ -99,20 +107,37 @@ export default function EventScreen() {
   const isOrganizer = isOwner || !!e.members.find((m) => m.userId === me?.id)?.isCohost;
   if (e.status === 'polling' && isOrganizer) return <ResultsView event={e} />;
   if (e.status === 'polling' && e.inviteToken) return <Redirect href={`/i/${e.inviteToken}`} />;
-  return <EventDetail event={e} isOrganizer={isOrganizer} isOwner={isOwner} meId={me?.id} initialTab={fane === 'bilder' ? 'photos' : fane === 'detaljer' ? 'details' : undefined} followUp={folg} />;
+  return <EventDetail event={e} isOrganizer={isOrganizer} isOwner={isOwner} meId={me?.id} initialTab={fane ? (LINKED[fane] ?? 'plan') : undefined} toPhotos={fane === 'bilder'} followUp={folg} />;
 }
 
-type Tab = 'guests' | 'details' | 'photos';
+type Tab = 'plan' | 'tasks' | 'people';
+/** From a notification. The photos and the details stand on the plan. */
+const LINKED: Record<string, Tab> = { oppgaver: 'tasks', folk: 'people' };
 
 const NOBODY: Set<string> = new Set();
 
-function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followUp }: { event: PlannerEvent; isOrganizer: boolean; isOwner: boolean; meId?: string; /** From a push: «Del bildene» opens the photos. */ initialTab?: Tab; /** A member id: opens the sheet to tell them. */ followUp?: string }) {
+function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhotos, followUp }: { event: PlannerEvent; isOrganizer: boolean; isOwner: boolean; meId?: string; /** From a push. */ initialTab?: Tab; /** «Del bildene»: down to the photos. */ toPhotos?: boolean; /** A member id: opens the sheet to tell them. */ followUp?: string }) {
   const colors = useColors();
+  const { scheme } = useTheme();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
-  const [tab, setTab] = useState<Tab>(initialTab ?? 'guests');
-  // A new link to the same page («Del bildene» while it's open) switches the tab.
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'plan');
+  const frame = useFrame();
+  const scroll = useRef<ScrollView>(null);
+  const openTab = (next: Tab) => {
+    setTab(next);
+    // On a phone the photo gives way to a small header, so the page starts at the top again.
+    if (!frame.columns) scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+  const photosAt = useRef<View>(null);
+  const [photosShown, setPhotosShown] = useState(false);
+  const showPhotos = () => {
+    if (!toPhotos || photosShown) return;
+    setPhotosShown(true);
+    setTimeout(() => photosAt.current?.measureInWindow((_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 120), animated: true })), 350);
+  };
+  // A new link to the same page switches the tab.
   const [linkedTab, setLinkedTab] = useState(initialTab);
   if (linkedTab !== initialTab) {
     setLinkedTab(initialTab);
@@ -153,7 +178,13 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const [telling, setTelling] = useState<string | null>(followUp ?? null);
   const tellMember = telling && noPush.has(telling) ? (e.members.find((m) => m.id === telling) ?? null) : null;
   const [reminded, setReminded] = useState<RemindResult | null>(null);
-  const reminder = useSendReminder(e, setReminded);
+  const [remindedAbout, setRemindedAbout] = useState<RemindAbout>('reminder');
+  const showUnreached = (result: RemindResult, about: RemindAbout = 'reminder') => {
+    setRemindedAbout(about);
+    setReminded(result);
+  };
+  const reminder = useSendReminder(e, showUnreached);
+  const remind = { send: () => void reminder.send(), pending: reminder.pending };
   // From «N kommer»: the list closes first, then the profile or the menu opens (same iOS rule as above).
   const afterWho = useRef<(() => void) | null>(null);
   const fromWho = (id: string, ev: GestureResponderEvent, act: (m: EventMember, ev?: GestureResponderEvent) => void) => {
@@ -304,6 +335,26 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const themeSpec = activityType(e.activityType)?.theme ?? null;
   // The sauna master looking at their own evening: not a participant, sees time, place and theme.
   const roleHolder = !!e.activityRole?.mine && !mine && !isOrganizer;
+  // The list, who is with whom, and what everybody still has to answer: on every plan.
+  const kitRef = { eventId: e.id };
+  const by = firstName(e.organizer.name);
+  const kitQ = useEventKit(e.status === 'cancelled' || roleHolder ? {} : kitRef);
+  const kitData = kitQ.data ?? null;
+  const tasks = useTasks(kitData, kitRef, by);
+  const taskActions = useTaskActions(e.id);
+  const menus = useReadyMenus(kit, e, kitData);
+  const [adding, setAdding] = useState(false);
+  const [partsOpen, setPartsOpen] = useState(false);
+  // «Endre» at the bottom: how many we are, or that we can't come after all.
+  const [answerOpen, setAnswerOpen] = useState(false);
+  const [partyOpen, setPartyOpen] = useState(false);
+  const afterAnswer = useRef<(() => void) | null>(null);
+  const families = !!kit?.kit.party && !!kitData?.party;
+  const canList = e.status !== 'cancelled' && !roleHolder && tasksOn(activityType(e.activityType), e.activityDetails);
+  // Guests have nothing to see before there is something on it.
+  const showTasks = canList && (kitData ? kitData.bring.length > 0 || (isOrganizer && !isPast && !(trip && e.status === 'draft')) : tab === 'tasks' && kitQ.isPending);
+  const waitsAtTasks = menus.length > 0 || !!kitData?.waiting.some((w) => w === 'tasks' || w === 'asked');
+  const at: Tab = tab === 'tasks' && !showTasks ? 'plan' : tab;
   const canTheme = !!themeSpec && (isOrganizer || roleHolder) && e.status !== 'cancelled' && !isPast;
   const saveTheme = async (theme: string | null) => {
     try {
@@ -352,9 +403,10 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const myQueue = mine?.status === 'waitlisted' ? waitlist.findIndex((m) => m.id === mine.id) + 1 : 0;
   const showInterest = !isOrganizer && !!mine && mine.role === 'guest' && e.status === 'draft';
   // Beside the menu on a computer the photo is a card, and what you do stands to the right instead of at the bottom.
-  const frame = useFrame();
   const beside = frame.kind === 'shell';
-  const heroHeight = beside ? 340 : Math.round(Math.min(420, Math.max(320, screenHeight * 0.42)));
+  const heroHeight = beside ? 340 : Math.round(Math.min(340, Math.max(260, screenHeight * 0.34)));
+  const faces = new Map(e.members.map((m) => [m.id, m.person]));
+  const invite = inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined;
   const interested = e.members.filter((m) => m.role === 'guest' && m.status === 'attending').length;
   const notInterested = e.members.filter((m) => m.role === 'guest' && m.status === 'declined').length;
 
@@ -430,6 +482,21 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       </Animated.View>
     </View>
   );
+  const smallHeader = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingTop: insets.top + spacing.xs, paddingHorizontal: gutter - 10 }}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <IconButton icon="chevron-left" accessibilityLabel="Tilbake" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="headline" numberOfLines={1} accessibilityRole="header">
+          {e.title}
+        </Text>
+        <Text variant="footnote" color="textSecondary" numberOfLines={1}>
+          {whenLine}
+        </Text>
+      </View>
+      <IconButton icon={isOrganizer ? 'settings' : 'more-horizontal'} accessibilityLabel={isOrganizer ? 'Innstillinger' : 'Mer'} onPress={() => setMoreOpen(true)} />
+    </View>
+  );
   // Before a holiday is decided there is nothing here that its own cards don't say.
   const factsPart = trip && e.status === 'draft' ? null : (
     <EventFacts
@@ -485,7 +552,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       style={{ marginTop: e.status === 'draft' ? spacing.sm : spacing.xl }}
     />
   ) : kit && e.status !== 'cancelled' ? (
-    <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} isMember={!!mine} style={{ marginTop: spacing.xl }} />
+    <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} style={{ marginTop: spacing.xl }} />
   ) : isNewerType(e.activityType) && e.status !== 'cancelled' ? (
     <UpdateAppCard style={{ marginTop: spacing.xl }} />
   ) : null;
@@ -515,7 +582,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       </Text>
       <Button title="Finn neste dato" icon="refresh-cw" size="md" onPress={findDate} style={{ marginTop: spacing.lg }} />
     </Card>
-  ) : isPast || (isOrganizer && !e.groupId && e.status === 'confirmed' && e.members.length > 2) ? (
+  ) : isPast ? (
     <Card style={{ marginTop: spacing.xl, backgroundColor: colors.feature, borderWidth: 0 }}>
       <Text variant="title3" style={{ color: colors.textOnFeature }}>
         Skal dere gjøre dette igjen?
@@ -544,7 +611,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
   const ownPolls = polls.data?.filter((p) => !inPlan.has(p.id)) ?? [];
   const pollsPart = e.status !== 'cancelled' && !roleHolder && (ownPolls.length || (isOrganizer && !isPast)) ? (
     <View style={{ marginTop: spacing.xl }}>
-      <PollList polls={ownPolls} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} />
+      <PollList polls={ownPolls} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} fold />
     </View>
   ) : null;
   const holderPart = roleHolder ? (
@@ -566,59 +633,21 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       </Card>
     </View>
   ) : null;
-  const tabsPart = roleHolder ? null : (
-  <>
-  <View style={{ marginTop: spacing.xl }}>
-    <Segmented<Tab>
-      value={tab}
-      onChange={setTab}
-      items={[
-        { id: 'guests', label: 'Gjesteliste' },
-        { id: 'details', label: 'Detaljer' },
-        { id: 'photos', label: 'Bilder' },
-      ]}
-    />
-  </View>
-  
-  <View style={{ paddingTop: spacing.xl }}>
-    {tab === 'guests' ? (
-      isOrganizer ? (
-        <OrganizerGuestList
-          event={e}
-          meId={meId}
-          status={peopleStatus.data}
-          noPush={noPush}
-          pendingAction={<RemindButton event={e} onUnreached={setReminded} />}
-          onPressMember={people.onPress}
-          onPressNoPush={(m) => setTelling(m.id)}
-          onLongPressMember={people.onLongPress}
-          canHold={people.canHold}
-          along={withThem}
-          onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined}
-        />
-      ) : (
-        <GuestList event={e} meId={meId} interest={e.status === 'draft'} along={withThem} onPressMember={people.onPress} onInvite={inviteMore ? () => router.push(`/event/${e.id}/invite`) : undefined} />
-      )
-    ) : null}
-    {tab === 'details' ? (
-      <View style={{ gap: spacing.lg }}>
-        {e.description ? <LinkedText variant="body">{e.description}</LinkedText> : <Text variant="body" color="textSecondary">Ingen detaljer ennå.</Text>}
-        <Card style={{ paddingVertical: spacing.xs }}>
-          <ListRow icon="calendar" title={when} subtitle={time ?? undefined} />
-          {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
-          <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
-        </Card>
-        {isOrganizer ? <Button title="Legg til detaljer" variant="secondary" icon="edit-2" onPress={() => router.push(`/event/${e.id}/edit`)} /> : null}
-        {!trip && e.status !== 'cancelled' && e.status !== 'draft' && (!kit || blockOn(kit, e.activityDetails, 'split')) ? (
-          <ExpenseCard kitRef={{ eventId: e.id }} split={kit?.kit.party && isOrganizer ? { event: e, typeId: kit.id } : null} />
-        ) : null}
-      </View>
-    ) : null}
-    {tab === 'photos' && canAddPhotos ? (
-      <Button title="Del bilder" icon="image" variant="secondary" size="md" loading={addPhotosMutation.isPending} onPress={addPhotos} style={{ marginBottom: spacing.lg }} />
-    ) : null}
-    {tab === 'photos' ? (
-      e.photos.length ? (
+  const aboutPart = e.description ? (
+    <Card style={{ marginTop: spacing.md }}>
+      <LinkedText variant="body">{e.description}</LinkedText>
+    </Card>
+  ) : null;
+  const expensePart = !trip && e.status !== 'cancelled' && e.status !== 'draft' && (!kit || blockOn(kit, e.activityDetails, 'split')) ? (
+    <ExpenseCard kitRef={kitRef} split={kit?.kit.party && isOrganizer ? { event: e, typeId: kit.id } : null} style={{ marginTop: spacing.xl }} />
+  ) : null;
+  const photosPart = e.photos.length || canAddPhotos ? (
+    <View ref={photosAt} onLayout={showPhotos} collapsable={false} style={{ marginTop: spacing.xl, gap: spacing.md }}>
+      <Text variant="title3" accessibilityRole="header">
+        Bilder
+      </Text>
+      {canAddPhotos ? <Button title="Del bilder" icon="image" variant="secondary" size="md" loading={addPhotosMutation.isPending} onPress={addPhotos} /> : null}
+      {e.photos.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           {e.photos.map((p, i) => (
             <PressableScale key={p} onPress={() => setViewing(i)} scaleTo={0.97} accessibilityRole="imagebutton" accessibilityLabel={`Bilde ${i + 1} av ${e.photos.length}`} style={{ width: beside ? '32%' : '48.6%', aspectRatio: 1 }}>
@@ -626,15 +655,107 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
             </PressableScale>
           ))}
         </View>
+      ) : null}
+    </View>
+  ) : null;
+
+  // Above the tabs, on the plan: what somebody has to do something about.
+  const waitingPart = kitData && !isPast ? (
+    <>
+      <WaitingCard kit={kitData} kitRef={kitRef} tasks={tasks} by={by} polls={ownPolls} winners={canList ? menus.map((m) => m.winner) : []} onTasks={() => openTab('tasks')} style={{ marginBottom: spacing.md }} />
+      {isOrganizer && isDated(e) ? (
+        <View style={{ marginBottom: kitData.tasks?.missing.length ? spacing.md : 0 }}>
+          <FollowUpCard kit={kitData} remind={remind} />
+        </View>
+      ) : null}
+    </>
+  ) : null;
+  const tabsPart = roleHolder ? null : (
+    <PillTabs<Tab>
+      value={at}
+      onChange={openTab}
+      items={[
+        { id: 'plan', label: 'Plan' },
+        ...(showTasks ? [{ id: 'tasks' as const, label: 'Oppgaver', ...(waitsAtTasks ? { dot: true, says: 'Oppgaver, venter på deg' } : {}) }] : []),
+        { id: 'people', label: 'Folk' },
+      ]}
+    />
+  );
+  const tasksPart = (
+    <TaskTab
+      kit={kitData}
+      event={e}
+      type={activityType(e.activityType)}
+      tasks={tasks}
+      faces={faces}
+      closed={isPast}
+      adding={adding}
+      onAdding={setAdding}
+      addHere={beside}
+      remind={remind}
+      onUnreached={showUnreached}
+      style={{ marginTop: spacing.xl }}
+    />
+  );
+  // On a phone «Inviter flere» stands at the bottom for the organizer.
+  const inviteHere = beside || !isOrganizer ? invite : undefined;
+  const guestList = isOrganizer ? (
+    <OrganizerGuestList
+      event={e}
+      meId={meId}
+      status={peopleStatus.data}
+      noPush={noPush}
+      pendingAction={<RemindButton event={e} onUnreached={showUnreached} />}
+      onPressMember={people.onPress}
+      onPressNoPush={(m) => setTelling(m.id)}
+      onLongPressMember={people.onLongPress}
+      canHold={people.canHold}
+      along={withThem}
+      onInvite={families ? undefined : inviteHere}
+      foldComing={families}
+    />
+  ) : (
+    <GuestList event={e} meId={meId} interest={e.status === 'draft'} along={withThem} onPressMember={people.onPress} onInvite={families ? undefined : inviteHere} hideComing={families} />
+  );
+  const peoplePart = (
+    <>
+      {rightsPart}
+      {kitData ? (
+        <People
+          kit={kitData}
+          kitRef={kitRef}
+          by={by}
+          us={tasks.us}
+          families={families}
+          diet={dietOn(activityType(e.activityType), e.activityDetails)}
+          closed={isPast || e.status === 'cancelled'}
+          declined={e.members.filter((m) => m.status === 'declined').length}
+          faces={faces}
+          onInvite={inviteHere}
+          style={{ marginTop: spacing.xl }}
+        >
+          {guestList}
+        </People>
       ) : (
-        <EmptyState icon="image" title="Bildene kommer her" body={canAddPhotos ? 'Ingen har delt bilder ennå. Del de første!' : 'Fra dagen det skjer kan alle dele bilder her.'} />
-      )
-    ) : null}
-  </View>
-  </>
+        <View style={{ marginTop: spacing.xl }}>{guestList}</View>
+      )}
+    </>
   );
   // The answer, or the organizer's next step: at the bottom of the screen, or first in the right column on a computer.
-  const actionsPart = trip ? null : e.status === 'draft' && isOrganizer ? (
+  const mineHome = kitData ? myHousehold(kitData) : null;
+  const cantAfterAll = () =>
+    confirmDestructive(
+      tasks.us ? 'Kan dere ikke likevel?' : 'Kan du ikke likevel?',
+      `${by} får beskjed om at du ikke kommer.${kitData?.bring.some((b) => b.mine) ? ' Det du har tatt på lista, blir ledig igjen.' : ''}`,
+      'Meld meg av',
+      () => rsvp.mutate(false, { onSuccess: () => toast(`${by} har fått beskjed`) }),
+    );
+  const organizerBar = !isOrganizer || isPast || beside ? null : at === 'tasks' ? (
+    kitData?.bring.length ? <Button title="Ny oppgave" icon="plus" onPress={() => setAdding(true)} /> : null
+  ) : at === 'people' && invite ? (
+    <Button title="Inviter flere" icon="user-plus" onPress={invite} />
+  ) : null;
+  const actionsPart = organizerBar ? <BottomBar>{organizerBar}</BottomBar> : trip || (isOrganizer && at !== 'plan' && !beside) ? null : e.status === 'draft' && isOrganizer ? (
     <BottomBar>
       {interested || notInterested ? (
         <Text variant="callout" align="center" color="textSecondary">
@@ -699,27 +820,22 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
         <Icon name="check-circle" size={22} color="success" />
         <View style={{ flex: 1 }}>
-          <Text variant="headline">{ticketsBooked ? 'Billetten din er bestilt' : 'Du kommer'}</Text>
+          <Text variant="headline">{ticketsBooked ? 'Billetten din er bestilt' : families && tasks.us ? 'Dere kommer' : 'Du kommer'}</Text>
           {boundToTable ? (
             <Text variant="footnote" color="textSecondary">
-              Bindende påmeldt til bord. Snakk med {firstName(e.organizer.name)} hvis du ikke kan likevel.
+              Bindende påmeldt til bord. Snakk med {by} hvis du ikke kan likevel.
+            </Text>
+          ) : families && mineHome?.set ? (
+            <Text variant="footnote" color="textSecondary">
+              {householdLine(mineHome)}
             </Text>
           ) : null}
         </View>
-        {ticketsBooked || boundToTable ? null : <Button
-          title="Kan ikke likevel"
-          variant="secondary"
-          size="sm"
-          loading={rsvp.isPending}
-          onPress={() =>
-            confirmDestructive(
-              'Kan du ikke likevel?',
-              `${firstName(e.organizer.name)} får beskjed om at du ikke kommer.`,
-              'Meld meg av',
-              () => rsvp.mutate(false, { onSuccess: () => toast(`${firstName(e.organizer.name)} har fått beskjed`) }),
-            )
-          }
-        />}
+        {ticketsBooked || boundToTable ? null : families ? (
+          <Button title="Endre" accessibilityLabel="Endre svaret" variant="secondary" size="sm" loading={rsvp.isPending} onPress={() => setAnswerOpen(true)} />
+        ) : (
+          <Button title="Kan ikke likevel" variant="secondary" size="sm" loading={rsvp.isPending} onPress={cantAfterAll} />
+        )}
       </View>
     </BottomBar>
   ) : gated ? null : showRsvp ? (
@@ -756,31 +872,51 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
     </BottomBar>
   ) : null;
 
+  /** What stands to the right on a computer is left out of the plan there. */
+  const planPart = (side: boolean) => (
+    <>
+      {side ? null : <View style={{ marginTop: spacing.lg }}>{factsPart}</View>}
+      {aboutPart}
+      {isOrganizer ? null : messagesPart}
+      {kitPart}
+      {isOrganizer ? messagesPart : null}
+      {pollsPart}
+      {side ? null : payPart}
+      {expensePart}
+      {photosPart}
+      {side ? null : againPart}
+    </>
+  );
+  const tabContent = (side: boolean) => (at === 'tasks' ? tasksPart : at === 'people' ? peoplePart : planPart(side));
+  const above = (
+    <>
+      {gatedPart}
+      {rolePart}
+      {readyPart}
+      {gatedPart || rolePart || readyPart ? <View style={{ height: spacing.md }} /> : null}
+      {at === 'plan' && !frame.columns ? waitingPart : null}
+    </>
+  );
+
   return (
     <Screen edges={[]}>
       {beside ? (
-        <ScrollView contentContainerStyle={pageContent(frame)}>
+        <ScrollView ref={scroll} contentContainerStyle={pageContent(frame)}>
           {frame.columns ? (
             <Columns
               gap={0}
               main={
                 <>
                   {heroPart}
-                  {rolePart}
-                  {kitPart}
-                  {messagesPart}
-                  {pollsPart}
-                  {holderPart}
-                  {tabsPart}
+                  <View style={{ height: spacing.lg }} />
+                  {roleHolder ? <>{rolePart}{holderPart}</> : <>{above}{tabsPart}{tabContent(true)}</>}
                 </>
               }
               side={
                 <>
                   {actionsPart ? <View style={{ marginBottom: spacing.md }}><InlineActions>{actionsPart}</InlineActions></View> : null}
+                  {roleHolder ? null : waitingPart}
                   {factsPart}
-                  {gatedPart}
-                  {rightsPart}
-                  {readyPart}
                   {againPart}
                   {payPart}
                 </>
@@ -790,38 +926,16 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
             <>
               {heroPart}
               {actionsPart ? <View style={{ marginTop: spacing.lg }}><InlineActions>{actionsPart}</InlineActions></View> : null}
-              <View style={{ marginTop: spacing.md }}>{factsPart}</View>
-              {gatedPart}
-              {trip ? kitPart : rightsPart}
-              {rolePart}
-              {trip ? rightsPart : kitPart}
-              {readyPart}
-              {againPart}
-              {payPart}
-              {messagesPart}
-              {pollsPart}
-              {holderPart}
-              {tabsPart}
+              <View style={{ height: spacing.lg }} />
+              {roleHolder ? <>{factsPart}{rolePart}{holderPart}</> : <>{above}{tabsPart}{tabContent(false)}</>}
             </>
           )}
         </ScrollView>
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: 140 }}>
-          {heroPart}
-
-          <View style={{ paddingHorizontal: gutter, paddingTop: spacing.lg }}>
-            <Animated.View entering={FadeInDown.delay(120).duration(420)}>{factsPart}</Animated.View>
-            {gatedPart}
-            {trip ? kitPart : rightsPart}
-            {rolePart}
-            {trip ? rightsPart : kitPart}
-            {readyPart}
-            {againPart}
-            {payPart}
-            {messagesPart}
-            {pollsPart}
-            {holderPart}
-            {tabsPart}
+        <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: 140 }}>
+          {at === 'plan' ? heroPart : smallHeader}
+          <View style={{ paddingHorizontal: gutter, paddingTop: at === 'plan' ? spacing.lg : spacing.md }}>
+            {roleHolder ? <>{factsPart}{rolePart}{holderPart}</> : <>{at === 'plan' ? above : null}{tabsPart}{tabContent(false)}</>}
           </View>
         </ScrollView>
       )}
@@ -878,7 +992,45 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
         canManage={people.canHold}
       />
       {company ? <CompanionsSheet event={e} open={companyOf} onClose={() => setCompanyOf(null)} /> : null}
-      <RemindSheet event={e} result={reminded} onClose={() => setReminded(null)} />
+      <RemindSheet event={e} result={reminded} about={remindedAbout} onClose={() => setReminded(null)} />
+      {families ? (
+        <>
+          <Sheet
+            visible={answerOpen}
+            onClose={() => setAnswerOpen(false)}
+            title="Endre svaret"
+            onClosed={() => {
+              const open = afterAnswer.current;
+              afterAnswer.current = null;
+              open?.();
+            }}
+          >
+            <Card style={{ paddingVertical: spacing.xs }}>
+              <ListRow
+                icon="users"
+                title="Hvor mange dere er"
+                subtitle={mineHome?.set ? householdLine(mineHome) : 'Ikke svart'}
+                chevron
+                onPress={() => {
+                  afterAnswer.current = () => setPartyOpen(true);
+                  setAnswerOpen(false);
+                }}
+              />
+              <ListRow
+                icon="x-circle"
+                title="Kan ikke likevel"
+                destructive
+                onPress={() => {
+                  afterAnswer.current = cantAfterAll;
+                  setAnswerOpen(false);
+                }}
+              />
+            </Card>
+          </Sheet>
+          <PartySheet kit={kitData!} kitRef={kitRef} memberId={partyOpen ? kitData!.me : null} onClose={() => setPartyOpen(false)} />
+        </>
+      ) : null}
+      {kit?.kit.blocks && !trip && isOrganizer ? <PartsSheet visible={partsOpen} onClose={() => setPartsOpen(false)} type={kit} event={e} /> : null}
       {isOwner ? (
         <Sheet visible={rolesOpen} onClose={() => setRolesOpen(false)} title="Medarrangører og plasser" scroll>
           {roles ? <SeriesPeopleEditor members={e.members} value={roles} onChange={setRoles} recurring={!!e.series} /> : null}
@@ -984,6 +1136,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, followU
             onShare={() => openAfterMore(() => setShareOpen(true))}
             onRemind={() => openAfterMore(() => void reminder.send())}
             tellThem={tellThem}
+            autoRemind={kitData?.tasks && !trip && !festival ? { on: kitData.tasks.remind, onChange: (on) => taskActions.setRemind.mutateAsync(on) } : undefined}
+            onParts={kit?.kit.blocks && !trip ? () => openAfterMore(() => setPartsOpen(true)) : undefined}
             onCalendar={() => {
               setMoreOpen(false);
               void calendar();

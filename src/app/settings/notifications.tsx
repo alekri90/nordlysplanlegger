@@ -13,18 +13,19 @@ import { turnOffWebPush, turnOnWebPush, useWebPush } from '@/lib/webPush';
 import { radius, spacing } from '@/theme';
 
 const ROWS: { key: keyof NotificationPreferences; title: string; subtitle: string }[] = [
-  { key: 'responses', title: 'Svar', subtitle: 'Når gjengen svarer, når alle kan samme dag, og når noen melder seg av' },
+  { key: 'responses', title: 'Svar', subtitle: 'Når gjengen svarer, og når noen melder seg av' },
   { key: 'yesResponses', title: 'Når noen sier ja', subtitle: '«Kari er med» – når noen takker ja til noe du har laget, etter at datoen er satt' },
-  { key: 'dateLocked', title: 'Datoer og endringer', subtitle: 'Når en dato er bestemt eller endret, og når noe annet i planen endrer seg' },
   { key: 'messages', title: 'Beskjeder', subtitle: 'Nye beskjeder på et arrangement, og når noen spør om du vil invitere flere' },
-  { key: 'reminders', title: 'Påminnelser', subtitle: 'Mandag: denne uken · dagen før · 2 timer før · 2 timer etter at du så en invitasjon uten å svare' },
+  { key: 'reminders', title: 'Påminnelser', subtitle: 'Mandag: denne uken · dagen før · 2 timer før · å dele bilder etterpå' },
   { key: 'groupNudges', title: 'Forslag', subtitle: '«Skal vi finne neste dato?»' },
 ];
 
 /** Never switched off here. The phone's own setting still stops everything. */
 const ALWAYS: { title: string; subtitle: string }[] = [
   { title: 'Invitasjoner', subtitle: 'Når noen inviterer deg til noe' },
-  { title: 'Betaling, avlysning og ledig plass', subtitle: 'Viktig for pengene dine, for å vite at noe er avlyst, og når du har fått plass fra ventelisten' },
+  { title: 'Det du må svare på', subtitle: 'Når noen venter på svaret ditt, når det trengs noe til en plan, og når du har fått en oppgave' },
+  { title: 'Dato og avlysning', subtitle: 'Når datoen er bestemt, når alle kan samme dag, og når noe er avlyst' },
+  { title: 'Betaling og plass', subtitle: 'Når du skylder noen eller får penger, og når du har fått plass fra ventelisten' },
 ];
 
 export default function NotificationSettings() {

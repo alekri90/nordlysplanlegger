@@ -4,7 +4,7 @@ import type { MyMoney } from '@/lib/myMoney';
 import type { PlanStep } from '@/lib/planSteps';
 import type { RepeatConfig } from '@/lib/recurrence';
 
-import type { ISODate, ActivityDetailsData, BringItemInput, CategoryId, EventKit, KitRef, PartyInput,
+import type { ISODate, ActivityDetailsData, BringGift, BringItemInput, GiveResult, CategoryId, EventKit, KitRef, PartyInput,
   CreatePollInput,
   CinemaAction,
   CinemaView,
@@ -175,7 +175,7 @@ export interface Repository {
   setSeriesPeople(seriesId: string, people: SeriesPeople): Promise<void>;
   /** Organizer only. */
   getSeriesPeople(seriesId: string): Promise<SeriesPeople>;
-  /** «Minn på»: notifies everyone with an account who hasn't answered (not more than every 12 h). */
+  /** «Minn på» before there is a date, and on a holiday trip: everyone with an account who hasn't answered (not more than every 12 h). */
   remindPending(eventId: string): Promise<RemindResult>;
   /** Organizer side: who gets notifications, and when each was last asked to invite someone. */
   getEventPeopleStatus(eventId: string): Promise<EventPersonStatus[]>;
@@ -278,6 +278,14 @@ export interface Repository {
   kitBringCancelAsk(itemId: string, memberId: string): Promise<void>;
   /** The one asked answers: yes takes it, no makes it free again. */
   kitBringAnswer(ref: KitRef, itemId: string, accept: boolean): Promise<void>;
+  /** The organizer gives things away. They have them unless they say «Kan ikke»; each household is told once. */
+  kitBringGive(eventId: string, gifts: BringGift[]): Promise<GiveResult>;
+  /** «Si fra»: tells everyone who comes about the list (not more than every 12 h). */
+  kitTell(eventId: string): Promise<RemindResult>;
+  /** «Purr nå» on a plan with a date: everyone who lacks something, with what they lack (not more than every 12 h). */
+  kitRemind(eventId: string): Promise<RemindResult>;
+  /** Whether the app reminds those who lack something by itself. */
+  kitSetRemind(eventId: string, on: boolean): Promise<void>;
   kitRide(ref: KitRef, action: 'offer' | 'cancel' | 'join' | 'leave', input: { rideId?: string; seats?: number; from?: string | null }): Promise<void>;
   /** The organizer keeps the score: buy-ins and what the player ended with (null buy-ins removes them). */
   kitPokerSet(eventId: string, memberId: string, buyIns: number | null, cashOutOre?: number | null): Promise<void>;

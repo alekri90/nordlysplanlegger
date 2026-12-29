@@ -16,10 +16,14 @@ import { useAppFirst } from '@/components/event/useAppFirst';
 import { PaymentCard } from '@/components/payments/PaymentCard';
 import { PollCard } from '@/components/poll/PollCard';
 import { useFrame } from '@/components/shell/frame';
+import { LinkPanel } from '@/components/tasks/LinkPlan';
+import { TaskTab } from '@/components/tasks/TaskTab';
+import { useTasks } from '@/components/tasks/useTasks';
 import { TripPlan } from '@/components/trip/TripPlan';
 import { Avatar, AvatarStack, Button, Icon, IconButton, Tag, Text, useToast } from '@/components/ui';
-import { usePolls, useSubmitRsvp, useTrip } from '@/data/hooks';
+import { useEventKit, usePolls, useSubmitRsvp, useTrip } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
+import { activityType } from '@/lib/activities';
 import { firstName } from '@/lib/eventText';
 import { getGuestName } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
@@ -43,6 +47,9 @@ export function TripInvitation({ invite }: { invite: InviteView }) {
   const trip = useTrip(kitRef).data;
   const rsvp = useSubmitRsvp(invite.token);
   const polls = usePolls(kitRef);
+  const kit = useEventKit(kitRef).data;
+  const tasks = useTasks(kit, kitRef, firstName(invite.organizer.name));
+  const [adding, setAdding] = useState(false);
   // Someone with the app answers there, not as a guest here.
   const app = useAppFirst(invite.token, invite.myResponse?.status);
   const [knownName, setKnownName] = useState<string | null>(null);
@@ -163,7 +170,12 @@ export function TripInvitation({ invite }: { invite: InviteView }) {
             </Text>
           ) : null}
           {me && !isOrganizer ? <EventMessages eventId={e.id} isOrganizer={false} /> : null}
-          {!isOrganizer && (planning || going) ? (polls.data ?? []).map((p) => <PollCard key={p.id} poll={p} pollRef={kitRef} />) : null}
+          {!isOrganizer && (planning || going) ? (polls.data ?? []).map((p) => <PollCard key={p.id} poll={p} pollRef={kitRef} fold />) : null}
+          {going && kit?.bring.length ? (
+            <LinkPanel>
+              <TaskTab kit={kit} event={null} type={activityType('trip')} tasks={tasks} closed={closed} adding={adding} onAdding={setAdding} />
+            </LinkPanel>
+          ) : null}
           {going ? <PaymentCard kitRef={kitRef} /> : null}
           {going ? <ExpenseCard kitRef={kitRef} /> : null}
           {!me ? (

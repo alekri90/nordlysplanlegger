@@ -13,10 +13,10 @@ import { createDemoFestival } from './demoFestival';
 import { createDemoMoney } from './demoMoney';
 import { createDemoPayments } from './demoPayments';
 import { createDemoPlanning } from './demoPlanning';
+import { bringFull, bringSetShare, bringShares, bringTaken, createDemoTasks, newKit, type DemoKit } from './demoTasks';
 import { createDemoTrip } from './demoTrip';
 import { demoOwnerStats } from './demoStats';
 import type {
-  BringCategory,
   AppNotification,
   KitRef,
   Discoverability,
@@ -39,7 +39,7 @@ import type {
   DoneMarks,
   InterestStatus,
 } from '../types';
-import { createSeed, DEMO_DONE, DEMO_INTERESTS, FESTIVAL_ID, ME, NEW_YEAR_ID, PEOPLE, seedFestivalAnswers, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
+import { createSeed, DEMO_DONE, DEMO_INTERESTS, FESTIVAL_ID, ME, NEW_YEAR_ID, PEOPLE, TACO_ID, seedFestivalAnswers, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
 
 /**
  * In-memory implementation used when no backend is configured.
@@ -58,7 +58,7 @@ type DirectoryEntry = Person & { username: string; discoverability: Discoverabil
 type Account = { email: string; password: string | null; profile: Profile };
 
 let state: DemoState = createSeed();
-let prefs: NotificationPreferences = { responses: true, yesResponses: true, dateLocked: true, messages: true, reminders: true, groupNudges: true };
+let prefs: NotificationPreferences = { responses: true, yesResponses: true, messages: true, reminders: true, groupNudges: true };
 /** Accounts created through sign-up in this session (Emma is always available). */
 let accounts: Account[] = [];
 /** «Spør om å bli med» on friends-visible groups. */
@@ -431,58 +431,7 @@ function viewerMember(e: PlannerEvent, personalGuestId: string | null): EventMem
 }
 
 // --- Activity kits: diets, bring list, rides, poker (in memory, per event) ---
-type DemoKit = {
-  diets: Map<string, string>;
-  bring: DemoBring[];
-  rides: { id: string; driverId: string; seats: number; from: string | null; passengers: string[] }[];
-  poker: Map<string, { buyIns: number; cashOutOre: number | null }>;
-  /** Households: member → who they come with (a shared id), adults without an invitation, children. */
-  party: Map<string, DemoParty>;
-};
-type DemoParty = { household: string | null; extraAdults: number; children: number; set: boolean };
-type DemoBring = {
-  id: string;
-  label: string;
-  claimedBy: string | null;
-  addedBy: string | null;
-  category?: BringCategory | null;
-  amount?: number;
-  unit?: string | null;
-  /** Parts of a thing with an amount: member → count. */
-  claims?: Map<string, number>;
-  /** Questions: member → waiting or said no. */
-  asks?: Map<string, { note: string | null; by: string | null; declined: boolean }>;
-  /** Anyone can bring some: each one who brings is a claim of 1. */
-  open?: boolean;
-  dish?: string | null;
-};
 const kits = new Map<string, DemoKit>();
-const bringTaken = (b: DemoBring) =>
-  b.open ? (b.claims?.size ?? 0) : (b.amount ?? 1) <= 1 ? (b.claimedBy ? 1 : 0) : [...(b.claims ?? new Map()).values()].reduce((a, c) => a + c, 0);
-const bringFull = (b: DemoBring) => !b.open && bringTaken(b) >= (b.amount ?? 1);
-/** Take a share (0 takes it back); asks for it are done once it is full (mirrors bring_set_share). */
-function bringSetShare(b: DemoBring, member: string, count: number) {
-  if (b.open) {
-    const claims = (b.claims ??= new Map());
-    if (count > 0) claims.set(member, 1);
-    else claims.delete(member);
-  } else if ((b.amount ?? 1) <= 1) {
-    if (count > 0) {
-      if (b.claimedBy && b.claimedBy !== member) throw new Error('taken');
-      b.claimedBy = member;
-    } else if (b.claimedBy === member) b.claimedBy = null;
-  } else {
-    const claims = (b.claims ??= new Map());
-    const others = [...claims].filter(([m]) => m !== member).reduce((a, [, c]) => a + c, 0);
-    if (count > 0 && others + count > (b.amount ?? 1)) throw new Error('taken');
-    if (count <= 0) claims.delete(member);
-    else claims.set(member, count);
-  }
-  if (count > 0) {
-    b.asks?.delete(member);
-    if (bringFull(b)) for (const [m, a] of [...(b.asks ?? new Map())]) if (!a.declined) b.asks!.delete(m);
-  }
-}
 /** Shares of «Utlegg» per member, as expense_weight() on the server. */
 function weightsOf(e: PlannerEvent): Map<string, number> {
   const k = kitOf(e.id);
@@ -502,7 +451,8 @@ function weightsOf(e: PlannerEvent): Map<string, number> {
 }
 const kitOf = (eventId: string): DemoKit => {
   let k = kits.get(eventId);
-  if (!k) kits.set(eventId, (k = { diets: new Map(), bring: [], rides: [], poker: new Map(), party: new Map(tripPartySeeds(eventId)) }));
+  if (!k) kits.set(eventId, (k = { ...newKit(), party: new Map(tripPartySeeds(eventId)) }));
+  if (eventId === TACO_ID && !k.bring.length) seedTacoKit(k);
   if (eventId === NEW_YEAR_ID && !k.bring.length && !k.party.size) seedNewYearKit(k);
   return k;
 };
@@ -522,6 +472,25 @@ function seedNewYearKit(k: DemoKit) {
   );
 }
 
+/** The demo tacokveld at Sofie's: I am a guest, a couple of things are taken, one is given to me and the rest is free. */
+function seedTacoKit(k: DemoKit) {
+  const m = (u: string) => `${TACO_ID}-m-${u}`;
+  k.party.set(m('u-maja'), { household: 'h-taco', extraAdults: 0, children: 2, set: true });
+  k.party.set(m('u-marius'), { household: 'h-taco', extraAdults: 0, children: 2, set: true });
+  k.diets.set(m('u-maja'), 'Laktose');
+  k.tasks.toldAt = now();
+  const food = (id: string, label: string, note: string, claimedBy: string | null) => ({ id: `bring-taco-${id}`, label, note, category: 'food' as const, dish: 'Taco', claimedBy, addedBy: m('u-sofie') });
+  k.bring.push(
+    food('kjott', 'Kjøttdeig og krydder', '3 pk kjøttdeig, tacokrydder', m('u-maja')),
+    food('lefser', 'Lefser, skjell og chips', '3 pk tortillalefser, 2 pk tacoskjell, 2 poser nachochips', null),
+    food('gront', 'Grønnsaker', 'Avocado, mais, salat, tomat, agurk, rødløk', null),
+    food('romme', 'Rømme, ost og salsa', '2 beger rømme, revet ost, salsa', null),
+    { id: 'bring-taco-brus', label: 'Brus', category: 'drink', amount: 4, unit: 'flasker', claimedBy: null, addedBy: m('u-sofie'), claims: new Map([[m('u-jonas'), 2]]) },
+    { id: 'bring-taco-dessert', label: 'Dessert', category: 'food', claimedBy: null, addedBy: m('u-sofie') },
+    { id: 'bring-taco-rydde', label: 'Rydde kjøkkenet', category: 'task', claimedBy: null, addedBy: m('u-sofie') },
+  );
+}
+
 /** Households among those who haven't said no, those with someone coming first (mirrors get_event_kit). */
 function partyOf(e: PlannerEvent, k: DemoKit, org: boolean) {
   const live = e.members.filter((x) => x.status !== 'declined');
@@ -535,6 +504,7 @@ function partyOf(e: PlannerEvent, k: DemoKit, org: boolean) {
       const extra = Math.max(0, ...ps.map((p) => p?.extraAdults ?? 0));
       const sorted = [...ms].sort((a, b) => Number(b.status === 'attending') - Number(a.status === 'attending'));
       return {
+        id: key(ms[0].id),
         members: sorted.map((x) => ({ memberId: x.id, name: kitFirst(e, x.id), attending: x.status === 'attending' })),
         adults: ms.filter((x) => x.status === 'attending').length + extra,
         declaredAdults: ms.length + extra,
@@ -619,6 +589,22 @@ const planning = createDemoPlanning({
   notify: (userId, n) => notify(userId, n),
   messageEvent: (id) => messages.find((m) => m.id === id)?.eventId ?? null,
   weightsOf: (e) => weightsOf(e),
+});
+
+const tasks = createDemoTasks({
+  wait: async (ms) => {
+    await wait(ms);
+  },
+  now,
+  meId: () => meId(),
+  signedIn: () => state.signedIn,
+  findEvent: (id) => findEvent(id),
+  kitOf: (id) => kitOf(id),
+  first: (e, memberId) => kitFirst(e, memberId),
+  notify: (userId, n) => notify(userId, n),
+  getsPush: (m) => demoGetsPush(m),
+  voteWaits: (eventId, members) => planning.voteWaits(eventId, members),
+  remindPending: (eventId) => demoRepository.remindPending(eventId),
 });
 
 const payments = createDemoPayments({
@@ -820,6 +806,7 @@ export const demoRepository: Repository = {
 
   ...festival.methods,
   ...trip.methods,
+  ...tasks.methods,
   getEventPayments: payments.getEventPayments,
   paymentAction: payments.paymentAction,
   collectPayments: payments.collectPayments,
@@ -1107,6 +1094,7 @@ export const demoRepository: Repository = {
       m.waitlistedAt = m.status === 'waitlisted' ? (m.waitlistedAt ?? now()) : null;
       m.respondedAt = now();
       m.answerSetBy = null;
+      if (!attending) tasks.release(e, m);
       if (wasComing && !attending) demoPromote(e);
       demoRecount(e);
       demoCheckMinimum(e);
@@ -1705,13 +1693,21 @@ export const demoRepository: Repository = {
       organizer: org,
       details: e.activityDetails ?? null,
       myDiet: me ? (k.diets.get(me.id) ?? null) : null,
+      myDietNone: !!me && k.noDiet.has(me.id),
+      household: me ? (k.party.get(me.id)?.household ?? me.id) : null,
+      waiting: tasks.waiting(e, me?.id),
+      tasks: org ? tasks.status(e) : null,
       diets: org ? [...k.diets].map(([memberId, diet]) => ({ memberId, name: kitFirst(e, memberId), diet })).sort((a, b) => a.name.localeCompare(b.name)) : null,
       bring: k.bring.map((b) => {
         const myCount = !me ? 0 : b.open || (b.amount ?? 1) > 1 ? (b.claims?.get(me.id) ?? 0) : b.claimedBy === me.id ? 1 : 0;
         const ask = me ? b.asks?.get(me.id) : undefined;
+        const who = tasks.who(e, b);
+        const ourHouse = me ? (k.party.get(me.id)?.household ?? me.id) : null;
+        const ourShare = who.find((w) => w.household === ourHouse);
         return {
           id: b.id,
           label: b.label,
+          note: b.note ?? null,
           claimedBy: b.claimedBy ? kitFirst(e, b.claimedBy) : null,
           mine: myCount > 0,
           addedByMe: !!me && b.addedBy === me.id,
@@ -1725,6 +1721,10 @@ export const demoRepository: Repository = {
           askMe: ask && !ask.declined ? { note: ask.note, by: ask.by } : null,
           open: !!b.open,
           dish: b.dish ?? null,
+          who,
+          ours: !!ourShare,
+          ourCount: ourShare?.count ?? 0,
+          given: !!ourShare && bringShares(b).some(([m]) => b.given?.has(m) && (k.party.get(m)?.household ?? m) === ourHouse),
         };
       }),
       people: org
@@ -1819,8 +1819,11 @@ export const demoRepository: Repository = {
     const { e, me } = kitResolve(ref);
     if (!me) throw new Error('not_member');
     const k = kitOf(e.id);
-    if (diet?.trim()) k.diets.set(me.id, diet.trim().slice(0, 200));
-    else k.diets.delete(me.id);
+    k.diets.delete(me.id);
+    k.noDiet.delete(me.id);
+    const text = diet?.trim();
+    if (text && /^(ingen|ingenting|nei|nope|-|ingen allergier|har ingen)[.! ]*$/i.test(text)) k.noDiet.add(me.id);
+    else if (text) k.diets.set(me.id, text.slice(0, 200));
   },
 
   async kitBring(ref, action, input) {
@@ -1832,20 +1835,17 @@ export const demoRepository: Repository = {
       const label = input.label?.trim();
       if (!label) throw new Error('bad_label');
       k.bring.push({ id: uid('bring'), label: label.slice(0, 80), claimedBy: org ? null : (me?.id ?? null), addedBy: me?.id ?? null });
+      if (org) k.tasks.changedAt = now();
       return;
     }
     const item = k.bring.find((b) => b.id === input.itemId);
     if (!item) throw new Error('not_found');
     if (action === 'claim') {
       if (!me) throw new Error('not_member');
+      if (me.status === 'declined') throw new Error('not_coming');
       bringSetShare(item, me.id, item.open || (item.amount ?? 1) <= 1 ? 1 : (item.claims?.get(me.id) ?? 0) + 1);
     } else if (action === 'unclaim') {
-      if (!item.open && (item.amount ?? 1) <= 1) {
-        if (!(org || item.claimedBy === me?.id)) throw new Error('not_allowed');
-        item.claimedBy = null;
-      } else if (me && item.claims?.has(me.id)) item.claims.delete(me.id);
-      else if (org) item.claims?.clear();
-      else throw new Error('not_allowed');
+      tasks.giveBack(e, item, me, org);
     } else {
       if (!(org || (item.addedBy && item.addedBy === me?.id))) throw new Error('not_allowed');
       k.bring = k.bring.filter((b) => b.id !== item.id);
@@ -1854,12 +1854,16 @@ export const demoRepository: Repository = {
 
   async kitBringTake(ref, itemId, count) {
     await wait(100);
-    const { e, me } = kitResolve(ref);
+    const { e, me, org } = kitResolve(ref);
     if (!me) throw new Error('not_member');
     const item = kitOf(e.id).bring.find((b) => b.id === itemId);
     if (!item) throw new Error('not_found');
     if (count < 0 || count > (item.amount ?? 1)) throw new Error('bad_count');
+    if (!count) return tasks.giveBack(e, item, me, org);
+    if (me.status === 'declined') throw new Error('not_coming');
+    const had = item.claims?.get(me.id) ?? 0;
     bringSetShare(item, me.id, count);
+    tasks.takesLess(e, item, me, had, count);
   },
 
   async kitBringAddItems(ref, items) {
@@ -1878,6 +1882,7 @@ export const demoRepository: Repository = {
       k.bring.push({
         id: uid('bring'),
         label,
+        note: x.note?.trim().slice(0, 200) || null,
         category: x.category ?? null,
         amount,
         unit: open ? null : x.unit?.trim().slice(0, 20) || null,
@@ -1889,6 +1894,7 @@ export const demoRepository: Repository = {
       });
       added++;
     }
+    if (org && added) k.tasks.changedAt = now();
     return added;
   },
 
@@ -2133,6 +2139,7 @@ export const demoRepository: Repository = {
     m.status = answer;
     m.waitlistedAt = answer === 'waitlisted' ? (m.waitlistedAt ?? now()) : null;
     m.respondedAt = now();
+    if (!attending) tasks.release(e, m);
     if (wasComing && !attending) demoPromote(e);
     demoRecount(e);
     demoCheckMinimum(e);

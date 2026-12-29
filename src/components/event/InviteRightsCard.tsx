@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSetting';
-import { Button, Card, Divider, Icon, Text, useToast } from '@/components/ui';
+import { Button, Card, Icon, Text, useToast } from '@/components/ui';
 import { useEventMessages, useUpdateEvent } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import { datePassed, inviteRightView, seatsHeading } from '@/lib/inviteRights';
@@ -25,8 +24,8 @@ type Props = {
 };
 
 /**
- * Under the facts: who can invite and how. The organizer sees the seats, «Si fra om ledige plasser» and the switch; a
- * co-host or a guest who may invite sees the card with «Inviter» and «Del lenken».
+ * Among the people: who can invite and how. The organizer of a plan with a limit sees the seats and «Si fra om ledige
+ * plasser» (who may invite is a setting, behind the gear); a co-host or a guest who may invite gets «Inviter» and «Del lenken».
  */
 export function InviteRightsCard({ event: e, meId, isOwner, noPush, along, onInvite, onShareLink, style }: Props) {
   if (e.status === 'completed' || e.status === 'cancelled' || datePassed(e)) return null;
@@ -47,7 +46,7 @@ export function InviteRightsCard({ event: e, meId, isOwner, noPush, along, onInv
   );
 }
 
-/** The organizer: the seats, telling the others about free ones, and the switch for who may invite. Saved at once. */
+/** The organizer: the seats, and telling the others about free ones. Nothing when there is no limit and nothing to tell. */
 function OwnerSeats({ event: e, meId, noPush, along, style }: { event: PlannerEvent; meId?: string | null; noPush: Set<string>; along?: number; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const messages = useEventMessages(e.id);
@@ -74,11 +73,12 @@ function OwnerSeats({ event: e, meId, noPush, along, style }: { event: PlannerEv
     });
   };
 
+  if (isTrip(e) || (!e.maxParticipants && !announce)) return null;
   return (
-    <Card padded={false} style={style}>
-      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.md }}>
+    <>
+      <Card style={style}>
         <Text variant="headline" accessibilityRole="header">
-          {isTrip(e) ? 'Hvem kan invitere' : seatsHeading(e, along)}
+          {seatsHeading(e, along)}
         </Text>
         {free !== null && e.maxParticipants && (e.status === 'confirmed' || e.status === 'date_selected') ? (
           <View style={{ height: 8, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted, overflow: 'hidden', marginTop: spacing.md }}>
@@ -95,12 +95,8 @@ function OwnerSeats({ event: e, meId, noPush, along, style }: { event: PlannerEv
             </Text>
           </View>
         ) : null}
-      </View>
-      <Divider />
-      <View style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.xs }}>
-        <GuestsCanInviteSetting value={on} onChange={change} />
-      </View>
+      </Card>
       <FreePlacesSheet visible={telling} onClose={() => setTelling(false)} event={e} meId={meId} noPush={noPush} guestsCanInvite={on} onGuestsCanInvite={change} />
-    </Card>
+    </>
   );
 }

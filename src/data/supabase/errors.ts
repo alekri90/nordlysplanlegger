@@ -11,6 +11,8 @@ const CODES: Record<string, string> = {
   seats_taken: 'Flere sitter allerede på enn det',
   below_taken: 'Det er allerede tatt mer enn det – be noen angre først',
   full: 'Bilen er full',
+  not_coming: 'Du har sagt at du ikke kommer. Endre svaret først.',
+  nothing_free: 'Alt på lista er tatt',
   is_driver: 'Du kjører selv – avlys turen din først',
   own_ride: 'Du kjører selv – avlys turen din først',
   bad_seats: 'Velg mellom 1 og 8 seter',
