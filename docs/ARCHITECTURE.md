@@ -43,7 +43,7 @@ Faner (innlogget)
 
 Opprett-flyt (modal stack)
 1. Hva skal dere gjøre?   tittel → foreslått kategori → coverbilder (+ opplasting)
-2. Når?                   Finn en dato (hoved) · Fast dato · Ikke bestemt ennå
+2. Når?                   Finn en dato sammen (hoved) · Sett en fast dato · I dag eller i morgen · Velg dato senere · Spør én person først
 3a. Hvilke dager passer?  periode · hurtigvalg · kalender · tidspunkt
 3b. Hvilken dag?          (fast dato) én dag + tidspunkt
 4. Hvem skal være med?    gjenger → folk du har planlagt med → del lenke

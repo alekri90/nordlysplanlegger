@@ -131,7 +131,7 @@ function ClearanceView({ c, fresh }: { c: DateClearance; fresh: boolean }) {
         {c.status === 'answered' && ok.length > 1 ? (
           <Card style={{ marginTop: spacing.lg, paddingVertical: spacing.xs }}>
             <ListRow title="Ett arrangement for hver dag" subtitle={`${ok.length} arrangementer med de samme folkene`} radio selected={mode === 'each'} onPress={() => setMode('each')} />
-            <ListRow title="Gjengen velger én av dagene" subtitle="Som «Finn en dato», med dagene som passer" radio selected={mode === 'poll'} onPress={() => setMode('poll')} />
+            <ListRow title="Gjengen velger én av dagene" subtitle="Som «Finn en dato sammen», med dagene som passer" radio selected={mode === 'poll'} onPress={() => setMode('poll')} />
           </Card>
         ) : null}
 
