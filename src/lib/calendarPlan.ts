@@ -1,4 +1,5 @@
 import type { PlannerEvent } from '../data/types.ts';
+import { lengthOf } from './eventLength.ts';
 
 /** What one arrangement should look like in the phone's calendar. */
 export interface CalendarEntry {
@@ -8,6 +9,8 @@ export interface CalendarEntry {
   /** The last day of a weekend or a trip; null for one day. */
   endDate?: string | null;
   startTime: string | null; // HH:MM; null is all day
+  /** Only when an end is set; else it is three hours. */
+  durationMinutes?: number;
   location: string | null;
   notes: string;
   link: string;
@@ -40,7 +43,8 @@ export function eventIdFromNotes(notes: string | null | undefined, userId: strin
 }
 
 export function calendarFingerprint(e: CalendarEntry) {
-  return JSON.stringify([e.title, e.date, e.startTime, e.location, e.notes, ...(e.endDate ? [e.endDate] : [])]);
+  // What is seldom there is left out when it isn't, so entries written before it existed are not all written again.
+  return JSON.stringify([e.title, e.date, e.startTime, e.location, e.notes, ...(e.endDate ? [e.endDate] : []), ...(e.durationMinutes ? [e.durationMinutes] : [])]);
 }
 
 /** Only what you're actually going to: a set date, not past, and you haven't said no to it. */
@@ -58,12 +62,14 @@ export function calendarEntries(events: PlannerEvent[], meId: string, today: str
     if (!hosting && !going) continue;
     if (mine?.status === 'declined') continue;
     const link = calendarLink(webUrl, e.id, meId);
+    const minutes = lengthOf(e);
     entries.push({
       eventId: e.id,
       title: e.title,
       date: e.selectedDate,
       endDate: several ? e.endDate : null,
       startTime: e.startTime ?? (e.timeHint === 'evening' ? '18:00' : null),
+      ...(minutes && { durationMinutes: minutes }),
       location: e.location ? [e.location.name, e.location.address].filter(Boolean).join(', ') : null,
       notes: [e.description, link].filter(Boolean).join('\n\n'),
       link,

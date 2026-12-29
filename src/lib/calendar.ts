@@ -11,7 +11,8 @@ export interface CalendarEventInput {
   /** Last day, for a weekend or a trip. */
   endDate?: string | null;
   startTime?: string | null; // HH:MM
-  durationMinutes?: number;
+  /** Null: no end is set (three hours). */
+  durationMinutes?: number | null;
   location?: string | null;
   notes?: string | null;
   url?: string | null;

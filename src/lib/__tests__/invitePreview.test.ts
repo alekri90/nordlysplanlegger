@@ -35,6 +35,10 @@ describe('the invitation preview, before sending', () => {
     );
   });
 
+  it('a set day without a time says only the day: the plan began with «etter kl. 18», but nobody chose it', () => {
+    for (const timeHint of ['evening', 'daytime', 'any'] as const) assert.equal(invitePreview({ ...base, timeHint, startTime: null }, 'Kari').when, 'Lørdag 26. desember');
+  });
+
   it('without an account yet, the organizer is «deg»', () => {
     assert.equal(invitePreview(base, null).organizer, 'Arrangert av deg');
     assert.equal(invitePreview(base, '  ').organizer, 'Arrangert av deg');
@@ -51,7 +55,8 @@ describe('the invitation preview, before sending', () => {
 
   it('no date yet: «Dato kommer», and the guest says whether they are in', () => {
     const p = invitePreview({ ...base, dateMode: 'undecided', fixedDate: null, timeHint: 'any', startTime: null }, 'Kari');
-    assert.equal(p.when, 'Dato kommer · når som helst');
+    assert.equal(p.when, 'Dato kommer', '«når som helst» says nothing without a day');
+    assert.equal(invitePreview({ ...base, dateMode: 'undecided', fixedDate: null, timeHint: 'evening', startTime: null }, 'Kari').when, 'Dato kommer', 'nobody chose «etter kl. 18»');
     assert.equal(p.ask, 'undecided');
     assert.deepEqual(p.buttons, { decline: 'Ikke denne gangen', accept: 'Jeg er med' });
   });

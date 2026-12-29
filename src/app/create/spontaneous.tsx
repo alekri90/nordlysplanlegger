@@ -25,7 +25,7 @@ export default function CreateSpontaneous() {
 
   const choose = (d: 'today' | 'tomorrow', at: string | null) => {
     setDay(d);
-    draft.set({ dateMode: 'fixed', spontaneous: true, fixedDate: d === 'today' ? t : addDays(t, 1), timeHint: 'exact', startTime: at });
+    draft.set({ dateMode: 'fixed', spontaneous: true, fixedDate: d === 'today' ? t : addDays(t, 1), timeHint: 'exact', startTime: at, durationMinutes: null });
   };
 
   return (

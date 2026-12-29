@@ -22,7 +22,8 @@ import { holidayItems, kitActivity, pollClosesAt, roleActivity, sortProgram } fr
 import type { Group, Person } from '@/data/types';
 import { formatLong, periodLabelFor } from '@/lib/dates';
 import { priceToOrganizer } from '@/lib/payments';
-import { firstName } from '@/lib/eventText';
+import { clockSpan, sentLength } from '@/lib/eventLength';
+import { firstName, sentTimeHint } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { CHOOSE_QUESTION, deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { suggestDeadline } from '@/lib/trip';
@@ -124,8 +125,9 @@ export default function CreateWho() {
     draft.set({ memberIds: [...new Set([...draft.memberIds, ...usual.map((p) => p.id)])] });
   };
 
-  const sendActivity = async () => {
-    if (!type) return;
+  // Each of these says whether the plan went out.
+  const sendActivity = async (): Promise<boolean> => {
+    if (!type) return false;
     let venue = draft.venue;
     if (venue && !venue.id) {
       try {
@@ -144,8 +146,9 @@ export default function CreateWho() {
           title: draft.title.trim(),
           category: draft.category,
           coverImageUrl: draft.coverImageUrl,
-          timeHint: draft.timeHint,
+          timeHint: sentTimeHint(draft),
           startTime: draft.startTime,
+          durationMinutes: sentLength(draft),
           groupId: draft.groupId,
           memberIds: draft.memberIds,
           guestIds: draft.guestIds,
@@ -167,13 +170,15 @@ export default function CreateWho() {
       forgetSentDraft(draft);
       draft.reset();
       void leave({ pathname: '/rolle/[id]', params: { id: r.requestId, fresh: '1' } });
+      return true;
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
+      return false;
     }
   };
 
   // «Ferie»: the plan and what is decided about it, in one go.
-  const sendTrip = async (trip: TripDraft) => {
+  const sendTrip = async (trip: TripDraft): Promise<boolean> => {
     const decided = !trip.whenOpen && !trip.whereOpen && !trip.whatOpen;
     try {
       const result = await createTrip.mutateAsync({
@@ -212,14 +217,19 @@ export default function CreateWho() {
       forgetSentDraft(draft);
       dropSteps();
       router.replace({ pathname: '/create/sent', params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) } });
+      return true;
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
+      return false;
     }
   };
 
   // «Festival»: the plan with its days, tables and programme, in one go.
-  const sendFestival = async (f: FestivalDraft) => {
-    if (!f.startDate || !f.endDate) return router.push('/create/festival');
+  const sendFestival = async (f: FestivalDraft): Promise<boolean> => {
+    if (!f.startDate || !f.endDate) {
+      router.push('/create/festival');
+      return false;
+    }
     try {
       const result = await createFestival.mutateAsync({
         event: {
@@ -245,21 +255,14 @@ export default function CreateWho() {
       forgetSentDraft(draft);
       dropSteps();
       router.replace({ pathname: '/create/sent', params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) } });
+      return true;
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
+      return false;
     }
   };
 
-  const send = async () => {
-    if (!signedIn) {
-      countPlanStep('sign_in');
-      awaitingAuth.current = true;
-      router.push({ pathname: '/auth', params: { reason: 'send' } });
-      return;
-    }
-    if (type) return sendActivity();
-    if (draft.trip) return sendTrip(draft.trip);
-    if (draft.festival) return sendFestival(draft.festival);
+  const sendPlan = async (): Promise<boolean> => {
     try {
       const result = await createEvent.mutateAsync({
         title: draft.title.trim(),
@@ -268,8 +271,9 @@ export default function CreateWho() {
         dateMode: draft.dateMode,
         optionDates: draft.dateMode === 'poll' ? draft.optionDates : [],
         fixedDate: draft.dateMode === 'fixed' ? draft.fixedDate : null,
-        timeHint: draft.timeHint,
+        timeHint: sentTimeHint(draft),
         startTime: draft.startTime,
+        durationMinutes: sentLength(draft),
         periodLabel: draft.dateMode === 'poll' ? periodLabelFor(draft.optionDates) : null,
         groupId: draft.groupId,
         memberIds: draft.memberIds,
@@ -286,14 +290,21 @@ export default function CreateWho() {
         minParticipants: draft.minParticipants,
         placePoll: draft.placeOptions?.map((p) => p.trim()).filter(Boolean) ?? null,
       });
+      // From here the plan is out: what fails is said, and never leads back to sending it once more.
+      let missing = !!result.incomplete;
       // These are set right after, before a series copies them.
       if (draft.maxParticipants || draft.guestsCanInvite || draft.price) {
-        await repo.updateEvent(result.eventId, {
-          ...(draft.maxParticipants && { maxParticipants: draft.maxParticipants }),
-          ...(draft.guestsCanInvite && { guestsCanInvite: true }),
-          ...(draft.price && { price: draft.price }),
-        });
+        await repo
+          .updateEvent(result.eventId, {
+            ...(draft.maxParticipants && { maxParticipants: draft.maxParticipants }),
+            ...(draft.guestsCanInvite && { guestsCanInvite: true }),
+            ...(draft.price && { price: draft.price }),
+          })
+          .catch(() => {
+            missing = true;
+          });
       }
+      if (missing) toast({ message: 'Arrangementet er sendt, men ikke alt ble lagret. Se over det under «Endre».', tone: 'error' });
       // A building-block type: its details and the first bring list, before a series copies them.
       if (kit) {
         try {
@@ -350,9 +361,30 @@ export default function CreateWho() {
         pathname: '/create/sent',
         params: { id: result.eventId, token: result.inviteToken, guests: JSON.stringify(result.guests) },
       });
+      return true;
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende. Prøv igjen.', tone: 'error' });
+      return false;
     }
+  };
+
+  // One plan, however many times «Send» is tapped: held until this page is gone, let go only when nothing was sent.
+  const busy = useRef(false);
+  const [sending, setSending] = useState(false);
+  const send = async () => {
+    if (!signedIn) {
+      countPlanStep('sign_in');
+      awaitingAuth.current = true;
+      router.push({ pathname: '/auth', params: { reason: 'send' } });
+      return;
+    }
+    if (busy.current) return;
+    busy.current = true;
+    setSending(true);
+    const sent = await (type ? sendActivity() : draft.trip ? sendTrip(draft.trip) : draft.festival ? sendFestival(draft.festival) : sendPlan());
+    if (sent) return;
+    busy.current = false;
+    setSending(false);
   };
 
   // Continue automatically once the organizer has signed in. A new account first chooses its name
@@ -387,7 +419,7 @@ export default function CreateWho() {
             <View style={{ flex: 1 }}>
               <Text variant="headline">{draft.title}</Text>
               <Text variant="footnote" color="textSecondary">
-                {[formatLong(draft.fixedDate), draft.timeHint === 'exact' && draft.startTime && `kl. ${draft.startTime}`].filter(Boolean).join(' ')}
+                {[formatLong(draft.fixedDate), draft.timeHint === 'exact' && draft.startTime && `kl. ${clockSpan(draft)}`].filter(Boolean).join(' ')}
               </Text>
               {draft.placeName ? (
                 <Text variant="footnote" color="textSecondary">
@@ -582,9 +614,9 @@ export default function CreateWho() {
           variant="ink"
           title={type
             ? `Send forespørsel til ${draft.roleCandidates.map((c) => firstName(c.name)).slice(0, 2).join(' og ')}${nowDates.length ? (count ? ` · inviter ${count}` : ' · lag invitasjon') : ''}`
-            : draft.clearance ? (count ? `Fortsett · ${count} valgt` : 'Velg senere') : draft.spontaneous ? (count ? `Spør hvem som er gira · ${count}` : 'Lag lenke – hvem er gira?') : count ? `Send invitasjon · ${count + 1} personer` : 'Lag invitasjonslenke'}
+            : draft.clearance ? (count ? `Fortsett · ${count} valgt` : 'Velg senere') : draft.spontaneous ? (count ? `Spør hvem som er gira · ${count}` : 'Lag lenke – hvem er gira?') : count ? `Send invitasjon · ${count} ${count === 1 ? 'person' : 'personer'}` : 'Lag invitasjonslenke'}
           icon={draft.clearance ? 'arrow-right' : 'send'}
-          loading={createEvent.isPending || createTrip.isPending || createFestival.isPending || plan.isPending}
+          loading={sending}
           disabled={!draft.title.trim()}
           onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && (priceToOrganizer(draft.price) || collectsEarly) ? phone.ensure(send, 'send', !priceToOrganizer(draft.price)) : send())}
         />

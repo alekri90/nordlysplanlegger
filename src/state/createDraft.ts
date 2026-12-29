@@ -11,6 +11,7 @@ import type { CatalogShow, ShowDate, ShowPlan } from '@/lib/showCatalog';
 import type { PlacePlan } from '@/lib/placeCatalog';
 import type { RestaurantPlan } from '@/lib/restaurantCatalog';
 import { today, weekday } from '@/lib/dates';
+import { lengthOf } from '@/lib/eventLength';
 import { upcomingNow } from '@/data/festivals';
 import { blankPlan, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
 import type { FestivalPicks } from '@/lib/festivalChoices';
@@ -43,6 +44,8 @@ export type CreateDraft = {
   datePreset: boolean;
   timeHint: TimeHint;
   startTime: string | null;
+  /** How long it lasts (minutes); null: no end is said. */
+  durationMinutes: number | null;
   groupId: string | null;
   /** People with accounts. */
   memberIds: string[];
@@ -212,6 +215,7 @@ const initial = (): CreateDraft => ({
   datePreset: false,
   timeHint: 'evening',
   startTime: null,
+  durationMinutes: null,
   groupId: null,
   memberIds: [],
   guestIds: [],
@@ -296,17 +300,17 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       trip: type?.kind === 'kit' && type.kit.trip ? (get().trip ?? blankTrip()) : null,
       festival: type?.kind === 'kit' && type.kit.festival ? (get().festival ?? blankFestival()) : null,
       // Where and when a festival was are its own.
-      ...(previousFestival?.presetId && previousType === 'festival' && type?.id !== 'festival' && { placeName: '', startTime: null, timeHint: 'evening' as const }),
+      ...(previousFestival?.presetId && previousType === 'festival' && type?.id !== 'festival' && { placeName: '', startTime: null, durationMinutes: null, timeHint: 'evening' as const }),
       ...(preset && fromPreset(preset)),
       choose: null,
     });
     // A holiday has its day: only the time is left to choose («Når på dagen?»).
     const holiday = type?.kind === 'kit' ? type.kit.holiday : undefined;
     if (holiday) {
-      set({ dateMode: 'fixed', fixedDate: nextHoliday(holiday, today()), datePreset: true, timeHint: 'exact', startTime: holiday.time });
+      set({ dateMode: 'fixed', fixedDate: nextHoliday(holiday, today()), datePreset: true, timeHint: 'exact', startTime: holiday.time, durationMinutes: null });
     } else if (get().datePreset && kitActivity(previousType)?.kit.holiday) {
       // Switched away from a holiday: its day was never chosen by the user.
-      set({ dateMode: 'poll', fixedDate: null, datePreset: false, timeHint: 'evening', startTime: null });
+      set({ dateMode: 'poll', fixedDate: null, datePreset: false, timeHint: 'evening', startTime: null, durationMinutes: null });
     }
   },
   setTitle: (title) => {
@@ -350,6 +354,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       placeName: last.location?.name ?? '',
       timeHint: last.timeHint,
       startTime: last.startTime ?? null,
+      durationMinutes: lengthOf(last),
       // Same rhythm as last time: the same weekday over the coming weeks.
       ...(last.selectedDate ? { optionDates: suggestDatesForWeekdays([weekday(last.selectedDate)]) } : {}),
       ...(isTrip(last) && { activityType: 'trip' as const, trip: blankTrip(), optionDates: [], source: 'new' as const }),
@@ -365,6 +370,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       coverImageUrl: event.coverImageUrl,
       timeHint: event.timeHint,
       startTime: event.startTime ?? null,
+      durationMinutes: lengthOf(event),
       groupId: event.groupId ?? null,
       memberIds: event.members.map((m) => m.userId).filter((id): id is string => !!id && id !== me),
       guestIds: event.members.filter((m) => !m.userId).map((m) => m.person.id),
@@ -385,6 +391,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       placeName: event.location?.name ?? '',
       timeHint: event.timeHint,
       startTime: event.startTime ?? null,
+      durationMinutes: lengthOf(event),
       groupId: event.groupId ?? null,
       memberIds: event.members.map((m) => m.userId).filter((id): id is string => !!id && id !== me),
       guestIds: event.members.filter((m) => !m.userId).map((m) => m.person.id),
@@ -438,6 +445,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       optionDates: [],
       timeHint: p.time ? 'exact' : 'any',
       startTime: p.time,
+      durationMinutes: null,
       suggested: true,
     });
   },
@@ -455,7 +463,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     const kit = kitOf(hit);
     if (kit !== draft.activityType) get().chooseActivity(kit);
     // A day they came with stays, also when it is «Julaften» they do again.
-    if (draft.datePreset && !kitActivity(draft.activityType)?.kit.holiday) set({ dateMode: draft.dateMode, fixedDate: draft.fixedDate, datePreset: true, timeHint: draft.timeHint, startTime: draft.startTime });
+    if (draft.datePreset && !kitActivity(draft.activityType)?.kit.holiday) set({ dateMode: draft.dateMode, fixedDate: draft.fixedDate, datePreset: true, timeHint: draft.timeHint, startTime: draft.startTime, durationMinutes: draft.durationMinutes });
     const patch = pickPatch(hit, { ...draft, activityDetails: get().activityDetails }, written, coverImageUrl, me);
     const { kind } = hit;
     const id = kind === 'place' ? hit.place.id : kind === 'food' ? hit.restaurant.id : kind === 'concert' ? hit.concert.id : kind === 'show' ? hit.show.id : hit.event.id;

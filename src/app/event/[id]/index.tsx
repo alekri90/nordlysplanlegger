@@ -62,10 +62,10 @@ import type { EventMember, EventSeriesInfo, PlannerEvent, RemindResult, SeriesPe
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
 import { thumb } from '@/lib/categories';
-import { formatLong, formatMedium, formatTime, today } from '@/lib/dates';
+import { formatLong, formatMedium, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
 import { invitedLine, inviters } from '@/lib/inviters';
-import { countdown, firstName, timeHintLabel } from '@/lib/eventText';
+import { countdown, firstName, timePart } from '@/lib/eventText';
 import { isNoNetwork } from '@/lib/network';
 import { activityType, blockOn, dietOn, isNewerType, kitActivity, roleActivity, tasksOn } from '@/lib/activities';
 import { myHousehold } from '@/lib/eventTasks';
@@ -73,7 +73,8 @@ import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
 import { formatRange, minimumNote, namesText } from '@/lib/planning';
-import { lastsDays } from '@/lib/trip';
+import { lengthOf } from '@/lib/eventLength';
+import { isOver, lastsDays } from '@/lib/trip';
 import { useIsInCalendar } from '@/state/calendarSync';
 import { useCreateDraft } from '@/state/createDraft';
 import { useMe } from '@/state/session';
@@ -238,8 +239,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
     if (unseen) repo.markEventOpened(e.id).catch(() => {});
   }, [unseen, e.id]);
   const when = e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatLong(e.selectedDate)) : e.periodLabel ?? 'Dato ikke bestemt';
-  // A holiday or a festival without a time has none to show: «Når som helst» would be wrong.
-  const time = e.startTime ? `Kl. ${formatTime(e.startTime)}` : e.selectedDate && e.activityType !== 'trip' && e.activityType !== 'festival' ? timeHintLabel(e.timeHint) : null;
+  const time = e.startTime || e.selectedDate ? timePart(e, false) : null;
   const place = e.location ? `${e.location.name}${e.location.detailsPending ? ' (detaljer kommer)' : ''}` : null;
 
   const findDate = () => {
@@ -318,7 +318,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
     }
   };
 
-  const showRsvp = !isOrganizer && !!mine && e.activityType !== 'trip' && (e.status === 'confirmed' || e.status === 'date_selected');
+  const showRsvp = !isOrganizer && !!mine && e.activityType !== 'trip' && (e.status === 'confirmed' || e.status === 'date_selected') && !isOver(e);
   const waitlist = e.members.filter((m) => m.status === 'waitlisted').sort((a, b) => (a.waitlistedAt ?? '').localeCompare(b.waitlistedAt ?? ''));
   const full = !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
   // Full, and a push can't reach me: what to do first instead of «Sett meg på venteliste».
@@ -376,8 +376,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       : `${Math.max(0, e.maxParticipants - (e.placesTaken ?? 0))} av ${e.maxParticipants} plasser ledige`
     : `${coming.length + along} kommer`;
   // «Tir 24. november · kl. 19:00»
-  const timePart = e.startTime ? `kl. ${formatTime(e.startTime)}` : e.selectedDate && !trip && e.activityType !== 'festival' ? timeHintLabel(e.timeHint).replace(/^./, (ch) => ch.toLowerCase()) : null;
-  const whenLine = [e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatMedium(e.selectedDate)) : (e.periodLabel ?? 'Dato kommer'), timePart].filter(Boolean).join(' · ');
+  const whenLine = [e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatMedium(e.selectedDate)) : (e.periodLabel ?? 'Dato kommer'), time].filter(Boolean).join(' · ');
   const minNote = isPast || e.status === 'cancelled' ? null : minimumNote(e);
   // A shared total (Aufguss): total, how many share it, and per person — an estimate until full.
   // A building-block type names its price (the card's heading): «Buy-in», «Banepris».
@@ -504,7 +503,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       onAddToCalendar={canAddToCalendar ? calendar : undefined}
       inCalendar={inCalendar}
       whenAction={isOrganizer && !trip && !e.startTime && e.selectedDate && !isPast && e.status !== 'cancelled' ? { label: 'Sett tid', onPress: () => router.push(`/event/${e.id}/edit`) } : undefined}
-      place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : null, address: e.location.address } : null}
+      place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : null, address: e.location.address, people: e.members.map((m) => m.person.name) } : null}
       price={price ? { view: price, title: kit?.kit.price?.label ?? 'Pris', exempt: mine?.paysShare === false } : null}
       notes={[
         ...(minNote ? [{ icon: minNote.reached ? ('check-circle' as const) : ('users' as const), text: minNote.text }] : []),
@@ -618,7 +617,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
     <View style={{ marginTop: spacing.xl, gap: spacing.lg }}>
       {e.description ? <LinkedText variant="body">{e.description}</LinkedText> : null}
       <Card style={{ paddingVertical: spacing.xs }}>
-        <ListRow icon="calendar" title={when} subtitle={time ?? undefined} />
+        <ListRow icon="calendar" title={when} subtitle={time ? time.replace(/^./, (c) => c.toUpperCase()) : undefined} />
         {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
         <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
         {e.activityRole?.token ? (
@@ -840,7 +839,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
     </BottomBar>
   ) : gated ? null : showRsvp ? (
     <BottomBar>
-      {mine!.status !== 'declined' ? <CalendarConflict when={{ date: e.selectedDate!, startTime: e.startTime, timeHint: e.timeHint, eventId: e.id }} /> : null}
+      {mine!.status !== 'declined' ? <CalendarConflict when={{ date: e.selectedDate!, startTime: e.startTime, durationMinutes: lengthOf(e), timeHint: e.timeHint, eventId: e.id }} /> : null}
       <Text variant="callout" align="center" color="textSecondary">
         {mine!.status === 'declined' ? 'Du har sagt at du ikke kan' : e.spontaneous ? 'Er du gira?' : 'Kommer du?'}
       </Text>

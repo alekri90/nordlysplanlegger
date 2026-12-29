@@ -83,6 +83,15 @@ export type ColorTokens = {
   textOnFeature: string;
   /** Behind the phone-width web layout on desktop. */
   backdrop: string;
+  /** Icon tiles that only tell choices apart (they mean nothing by themselves, unlike green and amber above): the tile, and the icon on it. */
+  tileLilac: string;
+  onTileLilac: string;
+  tilePeach: string;
+  onTilePeach: string;
+  tileMint: string;
+  onTileMint: string;
+  tileSky: string;
+  onTileSky: string;
 };
 
 export const lightColors: ColorTokens = {
@@ -121,6 +130,14 @@ export const lightColors: ColorTokens = {
   feature: palette.sand900,
   textOnFeature: '#FFFFFF',
   backdrop: palette.sand200,
+  tileLilac: '#EEE6FA',
+  onTileLilac: '#45297A',
+  tilePeach: '#FFE6D2',
+  onTilePeach: '#6E3B0C',
+  tileMint: '#DFF3E4',
+  onTileMint: '#134A30',
+  tileSky: '#DDECF9',
+  onTileSky: '#174468',
 };
 
 export const darkColors: ColorTokens = {
@@ -159,6 +176,14 @@ export const darkColors: ColorTokens = {
   feature: palette.night750,
   textOnFeature: palette.night100,
   backdrop: '#0B0C10',
+  tileLilac: '#2B2440',
+  onTileLilac: '#CDBBF5',
+  tilePeach: '#3A2919',
+  onTilePeach: '#F4C79C',
+  tileMint: '#183023',
+  onTileMint: '#93DFB3',
+  tileSky: '#192C3F',
+  onTileSky: '#A6CDF3',
 };
 
 /** Albert Sans: a geometric, Scandinavian-drawn sans — round and friendly, still crisp at small sizes. */

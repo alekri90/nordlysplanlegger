@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="196 139 621 592" width="284" height="271">
+  <defs>
+    <linearGradient id="top" gradientUnits="userSpaceOnUse" x1="197" y1="0" x2="816" y2="0">
+      <stop offset="0" stop-color="#FC4C82"/><stop offset=".2" stop-color="#FB447C"/><stop offset=".42" stop-color="#FC586D"/><stop offset=".56" stop-color="#FB6F58"/><stop offset=".68" stop-color="#FB734C"/><stop offset=".86" stop-color="#FB9A40"/><stop offset="1" stop-color="#FBC058"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="page" gradientUnits="userSpaceOnUse" x1="197" y1="720" x2="816" y2="322"><stop offset="0" stop-color="#F9E1DB"/><stop offset=".5" stop-color="#FAEBE1"/><stop offset="1" stop-color="#FCF3E7"/></linearGradient>
+    <linearGradient id="cell" gradientUnits="userSpaceOnUse" x1="256" y1="0" x2="758" y2="0"><stop offset="0" stop-color="#FBCFCB"/><stop offset="1" stop-color="#FBD6C8"/></linearGradient>
+    <linearGradient id="day" x1="0" y1="0" x2="1" y2="1"><stop offset=".05" stop-color="#FD5488"/><stop offset=".5" stop-color="#FF7A62"/><stop offset="1" stop-color="#FAC046"/></linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F9F1EC"/><stop offset=".3" stop-color="#FBD8D6"/><stop offset="1" stop-color="#FBB9BC"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".45"/></linearGradient>
+  </defs>
+  <path fill="url(#top)" d="M198 380V300A105 105 0 0 1 303 195H711A105 105 0 0 1 816 300V326H262Z"/>
+  <path fill="url(#shine)" d="M198 380V300A105 105 0 0 1 303 195H711A105 105 0 0 1 816 300V326H262Z"/>
+  <path fill="url(#page)" d="M197 384A62 62 0 0 1 259 322H776A40 32 0 0 0 816 290V640A90 90 0 0 1 726 730H287A90 90 0 0 1 197 640Z"/>
+  <g fill="url(#cell)">
+    <rect x="256" y="364" width="96" height="89" rx="20"/><rect x="389" y="364" width="97" height="89" rx="20"/><rect x="661" y="364" width="97" height="89" rx="20"/>
+    <rect x="256" y="475" width="96" height="89" rx="20"/><rect x="389" y="475" width="97" height="89" rx="20"/><rect x="523" y="475" width="98" height="89" rx="20"/><rect x="661" y="475" width="97" height="89" rx="20"/>
+    <rect x="256" y="586" width="96" height="89" rx="20"/><rect x="389" y="586" width="97" height="89" rx="20"/><rect x="523" y="586" width="98" height="89" rx="20"/><rect x="661" y="586" width="97" height="89" rx="20"/>
+  </g>
+  <rect x="523" y="364" width="98" height="89" rx="20" fill="url(#day)"/>
+  <ellipse cx="357.500" cy="252" rx="50" ry="36" fill="#CE0934"/><ellipse cx="657.500" cy="252" rx="50" ry="36" fill="#DC350F"/>
+  <g><rect x="321" y="140" width="73" height="139" rx="36.500" fill="url(#ring)"/><rect x="321" y="140" width="73" height="139" rx="36.500" fill="url(#edge)"/>
+  <rect x="621" y="140" width="73" height="139" rx="36.500" fill="url(#ring)"/><rect x="621" y="140" width="73" height="139" rx="36.500" fill="url(#edge)"/></g>
+</svg>

@@ -663,6 +663,7 @@ console.log('\nRecurring events');
   await check('calendar dates: a cancelled date is skipped, «herfra» ends it, the basics follow every round', async () => {
     await as(host);
     const [{ r }] = await q(`select create_event($1) r`, [{ title: 'Padel', category: 'sport', date_mode: 'fixed', fixed_date: '2030-01-03', time_hint: 'exact', start_time: '18:00', group_id: gang, member_user_ids: [a] }]);
+    await q(`update events set duration_minutes = 90 where id = $1`, [r.event_id]);
     const [{ s }] = await q(`select create_event_series($1, $2) s`, [r.event_id, { unit: 'week', count: 1, date_mode: 'fixed' }]);
     await as(a);
     await assert.rejects(q(`select skip_series_date($1, '2030-01-10')`, [s]), /not_organizer/);
@@ -675,13 +676,25 @@ console.log('\nRecurring events');
     await as(a);
     assert.deepEqual((await q(`select date::text d from event_series_skips where series_id = $1`, [s])).map((x) => x.d), ['2030-01-10'], 'members see the skips');
     await as(host);
+    // From an app that knows nothing about when it ends: what the series has, stays.
     await q(`select set_series_basics($1, $2)`, [s, { title: 'Padel på Frogner', start_time: '19:30', location_name: 'Frogner', description: '' }]);
+    assert.equal((await q(`select duration_minutes m from event_series where id = $1`, [s]))[0].m, 90, 'the first event gave the series its length');
     await as(null);
     await q(`select run_event_series('2030-01-04 10:00+00')`);
     const list = await occ(s);
     assert.deepEqual(list.map((e) => e.d), ['2030-01-03', '2030-01-17'], 'the 10th is skipped');
-    const [n] = await q(`select e.title, e.start_time::text t, l.name from events e left join event_locations l on l.event_id = e.id where e.id = $1`, [list[1].id]);
-    assert.deepEqual([n.title, n.t, n.name], ['Padel på Frogner', '19:30:00', 'Frogner']);
+    const [n] = await q(`select e.title, e.start_time::text t, e.duration_minutes m, l.name from events e left join event_locations l on l.event_id = e.id where e.id = $1`, [list[1].id]);
+    assert.deepEqual([n.title, n.t, n.m, n.name], ['Padel på Frogner', '19:30:00', 90, 'Frogner']);
+    // One round that goes on longer is that round only; «alle gangene fremover» is the series.
+    await as(host);
+    await q(`update events set duration_minutes = 240 where id = $1`, [list[1].id]);
+    const lasts = async () => (await q(`select duration_minutes m from event_series where id = $1`, [s]))[0].m;
+    assert.equal(await lasts(), 90);
+    await q(`select set_series_basics($1, '{"duration_minutes":120}')`, [s]);
+    assert.equal(await lasts(), 120);
+    await q(`select set_series_basics($1, '{"duration_minutes":""}')`, [s]);
+    assert.equal(await lasts(), null, 'taken away');
+    await assert.rejects(q(`update events set duration_minutes = 1441 where id = $1`, [list[1].id]), /events_duration_within_a_day/);
     // «Avslutt serien herfra» on the 24th: the end date is the day before, so no round on the 24th.
     await as(host);
     await q(`select update_event_series($1, '{"end_date":"2030-01-23"}')`, [s]);
@@ -1798,6 +1811,9 @@ console.log('\nPolls, deadlines, «helst ikke», minimum, expenses, reactions, p
     await asUser(a, `select set_maybe_dates($1, $2)`, [link, [await opt('2087-03-06')]]);
     const [{ p }] = await asUser(a, `select get_invite_planning($1) p`, [link]);
     assert.deepEqual(p.maybe_option_ids, [await opt('2087-03-06')]);
+    assert.equal(p.duration_minutes, null);
+    await asUser(host, `update events set duration_minutes = 180 where id = $1`, [ev]);
+    assert.equal((await asUser(null, `select get_invite_planning($1) p`, [link]))[0].p.duration_minutes, 180, 'on the link too');
     assert.equal(p.options.find((o) => o.id === p.options.find((x) => x.end_date)?.id).start_time, '18:30:00');
     assert.equal((await q(`select best_date_option($1) b`, [ev]))[0].b, await opt('2087-03-07'), '7th: nobody can’t, nobody «helst ikke»');
   });
@@ -4326,7 +4342,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
       ...all('activity_venues', 'INSERT', 'UPDATE', 'DELETE'), ...all('event_locations', 'INSERT', 'UPDATE', 'DELETE'),
       ...all('profile_phones', 'INSERT', 'UPDATE', 'DELETE'), ...all('push_tokens', 'INSERT', 'UPDATE', 'DELETE'),
       ...all('event_date_options', 'INSERT'), ...all('event_images', 'INSERT'), ...all('events', 'DELETE'),
-      'events UPDATE': 'activity_type answer_deadline cancelled_at cover_image_url date_mode deadline_action deadline_handled_at deadline_reminded_at description guests_can_invite max_participants min_participants period_label price_mode price_ore price_paid_to role_places start_time status time_hint title venue_capacity',
+      'events UPDATE': 'activity_type answer_deadline cancelled_at cover_image_url date_mode deadline_action deadline_handled_at deadline_reminded_at description duration_minutes guests_can_invite max_participants min_participants period_label price_mode price_ore price_paid_to role_places start_time status time_hint title venue_capacity',
       'event_members UPDATE': 'pays_share responded_at status',
       'groups UPDATE': 'description emoji image_url name visibility',
       'profiles UPDATE': 'avatar_url bio discoverability display_name onboarded_at username',

@@ -30,12 +30,14 @@ export interface RawCalendarEvent {
 export interface ConflictWhen {
   date: string; // YYYY-MM-DD
   startTime?: string | null; // HH:MM
+  /** How long it lasts, when that is set. */
+  durationMinutes?: number | null;
   timeHint?: TimeHint | null;
   /** Never warn about the arrangement itself. */
   eventId?: string | null;
 }
 
-// As long as an entry in the calendar: arrangements have no end time.
+// As long as an entry in the calendar, when no end is set.
 const EVENT_MINUTES = 180;
 
 const ref = (text?: string | null) => text?.match(/\/event\/([^\s/#]+)/)?.[1] ?? null;
@@ -64,10 +66,10 @@ function at(date: string, time: string, addDays = 0) {
 const dayStart = (date: string) => at(date, '00:00');
 const dayEnd = (date: string) => at(date, '00:00', 1);
 
-export function eventWindow({ date, startTime, timeHint }: ConflictWhen) {
+export function eventWindow({ date, startTime, durationMinutes, timeHint }: ConflictWhen) {
   if (startTime) {
     const start = at(date, startTime);
-    return { start, end: new Date(start.getTime() + EVENT_MINUTES * 60_000) };
+    return { start, end: new Date(start.getTime() + (durationMinutes || EVENT_MINUTES) * 60_000) };
   }
   if (timeHint === 'evening') return { start: at(date, '18:00'), end: dayEnd(date) };
   if (timeHint === 'daytime') return { start: at(date, '08:00'), end: at(date, '17:00') };

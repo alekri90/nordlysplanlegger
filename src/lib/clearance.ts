@@ -28,6 +28,7 @@ export function firstEventInput(draft: ClearanceDraft, dates: string[], mode: Cl
     coverImageUrl: draft.coverImageUrl,
     timeHint: draft.timeHint,
     startTime: draft.startTime ?? null,
+    durationMinutes: draft.durationMinutes ?? null,
     groupId: draft.groupId ?? null,
     memberIds: draft.memberIds,
     guestIds: draft.guestIds ?? [],

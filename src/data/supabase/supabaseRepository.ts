@@ -80,6 +80,7 @@ type EventRow = {
   period_label: string | null;
   time_hint: PlannerEvent['timeHint'];
   start_time: string | null;
+  duration_minutes: number | null;
   selected_date: string | null;
   selected_option_id: string | null;
   description: string | null;
@@ -152,7 +153,7 @@ type EventRow = {
 // relationship check in supabase/tests/db.test.mjs).
 const EVENT_SELECT = `
   id, title, category, cover_image_url, status, date_mode, group_id, period_label, time_hint,
-  start_time, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, guests_can_invite, spontaneous,
+  start_time, duration_minutes, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, guests_can_invite, spontaneous,
   price_ore, price_mode, price_paid_to, paying_places, non_paying_places, activity_type, role_places, venue_capacity, activity_role, activity_theme, activity_details,
   answer_deadline, deadline_action, min_participants, min_reached_at, end_date, series_period_start,
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
@@ -310,6 +311,7 @@ function toEvent(r: EventRow): PlannerEvent {
     periodLabel: r.period_label,
     timeHint: r.time_hint,
     startTime: toTime(r.start_time),
+    durationMinutes: r.duration_minutes ?? null,
     selectedDate: r.selected_date,
     selectedOptionId: r.selected_option_id,
     location: r.location ? { name: r.location.name, address: r.location.address, detailsPending: r.location.details_pending } : null,
@@ -693,11 +695,12 @@ const toCreated = (r: CreatedRow) => ({
   guests: (r.guests ?? []).map((g) => ({ guestId: g.guest_id, name: g.name, token: g.token })),
 });
 
-/** After createEvent: time and days per option, deadline, minimum, and the place question. */
+/** After createEvent: when it ends, time and days per option, deadline, minimum, and the place question. */
 async function afterCreate(r: Repository, eventId: string, input: CreateEventInput) {
   if (input.optionDetails?.some((d) => d.startTime || d.endDate)) await r.setOptionDetails(eventId, input.optionDetails);
-  if (input.answerDeadline || input.minParticipants || input.deadlineAction) {
+  if (input.answerDeadline || input.minParticipants || input.deadlineAction || input.durationMinutes) {
     await r.updateEvent(eventId, {
+      ...(input.durationMinutes ? { durationMinutes: input.durationMinutes } : {}),
       ...(input.answerDeadline ? { answerDeadline: input.answerDeadline } : {}),
       ...(input.deadlineAction ? { deadlineAction: input.deadlineAction } : {}),
       ...(input.minParticipants ? { minParticipants: input.minParticipants } : {}),
@@ -857,10 +860,13 @@ export const supabaseRepository: Repository = {
       payload: eventPayload(input, cover),
     });
     fail(error);
+    // The event exists and the invitations are out: an error from here would make people send it again.
     const r = data as CreatedRow;
-    if (input.location || input.description) await this.updateEvent(r.event_id, { location: input.location ?? null, description: input.description ?? null });
-    await afterCreate(this, r.event_id, input);
-    return toCreated(r);
+    const lost = () => true;
+    const kept = () => false;
+    const details = input.location || input.description ? this.updateEvent(r.event_id, { location: input.location ?? null, description: input.description ?? null }).then(kept, lost) : false;
+    const incomplete = [await details, await afterCreate(this, r.event_id, input).then(kept, lost)].some(Boolean);
+    return { ...toCreated(r), incomplete };
   },
 
   async createTrip(input, trip) {
@@ -885,6 +891,7 @@ export const supabaseRepository: Repository = {
     if (patch.title !== undefined) update.title = patch.title.trim();
     if (patch.description !== undefined) update.description = patch.description;
     if (patch.startTime !== undefined) update.start_time = patch.startTime;
+    if (patch.durationMinutes !== undefined) update.duration_minutes = patch.durationMinutes;
     if (patch.timeHint !== undefined) update.time_hint = patch.timeHint;
     if (patch.maxParticipants !== undefined) update.max_participants = patch.maxParticipants;
     if (patch.guestsCanInvite !== undefined) update.guests_can_invite = patch.guestsCanInvite;
@@ -929,6 +936,8 @@ export const supabaseRepository: Repository = {
   },
 
   async startPoll(eventId, optionDates, setup) {
+    // First, so nobody is asked if it fails.
+    if (setup?.time) await this.updateEvent(eventId, setup.time);
     // Adds the dates, opens the poll and asks everyone who didn't say «Ikke denne gangen».
     const { error } = await getSupabase().rpc('start_event_poll', { p_event_id: eventId, p_dates: optionDates, p_period_label: periodLabelFor(optionDates) });
     fail(error);
@@ -1111,7 +1120,7 @@ export const supabaseRepository: Repository = {
   async setSeriesBasics(seriesId, b) {
     const { error } = await getSupabase().rpc('set_series_basics', {
       p_series_id: seriesId,
-      p: { title: b.title, time_hint: b.timeHint, start_time: b.startTime ?? '', location_name: b.locationName ?? '', location_address: b.locationAddress ?? '', description: b.description ?? '' },
+      p: { title: b.title, time_hint: b.timeHint, start_time: b.startTime ?? '', duration_minutes: b.durationMinutes ?? '', location_name: b.locationName ?? '', location_address: b.locationAddress ?? '', description: b.description ?? '' },
     });
     fail(error);
   },
@@ -1553,7 +1562,7 @@ export const supabaseRepository: Repository = {
         ((a ?? []) as { id: string; name: string; avatar_url: string | null; organizer: boolean }[]).map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url, organizer: p.organizer })),
       () => [],
     );
-    type PlanningRow = { answer_deadline: string | null; min_participants: number | null; min_reached: boolean; end_date: string | null; options: { id: string; start_time: string | null; end_date: string | null }[]; maybe_option_ids: string[] };
+    type PlanningRow = { answer_deadline: string | null; min_participants: number | null; min_reached: boolean; end_date: string | null; duration_minutes: number | null; options: { id: string; start_time: string | null; end_date: string | null }[]; maybe_option_ids: string[] };
     const planning = await sb.rpc('get_invite_planning', { p_token: token, p_guest_secret: secret }).then(
       ({ data: p }) => (p as PlanningRow | null) ?? null,
       () => null,
@@ -1573,6 +1582,7 @@ export const supabaseRepository: Repository = {
         periodLabel: e.period_label,
         timeHint: e.time_hint,
         startTime: toTime(e.start_time),
+        durationMinutes: planning?.duration_minutes ?? null,
         selectedDate: e.selected_date,
         location: e.location ? { name: e.location.name, address: e.location.address, detailsPending: e.location.details_pending } : null,
         description: e.description,

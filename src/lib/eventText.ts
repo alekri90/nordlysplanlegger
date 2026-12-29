@@ -1,5 +1,6 @@
-import type { InviteView, PlannerEvent, TimeHint } from '@/data/types';
+import type { DateMode, InviteView, PlannerEvent, TimeHint } from '@/data/types';
 import { addDays, countWeekends, daysBetween, formatDayMonth, formatLong, formatShort, formatTime, today, weekday } from './dates.ts';
+import { clockSpan } from './eventLength.ts';
 import { formatRange } from './planning.ts';
 import { responseProgress } from './ranking.ts';
 import { isTrip } from './trip.ts';
@@ -10,6 +11,19 @@ export function timeHintLabel(hint: TimeHint, startTime?: string | null): string
   if (hint === 'evening') return 'Etter kl. 18';
   if (hint === 'daytime') return 'På dagtid';
   return 'Når som helst';
+}
+
+/**
+ * What goes out about the time. Only a vote over days asks «etter kl. 18» or «på dagtid». A set day offers a time or
+ * «Hele dagen», and without a day nothing is asked, so whatever the plan began with is not something anyone chose.
+ */
+export const sentTimeHint = (d: { dateMode: DateMode; timeHint: TimeHint }): TimeHint => (d.dateMode === 'poll' || d.timeHint === 'exact' ? d.timeHint : 'any');
+
+/** «kl. 19:00» / «kl. 19:00–22:00» / «etter kl. 18», after a day. Null when nothing is said about the time: «når som helst» only makes sense while the days are voted on. */
+export function timePart(e: { timeHint: TimeHint } & Parameters<typeof clockSpan>[0], polling: boolean): string | null {
+  if (e.startTime) return `kl. ${clockSpan(e)}`;
+  if (e.timeHint === 'any' && !polling) return null;
+  return timeHintLabel(e.timeHint).replace(/^./, (c) => c.toLowerCase());
 }
 
 /** "3 mulige helger" / "6 mulige dager" */
@@ -65,9 +79,9 @@ export function eventDateLine(e: Pick<PlannerEvent, 'status' | 'selectedDate' | 
   return e.periodLabel ?? 'Dato ikke bestemt';
 }
 
-export function eventWhenLong(e: Pick<PlannerEvent, 'selectedDate' | 'startTime' | 'timeHint'> & { endDate?: string | null }): string | null {
+export function eventWhenLong(e: Pick<PlannerEvent, 'selectedDate' | 'startTime' | 'timeHint' | 'durationMinutes'> & { endDate?: string | null }): string | null {
   if (!e.selectedDate) return null;
-  const time = e.startTime ? ` · ${formatTime(e.startTime)}` : e.timeHint === 'evening' ? ' · Etter kl. 18' : '';
+  const time = e.startTime ? ` · ${clockSpan(e)}` : e.timeHint === 'evening' ? ' · Etter kl. 18' : '';
   return `${e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatLong(e.selectedDate)}${time}`;
 }
 

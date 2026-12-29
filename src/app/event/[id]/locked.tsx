@@ -9,7 +9,8 @@ import { SponsoredSlot } from '@/components/sponsored/SponsoredSlot';
 import { BottomBar, Button, Card, Confetti, Header, Icon, PageSkeleton, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { useEvent, useEventPeopleStatus } from '@/data/hooks';
 import { thumb } from '@/lib/categories';
-import { formatLong, formatTime } from '@/lib/dates';
+import { formatLong } from '@/lib/dates';
+import { clockSpan } from '@/lib/eventLength';
 import { formatRange } from '@/lib/planning';
 import { addEventToCalendar } from '@/lib/eventActions';
 import { toldNowLine, withoutPush } from '@/lib/reach';
@@ -68,7 +69,7 @@ export default function Locked() {
                 <Icon name="calendar" size={15} color="textSecondary" />
                 <Text variant="callout" color="textSecondary">
                   {e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatLong(e.selectedDate)) : ''}
-                  {e.startTime ? ` · Kl. ${formatTime(e.startTime)}` : ''}
+                  {e.startTime ? ` · Kl. ${clockSpan(e)}` : ''}
                 </Text>
               </View>
               {e.location ? (

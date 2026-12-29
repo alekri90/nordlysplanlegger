@@ -980,6 +980,7 @@ export const demoRepository: Repository = {
       periodLabel: input.periodLabel ?? periodLabelFor(input.optionDates),
       timeHint: input.timeHint,
       startTime: input.startTime ?? null,
+      durationMinutes: input.durationMinutes ?? null,
       selectedDate: fixed ? input.fixedDate ?? null : null,
       location: input.location ?? null,
       description: input.description ?? null,
@@ -1022,6 +1023,7 @@ export const demoRepository: Repository = {
       ...(patch.title !== undefined && { title: patch.title }),
       ...(patch.description !== undefined && { description: patch.description }),
       ...(patch.startTime !== undefined && { startTime: patch.startTime }),
+      ...(patch.durationMinutes !== undefined && { durationMinutes: patch.durationMinutes }),
       ...(patch.timeHint !== undefined && { timeHint: patch.timeHint }),
       ...(patch.location !== undefined && { location: patch.location }),
       ...(patch.coverImageUrl !== undefined && { coverImageUrl: patch.coverImageUrl }),
@@ -1072,6 +1074,7 @@ export const demoRepository: Repository = {
     const e = findEvent(eventId);
     const detail = (date: string) => setup?.optionDetails?.find((x) => x.date === date);
     e.options = [...optionDates].sort().map((date) => ({ id: uid('o'), date, startTime: detail(date)?.startTime ?? null, endDate: detail(date)?.endDate ?? null }));
+    if (setup?.time) Object.assign(e, setup.time);
     if (setup?.answerDeadline !== undefined) e.answerDeadline = setup.answerDeadline;
     if (setup?.deadlineAction) e.deadlineAction = setup.deadlineAction;
     e.status = 'polling';
@@ -2038,6 +2041,7 @@ export const demoRepository: Repository = {
         periodLabel: e.periodLabel,
         timeHint: e.timeHint,
         startTime: e.startTime,
+        durationMinutes: e.durationMinutes ?? null,
         selectedDate: e.selectedDate,
         location: e.location,
         description: e.description,

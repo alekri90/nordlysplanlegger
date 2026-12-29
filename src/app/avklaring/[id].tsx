@@ -44,6 +44,8 @@ function DayRow({ day, answered }: { day: ClearanceDay; answered: boolean }) {
   );
 }
 
+const NOT_ALL = { message: 'Arrangementet er laget, men ikke alt ble lagret. Se over det under «Endre».', tone: 'error' as const };
+
 function ClearanceView({ c, fresh }: { c: DateClearance; fresh: boolean }) {
   const toast = useToast();
   const me = useMe();
@@ -58,8 +60,9 @@ function ClearanceView({ c, fresh }: { c: DateClearance; fresh: boolean }) {
 
   const later = async () => {
     try {
-      const { count } = await invite.mutateAsync({ clearance: c, mode: ok.length > 1 ? mode : 'each', inviteNow: false });
+      const { count, incomplete } = await invite.mutateAsync({ clearance: c, mode: ok.length > 1 ? mode : 'each', inviteNow: false });
       haptics.success();
+      if (incomplete) return toast(NOT_ALL);
       toast({ message: `${count === 1 ? 'Arrangementet er laget' : `${count} arrangementer er laget`}. Inviter når du vil.`, tone: 'success' });
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Noe gikk galt. Prøv igjen.', tone: 'error' });
@@ -69,9 +72,10 @@ function ClearanceView({ c, fresh }: { c: DateClearance; fresh: boolean }) {
   const go = async () => {
     if (!invitees) return later();
     try {
-      const { first, count } = await invite.mutateAsync({ clearance: c, mode: ok.length > 1 ? mode : 'each' });
+      const { first, count, incomplete } = await invite.mutateAsync({ clearance: c, mode: ok.length > 1 ? mode : 'each' });
       haptics.success();
-      if (count > 1) toast({ message: `${count} arrangementer er laget`, tone: 'success' });
+      if (incomplete) toast(NOT_ALL);
+      else if (count > 1) toast({ message: `${count} arrangementer er laget`, tone: 'success' });
       router.replace({ pathname: '/create/sent', params: { id: first.eventId, token: first.inviteToken, guests: JSON.stringify(first.guests) } });
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Noe gikk galt. Prøv igjen.', tone: 'error' });
@@ -127,7 +131,7 @@ function ClearanceView({ c, fresh }: { c: DateClearance; fresh: boolean }) {
         {c.status === 'answered' && ok.length > 1 ? (
           <Card style={{ marginTop: spacing.lg, paddingVertical: spacing.xs }}>
             <ListRow title="Ett arrangement for hver dag" subtitle={`${ok.length} arrangementer med de samme folkene`} radio selected={mode === 'each'} onPress={() => setMode('each')} />
-            <ListRow title="Gjengen velger én av dagene" subtitle="Som «Finn en dato», med dagene som passer" radio selected={mode === 'poll'} onPress={() => setMode('poll')} />
+            <ListRow title="Gjengen velger én av dagene" subtitle="Som «Finn en dato sammen», med dagene som passer" radio selected={mode === 'poll'} onPress={() => setMode('poll')} />
           </Card>
         ) : null}
 

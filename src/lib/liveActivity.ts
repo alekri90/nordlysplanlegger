@@ -2,6 +2,7 @@ import type { PlannerEvent } from '../data/types';
 // Relative with .ts so the unit tests (plain Node) can load this file too.
 import { thumb } from './categories.ts';
 import { formatTime } from './dates.ts';
+import { lengthOf } from './eventLength.ts';
 import { dayByDay, festivalUntil, LAST_ACT, nowAndNext, showOn, startOf } from './festivalShow.ts';
 import { PICTURE_WIDTH } from './widget.ts';
 
@@ -23,7 +24,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 /** How long before the start it comes up (iOS keeps it at most eight hours). */
 export const LIVE_LEAD = 6 * HOUR;
-/** No end time: as on the widget, a plan is «Pågår nå» this long after it starts. */
+/** Without an end: as on the widget, a plan is «Pågår nå» this long after it starts. */
 export const LIVE_UNTIL = 3 * HOUR;
 /** iOS takes it away by itself after this. */
 export const LIVE_LASTS = 8 * HOUR;
@@ -72,7 +73,7 @@ function going(e: PlannerEvent, meId: string): boolean {
   return !!mine && (mine.role === 'organizer' || mine.status === 'attending');
 }
 
-const liveUntil = (e: PlannerEvent, start: number) => Math.max(start + LIVE_UNTIL, festivalUntil(e) ?? 0);
+const liveUntil = (e: PlannerEvent, start: number) => Math.max(start + ((lengthOf(e) ?? 0) * MINUTE || LIVE_UNTIL), festivalUntil(e) ?? 0);
 
 /**
  * The plan to show now: dated with a time, yours, starting within LEAD or started less than UNTIL ago (a festival: until the

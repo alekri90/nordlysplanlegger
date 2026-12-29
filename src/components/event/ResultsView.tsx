@@ -14,6 +14,7 @@ import { Avatar, BottomBar, Button, Card, Confetti, Header, Icon, IconButton, In
 import { useEventPeopleStatus, useEventRealtime, useLockDate, usePolls, useSetOptionDetails, useUpdateEvent } from '@/data/hooks';
 import type { DeadlineAction, PlannerEvent, TimeHint } from '@/data/types';
 import { formatDayMonth, formatTime } from '@/lib/dates';
+import { lengthOf } from '@/lib/eventLength';
 import { firstName } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { repeatSummary } from '@/lib/recurrence';
@@ -54,6 +55,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
     time: event.startTime ?? (event.timeHint === 'evening' ? '18:00' : null),
   };
   const [time, setTime] = useState<{ hint: TimeHint; time: string | null }>(defaultTime);
+  const [length, setLength] = useState<number | null>(lengthOf(event));
 
   useEventRealtime(event.id, () => {
     haptics.light();
@@ -118,6 +120,8 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
     }
   };
 
+  // A weekend has no evening to end.
+  const oneDay = !!selected && !(selected.option.endDate && selected.option.endDate > selected.option.date);
   const confirmLock = async () => {
     if (!selected) return;
     try {
@@ -126,7 +130,8 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       if (o.startTime && (time.hint !== 'exact' || time.time !== formatTime(o.startTime))) {
         await setOptionDetails.mutateAsync([{ date: o.date, startTime: time.hint === 'exact' ? time.time : null, endDate: o.endDate ?? null }]);
       }
-      if (time.hint !== event.timeHint || time.time !== event.startTime) await update.mutateAsync({ timeHint: time.hint, startTime: time.time });
+      const durationMinutes = time.time && oneDay ? length : null;
+      if (time.hint !== event.timeHint || time.time !== event.startTime || durationMinutes !== (event.durationMinutes ?? null)) await update.mutateAsync({ timeHint: time.hint, startTime: time.time, durationMinutes });
       await lock.mutateAsync(o.id);
       setConfirmOpen(false);
       haptics.success();
@@ -417,8 +422,8 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
             </View>
           </Card>
         ) : null}
-        <TimePicker hint={time.hint} time={time.time} allowHints={false} onChange={(hint, t) => setTime({ hint, time: t })} />
-        <CalendarConflict when={selected ? { date: selected.option.date, startTime: time.time, timeHint: time.hint, eventId: event.id } : null} style={{ marginTop: spacing.lg }} />
+        <TimePicker hint={time.hint} time={time.time} allowHints={false} onChange={(hint, t) => setTime({ hint, time: t })} length={oneDay ? { minutes: length, onChange: setLength } : undefined} />
+        <CalendarConflict when={selected ? { date: selected.option.date, startTime: time.time, durationMinutes: oneDay ? length : null, timeHint: time.hint, eventId: event.id } : null} style={{ marginTop: spacing.lg }} />
         {activity && selectedRole && selectedRole.status !== 'confirmed' ? (
           <Card muted style={{ marginTop: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
             <Icon name="alert-circle" size={18} color="warning" />

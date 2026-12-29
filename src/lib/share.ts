@@ -34,7 +34,7 @@ export function inviteMessage(title: string, url: string, organizerFirstName?: s
  * The text for an event invitation, fitted to what is shared: a date poll asks which days work,
  * a set date asks if you come. «Aufguss med Ola (tema: Eukalyptus) tirsdag 17. november …»
  */
-export function eventInviteMessage(e: Pick<PlannerEvent, 'title' | 'status' | 'selectedDate' | 'startTime' | 'timeHint' | 'activityTheme' | 'organizer'> & { activityType?: string | null; endDate?: string | null; activityDetails?: PlannerEvent['activityDetails'] }, url: string, toFirstName?: string) {
+export function eventInviteMessage(e: Pick<PlannerEvent, 'title' | 'status' | 'selectedDate' | 'startTime' | 'timeHint' | 'durationMinutes' | 'activityTheme' | 'organizer'> & { activityType?: string | null; endDate?: string | null; activityDetails?: PlannerEvent['activityDetails'] }, url: string, toFirstName?: string) {
   const hi = `Hei${toFirstName ? ` ${toFirstName}` : ''}!`;
   const org = firstName(e.organizer.name);
   if (isTrip(e)) {
