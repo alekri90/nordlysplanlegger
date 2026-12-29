@@ -88,7 +88,7 @@ async function siteKeys(supabase: ReturnType<typeof createClient>): Promise<Keys
 async function handle(n: NotificationRow): Promise<Response> {
   const supabase = database();
 
-  // Cancellations and money are never muted; the rest follows the setting (see preferences.ts).
+  // What needs an answer, changes a plan or is about money is never muted; the rest follows the setting (see preferences.ts).
   const { data: prefs, error: prefsError } = await supabase.from('notification_preferences').select('*').eq('user_id', n.user_id).maybeSingle();
   if (prefsError) console.error(`push-dispatch ${n.id} (${n.type}): could not read the settings, sending anyway: ${prefsError.message}`);
   if (mutedBy(prefs, n.type, kindOf(n.data))) return new Response('muted', { status: 200 });

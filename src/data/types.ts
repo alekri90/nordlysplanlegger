@@ -767,13 +767,11 @@ export interface AppNotification {
   readAt?: string | null;
 }
 
-/** What can be switched off. Invitations, payments and cancellations are not here: they are always sent. */
+/** What can be switched off. What waits for your answer, dates, payments and cancellations are not here: they are always sent. */
 export interface NotificationPreferences {
   responses: boolean;
   /** «Kari er med» to the organizer when someone says yes to a set date. */
   yesResponses: boolean;
-  /** Dates and other changes to an event. */
-  dateLocked: boolean;
   /** New messages in an event's chat. */
   messages: boolean;
   reminders: boolean;

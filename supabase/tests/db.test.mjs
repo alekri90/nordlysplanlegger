@@ -2954,22 +2954,25 @@ console.log('\nNotification settings by content; cancelling tells the members; t
     }
   });
 
-  await check('innsikt: money and cancellations are never «av i innstillinger»; chat and dates are, when switched off', async () => {
+  await check('innsikt: what is always sent is never «av i innstillinger»; chat and «i morgen» are, when switched off', async () => {
     const tall = async () => (await q(`select coalesce(sum(av_i_innstillinger), 0)::int a, coalesce(sum(uten_telefon), 0)::int u from innsikt.ukentlig_varsler`))[0];
     const muted = await newUser('avlys-stille@example.com', { display_name: 'Stille Stine', username: 'stillestine' });
-    await q(`update notification_preferences set date_locked = false, messages = false where user_id = $1`, [muted]);
+    await q(`update notification_preferences set date_locked = false, reminders = false, messages = false where user_id = $1`, [muted]);
     const before = await tall();
     const make1 = (type, kind) => q(`insert into notifications (user_id, type, title, data, created_at) values ($1, $2, 'T', $3, now() - interval '2 hours')`, [muted, type, kind ? { kind } : {}]);
     await make1('event_updated', 'payment_due');
     await make1('event_updated', 'payment_reminder');
     await make1('event_cancelled', 'cancelled');
+    await make1('date_locked', null);
+    await make1('event_updated', 'tasks_open');
+    await make1('reminder_respond', 'missing_reminder');
     const alwaysSent = await tall();
-    assert.equal(alwaysSent.a - before.a, 0, 'money and cancellations count as not delivered, not as muted');
-    assert.equal(alwaysSent.u - before.u, 3);
-    await make1('event_updated', 'poll_started');
+    assert.equal(alwaysSent.a - before.a, 0, 'money, dates, the list and what waits for an answer count as not delivered, not as muted');
+    assert.equal(alwaysSent.u - before.u, 6);
+    await make1('event_reminder', 'day_before');
     await make1('event_message', null);
     const mutedNow = await tall();
-    assert.equal(mutedNow.a - alwaysSent.a, 2, 'a date change and chat were switched off');
+    assert.equal(mutedNow.a - alwaysSent.a, 2, '«i morgen» and chat were switched off');
     assert.equal(mutedNow.u - alwaysSent.u, 0);
   });
 

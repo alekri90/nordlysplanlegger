@@ -941,25 +941,18 @@ grant execute on function public.get_event_kit(uuid, text, text) to anon, authen
 -- 7 ---------------------------------------------------------------------------
 
 /**
- * The same list as supabase/functions/push-dispatch/preferences.ts (the tests compare them). What somebody has been given is
- * always told: they have it unless they say no. Being asked, and the list, are reminders; the answers are answers.
+ * The same rule as supabase/functions/push-dispatch/preferences.ts (the tests compare them). Always sent (null): somebody
+ * needs an answer from you, a plan you are in changes, and money, places and cancellations. The columns invites and
+ * date_locked stay, because earlier apps still write them, but nothing reads them.
  */
 create or replace function public.notification_pref_column(p_type text, p_kind text)
 returns text language sql immutable set search_path = public as $$
   select case
-    when p_type = 'event_cancelled' then null
-    when p_type = 'event_updated' and p_kind in (
-      'payment_due', 'payment_reminder', 'payment_paid', 'payment_confirm_reminder', 'payments_collected',
-      'tickets_booked', 'ticket_paid', 'festival_seat', 'festival_unbooked', 'festival_released', 'waitlist_promoted',
-      'place_without_push', 'waitlisted_without_push', 'bring_given',
-      -- A step in the 15-minute job failed: tells the owner (20261222000002).
-      'cron_failed') then null
     when p_type = 'event_updated' and p_kind = 'invite_nudge' then 'messages'
-    when p_type = 'event_updated' and p_kind in ('bring_ask', 'bring_freed', 'tasks_open') then 'reminders'
     when p_type = 'event_updated' and p_kind = 'bring_answer' then 'responses'
-    when p_type in ('response_received', 'all_can') then 'responses'
-    when p_type in ('reminder_respond', 'event_reminder') then 'reminders'
-    when p_type in ('date_locked', 'event_updated') then 'date_locked'
+    when p_type = 'event_reminder' and p_kind = 'confirm' then null
+    when p_type = 'response_received' then 'responses'
+    when p_type = 'event_reminder' then 'reminders'
     when p_type = 'event_message' then 'messages'
     when p_type = 'group_nudge' then 'group_nudges'
   end
