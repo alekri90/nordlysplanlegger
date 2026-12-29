@@ -48,7 +48,7 @@ export function People({ kit, kitRef, by, us, families, diet, closed, declined, 
     const own = h.id === kit.household;
     const can = !closed && (kit.organizer || (own && mine));
     const n = things.get(h.id) ?? 0;
-    const note = [h.set ? householdLine(h) : h.adults > 1 ? `${h.adults} voksne` : own ? 'Du har ikke sagt hvor mange dere er' : kit.organizer ? 'Har ikke sagt hvor mange de er' : '1 voksen', ...dietOf(h)].join(' · ');
+    const note = [h.set ? householdLine(h) : h.adults > 1 ? `${h.adults} voksne` : own ? 'Du har ikke sagt hvor mange som kommer' : kit.organizer ? 'Har ikke sagt hvor mange som kommer' : '1 voksen', ...dietOf(h)].join(' · ');
     const target = own ? kit.me : (h.members.find((m) => m.attending) ?? h.members[0]).memberId;
     const pill = kit.organizer && lacking.get(h.id)?.includes('tasks') ? <Tag label="Ikke valgt" tone="warning" /> : n ? <Tag label={thingsText(n)} /> : null;
     return (

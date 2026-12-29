@@ -3,7 +3,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button, Card, Divider, Icon, PressableScale, Text } from '@/components/ui';
 import type { EventKit, KitBringItem } from '@/data/types';
-import { askedNow, shareHint, taskGroups, thingText, whoText } from '@/lib/eventTasks';
+import { askedNow, numberWord, shareHint, taskGroups, thingText, upperFirst, whoText } from '@/lib/eventTasks';
 import { namesText } from '@/lib/planning';
 import { spacing } from '@/theme';
 
@@ -21,6 +21,12 @@ type Props = {
   closed: boolean;
   onAdd: () => void;
   style?: StyleProp<ViewStyle>;
+};
+
+/** «To til er ledige»: of one we have a part of. */
+const restText = (b: KitBringItem): string | null => {
+  const left = b.open ? 0 : b.amount - b.taken;
+  return left > 0 ? `${upperFirst(numberWord(left))} til er ${left === 1 ? 'ledig' : 'ledige'}` : null;
 };
 
 /** «Oppgaver» for those who come: what is ours, what is free with one button on each, and the rest folded away. */
@@ -42,11 +48,11 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
     if (b.amount > 1 && !b.open && b.myCount > 0) {
       return (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-          <Stepper icon="minus" label={`Ta én ${b.unit ?? ''} mindre`.replace(/\s+/g, ' ')} disabled={tasks.busy} onPress={() => void (b.myCount > 1 ? tasks.change(b, b.myCount - 1) : tasks.giveBack(b))} />
+          <Stepper icon="minus" label={`Ta én mindre av ${thingText(b)}`} disabled={tasks.busy} onPress={() => void (b.myCount > 1 ? tasks.change(b, b.myCount - 1) : tasks.giveBack(b))} />
           <Text variant="headline" style={{ minWidth: 22, textAlign: 'center' }}>
             {b.myCount}
           </Text>
-          <Stepper icon="plus" label={`Ta én ${b.unit ?? ''} til`.replace(/\s+/g, ' ')} disabled={tasks.busy || b.taken >= b.amount} onPress={() => void tasks.change(b, b.myCount + 1)} />
+          <Stepper icon="plus" label={`Ta én til av ${thingText(b)}`} disabled={tasks.busy || b.taken >= b.amount} onPress={() => void tasks.change(b, b.myCount + 1)} />
         </View>
       );
     }
@@ -79,6 +85,7 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
               <ItemRow
                 key={b.id}
                 item={b.amount > 1 && !b.open ? { ...b, amount: b.ourCount } : b}
+                status={[b.note, restText(b)].filter(Boolean).join(' · ') || undefined}
                 leading={<Icon name="check-circle" size={20} color="success" />}
                 right={mineRight(b)}
               />

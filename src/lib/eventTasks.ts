@@ -152,7 +152,7 @@ const MISSING: Record<TaskNeed, string> = {
   rsvp: 'svart',
   asked: 'svart på spørsmålet ditt',
   tasks: 'valgt noe',
-  party: 'sagt hvor mange de er',
+  party: 'sagt hvor mange som kommer',
   polls: 'stemt',
   diet: 'svart på allergier',
 };
