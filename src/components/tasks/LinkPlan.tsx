@@ -87,7 +87,11 @@ function Coming({ people }: { people: Attendee[] }) {
                 <Text variant="callout" style={{ flex: 1 }}>
                   {p.name}
                 </Text>
-                {p.organizer ? <Tag label="Arrangør" /> : null}
+                {p.organizer ? (
+                  <View>
+                    <Tag label="Arrangør" />
+                  </View>
+                ) : null}
               </View>
             </View>
           ))}
