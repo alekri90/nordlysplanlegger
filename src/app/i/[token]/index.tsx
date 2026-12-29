@@ -27,6 +27,7 @@ import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { asksDays, DayVote } from '@/components/kit/FestivalDays';
 import { prePollIds } from '@/components/kit/FestivalPre';
 import { PollCard } from '@/components/poll/PollCard';
+import { afterLinkAnswer, backToCards } from '@/components/questions/ask';
 import { LinkPlan } from '@/components/tasks/LinkPlan';
 import { TripInvitation } from '@/components/trip/TripInvitation';
 import { Avatar, AvatarStack, Button, Icon, IconButton, LinkedText, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
@@ -56,7 +57,8 @@ const INK = '#16120F';
  * Works without an account, in the app and as a mobile web page.
  */
 export default function Invitation() {
-  const { token, c, fane } = useLocalSearchParams<{ token: string; c?: string; fane?: string }>();
+  // `tilbake`: opened from a question card, which waits for the answer this many pages back.
+  const { token, c, fane, tilbake } = useLocalSearchParams<{ token: string; c?: string; fane?: string; tilbake?: string }>();
   const invite = useInvite(token);
   // Which channel the link came through (?c=whatsapp): counted once per invitation, numbers only.
   const loaded = !!invite.data;
@@ -76,10 +78,10 @@ export default function Invitation() {
   }
   // «Ferie» has questions, a vote and a page of its own.
   if (kitActivity(invite.data.activity?.activityType)?.kit.trip) return <TripInvitation invite={invite.data} />;
-  return <InvitationView invite={invite.data} toTasks={fane === 'oppgaver'} />;
+  return <InvitationView invite={invite.data} toTasks={fane === 'oppgaver'} fromCard={tilbake} />;
 }
 
-function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight to the list, further down. */ toTasks?: boolean }) {
+function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /** Straight to the list, further down. */ toTasks?: boolean; fromCard?: string }) {
   const insets = useSafeAreaInsets();
   const { height, kind } = useFrame();
   const toast = useToast();
@@ -218,7 +220,8 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
       if (vote && attending && wanted.length) await festivalActions.answer.mutateAsync({ days: Object.fromEntries(wanted.map((d) => [d, 'want' as const])), table: null }).catch(() => null);
       setAsk(null);
       if (!kept) return toast({ message: 'Svaret er sendt, men nummeret ble ikke lagret. Legg det inn her.', tone: 'error' });
-      router.push({ pathname: '/i/[token]/done', params: { token: invite.token, attending: attending ? '1' : '0' } });
+      if (backToCards(fromCard)) toast({ message: `${firstName(invite.organizer.name)} har fått svaret ditt`, tone: 'success' });
+      else await afterLinkAnswer({ token: invite.token, eventId: e.id, attending });
     } catch (err) {
       toast({ message: err instanceof Error ? err.message : 'Noe gikk galt', tone: 'error' });
     }
@@ -328,7 +331,7 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
                 ) : null}
                 <Button
                   title={declined ? 'Bli med likevel' : responded ? 'Endre svaret ditt' : 'Hvilke dager kan du ikke?'}
-                  onPress={() => app.first(() => router.push({ pathname: '/i/[token]/respond', params: { token: invite.token } }))}
+                  onPress={() => app.first(() => router.push({ pathname: '/i/[token]/respond', params: { token: invite.token, ...(fromCard ? { tilbake: String(Number(fromCard) + 1) } : {}) } }))}
                   accessibilityHint="Åpner en kalender der du trykker på dagene som ikke passer"
                 />
                 {!declined ? (
@@ -412,6 +415,7 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
           {isOrganizer ? null : invite.myResponse?.status === 'attending' ? (
             <View ref={planAt} onLayout={showTasks} collapsable={false}>
               <LinkPlan
+                eventId={e.id}
                 startAtTasks={toTasks}
                 kit={kitData.data}
                 kitRef={{ token: invite.token }}

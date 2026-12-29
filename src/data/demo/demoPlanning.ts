@@ -211,7 +211,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
   /** Open, and this voter hasn't voted (poll_waits). Not before they have said they are coming, or which days suit them. */
   const waitsFor = (p: DemoPoll, voter: string | undefined) => {
     if (!voter || isClosed(p) || p.festivalPre || p.votes.some((v) => v.voter === voter)) return false;
-    if (p.options.length < 2 && !(p.kind === 'idea' && p.guestsCanAdd)) return false;
+    if (p.options.length < 2 && !p.guestsCanAdd) return false;
     if (!p.eventId) return true;
     const e = d.findEvent(p.eventId);
     const status = e.members.find((m) => m.id === voter)?.status;

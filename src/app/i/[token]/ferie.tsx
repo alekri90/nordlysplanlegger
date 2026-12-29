@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { backToCards } from '@/components/questions/ask';
 import { TripQuestions } from '@/components/trip/TripQuestions';
 import { EmptyState, ErrorState, Header, PageSkeleton, Screen } from '@/components/ui';
 import { useInvite, useTrip } from '@/data/hooks';
@@ -10,7 +11,8 @@ import { useMe } from '@/state/session';
 
 /** The questions about a holiday, from the invitation. Works without an account. */
 export default function AnswerTrip() {
-  const { token } = useLocalSearchParams<{ token: string }>();
+  // `tilbake`: from a question card (see the invitation).
+  const { token, tilbake } = useLocalSearchParams<{ token: string; tilbake?: string }>();
   const me = useMe();
   const invite = useInvite(token);
   const trip = useTrip({ token });
@@ -52,7 +54,7 @@ export default function AnswerTrip() {
       knownName={me ? null : name}
       needsName={!me && !name}
       onExit={leave}
-      onDone={() => router.replace({ pathname: '/i/[token]', params: { token } })}
+      onDone={() => backToCards(tilbake) || router.replace({ pathname: '/i/[token]', params: { token } })}
     />
   );
 }

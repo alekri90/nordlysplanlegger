@@ -8123,19 +8123,19 @@ console.log('\nSpørsmålskort: alt som venter på svar, samlet');
     assert.deepEqual(await on(fest, p.kari), await page(fest, p.kari));
   });
 
-  await check('a vote with one option waits for a second', async () => {
+  await check('a vote with one option waits only when people may suggest more, and one with none asks for the first', async () => {
     const { event_id: ev } = await make();
     await says(ev, p.kari, 'attending');
     const poll = await ask(ev, 'Film?', { options: ['A'], guests_can_add: true });
-    assert.equal(await on(ev, p.kari), null);
-    await asUser(p.per, 'select add_poll_option($1, $2)', [poll, 'B']);
     assert.deepEqual(await on(ev, p.kari), ['Film?']);
+    await q('update polls set guests_can_add = false where id = $1', [poll]);
+    assert.equal(await on(ev, p.kari), null);
     const { event_id: open } = await make({ title: 'Noe gøy sammen', date_mode: 'poll', fixed_date: null, option_dates: ['2088-05-05', '2088-05-06'] });
     await says(open, p.kari, 'responded');
     const idea = await ask(open, 'Hva skal vi gjøre?', { kind: 'idea', options: [], multiple: true, guests_can_add: true });
-    assert.deepEqual(await on(open, p.kari), ['Hva skal vi gjøre?'], 'but «Hva skal vi gjøre?» asks for the first idea');
+    assert.deepEqual(await on(open, p.kari), ['Hva skal vi gjøre?']);
     await asUser(p.kari, 'select add_poll_option($1, $2)', [idea, 'Bowling']);
-    assert.equal(await on(open, p.kari), null);
+    assert.equal(await on(open, p.kari), null, 'a suggestion is a vote for it');
   });
 
   await check('«Kan dere ta med rødkål?» is asked of both, also before they have said they are coming', async () => {

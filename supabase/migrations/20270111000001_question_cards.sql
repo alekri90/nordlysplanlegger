@@ -12,8 +12,8 @@
 create function public.poll_waits(p polls, p_member uuid, p_user uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select p.closed_at is null and (p.closes_at is null or p.closes_at > now()) and not p.festival_pre
-    -- «Hva skal vi gjøre?» may begin with no ideas at all: then the first is asked for.
-    and ((p.kind = 'idea' and p.guests_can_add) or (select count(*) from poll_options o where o.poll_id = p.id) >= 2)
+    -- One where people suggest may begin with nothing at all: then the first idea is asked for.
+    and (p.guests_can_add or (select count(*) from poll_options o where o.poll_id = p.id) >= 2)
     and not exists (select 1 from poll_votes v where v.poll_id = p.id and (v.member_id = p_member or v.user_id = p_user))
     and case when p.event_id is null then p_user is not null
              else exists (select 1 from event_members m join events e on e.id = m.event_id

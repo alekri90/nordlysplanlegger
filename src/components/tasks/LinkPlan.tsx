@@ -1,6 +1,8 @@
+import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { WaitingRow } from '@/components/questions/WaitingRow';
 import { Avatar, Card, Divider, PillTabs, Tag, Text } from '@/components/ui';
 import type { EventKit, KitRef, Poll } from '@/data/types';
 import { dietOn, tasksOn, type ActivityType } from '@/lib/activities';
@@ -9,12 +11,12 @@ import { gutter, radius, spacing, useColors } from '@/theme';
 import { People } from './People';
 import { TaskTab } from './TaskTab';
 import { useTasks } from './useTasks';
-import { WaitingCard } from './WaitingCard';
 
 type Tab = 'plan' | 'tasks' | 'people';
 type Attendee = { id: string; name: string; avatarUrl?: string | null; organizer?: boolean };
 
 type Props = {
+  eventId: string;
   kit: EventKit | null | undefined;
   kitRef: KitRef;
   type: ActivityType | null;
@@ -36,7 +38,7 @@ export function LinkPanel({ children }: { children: ReactNode }) {
 }
 
 /** On the web link, for those who have said yes: the same three tabs as in the app, without an account. */
-export function LinkPlan({ kit, kitRef, type, by, polls, attendees, closed, startAtTasks, children }: Props) {
+export function LinkPlan({ eventId, kit, kitRef, type, by, polls, attendees, closed, startAtTasks, children }: Props) {
   const [tab, setTab] = useState<Tab>(startAtTasks ? 'tasks' : 'plan');
   const [adding, setAdding] = useState(false);
   const tasks = useTasks(kit, kitRef, by);
@@ -47,7 +49,7 @@ export function LinkPlan({ kit, kitRef, type, by, polls, attendees, closed, star
 
   return (
     <LinkPanel>
-      {kit && at === 'plan' && !closed ? <WaitingCard kit={kit} kitRef={kitRef} tasks={tasks} by={by} polls={polls} onTasks={() => setTab('tasks')} style={{ marginBottom: spacing.lg }} /> : null}
+      {kit && at === 'plan' && !closed ? <WaitingRow eventId={eventId} kit={kit} polls={polls} us={tasks.us} onAnswer={() => router.push({ pathname: '/i/[token]/svar', params: { token: kitRef.token! } })} style={{ marginBottom: spacing.lg }} /> : null}
       <PillTabs<Tab>
         value={at}
         onChange={setTab}

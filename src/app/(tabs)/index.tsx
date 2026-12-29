@@ -14,6 +14,7 @@ import { DateRow } from '@/components/home/DateRow';
 import { GatherHero } from '@/components/home/GatherHero';
 import { NextEventHero } from '@/components/home/NextEventHero';
 import { TemptingGrid } from '@/components/home/TemptingGrid';
+import { useAskOnOpen } from '@/components/questions/ask';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
 import { Button, Card, Divider, ErrorState, EventListSkeleton, Icon, IconButton, ListRow, PressableScale, Screen, SectionHeader, Skeleton, Text } from '@/components/ui';
@@ -49,6 +50,8 @@ export default function Home() {
   const [pushHidden, setPushHidden] = useState(false);
   const { width } = useWindowDimensions();
   const frame = useFrame();
+  // What waits for an answer comes by itself, one card at a time.
+  useAskOnOpen();
 
   const { invitations, upcoming, deciding } = useMemo(() => splitEvents(events.data ?? [], me?.id), [events.data, me?.id]);
   // An unanswered invitation with a date is shown as an invitation here, not as «Neste».

@@ -9,6 +9,7 @@ import { Avatar, EmptyState, ErrorState, EventListSkeleton, Header, Icon, Pressa
 import { useMarkNotificationsRead, useNotifications } from '@/data/hooks';
 import type { AppNotification } from '@/data/types';
 import { formatRelative } from '@/lib/dates';
+import { notificationPath } from '@/lib/questions';
 import { gutter, radius, spacing, useColors } from '@/theme';
 
 const ICONS: Record<AppNotification['type'], IconName> = {
@@ -57,7 +58,7 @@ export default function Notifications() {
           renderItem={({ item, index }) => {
             const unread = !item.readAt;
             const tell = !!item.kind && TELL_THEM.includes(item.kind);
-            const open = () => item.url && router.push(item.url as never);
+            const open = () => item.url && router.push(notificationPath(item.url, item.kind) as never);
             return (
               <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 40).duration(300)}>
                 <PressableScale

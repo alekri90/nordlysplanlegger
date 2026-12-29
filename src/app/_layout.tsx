@@ -136,6 +136,7 @@ function AppStack() {
         <Stack.Screen name="group/[id]/add-members" options={{ presentation: 'modal' }} />
         <Stack.Screen name="group/[id]/edit" options={{ presentation: 'modal' }} />
         <Stack.Screen name="poll/new" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="svar" options={{ presentation: 'modal' }} />
         <Stack.Screen name="signup" options={{ presentation: 'modal' }} />
         <Stack.Screen name="profile-setup" options={{ gestureEnabled: false, animation: 'fade' }} />
       </Stack>

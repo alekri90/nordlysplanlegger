@@ -12,6 +12,7 @@ import { GroupInviteCard } from '@/components/group/GroupInviteCard';
 import { GroupJoinRequests } from '@/components/group/GroupJoinRequests';
 import { PersonRow } from '@/components/people/PersonRow';
 import { PollList } from '@/components/poll/PollCard';
+import { useAskOnArrival } from '@/components/questions/ask';
 import { confirmDestructive, PersonSheet } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
 import { BottomBar, Button, Card, Divider, IconButton, ListRow, PageSkeleton, Screen, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
@@ -29,11 +30,13 @@ const ROLE_LABEL: Record<GroupMember['role'], string | undefined> = { owner: 'Ei
 
 /** A crew that meets again and again. The main action: plan something — everyone pre-selected. */
 export default function GroupScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `svar`: from a notification about a vote.
+  const { id, svar } = useLocalSearchParams<{ id: string; svar?: string }>();
   const colors = useColors();
   const toast = useToast();
   const me = useMe();
   const group = useGroup(id);
+  useAskOnArrival(svar === '1' && !!me, { groupId: id });
   const gang = useGangPlan(group.data);
   const polls = usePolls({ groupId: id });
   // What the group did last time, for «Sist gang» (only fetched when nothing is coming up).

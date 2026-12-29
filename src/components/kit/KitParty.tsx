@@ -89,7 +89,20 @@ export function PartySheet({ kit, kitRef, memberId, onClose }: { kit: EventKit; 
   );
 }
 
-function PartyForm({ kit, kitRef, memberId, onDone }: { kit: EventKit; kitRef: KitRef; memberId: string; onDone: () => void }) {
+function PartyForm(props: PartyFormProps) {
+  const { fields, save, saving } = usePartyForm(props);
+  return (
+    <View style={{ gap: spacing.lg }}>
+      {fields}
+      <Button title="Lagre" variant="ink" loading={saving} onPress={save} />
+    </View>
+  );
+}
+
+type PartyFormProps = { kit: EventKit; kitRef: KitRef; memberId: string; onDone: () => void; /** One question of several: no message for each. */ quiet?: boolean };
+
+/** The fields, and what saves them: the button stands under them in a sheet, and at the bottom of a question card. */
+export function usePartyForm({ kit, kitRef, memberId, onDone, quiet }: PartyFormProps) {
   const toast = useToast();
   const actions = useKitActions(kitRef);
   const self = memberId === kit.me;
@@ -118,14 +131,14 @@ function PartyForm({ kit, kitRef, memberId, onDone }: { kit: EventKit; kitRef: K
     try {
       await actions.party.mutateAsync({ adults, children, withMemberIds: withIds, memberId: self ? null : memberId });
       haptics.success();
-      toast({ message: `${self ? 'Dere er' : `${person?.name ?? 'De'} er`} ${plural(adults, 'voksen', 'voksne')}${children ? ` og ${plural(children, 'barn', 'barn')}` : ''}`, tone: 'success', icon: 'check' });
+      if (!quiet) toast({ message: `${self ? 'Dere er' : `${person?.name ?? 'De'} er`} ${plural(adults, 'voksen', 'voksne')}${children ? ` og ${plural(children, 'barn', 'barn')}` : ''}`, tone: 'success', icon: 'check' });
       onDone();
     } catch (e) {
       toast({ message: kitError(e), tone: 'error' });
     }
   };
 
-  return (
+  const fields = (
     <View style={{ gap: spacing.lg }}>
       <CountRow
         title="Voksne"
@@ -150,10 +163,9 @@ function PartyForm({ kit, kitRef, memberId, onDone }: { kit: EventKit; kitRef: K
           </View>
         </View>
       ) : null}
-
-      <Button title="Lagre" variant="ink" loading={actions.party.isPending} onPress={save} />
     </View>
   );
+  return { fields, save, saving: actions.party.isPending };
 }
 
 /** «Voksne  – 2 +» */

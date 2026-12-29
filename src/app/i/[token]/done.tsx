@@ -7,15 +7,13 @@ import { AppleIcon } from '@/components/brand/BrandIcons';
 import { AppLogo } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { KitFestival } from '@/components/kit/KitFestival';
-import { useTasks } from '@/components/tasks/useTasks';
-import { WaitingCard } from '@/components/tasks/WaitingCard';
-import { prePollIds } from '@/components/kit/FestivalPre';
-import { PollCard } from '@/components/poll/PollCard';
+import { WaitingRow } from '@/components/questions/WaitingRow';
 import { WebPushCard } from '@/components/WebPushCard';
 import { BottomBar, Button, Card, Icon, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
 import { useCanGetPush, useEventKit, useFestival, useInvite, usePolls } from '@/data/hooks';
 import { kitActivity } from '@/lib/activities';
 import { APP_STORE_URL, PLAY_STORE_URL } from '@/lib/config';
+import { isSeveral, myHousehold } from '@/lib/eventTasks';
 import { firstName } from '@/lib/eventText';
 import { isIosWeb, openAppStore, whereAmI } from '@/lib/getApp';
 import { getGuestSecret } from '@/lib/guestIdentity';
@@ -57,14 +55,11 @@ export default function Done() {
   // An App Store link is no use on an Android phone.
   const appStore = whereAmI() === 'android-web' ? null : APP_STORE_URL;
   const polls = usePolls({ token });
-  // Julaften, nyttårsaften: how many adults and children they bring, asked while they're here.
+  // What they put off on the cards (i/[token]/svar) stands as one row.
   // A festival: which days they can, and a table or not.
   const festival = !!kitActivity(invite.data?.activity?.activityType)?.kit.festival;
   const festivalQ = useFestival({ token }, festival && attending === '1');
-  const inPlan = prePollIds(festivalQ.data);
-  const kit = useEventKit({ token: attending === '1' ? token : null });
-  // Said yes: how many they are, something to bring, allergies. Votes have their own cards below.
-  const tasks = useTasks(kit.data, { token }, organizer);
+  const kit = useEventKit({ token: attending === '0' ? null : token });
   const [secret, setSecret] = useState<string | null>(null);
   useEffect(() => {
     getGuestSecret().then(setSecret);
@@ -85,9 +80,6 @@ export default function Done() {
   const title = waitlisted ? 'Det er fullt' : attending === '0' ? 'Takk for beskjed' : name ? `Takk, ${firstName(name)}!` : 'Takk for svaret!';
   // No date yet: «Jeg er med» / «Ikke denne gangen».
   const undecided = invite.data?.event.status === 'draft';
-  // Said yes: what's still open to vote on (middag, aktiviteter) comes right here, while they're at it.
-  // What to do is asked everyone who hasn't said no, also those who have only marked days.
-  const openPolls = waitlisted ? [] : (polls.data ?? []).filter((p) => !p.closed && !inPlan.has(p.id) && (p.kind === 'idea' ? attending !== '0' : attending === '1' && p.options.length > 0));
   const body = waitlisted
     ? told
       ? 'Du står på venteliste. Du får beskjed hvis det blir ledig plass.'
@@ -129,29 +121,13 @@ export default function Done() {
           </Animated.View>
         ) : null}
 
-        {kit.data?.waiting.some((w) => w !== 'polls' && w !== 'rsvp') && !waitlisted ? (
-          <Animated.View entering={FadeInDown.delay(220).duration(380)} style={{ marginTop: spacing.xxl }}>
-            <WaitingCard kit={kit.data} kitRef={{ token }} tasks={tasks} by={organizer} polls={[]} onTasks={() => router.replace({ pathname: '/i/[token]', params: { token, fane: 'oppgaver' } })} />
-          </Animated.View>
+        {invite.data && attending !== '0' && !waitlisted ? (
+          <WaitingRow eventId={invite.data.event.id} kit={kit.data} polls={polls.data} us={!!kit.data && isSeveral(myHousehold(kit.data))} onAnswer={() => router.push({ pathname: '/i/[token]/svar', params: { token } })} style={{ marginTop: spacing.xxl }} />
         ) : null}
 
         {festival && attending === '1' && !waitlisted ? (
           <Animated.View entering={FadeInDown.delay(220).duration(380)} style={{ marginTop: spacing.xxl }}>
             <KitFestival kitRef={{ token }} event={null} details={kit.data?.details ?? null} compact />
-          </Animated.View>
-        ) : null}
-
-        {openPolls.length ? (
-          <Animated.View entering={FadeInDown.delay(250).duration(380)} style={{ marginTop: spacing.xxxl, gap: spacing.md }}>
-            <View style={{ gap: spacing.xs }}>
-              <Text variant="title3">Hva har du lyst på?</Text>
-              <Text variant="subhead" color="textSecondary">
-                Stem, eller foreslå noe annet. Det som får flest stemmer, blir det.
-              </Text>
-            </View>
-            {openPolls.map((p) => (
-              <PollCard key={p.id} poll={p} pollRef={{ token }} />
-            ))}
           </Animated.View>
         ) : null}
 

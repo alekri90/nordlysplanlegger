@@ -34,7 +34,7 @@ describe('the frame around the screens on the web', () => {
 
   it('shows one task at a time as a card, signed in or not', () => {
     for (const status of ['loading', 'signedOut', 'signedIn'] as const) {
-      for (const p of [page('/i/x', 'i', '[token]'), page('/create/dates', 'create', 'dates'), page('/auth', 'auth')]) assert.equal(at({ status, ...p }).kind, 'card');
+      for (const p of [page('/i/x', 'i', '[token]'), page('/create/dates', 'create', 'dates'), page('/auth', 'auth'), page('/svar', 'svar')]) assert.equal(at({ status, ...p }).kind, 'card');
     }
     assert.equal(at({ height: 2000, ...page('/i/x', 'i', '[token]') }).height, 940);
     assert.equal(at({ height: 700, ...page('/i/x', 'i', '[token]') }).height, 596);

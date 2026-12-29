@@ -7,6 +7,7 @@ import { AppState, Platform } from 'react-native';
 import { repo } from '@/data';
 import { keys, queryClient } from '@/data/hooks';
 import { env } from './config';
+import { notificationPath } from './questions';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
@@ -103,8 +104,9 @@ export function usePushRegistration(userId: string | null) {
 }
 
 function openFromNotification(response: Notifications.NotificationResponse | null) {
-  const url = response?.notification.request.content.data?.url;
-  if (typeof url === 'string' && url.startsWith('/')) router.push(url as never);
+  const data = response?.notification.request.content.data;
+  const url = data?.url;
+  if (typeof url === 'string' && url.startsWith('/')) router.push(notificationPath(url, data?.kind) as never);
 }
 
 /** Opens the right screen when a push notification is tapped (also on cold start). Mount once at the root. */

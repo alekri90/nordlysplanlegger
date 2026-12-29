@@ -4,7 +4,7 @@ import { Linking, View } from 'react-native';
 
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { readSuggestion } from '@/components/trip/SuggestionSheet';
-import { Button, Card, Icon, IconButton, Input, PressableScale, Sheet, Tag, Text, useToast, type IconName } from '@/components/ui';
+import { Button, Card, Icon, IconButton, Input, PressableScale, Sheet, Text, useToast, type IconName } from '@/components/ui';
 import { usePollActions } from '@/data/hooks';
 import type { Poll, PollRef } from '@/data/types';
 import { haptics } from '@/lib/haptics';
@@ -13,9 +13,11 @@ import { deadlineText, namesText, pollLeaders, pollSummary } from '@/lib/plannin
 import { hostOf } from '@/lib/trip';
 import { radius, spacing, useColors } from '@/theme';
 
+import { PollOptionRow } from './PollOption';
+
 const KIND_ICON: Record<Poll['kind'], IconName> = { general: 'bar-chart-2', place: 'map-pin', idea: 'zap' };
 
-const pollError = (e: unknown) => (e instanceof Error ? e.message : 'Noe gikk galt. Prøv igjen.');
+export const pollError = (e: unknown) => (e instanceof Error ? e.message : 'Noe gikk galt. Prøv igjen.');
 
 /**
  * One poll: tap to vote (again to take it back), see who voted what, add an option when that is
@@ -156,70 +158,21 @@ export function PollCard({ poll, pollRef, onPlan, activity, fold }: { poll: Poll
           const isWinner = poll.winnerOptionId === o.id;
           // «Leder» only when one is ahead; a tie says nothing.
           const lead = !poll.winnerOptionId && leaders.size === 1 && leaders.has(o.id);
-          const share = o.votes / total;
           return (
             <View key={o.id} style={{ gap: spacing.xs }}>
-              <PressableScale
+              <PollOptionRow
+                option={o}
+                most={total}
+                multiple={poll.multiple}
+                checked={o.mine}
+                votable={open && poll.canVote}
+                winner={isWinner}
+                lead={lead && open}
                 onPress={() => vote(o.id)}
-                disabled={!open || !poll.canVote || editNow}
-                accessibilityRole={poll.multiple ? 'checkbox' : 'radio'}
-                accessibilityState={{ checked: o.mine, disabled: !open || !poll.canVote }}
-                accessibilityLabel={`${o.label}, ${o.votes} ${o.votes === 1 ? 'stemme' : 'stemmer'}${isWinner ? ', vinner' : ''}`}
-                style={{
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: o.mine ? colors.primary : isWinner ? colors.success : colors.border,
-                  overflow: 'hidden',
-                }}
-              >
-                <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.round(share * 100)}%`, backgroundColor: isWinner ? colors.successSoft : o.mine ? colors.primarySoft : colors.surfaceMuted }} />
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2 }}>
-                  {editNow ? null : open && poll.canVote ? (
-                    <View
-                      style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: poll.multiple ? 6 : 10,
-                        borderWidth: o.mine ? 0 : 1.5,
-                        borderColor: colors.borderStrong,
-                        backgroundColor: o.mine ? colors.primary : 'transparent',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {o.mine ? <Icon name="check" size={13} tint={colors.textOnPrimary} /> : null}
-                    </View>
-                  ) : isWinner ? (
-                    <Icon name="award" size={18} color="success" />
-                  ) : null}
-                  <View style={{ flex: 1 }}>
-                    <Text variant="callout" numberOfLines={2}>
-                      {o.label}
-                    </Text>
-                    {o.voters.length || o.addedByName ? (
-                      <Text variant="caption" color="textSecondary" numberOfLines={1}>
-                        {o.voters.length ? o.voters.join(', ') : `Foreslått av ${o.addedByName}`}
-                      </Text>
-                    ) : null}
-                  </View>
-                  {lead && open && !editNow ? <Tag label="Leder" tone="primary" /> : null}
-                  <Text variant="headline" color={o.votes ? 'text' : 'textTertiary'} style={{ minWidth: 20, textAlign: 'right' }}>
-                    {o.votes}
-                  </Text>
-                  {editNow ? (
-                    <PressableScale
-                      onPress={() => removeOption(o)}
-                      disabled={actions.removeOption.isPending}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Fjern ${o.label}`}
-                      style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' }}
-                    >
-                      <Icon name="minus" size={16} tint="#fff" />
-                    </PressableScale>
-                  ) : null}
-                </View>
-              </PressableScale>
+                editing={editNow}
+                onRemove={() => removeOption(o)}
+                removing={actions.removeOption.isPending}
+              />
               {o.url ? (
                 <PressableScale onPress={() => Linking.openURL(o.url!).catch(() => {})} accessibilityRole="link" accessibilityLabel={`Åpne ${hostOf(o.url)} for ${o.label}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: spacing.md, paddingVertical: 6 }}>
                   <Icon name="external-link" size={14} color="primary" />

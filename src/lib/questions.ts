@@ -11,7 +11,8 @@ export type Question = { key: string; kind: QuestionNeed | 'poll'; eventId: stri
 const BEFORE_POLLS: QuestionNeed[] = ['rsvp', 'party'];
 const AFTER_POLLS: QuestionNeed[] = ['diet', 'asked'];
 
-const pollCard = (pollId: string, eventId: string | null, groupId: string | null): Question => ({ key: `poll:${pollId}`, kind: 'poll', eventId, groupId, pollId });
+export const pollKeyOf = (pollId: string) => `poll:${pollId}`;
+const pollCard = (pollId: string, eventId: string | null, groupId: string | null): Question => ({ key: pollKeyOf(pollId), kind: 'poll', eventId, groupId, pollId });
 
 function onPlan(eventId: string, needs: string[], polls: string[]): Question[] {
   const has = (kinds: QuestionNeed[]) => kinds.filter((k) => needs.includes(k)).map((kind): Question => ({ key: `${kind}:${eventId}`, kind, eventId, groupId: null, pollId: null }));

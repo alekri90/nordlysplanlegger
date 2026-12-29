@@ -45,7 +45,8 @@ import { FollowUpCard } from '@/components/tasks/FollowUp';
 import { People } from '@/components/tasks/People';
 import { TaskTab } from '@/components/tasks/TaskTab';
 import { useTasks } from '@/components/tasks/useTasks';
-import { WaitingCard } from '@/components/tasks/WaitingCard';
+import { askAbout, useAskOnArrival } from '@/components/questions/ask';
+import { WaitingRow } from '@/components/questions/WaitingRow';
 import { useMemberActions } from '@/components/event/MemberMenu';
 import { CompanionsSheet, type CompanyOf } from '@/components/festival/CompanionsSheet';
 import { isDated, RemindButton, useSendReminder } from '@/components/event/RemindButton';
@@ -86,9 +87,11 @@ import { gutter, radius, spacing, useColors, useTheme } from '@/theme';
  */
 export default function EventScreen() {
   // `folg`: from a notification about someone it can't reach («Del lenken»): opens their link.
-  const { id, fane, folg } = useLocalSearchParams<{ id: string; fane?: string; folg?: string }>();
+  // `svar`: from one that asks for an answer: what waits comes at once.
+  const { id, fane, folg, svar } = useLocalSearchParams<{ id: string; fane?: string; folg?: string; svar?: string }>();
   const me = useMe();
   const event = useEvent(id);
+  useAskOnArrival(svar === '1' && !!me, { eventId: id });
 
   if (event.isLoading) {
     return (
@@ -224,6 +227,11 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const boundToTable = !!festivalQ.data?.days.some((d) => d.mine?.bound);
   /** «Kommer»: straight away, or for a cinema trip through the binding sheet. */
   const sayYes = (send: () => void) => (festival ? send() : void payPhone.first(() => (cinemaType ? setJoinOpen(true) : send())));
+  // A yes brings the plan's own questions, one card at a time.
+  const saidYes = (message: Parameters<typeof toast>[0]) => {
+    toast(message);
+    void askAbout({ eventId: e.id }, true);
+  };
   const cancel = useCancelEvent(e.id);
   const remove = useDeleteEvent(e.id);
   const [themeOpen, setThemeOpen] = useState(false);
@@ -661,7 +669,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   // Above the tabs, on the plan: what somebody has to do something about.
   const waitingPart = kitData && !isPast ? (
     <>
-      <WaitingCard kit={kitData} kitRef={kitRef} tasks={tasks} by={by} polls={ownPolls} winners={canList ? menus.map((m) => m.winner) : []} onTasks={() => openTab('tasks')} style={{ marginBottom: spacing.md }} />
+      <WaitingRow eventId={e.id} kit={kitData} polls={ownPolls} us={tasks.us} onAnswer={() => router.push({ pathname: '/svar', params: { event: e.id, stay: '1' } })} style={{ marginBottom: spacing.md }} />
       {isOrganizer && isDated(e) ? (
         <View style={{ marginBottom: kitData.tasks?.missing.length ? spacing.md : 0 }}>
           <FollowUpCard kit={kitData} remind={remind} />
@@ -790,7 +798,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
           variant={mine!.status === 'attending' ? 'ink' : 'primary'}
           style={{ flex: 1 }}
           loading={rsvp.isPending || payPhone.checking}
-          onPress={() => sayYes(() => rsvp.mutate(true, { onSuccess: () => toast({ message: `Supert! ${firstName(e.organizer.name)} vet at du er med.`, tone: 'success' }) }))}
+          onPress={() => sayYes(() => rsvp.mutate(true, { onSuccess: () => saidYes({ message: `Supert! ${firstName(e.organizer.name)} vet at du er med.`, tone: 'success' }) }))}
         />
       </View>
     </BottomBar>
@@ -861,7 +869,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
           onPress={() =>
             sayYes(() =>
               rsvp.mutate(true, {
-                onSuccess: () => toast(full ? { message: 'Du står på ventelisten – du får beskjed om det blir plass', icon: 'clock' } : { message: 'Så gøy! Vi sees.', tone: 'success' }),
+                onSuccess: () => saidYes(full ? { message: 'Du står på ventelisten – du får beskjed om det blir plass', icon: 'clock' } : { message: 'Så gøy! Vi sees.', tone: 'success' }),
                 onError: (err) => toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' }),
               }),
             )
