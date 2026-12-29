@@ -65,7 +65,7 @@ function Open({ p, toMe }: { p: MoneyWith; toMe: boolean }) {
       amount={`${toMe ? '+' : '−'}${kr(p.amountOre)}`}
       good={toMe}
       label={`${toMe ? `${p.person.name} skylder deg` : `Du skylder ${p.person.name}`} ${kr(p.amountOre)}. ${line}`}
-      onPress={() => (one ? router.push({ pathname: '/event/[id]', params: { id: one.eventId } }) : router.push('/okonomi'))}
+      onPress={() => (one ? router.push({ pathname: '/event/[id]', params: { id: one.eventId, fane: 'penger' } }) : router.push('/okonomi'))}
       hint={one ? 'Åpner planen' : 'Åpner hele oversikten'}
     />
   );

@@ -12,6 +12,8 @@
 create function public.poll_waits(p polls, p_member uuid, p_user uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select p.closed_at is null and (p.closes_at is null or p.closes_at > now()) and not p.festival_pre
+    -- A gang has no day that ends it: a vote nobody closed is asked for a month.
+    and (p.event_id is not null or p.closes_at is not null or p.created_at > now() - interval '30 days')
     -- One where people suggest may begin with nothing at all: then the first idea is asked for.
     and (p.guests_can_add or (select count(*) from poll_options o where o.poll_id = p.id) >= 2)
     and not exists (select 1 from poll_votes v where v.poll_id = p.id and (v.member_id = p_member or v.user_id = p_user))
@@ -68,11 +70,11 @@ returns jsonb language sql stable security definer set search_path = public as $
            case when plan.rsvp then array['rsvp'] else '{}' end
              || coalesce((select array_agg(n.what order by n.pos) from event_missing(plan.id) x, unnest(x.needs) with ordinality n(what, pos)
                           where x.member_id = plan.member and n.what in ('asked', 'party', 'diet')), '{}') as needs,
-           coalesce((select jsonb_agg(p.id order by p.created_at, p.id) from polls p where p.event_id = plan.id and poll_waits(p, plan.member, auth.uid())), '[]'::jsonb) as polls
+           coalesce((select jsonb_agg(p.id order by p.created_at desc, p.id) from polls p where p.event_id = plan.id and poll_waits(p, plan.member, auth.uid())), '[]'::jsonb) as polls
     from plan
   ),
   gang as (
-    select g.id, g.name, jsonb_agg(p.id order by p.created_at, p.id) as polls, min(p.created_at) as since
+    select g.id, g.name, jsonb_agg(p.id order by p.created_at desc, p.id) as polls, min(p.created_at) as since
     from group_members gm join groups g on g.id = gm.group_id join polls p on p.group_id = g.id
     where gm.user_id = auth.uid() and g.archived_at is null and poll_waits(p, null, auth.uid())
     group by g.id, g.name

@@ -26,6 +26,7 @@ import { clockSpan, sentLength } from '@/lib/eventLength';
 import { firstName, sentTimeHint } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { CHOOSE_QUESTION, deadlineFor, optionDetailsFor } from '@/lib/planning';
+import { guestQuestions, guestQuestionsLine } from '@/lib/guestQuestions';
 import { suggestDeadline } from '@/lib/trip';
 import { festivalChoices } from '@/lib/festivalChoices';
 import { useCreateDraft, type FestivalDraft, type TripDraft } from '@/state/createDraft';
@@ -72,6 +73,8 @@ export default function CreateWho() {
   const eventDates = activityMode === 'each' ? activityDates : [];
   const nowDates = type ? (activityMode === 'each' ? datesInvitedNow(eventDates, draft.inviteNow, draft.inviteOverrides) : draft.inviteNow ? activityDates : []) : [];
   const showPeople = !type || nowDates.length > 0;
+  // The others have their own questions (a holiday away, a festival), or nobody to ask yet.
+  const asksGuests = !type && !draft.trip && !draft.festival && !draft.clearance && !draft.existingEventId && !draft.spontaneous;
   const [moreOpen, setMoreOpen] = useState(!!draft.maxParticipants || draft.guestsCanInvite || draft.saveAsGroup);
 
   const groupList = groups.data ?? [];
@@ -305,6 +308,18 @@ export default function CreateWho() {
           });
       }
       if (missing) toast({ message: 'Arrangementet er sendt, men ikke alt ble lagret. Se over det under «Endre».', tone: 'error' });
+      // A vote is open as long as the days are.
+      const untilDays = draft.dateMode === 'poll' && draft.deadlineDays ? deadlineFor(draft.deadlineDays, [...draft.optionDates].sort()[0] ?? null) : null;
+      // The newest is asked first (lib/guestQuestions.ts has the order), so what comes first is made last: their own questions, the menu, what to do.
+      if (asksGuests && draft.ownQuestions.length) {
+        try {
+          for (const q of [...draft.ownQuestions].reverse()) {
+            await repo.createPoll({ eventId: result.eventId, question: q.question, kind: q.kind, options: q.options, guestsCanAdd: q.canAdd, closesAt: untilDays, quiet: true });
+          }
+        } catch {
+          toast({ message: 'Arrangementet er sendt, men ikke alle spørsmålene kom med. Lag dem på arrangementet.', tone: 'error' });
+        }
+      }
       // A building-block type: its details and the first bring list, before a series copies them.
       if (kit) {
         try {
@@ -328,7 +343,7 @@ export default function CreateWho() {
           toast({ message: 'Arrangementet er sendt, men detaljene kunne ikke lagres. Legg dem til på arrangementet.', tone: 'error' });
         }
       }
-      // «La gjengen velge»: asked together with the invitation, and as long as the days are.
+      // «La gjengen velge»: asked together with the invitation.
       if (draft.choose) {
         try {
           await repo.createPoll({
@@ -338,7 +353,7 @@ export default function CreateWho() {
             options: draft.choose,
             multiple: true,
             guestsCanAdd: true,
-            closesAt: draft.dateMode === 'poll' && draft.deadlineDays ? deadlineFor(draft.deadlineDays, [...draft.optionDates].sort()[0] ?? null) : null,
+            closesAt: untilDays,
             quiet: true,
           });
         } catch {
@@ -540,6 +555,19 @@ export default function CreateWho() {
         </View>
 
         </>
+        ) : null}
+
+        {asksGuests ? (
+          <Card style={{ marginTop: spacing.xl, paddingVertical: spacing.xs }}>
+            <ListRow
+              icon="message-circle"
+              title="Gjestene blir spurt om"
+              subtitle={guestQuestions(draft).length > 1 ? guestQuestionsLine(draft) : `${guestQuestionsLine(draft)}. Vil du spørre om mer?`}
+              chevron
+              onPress={() => router.push('/create/ask')}
+              accessibilityHint="Åpner spørsmålene, der du kan legge til og ta bort"
+            />
+          </Card>
         ) : null}
 
         {hasMore ? (

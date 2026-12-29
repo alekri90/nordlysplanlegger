@@ -38,13 +38,17 @@ export function QuestionDeck({ start, load, token, onLater, onClose, onFinish }:
   const declined = useRef(new Set<string | null>());
   const busy = useRef(false);
   const over = useRef(false);
+  // Gone back or closed while the server was asked: what it says then is not for the card they are on now.
+  const turn = useRef(0);
 
   /** On to the next one. `onlyIf`: unless this one still waits. */
   const next = useCallback(async (onlyIf?: 'answered') => {
     if (busy.current || over.current) return;
     busy.current = true;
     setMoving(true);
+    const mine = ++turn.current;
     const fresh = await now.current.load().catch(() => null);
+    if (mine !== turn.current) return;
     busy.current = false;
     setMoving(false);
     const d = now.current;
@@ -62,13 +66,29 @@ export function QuestionDeck({ start, load, token, onLater, onClose, onFinish }:
   };
   const answered = (no?: boolean) => {
     if (no) declined.current.add(q.eventId);
-    void next();
+    // A vote moves on after a moment: they may have left the card by then.
+    if (now.current.cards[now.current.at].key === q.key) void next();
   };
-  const back = () => (at ? setDeck({ cards, at: at - 1, back: true }) : onClose());
+  const stopWaiting = useCallback(() => {
+    turn.current += 1;
+    busy.current = false;
+    setMoving(false);
+  }, []);
+  const goBack = useCallback(() => {
+    stopWaiting();
+    setDeck((d) => ({ ...d, at: Math.max(0, d.at - 1), back: true }));
+  }, [stopWaiting]);
+  const close = () => {
+    stopWaiting();
+    // Nothing is asked again while the page slides away.
+    busy.current = true;
+    onClose();
+  };
 
   // However it is closed (✕, pulled down, the phone's own back): what is left is put off.
   useEffect(
     () => () => {
+      turn.current += 1;
       const d = now.current;
       if (!over.current) d.onLater?.(d.cards.slice(d.at).map((c) => c.key));
     },
@@ -87,24 +107,24 @@ export function QuestionDeck({ start, load, token, onLater, onClose, onFinish }:
     }, [next]),
   );
 
-  useBackCloses(at > 0, back);
+  useBackCloses(at > 0, goBack);
   useEffect(() => {
     if (Platform.OS !== 'android' || !at) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setDeck((d) => ({ ...d, at: Math.max(0, d.at - 1), back: true }));
+      goBack();
       return true;
     });
     return () => sub.remove();
-  }, [at]);
+  }, [at, goBack]);
 
   const step = stepOf(cards, at);
   return (
     <Screen>
       <Header
         back={at ? 'back' : 'close'}
-        onBack={back}
+        onBack={at ? goBack : close}
         center={step ? <ProgressDots count={step.count} index={step.index} /> : null}
-        right={at ? <IconButton icon="x" accessibilityLabel="Lukk" onPress={onClose} /> : undefined}
+        right={at ? <IconButton icon="x" accessibilityLabel="Lukk" onPress={close} /> : undefined}
       />
       <Animated.View key={q.key} entering={(deck.back ? FadeInLeft : FadeInRight).duration(220)} style={{ flex: 1 }}>
         <QuestionCard q={q} token={token} moving={moving} onNext={answered} onLater={later} />

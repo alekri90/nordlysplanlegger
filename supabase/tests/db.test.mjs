@@ -8061,7 +8061,7 @@ console.log('\nSpørsmålskort: alt som venter på svar, samlet');
   /** The same as the plan's own page says it: the kit and the polls. */
   const page = async (ev, u) => {
     const { waiting } = (await asUser(u, 'select get_event_kit($1) k', [ev]))[0].k;
-    const polls = (await asUser(u, 'select list_polls($1) l', [ev]))[0].l.filter((x) => x.waits).reverse();
+    const polls = (await asUser(u, 'select list_polls($1) l', [ev]))[0].l.filter((x) => x.waits);
     return [...waiting.filter((n) => n !== 'tasks' && n !== 'polls'), ...polls.map((x) => x.question)];
   };
   const make = async (over = {}, type = null, u = p.vert) => {
@@ -8082,7 +8082,7 @@ console.log('\nSpørsmålskort: alt som venter på svar, samlet');
     const film = await ask(ev, 'Film?');
     assert.deepEqual(await on(ev, p.kari), ['rsvp']);
     await says(ev, p.kari, 'attending');
-    assert.deepEqual(await on(ev, p.kari), ['party', 'diet', 'Dessert?', 'Film?'], '«Velg noe å ta med» is no question');
+    assert.deepEqual(await on(ev, p.kari), ['party', 'diet', 'Film?', 'Dessert?'], '«Velg noe å ta med» is no question');
     assert.deepEqual(await on(ev, p.kari), await page(ev, p.kari));
     await vote(p.kari, dessert);
     await asUser(p.kari, `select kit_set_diet($1, 'Ingen')`, [ev]);

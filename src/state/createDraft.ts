@@ -15,6 +15,7 @@ import { lengthOf } from '@/lib/eventLength';
 import { upcomingNow } from '@/data/festivals';
 import { blankPlan, type FestivalPlan, type FestivalPreset } from '@/lib/festival';
 import type { FestivalPicks } from '@/lib/festivalChoices';
+import type { OwnQuestion } from '@/lib/guestQuestions';
 import { festivalInText, festivalPreset } from '@/lib/festivalCatalog';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
@@ -115,6 +116,8 @@ export type CreateDraft = {
   festival: FestivalDraft | null;
   /** «La gjengen velge» what to do: the ideas to begin with. Null when the organizer knows. */
   choose: ChooseIdea[] | null;
+  /** Asked together with the invitation («Spørsmål til gjestene»). */
+  ownQuestions: OwnQuestion[];
   /** From «Forslag til dere» or an evening in Oppdag: the last step says what it is and when, as nobody has filled it in on the way. */
   suggested: boolean;
   /** A place, a table or an evening they chose while writing the name, and the plan as it was before. */
@@ -253,6 +256,7 @@ const initial = (): CreateDraft => ({
   trip: null,
   festival: null,
   choose: null,
+  ownQuestions: [],
   suggested: false,
   picked: null,
 });

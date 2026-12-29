@@ -90,9 +90,10 @@ export function useAskOnOpen() {
       .then((cards) => {
         // On their way somewhere else, a push perhaps: looked at when they are back on Hjem.
         if (!here) return;
-        const show = !!cards.length && !anySheetOpen();
-        useQuestionCards.setState(show ? { looked: turn, shown: turn } : { looked: turn });
-        if (show) router.push('/svar');
+        // Something was opened meanwhile: the next time they are on Hjem.
+        if (cards.length && anySheetOpen()) return;
+        useQuestionCards.setState(cards.length ? { looked: turn, shown: turn } : { looked: turn });
+        if (cards.length) router.push('/svar');
       });
     return () => {
       here = false;

@@ -26,13 +26,13 @@ describe('what waits for my answer, one card at a time', () => {
     assert.deepEqual(myCards(mine, { eventId: 'ukjent' }), []);
   });
 
-  it('on a link: what the plan says itself, the oldest vote first, and the invitation is the page', () => {
+  it('on a link: what the plan says itself, the newest vote first, and the invitation is the page', () => {
     const polls = [
       { id: 'ny', waits: true, createdAt: '2027-01-02' },
       { id: 'stemt', waits: false, createdAt: '2027-01-01' },
       { id: 'gammel', waits: true, createdAt: '2026-12-30' },
     ];
-    assert.deepEqual(keys(linkCards('e', { waiting: ['rsvp', 'polls', 'tasks', 'party'] }, polls)), ['party:e', 'poll:gammel', 'poll:ny']);
+    assert.deepEqual(keys(linkCards('e', { waiting: ['rsvp', 'polls', 'tasks', 'party'] }, polls)), ['party:e', 'poll:ny', 'poll:gammel']);
     assert.deepEqual(linkCards('e', null, undefined), []);
   });
 });

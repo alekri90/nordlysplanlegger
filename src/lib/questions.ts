@@ -31,7 +31,7 @@ export function myCards(mine: MyQuestions, scope: Scope = {}): Question[] {
 
 /** On a link there is no account to ask about: the plan's own answers. The invitation is the page itself. */
 export function linkCards(eventId: string, kit: Pick<EventKit, 'waiting'> | null | undefined, polls: Pick<Poll, 'id' | 'waits' | 'createdAt'>[] | undefined): Question[] {
-  const waiting = (polls ?? []).filter((p) => p.waits).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const waiting = (polls ?? []).filter((p) => p.waits).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return onPlan(eventId, (kit?.waiting ?? []).filter((w) => w !== 'rsvp'), waiting.map((p) => p.id));
 }
 

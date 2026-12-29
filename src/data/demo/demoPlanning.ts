@@ -212,17 +212,17 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
   const waitsFor = (p: DemoPoll, voter: string | undefined) => {
     if (!voter || isClosed(p) || p.festivalPre || p.votes.some((v) => v.voter === voter)) return false;
     if (p.options.length < 2 && !p.guestsCanAdd) return false;
-    if (!p.eventId) return true;
+    if (!p.eventId) return !!p.closesAt || Date.parse(p.createdAt) > Date.now() - 30 * 86_400_000;
     const e = d.findEvent(p.eventId);
     const status = e.members.find((m) => m.id === voter)?.status;
     return e.status !== 'cancelled' && e.status !== 'completed' && (status === 'attending' || status === 'responded');
   };
-  /** The votes that wait for me, oldest first: on a plan, or in a gang. */
+  /** The votes that wait for me, newest first, as on the page: on a plan, or in a gang. */
   const waitingPolls = (ref: PollRef): string[] => {
     seed();
     return polls
       .filter((p) => (ref.eventId ? p.eventId === ref.eventId : p.groupId === ref.groupId) && waitsFor(p, voterOf(p, ref)?.key))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((p) => p.id);
   };
 

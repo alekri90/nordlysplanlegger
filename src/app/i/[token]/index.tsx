@@ -78,7 +78,7 @@ export default function Invitation() {
     return <Missing query={invite} icon="link-2" title="Invitasjonen finnes ikke lenger" body="Den kan ha blitt avlyst. Spør den som inviterte deg om en ny lenke." />;
   }
   // «Ferie» has questions, a vote and a page of its own.
-  if (kitActivity(invite.data.activity?.activityType)?.kit.trip) return <TripInvitation invite={invite.data} />;
+  if (kitActivity(invite.data.activity?.activityType)?.kit.trip) return <TripInvitation invite={invite.data} fromCard={tilbake} />;
   return <InvitationView invite={invite.data} toTasks={fane === 'oppgaver'} fromCard={tilbake} />;
 }
 

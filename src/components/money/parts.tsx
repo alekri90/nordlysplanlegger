@@ -46,7 +46,7 @@ export function MoneyRow({ title, subtitle, amount, good, label: says, leading, 
 
 export const Face = ({ person }: { person: { name: string; avatarUrl: string | null } }) => <Avatar name={person.name} uri={person.avatarUrl} size={40} />;
 
-export const openEvent = (eventId: string) => router.push({ pathname: '/event/[id]', params: { id: eventId } });
+export const openEvent = (eventId: string) => router.push({ pathname: '/event/[id]', params: { id: eventId, fane: 'penger' } });
 export const whenOf = (date: string | null) => dayText(date, today());
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** «til 2 personer» */

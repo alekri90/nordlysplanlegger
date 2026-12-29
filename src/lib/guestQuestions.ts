@@ -1,0 +1,100 @@
+import type { CreateDraft } from '../state/createDraft';
+import { dietOn, kitActivity } from './activities.ts';
+import { CHOOSE_QUESTION } from './planning.ts';
+
+/**
+ * What the guests are asked when they answer the invitation, gathered in one place on the last step («Gjestene blir spurt
+ * om»). Most of it follows from the plan; questions of your own are added there.
+ */
+
+/** A question of your own, sent as a vote together with the invitation. */
+export interface OwnQuestion {
+  question: string;
+  options: string[];
+  /** place: the winner becomes the place. */
+  kind: 'general' | 'place';
+  /** The guests can suggest more. */
+  canAdd: boolean;
+}
+
+type Asked = Pick<CreateDraft, 'dateMode' | 'optionDates' | 'fixedDate' | 'activityType' | 'blocks' | 'polls' | 'placeOptions' | 'choose' | 'ownQuestions'>;
+
+export interface AskedItem {
+  key: string;
+  /** For the short line: «Dato», «Middag». */
+  short: string;
+  title: string;
+  detail: string | null;
+  /** What leaving it out changes; null when it follows from the plan. */
+  without: Partial<CreateDraft> | null;
+}
+
+export const MAX_OWN_QUESTIONS = 5;
+const PLACE_QUESTION = 'Hvor skal vi være?';
+
+const filled = (list: string[] | null | undefined) => (list ?? []).map((x) => x.trim()).filter(Boolean);
+
+/** The holiday questions that go out: only with their part on, and a day to close them before (create/who.tsx). */
+const menuPolls = (d: Asked) => {
+  const kit = kitActivity(d.activityType)?.kit;
+  return kit?.blocks && d.blocks.includes('polls') && d.fixedDate ? (kit.polls ?? []).filter((p) => d.polls.includes(p.question)) : [];
+};
+
+/** Everything they are asked, in the order they meet it. */
+export function guestQuestions(d: Asked): AskedItem[] {
+  const type = kitActivity(d.activityType);
+  const places = filled(d.placeOptions);
+  const days = d.dateMode === 'poll' && d.optionDates.length > 0;
+  const suggest = 'Gjestene kan foreslå selv';
+  const items: (AskedItem | null | undefined | false)[] = [
+    days
+      ? { key: 'days', short: 'Dato', title: 'Hvilke dager de kan', detail: `${d.optionDates.length} ${d.optionDates.length === 1 ? 'dag' : 'dager'} å velge mellom`, without: null }
+      : { key: 'coming', short: 'Om de kommer', title: 'Om de kommer', detail: null, without: null },
+    type?.kit.party && { key: 'party', short: 'Hvor mange', title: 'Hvor mange de blir', detail: 'Voksne og barn', without: null },
+    d.choose && { key: 'choose', short: 'Hva dere gjør', title: CHOOSE_QUESTION, detail: d.choose.map((c) => c.label).join(' · ') || suggest, without: null },
+    ...menuPolls(d).map((p) => ({ key: p.question, short: p.label, title: p.question, detail: p.options.join(' · '), without: { polls: d.polls.filter((q) => q !== p.question) } })),
+    ...d.ownQuestions.map((q, i) => ({
+      key: `own-${i}`,
+      short: q.kind === 'place' ? 'Sted' : q.question,
+      title: q.question,
+      detail: q.options.join(' · ') || suggest,
+      without: { ownQuestions: d.ownQuestions.filter((_, x) => x !== i) },
+    })),
+    places.length >= 2 && { key: 'place', short: 'Sted', title: PLACE_QUESTION, detail: places.join(' · '), without: { placeOptions: null } },
+    dietOn(type, { blocks: d.blocks }) && { key: 'diet', short: 'Allergier', title: 'Om noen har allergier', detail: null, without: type?.kit.blocks ? { blocks: d.blocks.filter((b) => b !== 'diet') } : null },
+  ];
+  return items.filter((x): x is AskedItem => !!x);
+}
+
+/** «Dato · Middag · Allergier» */
+export const guestQuestionsLine = (d: Asked): string =>
+  guestQuestions(d)
+    .map((q) => q.short)
+    .join(' · ');
+
+export type QuestionIdea = { label: string } & ({ own: OwnQuestion } | { patch: Partial<CreateDraft> });
+
+/** One tap: a part of the holiday that was left out comes back, or a question to fill in is laid out. */
+export function questionIdeas(d: Asked & Pick<CreateDraft, 'placeName' | 'startTime'>): QuestionIdea[] {
+  const type = kitActivity(d.activityType);
+  const { kit } = type ?? {};
+  const asked = new Set(guestQuestions(d).map((q) => q.title));
+  const own = (label: string, question: string, options: string[], kind: OwnQuestion['kind'] = 'general') => (asked.has(question) ? [] : [{ label, own: { question, options, kind, canAdd: true } }]);
+  const food = !!kit?.polls?.length || type?.id === 'dinner' || type?.id === 'potluck';
+  return [
+    ...(kit?.blocks && d.fixedDate
+      ? (kit.polls ?? []).filter((p) => !asked.has(p.question)).map((p) => ({ label: p.label, patch: { polls: [...d.polls.filter((q) => q !== p.question), p.question], blocks: d.blocks.includes('polls') ? d.blocks : [...d.blocks, 'polls' as const] } }))
+      : []),
+    ...(kit?.blocks?.some((b) => b.id === 'diet') && !d.blocks.includes('diet') ? [{ label: 'Allergier', patch: { blocks: [...d.blocks, 'diet' as const] } }] : []),
+    ...(food ? [] : own('Mat', 'Hva skal vi spise?', ['Pizza', 'Taco'])),
+    ...(d.placeName.trim() || filled(d.placeOptions).length ? [] : own('Sted', PLACE_QUESTION, [], 'place')),
+    ...(d.startTime ? [] : own('Tidspunkt', 'Når skal vi møtes?', ['18:00', '19:00', '20:00'])),
+  ];
+}
+
+/** What was typed, ready to send; null while there is no question, or nothing to choose between. */
+export function ownQuestion(typed: OwnQuestion): OwnQuestion | null {
+  const question = typed.question.trim().slice(0, 120);
+  const options = [...new Map(filled(typed.options).map((o) => [o.toLowerCase(), o.slice(0, 80)])).values()].slice(0, 20);
+  return question && (typed.canAdd || options.length >= 2) ? { question, options, kind: typed.kind, canAdd: typed.canAdd } : null;
+}

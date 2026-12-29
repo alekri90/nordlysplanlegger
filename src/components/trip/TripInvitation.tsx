@@ -38,7 +38,7 @@ const SOFT = 'rgba(255,255,255,0.8)';
  * The invitation to a holiday, and the page the link opens for as long as it lasts: first whether they want to be in on
  * the planning, then the vote, then «Er dere med?», and at last the trip itself. No account needed for any of it.
  */
-export function TripInvitation({ invite }: { invite: InviteView }) {
+export function TripInvitation({ invite, fromCard }: { invite: InviteView; /** Opened from a question card, this many pages on. */ fromCard?: string }) {
   const insets = useSafeAreaInsets();
   const { height, kind: frame } = useFrame();
   const me = useMe();
@@ -70,7 +70,7 @@ export function TripInvitation({ invite }: { invite: InviteView }) {
   const closed = e.status === 'completed' || e.status === 'cancelled';
   const asking = !!trip && !decided && !planning && !isOrganizer && !closed;
 
-  const questions = () => app.first(() => router.push({ pathname: '/i/[token]/ferie', params: { token: invite.token } }));
+  const questions = () => app.first(() => router.push({ pathname: '/i/[token]/ferie', params: { token: invite.token, ...(fromCard ? { tilbake: String(Number(fromCard) + 1) } : {}) } }));
   const no = () =>
     app.first(() =>
       confirmDecline(host, !!me, () => {

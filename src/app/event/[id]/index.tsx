@@ -656,7 +656,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       <LinkedText variant="body">{e.description}</LinkedText>
     </Card>
   ) : null;
-  const infoLabel = isOrganizer && !isPast ? emptyInfo(kit, e.activityDetails) : null;
+  const infoLabel = isOrganizer ? emptyInfo(kit, e.activityDetails) : null;
   const addPart = e.status === 'cancelled' || roleHolder ? null : (
     <AddRow
       items={[
