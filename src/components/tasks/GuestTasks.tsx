@@ -3,7 +3,6 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button, Card, Divider, Icon, PressableScale, Text } from '@/components/ui';
 import type { EventKit, KitBringItem } from '@/data/types';
-import { amountText } from '@/lib/activities';
 import { askedNow, shareHint, taskGroups, thingText, whoText } from '@/lib/eventTasks';
 import { namesText } from '@/lib/planning';
 import { spacing } from '@/theme';
@@ -105,7 +104,7 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
                           size="sm"
                           variant="soft"
                           disabled={tasks.busy}
-                          accessibilityLabel={`${us ? 'Vi' : 'Jeg'} tar ${unit ? `${amountText(2, b.unit).replace('2', '1')} av ` : ''}${thingText(b)}`}
+                          accessibilityLabel={`${us ? 'Vi' : 'Jeg'} tar ${unit ? 'én av ' : ''}${thingText(b)}`}
                           onPress={() => void tasks.take(b)}
                         />
                         {b.addedByMe && !b.taken ? (
