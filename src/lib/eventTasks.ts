@@ -134,10 +134,11 @@ export function distributionLine(kit: EventKit, gifts: Gift[]): string {
   const [min, max] = [Math.min(...each), Math.max(...each)];
   const all = homes.some(isSeveral) ? 'alle familiene' : 'alle';
   const left = kit.bring.filter(isFree).length - gifts.length;
-  const rest = left > 0 ? ` ${upperFirst(thingsText(left))} er fortsatt ledig.` : '';
+  const rest = left > 0 ? ` ${upperFirst(thingsText(left))} er fortsatt ${left === 1 ? 'ledig' : 'ledige'}.` : '';
+  if (!max) return 'Ingenting er fordelt ennå.';
   if (min === max) return `Da har ${all} ${thingsText(min)} hver.${rest}`;
   if (max - min === 1 && min > 0) return `Da har ${all} ${numberWord(min)} eller ${thingsText(max)} hver.${rest}`;
-  return left > 0 ? `Da er resten fordelt.${rest}` : 'Da er alt fordelt.';
+  return rest.trim() || 'Da er alt fordelt.';
 }
 
 /** The one in a household something is given to: somebody who comes. */

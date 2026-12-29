@@ -17,7 +17,7 @@ const ROWS: { key: keyof NotificationPreferences; title: string; subtitle: strin
   { key: 'yesResponses', title: 'Når noen sier ja', subtitle: '«Kari er med» – når noen takker ja til noe du har laget, etter at datoen er satt' },
   { key: 'dateLocked', title: 'Datoer og endringer', subtitle: 'Når en dato er bestemt eller endret, og når noe annet i planen endrer seg' },
   { key: 'messages', title: 'Beskjeder', subtitle: 'Nye beskjeder på et arrangement, og når noen spør om du vil invitere flere' },
-  { key: 'reminders', title: 'Påminnelser', subtitle: 'Mandag: denne uken · dagen før · 2 timer før · 2 timer etter at du så en invitasjon uten å svare' },
+  { key: 'reminders', title: 'Påminnelser', subtitle: 'Mandag: denne uken · dagen før · 2 timer før · 2 timer etter at du så en invitasjon uten å svare · lista over hva som trengs, og det du ikke har svart på' },
   { key: 'groupNudges', title: 'Forslag', subtitle: '«Skal vi finne neste dato?»' },
 ];
 

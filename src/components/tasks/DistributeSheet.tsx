@@ -6,7 +6,7 @@ import { kitError } from '@/components/kit/kitShared';
 import { useTaskActions } from '@/data/hooks';
 import type { EventKit, KitBringItem } from '@/data/types';
 import { amountText } from '@/lib/activities';
-import { comingHouseholds, distributionLine, householdName, isFree, receiverOf, suggestDistribution, thingsText, thingText, type Gift } from '@/lib/eventTasks';
+import { comingHouseholds, distributionLine, householdName, isFree, numberWord, receiverOf, suggestDistribution, thingsText, thingText, upperFirst, type Gift } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { spacing } from '@/theme';
 
@@ -69,8 +69,12 @@ function Form({ kit, eventId, faces, onDone }: { kit: EventKit; eventId: string;
     });
     try {
       const r = await give.mutateAsync(list);
-      haptics.success();
-      toast({ message: r.skipped.length ? `${r.given} er fordelt. ${r.skipped.length} ble tatt i mellomtiden.` : `${r.given} er fordelt`, tone: 'success', icon: 'check' });
+      if (!r.given) toast('Ingenting ble fordelt. Alt ble tatt i mellomtiden.');
+      else {
+        haptics.success();
+        const done = `${upperFirst(thingsText(r.given))} er fordelt`;
+        toast({ message: r.skipped.length ? `${done}. ${upperFirst(numberWord(r.skipped.length))} ble tatt i mellomtiden.` : done, tone: 'success', icon: 'check' });
+      }
       onDone(r.unreached);
     } catch (e) {
       toast({ message: kitError(e), tone: 'error' });

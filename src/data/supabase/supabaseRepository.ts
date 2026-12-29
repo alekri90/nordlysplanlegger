@@ -605,7 +605,7 @@ const toKit = (k: KitRow): EventKit => ({
   me: k.me,
   organizer: k.organizer,
   details: k.details,
-  myDiet: k.my_diet,
+  myDiet: k.my_diet_none ? null : k.my_diet,
   diets: k.diets?.map((d) => ({ memberId: d.member_id, name: d.name, diet: d.diet })) ?? null,
   bring: (k.bring ?? []).map((b) => ({
     id: b.id,

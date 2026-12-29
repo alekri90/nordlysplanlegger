@@ -30,6 +30,8 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
   const g = taskGroups(kit.bring);
   const settled = [...g.taken, ...g.asked];
   const ours = g.ours.filter((b) => b.ourCount > 0);
+  // The rest of one I have a part of: the plus button is up there.
+  const free = canTake ? g.free.filter((b) => !b.myCount) : g.free;
   const asked = kit.bring.filter((b) => b.askMe);
   // Somebody else is thinking about these; the ones I am asked about stand at the top.
   const rest = settled.filter((b) => !b.askMe);
@@ -85,10 +87,10 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
         </Section>
       ) : null}
 
-      {g.free.length || g.open.length ? (
+      {free.length || g.open.length ? (
         <Section title={ours.length || !canTake ? 'Ledig' : us ? 'Velg noe dere tar' : 'Velg noe du tar'} note={canTake ? shareHint(kit) : closed ? null : 'Svar at du kommer, så kan du velge.'}>
           <Rows>
-            {[...g.free, ...g.open].map((b) => {
+            {[...free, ...g.open].map((b) => {
               const who = b.open && b.who.length ? `${whoText(kit, b)} tar med` : null;
               const unit = b.amount > 1 && !b.open;
               return (
@@ -97,7 +99,7 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
                   item={b}
                   status={b.open ? (who ?? 'Flere kan ta med') : undefined}
                   right={
-                    canTake && !(unit && b.myCount > 0) ? (
+                    canTake ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
                         <Button
                           title={`${us ? 'Vi' : 'Jeg'} tar ${b.open ? 'med' : unit ? '1' : 'det'}`}

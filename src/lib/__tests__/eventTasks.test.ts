@@ -92,6 +92,8 @@ describe('sharing out the rest', () => {
   it('says what it comes to when it does not go up, and who gets it', () => {
     const k = kit(five, things(7));
     assert.equal(distributionLine(k, suggestDistribution(k)), 'Da har alle familiene én eller to ting hver.');
+    assert.equal(distributionLine(k, []), 'Ingenting er fordelt ennå.');
+    assert.equal(distributionLine(k, suggestDistribution(k).slice(0, 3)), 'Fire ting er fortsatt ledige.');
     const few = kit(five, things(2));
     assert.equal(distributionLine(few, suggestDistribution(few)), 'Da er alt fordelt.');
     assert.equal(receiverOf(k, 'b'), 'm-Kari');

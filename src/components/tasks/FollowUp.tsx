@@ -25,7 +25,7 @@ export function FollowUp({ kit, only }: { kit: EventKit; /** Just these; everyth
       ) : null}
       {next ? (
         <Text variant="footnote" color="textSecondary" style={{ marginTop: 2 }}>
-          Appen minner på {whenText(next)}
+          Appen purrer {whenText(next)}
         </Text>
       ) : null}
     </View>

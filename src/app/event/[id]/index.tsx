@@ -727,8 +727,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
           by={by}
           us={tasks.us}
           families={families}
-          diet={isDated(e) && dietOn(activityType(e.activityType), e.activityDetails)}
-          closed={isPast}
+          diet={dietOn(activityType(e.activityType), e.activityDetails)}
+          closed={isPast || e.status === 'cancelled'}
           declined={e.members.filter((m) => m.status === 'declined').length}
           faces={faces}
           onInvite={inviteHere}

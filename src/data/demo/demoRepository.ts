@@ -1861,7 +1861,9 @@ export const demoRepository: Repository = {
     if (count < 0 || count > (item.amount ?? 1)) throw new Error('bad_count');
     if (!count) return tasks.giveBack(e, item, me, org);
     if (me.status === 'declined') throw new Error('not_coming');
+    const had = item.claims?.get(me.id) ?? 0;
     bringSetShare(item, me.id, count);
+    tasks.takesLess(e, item, me, had, count);
   },
 
   async kitBringAddItems(ref, items) {

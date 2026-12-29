@@ -25,10 +25,11 @@ alter table public.event_bring_claims
   add column given_at timestamptz,
   add column given_by uuid references public.profiles (id) on delete set null;
 
--- Whoever has it now was not given it, unless that is said again.
+-- Whoever has it now was not given it, unless that is said again, or it went to somebody they come with: the household was given it.
 create or replace function public.bring_items_new_holder()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  if exists (select 1 from event_members a join event_members b on household_of(b) = household_of(a) where a.id = old.claimed_by and b.id = new.claimed_by) then return new; end if;
   new.given_at := null;
   new.given_by := null;
   return new;
@@ -440,6 +441,16 @@ returns jsonb language sql stable security definer set search_path = public as $
   from event_members m where m.id = any (p_members);
 $$;
 
+/** Nobody is told to bring something to a plan that is called off or over. */
+create or replace function public.must_be_ahead(p_event_id uuid)
+returns void language plpgsql stable security definer set search_path = public as $$
+declare
+  v_status text := (select status::text from events where id = p_event_id);
+begin
+  if v_status = 'cancelled' then raise exception 'event_cancelled' using errcode = '22023'; end if;
+  if v_status = 'completed' then raise exception 'event_closed' using errcode = '22023'; end if;
+end $$;
+
 -- «Si fra»: the list, to everyone who comes, now.
 create or replace function public.kit_tell(p_event_id uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -448,6 +459,7 @@ declare
   v_new uuid[];
 begin
   if auth.uid() is null or not is_event_organizer(p_event_id) then raise exception 'not_organizer' using errcode = '42501'; end if;
+  perform must_be_ahead(p_event_id);
   if event_free_things(p_event_id) = 0 then raise exception 'nothing_free' using errcode = '22023'; end if;
   v_all := array(select m.id from event_members m where m.event_id = p_event_id and m.role::text = 'guest' and not m.is_cohost and m.status::text = 'attending');
   if cardinality(v_all) = 0 then raise exception 'no_one' using errcode = '22023'; end if;
@@ -487,6 +499,7 @@ declare
 begin
   if auth.uid() is null or not is_event_organizer(p_event_id) then raise exception 'not_organizer' using errcode = '42501'; end if;
   if jsonb_typeof(coalesce(p_gifts, 'null'::jsonb)) <> 'array' or jsonb_array_length(p_gifts) not between 1 and 60 then raise exception 'bad_items' using errcode = '22023'; end if;
+  perform must_be_ahead(p_event_id);
   select * into v_event from events where id = p_event_id;
   select household_of(m) into v_host from event_members m where m.event_id = p_event_id and m.user_id = auth.uid();
 
@@ -602,13 +615,14 @@ end $$;
 revoke all on function public.kit_bring(uuid, text, uuid, text, text, text) from public;
 grant execute on function public.kit_bring(uuid, text, uuid, text, text, text) to anon, authenticated;
 
--- As in 20261212000001; none of it is the same as «Kan ikke».
+-- As in 20261212000001; none of it is the same as «Kan ikke», and less than they were given is told about and remembered too.
 create or replace function public.kit_bring_take(p_event_id uuid, p_item_id uuid, p_count int, p_token text default null, p_secret text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare
   v_event uuid := kit_event(p_event_id, p_token);
   v_me event_members := kit_member(p_event_id, p_token, p_secret);
   v_item event_bring_items;
+  v_had record;
 begin
   if v_event is null or v_me.id is null then raise exception 'not_member' using errcode = '42501'; end if;
   select * into v_item from event_bring_items where id = p_item_id and event_id = v_event for update;
@@ -621,7 +635,20 @@ begin
     return;
   end if;
   if v_me.status::text = 'declined' then raise exception 'not_coming' using errcode = '22023'; end if;
+  select s.* into v_had from bring_shares(v_item) s where s.member_id = v_me.id;
   perform bring_set_share(v_item, v_me.id, p_count);
+  if v_had.given_at is not null and p_count < v_had.count and v_had.given_by is distinct from auth.uid() then
+    insert into event_bring_asks (item_id, member_id, asked_by, status) values (v_item.id, v_me.id, v_had.given_by, 'declined')
+    on conflict (item_id, member_id) do update set status = 'declined', asked_by = excluded.asked_by, created_at = now();
+    -- One at a time on the minus button: the organizer hears once.
+    insert into notifications (user_id, type, event_id, actor_id, title, body, data)
+    select coalesce(v_had.given_by, e.organizer_id), 'event_updated', v_event, v_me.user_id,
+           kit_name(v_me) || ' tar ikke alt: ' || lower(v_item.label), e.title || ' · Resten er ledig igjen.',
+           jsonb_build_object('kind', 'bring_answer', 'item_id', v_item.id, 'member_id', v_me.id, 'url', '/event/' || v_event || '?fane=oppgaver')
+    from events e where e.id = v_event
+      and not exists (select 1 from notifications n where n.user_id = coalesce(v_had.given_by, e.organizer_id) and n.event_id = v_event and n.data ->> 'kind' = 'bring_answer'
+                      and n.data ->> 'item_id' = v_item.id::text and n.data ->> 'member_id' = v_me.id::text and n.created_at > now() - interval '10 minutes');
+  end if;
 end $$;
 revoke all on function public.kit_bring_take(uuid, uuid, int, text, text) from public;
 grant execute on function public.kit_bring_take(uuid, uuid, int, text, text) to anon, authenticated;
@@ -692,8 +719,11 @@ begin
       update event_bring_items set claimed_by = null where id = v_item.id and claimed_by = p_member;
     else
       update event_bring_items set claimed_by = v_other where id = v_item.id and claimed_by = p_member;
-      insert into event_bring_claims (item_id, member_id, count) select v_item.id, v_other, v_count where v_item.open or v_item.amount > 1
-      on conflict (item_id, member_id) do update set count = case when v_item.open then 1 else event_bring_claims.count + excluded.count end;
+      -- Given to the two of them: still given.
+      insert into event_bring_claims (item_id, member_id, count, given_at, given_by)
+      select v_item.id, v_other, v_count, s.given_at, s.given_by from bring_shares(v_item) s where s.member_id = p_member and (v_item.open or v_item.amount > 1)
+      on conflict (item_id, member_id) do update set count = case when v_item.open then 1 else event_bring_claims.count + excluded.count end,
+        given_at = coalesce(event_bring_claims.given_at, excluded.given_at), given_by = coalesce(event_bring_claims.given_by, excluded.given_by);
     end if;
     delete from event_bring_claims where item_id = v_item.id and member_id = p_member;
   end loop;
@@ -741,11 +771,15 @@ create or replace function public.event_members_keep_things()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   v_seat uuid;
+  v_item event_bring_items;
 begin
   select u.id into v_seat from guest_profiles g join event_members u on u.event_id = old.event_id and u.user_id = g.claimed_by_user_id
   where g.id = old.guest_id and g.claimed_by_user_id is not null and u.status::text <> 'declined';
   if v_seat is null then return old; end if;
-  update event_bring_items set claimed_by = v_seat where event_id = old.event_id and claimed_by = old.id;
+  for v_item in select * from event_bring_items where event_id = old.event_id and claimed_by = old.id loop
+    update event_bring_items set claimed_by = v_seat where id = v_item.id;
+    update event_bring_items set given_at = v_item.given_at, given_by = v_item.given_by where id = v_item.id;
+  end loop;
   update event_bring_claims c set member_id = v_seat where c.member_id = old.id and not exists (select 1 from event_bring_claims x where x.item_id = c.item_id and x.member_id = v_seat);
   update event_bring_asks a set member_id = v_seat where a.member_id = old.id and not exists (select 1 from event_bring_asks x where x.item_id = a.item_id and x.member_id = v_seat);
   update event_diets d set member_id = v_seat where d.member_id = old.id and not exists (select 1 from event_diets x where x.member_id = v_seat);
@@ -759,7 +793,7 @@ create trigger event_members_keep_things before delete on public.event_members
 
 -- As in 20261227000002, plus:
 --   bring[]   note, who (the households that have it), ours, our_count, given (to us)
---   diets     without those who answered «Ingen»; my_diet_none
+--   diets     without those who answered «Ingen»; my_diet says «Ingen» as before, for earlier apps, and my_diet_none
 --   party     each household's id, and which one is mine
 --   waiting   what my household still has to answer (as in event_missing)
 --   tasks     for the organizer: what each household misses, whether a push reaches them, and when the app follows up
@@ -783,7 +817,7 @@ begin
     'me', v_me.id,
     'organizer', v_org,
     'details', (select e.activity_details from events e where e.id = v_event),
-    'my_diet', (select d.diet from event_diets d where d.member_id = v_me.id and not d.none),
+    'my_diet', (select d.diet from event_diets d where d.member_id = v_me.id),
     'my_diet_none', exists (select 1 from event_diets d where d.member_id = v_me.id and d.none),
     'diets', case when v_org then coalesce((
       select jsonb_agg(jsonb_build_object('member_id', m.id, 'name', kit_name(m), 'diet', d.diet) order by kit_name(m))
@@ -1101,7 +1135,7 @@ revoke all on function public.send_event_reminders_with_series(timestamptz) from
 revoke all on function public.tasks_changed(uuid), public.words_joined(text[]), public.number_word(int), public.upper_first(text), public.household_of(event_members),
   public.you_word(uuid), public.bring_shares(event_bring_items), public.bring_text(event_bring_items, int), public.bring_free(event_bring_items),
   public.event_part_on(events, text), public.event_free_things(uuid), public.event_missing(uuid, timestamptz), public.missing_text(text[], text),
-  public.missing_message(uuid, uuid, text[], text), public.list_news_for(uuid), public.list_told_at(uuid, timestamptz), public.tell_about_list(uuid, uuid[], uuid),
+  public.missing_message(uuid, uuid, text[], text), public.list_news_for(uuid), public.list_told_at(uuid, timestamptz), public.tell_about_list(uuid, uuid[], uuid), public.must_be_ahead(uuid),
   public.run_task_lists(timestamptz), public.event_reminders_due(uuid, timestamptz), public.run_missing_reminders(timestamptz), public.people_told(uuid[], uuid[]),
   public.release_things(uuid), public.household_bring_text(uuid) from public, anon, authenticated;
 revoke all on function public.kit_remind(uuid), public.kit_tell(uuid), public.kit_set_remind(uuid, boolean), public.kit_bring_give(uuid, jsonb) from public, anon;

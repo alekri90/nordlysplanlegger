@@ -410,7 +410,6 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
                 by={firstName(invite.organizer.name)}
                 polls={ownPolls ?? []}
                 attendees={attendees}
-                dated={isDated}
                 closed={e.status === 'completed' || e.status === 'cancelled'}
               >
                 {planPart}

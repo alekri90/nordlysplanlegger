@@ -22,7 +22,6 @@ type Props = {
   by: string;
   polls: Poll[];
   attendees: Attendee[];
-  dated: boolean;
   closed: boolean;
   /** From «Velg» on the thank-you page. */
   startAtTasks?: boolean;
@@ -37,7 +36,7 @@ export function LinkPanel({ children }: { children: ReactNode }) {
 }
 
 /** On the web link, for those who have said yes: the same three tabs as in the app, without an account. */
-export function LinkPlan({ kit, kitRef, type, by, polls, attendees, dated, closed, startAtTasks, children }: Props) {
+export function LinkPlan({ kit, kitRef, type, by, polls, attendees, closed, startAtTasks, children }: Props) {
   const [tab, setTab] = useState<Tab>(startAtTasks ? 'tasks' : 'plan');
   const [adding, setAdding] = useState(false);
   const tasks = useTasks(kit, kitRef, by);
@@ -63,7 +62,7 @@ export function LinkPlan({ kit, kitRef, type, by, polls, attendees, dated, close
         {at === 'plan' ? <View style={{ gap: spacing.lg }}>{children}</View> : null}
         {at === 'people' ? (
           <>
-            {kit ? <People kit={kit} kitRef={kitRef} by={by} us={tasks.us} families={families} diet={dated && dietOn(type, kit.details)} closed={closed} declined={0} style={{ marginBottom: spacing.xl }} /> : null}
+            {kit ? <People kit={kit} kitRef={kitRef} by={by} us={tasks.us} families={families} diet={dietOn(type, kit.details)} closed={closed} declined={0} style={{ marginBottom: spacing.xl }} /> : null}
             {!families || !kit?.party ? <Coming people={attendees} /> : null}
           </>
         ) : null}

@@ -99,6 +99,10 @@ export function createDemoTasks(d: DemoTasksDeps) {
   const partOn = (e: PlannerEvent, part: 'bring' | 'diet') =>
     HOLIDAYS.includes(e.activityType ?? '') ? (e.activityDetails?.blocks?.includes(part) ?? true) : part === 'bring' || ['dinner', 'potluck'].includes(e.activityType ?? '');
   const organizes = (e: PlannerEvent) => d.signedIn() && (e.organizer.id === d.meId() || e.members.some((m) => m.userId === d.meId() && m.isCohost));
+  const mustBeAhead = (e: PlannerEvent) => {
+    if (e.status === 'cancelled') throw new Error('event_cancelled');
+    if (e.status === 'completed') throw new Error('event_closed');
+  };
   const freeOn = (e: PlannerEvent, k: DemoKit) => (partOn(e, 'bring') ? k.bring.filter(bringFree) : []);
 
   /** What each person still has to answer (event_missing). */
@@ -141,6 +145,7 @@ export function createDemoTasks(d: DemoTasksDeps) {
       await d.wait(200);
       const e = d.findEvent(eventId);
       if (!organizes(e)) throw new Error('not_organizer');
+      mustBeAhead(e);
       const k = d.kitOf(eventId);
       const skipped: string[] = [];
       const given: { household: string; member: EventMember; text: string }[] = [];
@@ -172,6 +177,7 @@ export function createDemoTasks(d: DemoTasksDeps) {
       await d.wait(200);
       const e = d.findEvent(eventId);
       if (!organizes(e)) throw new Error('not_organizer');
+      mustBeAhead(e);
       const k = d.kitOf(eventId);
       const free = freeOn(e, k).length;
       if (!free) throw new Error('nothing_free');
@@ -263,6 +269,13 @@ export function createDemoTasks(d: DemoTasksDeps) {
       }
     },
 
+    /** Less than they were given: remembered, and the organizer hears. */
+    takesLess(e: PlannerEvent, b: DemoBring, me: EventMember, had: number, count: number) {
+      if (!b.given?.has(me.id) || count >= had || organizes(e)) return;
+      (b.asks ??= new Map()).set(me.id, { note: null, by: d.first(e, null), declined: true });
+      d.notify(e.organizer.id, { type: 'event_updated', kind: 'bring_answer', title: `${d.first(e, me.id)} tar ikke alt: ${b.label.toLowerCase()}`, body: `${e.title} · Resten er ledig igjen.`, url: `/event/${e.id}?fane=oppgaver` });
+    },
+
     /** Somebody isn't coming after all: their things go to those they were to come with, or are free again. */
     release(e: PlannerEvent, m: EventMember) {
       const k = d.kitOf(e.id);
@@ -273,8 +286,10 @@ export function createDemoTasks(d: DemoTasksDeps) {
         if (b.asks?.get(m.id)?.declined === false) b.asks.delete(m.id);
         if (!mine) continue;
         const theirs = other ? (bringShares(b).find(([x]) => x === other.id)?.[1] ?? 0) : 0;
+        const given = b.given?.has(m.id);
         bringSetShare(b, m.id, 0);
         if (other) bringSetShare(b, other.id, b.open ? 1 : theirs + mine);
+        if (other && given) (b.given ??= new Set()).add(other.id);
       }
     },
   };
