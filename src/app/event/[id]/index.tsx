@@ -73,6 +73,7 @@ import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
 import { formatRange, minimumNote, namesText } from '@/lib/planning';
+import { lengthOf } from '@/lib/eventLength';
 import { isOver, lastsDays } from '@/lib/trip';
 import { useIsInCalendar } from '@/state/calendarSync';
 import { useCreateDraft } from '@/state/createDraft';
@@ -838,7 +839,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
     </BottomBar>
   ) : gated ? null : showRsvp ? (
     <BottomBar>
-      {mine!.status !== 'declined' ? <CalendarConflict when={{ date: e.selectedDate!, startTime: e.startTime, timeHint: e.timeHint, eventId: e.id }} /> : null}
+      {mine!.status !== 'declined' ? <CalendarConflict when={{ date: e.selectedDate!, startTime: e.startTime, durationMinutes: lengthOf(e), timeHint: e.timeHint, eventId: e.id }} /> : null}
       <Text variant="callout" align="center" color="textSecondary">
         {mine!.status === 'declined' ? 'Du har sagt at du ikke kan' : e.spontaneous ? 'Er du gira?' : 'Kommer du?'}
       </Text>

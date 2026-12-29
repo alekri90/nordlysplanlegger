@@ -3,6 +3,7 @@ import type { PlannerEvent } from '../data/types';
 import { activityType } from './activities.ts';
 import { thumb } from './categories.ts';
 import { addDays, daysBetween, formatLong, formatShort, formatTime, parseISODate, toISODate, WEEKDAYS_SHORT, weekday } from './dates.ts';
+import { lengthOf } from './eventLength.ts';
 import { dayByDay, festivalUntil, LAST_ACT, nowAndNext, showOn, startOf } from './festivalShow.ts';
 import { featuredCards, GATHER_PHOTO } from './tempting.ts';
 
@@ -11,8 +12,8 @@ import { featuredCards, GATHER_PHOTO } from './tempting.ts';
  * thing you're going to, with what comes after it; nothing ahead, «Hvem vil du samle?» and the same
  * three ideas as «Hva frister?». The widget can't fetch or compute anything, so every text is written
  * here, as a timeline: an entry at each midnight (the countdown in days moves on), and around a plan's
- * start, every hour of the countdown (every quarter in the last hour), the start («Pågår nå») and three
- * hours after it, when the plan gives way to the next. A festival is one plan per day here, goes on until its last act is over,
+ * start, every hour of the countdown (every quarter in the last hour), the start («Pågår nå») and its end
+ * (three hours after when none is set), when the plan gives way to the next. A festival is one plan per day here, goes on until its last act is over,
  * and changes with every act: who plays now and who is next. The countdown's length is a setting
  * (src/state/widgetCountdown.ts). Image fields hold remote URLs; the sync (src/widgets/useWidgetSync.ios.ts)
  * swaps them for local files.
@@ -82,7 +83,7 @@ const HOUR = 60 * MINUTE;
 const COUNTDOWN_DAYS = 14;
 /** How far ahead the timeline is written, for someone who doesn't open the app for a while. */
 const TIMELINE_DAYS = 30;
-/** There's no end time: a plan shows as «Pågår nå» this long after it starts, then the next one takes over. */
+/** Without an end a plan shows as «Pågår nå» this long after it starts, then the next one takes over. */
 const SHOWS_AFTER_START = 3 * HOUR;
 /** The last hour of the countdown goes in quarters. */
 const LAST_HOUR_STEPS = [45, 30, 15];
@@ -116,12 +117,14 @@ function midnight(day: string): number {
   return d.getTime();
 }
 
-/** Until when it's the one to show: three hours after the start (a festival: as long as it lasts), or the end of its day without a time. */
+const lasts = (e: PlannerEvent) => (lengthOf(e) ?? 0) * MINUTE || SHOWS_AFTER_START;
+
+/** Until when it's the one to show: its end, or three hours after the start (a festival: as long as it lasts), or the end of its day without a time. */
 function shownUntil(e: PlannerEvent): number {
   const start = startOf(e);
   const festival = festivalUntil(e);
   if (start !== null && festival !== null) return Math.max(start + SHOWS_AFTER_START, festival);
-  return start !== null ? start + SHOWS_AFTER_START : midnight(addDays(e.selectedDate as string, 1));
+  return start !== null ? start + lasts(e) : midnight(addDays(e.selectedDate as string, 1));
 }
 
 /** «Om 5 t» from the whole hour, then «Om 45 min», «Om 30 min», «Om 15 min». */

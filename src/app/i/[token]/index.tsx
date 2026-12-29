@@ -33,6 +33,7 @@ import { Avatar, AvatarStack, Button, Icon, IconButton, LinkedText, PressableSca
 import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useFestivalActions, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium } from '@/lib/dates';
+import { lengthOf } from '@/lib/eventLength';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timePart } from '@/lib/eventText';
 import { getGuestName, getGuestSecret } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
@@ -363,7 +364,7 @@ function InvitationView({ invite, toTasks }: { invite: InviteView; /** Straight 
                     <DayVote v={vote} plan={readPlan(kitData.data?.details?.festival)} picked={wanted} onChange={setWanted} />
                   </View>
                 ) : null}
-                {!responded ? <CalendarConflict onDark when={{ date: e.selectedDate!, startTime: e.startTime, timeHint: e.timeHint, eventId: e.id }} style={{ marginBottom: spacing.sm }} /> : null}
+                {!responded ? <CalendarConflict onDark when={{ date: e.selectedDate!, startTime: e.startTime, durationMinutes: lengthOf(e), timeHint: e.timeHint, eventId: e.id }} style={{ marginBottom: spacing.sm }} /> : null}
                 <Text variant="headline" align="center" style={{ color: '#fff', marginBottom: spacing.sm }}>
                   {invite.myResponse?.status === 'attending' ? 'Du kommer 🎉' : invite.myResponse?.status === 'waitlisted' ? 'Du står på venteliste' : invite.myResponse?.status === 'declined' ? 'Du har sagt at du ikke kan' : vote ? 'Er du med?' : 'Kommer du?'}
                 </Text>

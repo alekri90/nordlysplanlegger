@@ -63,7 +63,7 @@ function eventDetails(e: CalendarEntry) {
   if (e.startTime) {
     const [h, m] = e.startTime.split(':').map(Number);
     start.setHours(h, m, 0, 0);
-    end = days > 1 ? parseISODate(e.endDate!) : new Date(start.getTime() + 180 * 60_000);
+    end = days > 1 ? parseISODate(e.endDate!) : new Date(start.getTime() + (e.durationMinutes ?? 180) * 60_000);
     if (days > 1) end.setHours(16, 0, 0, 0);
   } else if (android) {
     // Android stores all-day events as midnight UTC.

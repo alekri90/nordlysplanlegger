@@ -253,6 +253,8 @@ export interface PlannerEvent {
   periodLabel?: string | null;
   timeHint: TimeHint;
   startTime?: string | null;
+  /** How long it lasts from the start. Read it with lengthOf (lib/eventLength). */
+  durationMinutes?: number | null;
   selectedDate?: ISODate | null;
   selectedOptionId?: string | null;
   location?: EventLocation | null;
@@ -805,7 +807,7 @@ export interface InviteView {
   token: string;
   event: Pick<
     PlannerEvent,
-    'id' | 'title' | 'category' | 'coverImageUrl' | 'status' | 'dateMode' | 'periodLabel' | 'timeHint' | 'startTime' | 'selectedDate' | 'location' | 'description' | 'options'
+    'id' | 'title' | 'category' | 'coverImageUrl' | 'status' | 'dateMode' | 'periodLabel' | 'timeHint' | 'startTime' | 'durationMinutes' | 'selectedDate' | 'location' | 'description' | 'options'
     | 'answerDeadline' | 'minParticipants' | 'minReached' | 'endDate'
   >;
   organizer: Person;
@@ -840,6 +842,7 @@ export interface CreateEventInput {
   fixedDate?: ISODate | null;
   timeHint: TimeHint;
   startTime?: string | null;
+  durationMinutes?: number | null;
   periodLabel?: string | null;
   groupId?: string | null;
   /** People (with accounts) to invite directly. */
@@ -983,6 +986,8 @@ export interface EventPatch {
   title?: string;
   description?: string | null;
   startTime?: string | null;
+  /** null removes the end. */
+  durationMinutes?: number | null;
   timeHint?: TimeHint;
   location?: EventLocation | null;
   coverImageUrl?: string;

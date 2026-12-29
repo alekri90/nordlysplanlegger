@@ -31,7 +31,7 @@ export default function CreateFixed() {
   const busy = useMemo(() => withoutSource(withoutOurs(allBusy, planned), draft.fromCalendar), [allBusy, planned, draft.fromCalendar]);
   const hasPlan = (d: string) => d > t && planned.has(d);
   const anyPlan = days.some(hasPlan);
-  const moment = (date: string) => ({ date, startTime: draft.timeHint === 'exact' ? draft.startTime : null });
+  const moment = (date: string) => ({ date, startTime: draft.timeHint === 'exact' ? draft.startTime : null, durationMinutes: draft.durationMinutes });
   const isBusy = (d: string) => d > t && conflictsFor(busy, moment(d)).length > 0;
 
   const getState = (d: string): DayState => (d === draft.fixedDate ? 'selected' : d > t ? 'idle' : 'disabled');
@@ -82,6 +82,7 @@ export default function CreateFixed() {
             time={draft.startTime}
             allowHints={false}
             onChange={(timeHint, startTime) => draft.set({ timeHint, startTime })}
+            length={{ minutes: draft.durationMinutes, onChange: (durationMinutes) => draft.set({ durationMinutes }) }}
           />
         </View>
         <PlansNote plans={draft.fixedDate ? planned.get(draft.fixedDate) : undefined} date={draft.fixedDate} style={{ marginTop: spacing.lg }} />

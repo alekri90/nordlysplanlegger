@@ -177,7 +177,7 @@ describe('what the plan is called', () => {
 
 describe('into the plan', () => {
   const people = { groupId: 'g9', memberIds: ['liv'], guestIds: ['g'], guestNames: ['Tor'] };
-  const blank = { title: '', titleAuto: false, category: 'hangout', spontaneous: false, clearance: false, placeName: '', details: '', activityType: null, activityDetails: {}, picked: null, groupId: null, memberIds: [], guestIds: [], guestNames: [], source: 'new', fromCalendar: null, dateMode: 'poll', fixedDate: null, datePreset: false, optionDates: ['2027-01-09'], startTime: null, timeHint: 'evening', price: null, placeOptions: null, suggested: false, coverImageUrl: 'a.jpg', coverTouched: false } as unknown as CreateDraft;
+  const blank = { title: '', titleAuto: false, category: 'hangout', spontaneous: false, clearance: false, placeName: '', details: '', activityType: null, activityDetails: {}, picked: null, groupId: null, memberIds: [], guestIds: [], guestNames: [], source: 'new', fromCalendar: null, dateMode: 'poll', fixedDate: null, datePreset: false, optionDates: ['2027-01-09'], startTime: null, durationMinutes: null, timeHint: 'evening', price: null, placeOptions: null, suggested: false, coverImageUrl: 'a.jpg', coverTouched: false } as unknown as CreateDraft;
   const all = [
     ...of('place', 'Ansteins fyr'), ...of('place', 'bowling').slice(0, 1), ...of('food', 'thai').slice(0, 1),
     ...of('concert', 'karpe', { concerts: [concert()] }), ...of('show', 'karius', { shows: [show()] }), ...of('again', 'quiz', { earlier: [event()] }),
@@ -266,6 +266,15 @@ describe('into the plan', () => {
     // What they have written about it isn't written over.
     const own = { ...picking(h, before), details: 'Vi møtes utenfor' };
     assert.equal({ ...own, ...otherEvening(own, h.show, second) }.details, 'Vi møtes utenfor');
+  });
+
+  it('the end goes with the time: not on to a concert, back with «Fjern», and along when they do it again', () => {
+    const c = all.find((h) => h.kind === 'concert') as Pickable;
+    const before = { ...blank, title: 'karp', timeHint: 'exact', startTime: '19:00', durationMinutes: 180 } as CreateDraft;
+    assert.equal(picking(c, before).durationMinutes, null);
+    assert.deepEqual(removing(picking(c, before)), before);
+    const [again] = of('again', 'quiz', { earlier: [event({ durationMinutes: 120 })] }) as Pickable[];
+    assert.deepEqual([pickPatch(again, blank, 'quiz', 'q.jpg').startTime, pickPatch(again, blank, 'quiz', 'q.jpg').durationMinutes], ['19:00', 120]);
   });
 
   it('keeps the time of a day from the calendar', () => {

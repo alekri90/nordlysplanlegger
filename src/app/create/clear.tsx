@@ -7,6 +7,7 @@ import { PersonRow } from '@/components/people/PersonRow';
 import { BottomBar, Button, Card, Input, ListRow, PageTitle, Screen, ScreenScroll, SectionHeader, Text, useToast } from '@/components/ui';
 import { useCreateDateClearance, useFriends } from '@/data/hooks';
 import { formatShort } from '@/lib/dates';
+import { clockSpan } from '@/lib/eventLength';
 import { firstName, timeHintLabel } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { useCreateDraft } from '@/state/createDraft';
@@ -61,6 +62,7 @@ export default function CreateClear() {
           coverImageUrl: draft.coverImageUrl,
           timeHint: draft.timeHint,
           startTime: draft.startTime,
+          durationMinutes: draft.startTime ? draft.durationMinutes : null,
           groupId: draft.groupId,
           memberIds: draft.memberIds,
           guestIds: draft.guestIds,
@@ -102,7 +104,7 @@ export default function CreateClear() {
         <Card muted style={{ gap: 4 }}>
           <Text variant="headline">{draft.title || 'Arrangementet'}</Text>
           <Text variant="footnote" color="textSecondary">
-            {dates.length} {dates.length === 1 ? 'dag' : 'dager'} · {timeHintLabel(draft.timeHint, draft.startTime)}
+            {dates.length} {dates.length === 1 ? 'dag' : 'dager'} · {draft.timeHint === 'exact' && draft.startTime ? `Kl. ${clockSpan(draft)}` : timeHintLabel(draft.timeHint)}
             {draft.placeName.trim() ? ` · ${draft.placeName.trim()}` : ''}
           </Text>
           <Text variant="footnote" color="textSecondary" numberOfLines={2}>

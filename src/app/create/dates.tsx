@@ -18,6 +18,7 @@ import { kitActivity, roleActivity, weekdaysIn } from '@/lib/activities';
 import { useBusyItems } from '@/lib/calendarBusy';
 import { conflictsFor } from '@/lib/calendarConflicts';
 import { addMonths, hasWholeWeekday, monthDates, monthKey, monthName, today, toggleWeekday, weekday } from '@/lib/dates';
+import { sentLength } from '@/lib/eventLength';
 import { haptics } from '@/lib/haptics';
 import { deadlineFor, optionDetailsFor } from '@/lib/planning';
 import { applyQuickPick, periodDates, periodMonths, QUICK_PICKS, suggestedMonth, type Period, type QuickPick } from '@/lib/period';
@@ -62,7 +63,7 @@ export default function CreateDates() {
   const hasPlan = (date: string) => selectable.has(date) && planned.has(date);
   const anyPlan = months.some((m) => monthDates(m).some(hasPlan));
   const [lastDay, setLastDay] = useState<string | null>(null);
-  const moment = (date: string) => ({ date, startTime: draft.startTime, timeHint: draft.timeHint, eventId: draft.existingEventId });
+  const moment = (date: string) => ({ date, startTime: draft.startTime, durationMinutes: sentLength(draft), timeHint: draft.timeHint, eventId: draft.existingEventId });
   const isBusy = (date: string) => selectable.has(date) && conflictsFor(busy, moment(date)).length > 0;
 
   const getState = (date: string): DayState => (chosen.has(date) ? 'candidate' : selectable.has(date) ? 'idle' : 'disabled');
@@ -105,6 +106,7 @@ export default function CreateDates() {
         await startPoll.mutateAsync({
           dates: draft.optionDates,
           setup: {
+            time: { timeHint: draft.timeHint, startTime: draft.startTime, durationMinutes: sentLength(draft) },
             optionDetails: optionDetailsFor(draft.optionDates, draft.optionDays, draft.optionTimes),
             ...(draft.deadlineDays && { answerDeadline: deadlineFor(draft.deadlineDays, draft.optionDates[0] ?? null), deadlineAction: draft.deadlineAction }),
           },
@@ -206,7 +208,13 @@ export default function CreateDates() {
         </View>
 
         <View style={{ marginTop: spacing.xxl }}>
-          <TimePicker hint={draft.timeHint} time={draft.startTime} onChange={(timeHint, startTime) => draft.set({ timeHint, startTime })} />
+          <TimePicker
+            hint={draft.timeHint}
+            time={draft.startTime}
+            onChange={(timeHint, startTime) => draft.set({ timeHint, startTime })}
+            // A weekend to vote on has no evening to end.
+            length={draft.optionDays > 1 ? undefined : { minutes: draft.durationMinutes, onChange: (durationMinutes) => draft.set({ durationMinutes }) }}
+          />
         </View>
 
         {/* More flexible plans: a weekend or several days, a time per day, a deadline and a minimum. */}

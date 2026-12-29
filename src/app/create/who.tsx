@@ -22,6 +22,7 @@ import { holidayItems, kitActivity, pollClosesAt, roleActivity, sortProgram } fr
 import type { Group, Person } from '@/data/types';
 import { formatLong, periodLabelFor } from '@/lib/dates';
 import { priceToOrganizer } from '@/lib/payments';
+import { clockSpan, sentLength } from '@/lib/eventLength';
 import { firstName, sentTimeHint } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { CHOOSE_QUESTION, deadlineFor, optionDetailsFor } from '@/lib/planning';
@@ -147,6 +148,7 @@ export default function CreateWho() {
           coverImageUrl: draft.coverImageUrl,
           timeHint: sentTimeHint(draft),
           startTime: draft.startTime,
+          durationMinutes: sentLength(draft),
           groupId: draft.groupId,
           memberIds: draft.memberIds,
           guestIds: draft.guestIds,
@@ -271,6 +273,7 @@ export default function CreateWho() {
         fixedDate: draft.dateMode === 'fixed' ? draft.fixedDate : null,
         timeHint: sentTimeHint(draft),
         startTime: draft.startTime,
+        durationMinutes: sentLength(draft),
         periodLabel: draft.dateMode === 'poll' ? periodLabelFor(draft.optionDates) : null,
         groupId: draft.groupId,
         memberIds: draft.memberIds,
@@ -416,7 +419,7 @@ export default function CreateWho() {
             <View style={{ flex: 1 }}>
               <Text variant="headline">{draft.title}</Text>
               <Text variant="footnote" color="textSecondary">
-                {[formatLong(draft.fixedDate), draft.timeHint === 'exact' && draft.startTime && `kl. ${draft.startTime}`].filter(Boolean).join(' ')}
+                {[formatLong(draft.fixedDate), draft.timeHint === 'exact' && draft.startTime && `kl. ${clockSpan(draft)}`].filter(Boolean).join(' ')}
               </Text>
               {draft.placeName ? (
                 <Text variant="footnote" color="textSecondary">

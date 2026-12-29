@@ -1,5 +1,6 @@
 import type { CreateDraft } from '../state/createDraft';
 import { formatLong } from './dates.ts';
+import { sentLength } from './eventLength.ts';
 import { optionsSummary, sentTimeHint, timePart } from './eventText.ts';
 import { formatDeadline, formatRange } from './planning.ts';
 import { tableChoiceText } from './festival.ts';
@@ -9,7 +10,7 @@ import { daysText, kindLabel, tripInviteTitle } from './trip.ts';
 /** What the preview needs from the plan being made. */
 export type PreviewDraft = Pick<
   CreateDraft,
-  'title' | 'placeName' | 'details' | 'coverImageUrl' | 'dateMode' | 'optionDates' | 'fixedDate' | 'timeHint' | 'startTime' | 'maxParticipants' | 'minParticipants' | 'placeOptions' | 'memberIds' | 'guestIds' | 'guestNames' | 'trip' | 'festival'
+  'title' | 'placeName' | 'details' | 'coverImageUrl' | 'dateMode' | 'optionDates' | 'fixedDate' | 'timeHint' | 'startTime' | 'durationMinutes' | 'optionDays' | 'maxParticipants' | 'minParticipants' | 'placeOptions' | 'memberIds' | 'guestIds' | 'guestNames' | 'trip' | 'festival'
 >;
 
 export interface InvitePreviewData {
@@ -47,7 +48,7 @@ export function invitePreview(d: PreviewDraft, organizerName: string | null): In
   return {
     title,
     organizer: organizerName?.trim() ? `Arrangert av ${organizerName.trim().split(/\s+/)[0]}` : 'Arrangert av deg',
-    when: [day, timePart({ timeHint: sentTimeHint(d), startTime: d.startTime }, d.dateMode === 'poll')].filter(Boolean).join(' · '),
+    when: [day, timePart({ timeHint: sentTimeHint(d), startTime: d.startTime, durationMinutes: sentLength(d) }, d.dateMode === 'poll')].filter(Boolean).join(' · '),
     place,
     details: d.details.trim() || null,
     notes,

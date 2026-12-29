@@ -476,6 +476,7 @@ export function createSeed(): DemoState {
     periodLabel: monthName(monthKey(addDays(t, 9))),
     timeHint: 'exact',
     startTime: '17:00',
+    durationMinutes: 240,
     selectedDate: addDays(t, 9),
     location: { name: 'Hjemme hos Sofie' },
     description: 'Vi dekker på kjøkkenet. Barna er velkomne.',

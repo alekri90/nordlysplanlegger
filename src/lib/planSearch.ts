@@ -6,6 +6,7 @@ import { CATALOG, fitsNow, ideaByTitle, shortLine, type Idea } from './catalog.t
 import { suggestCategory } from './categories.ts';
 import { concertHouse, concertPlan, concertWhen, GENRES, type CatalogConcert } from './concertCatalog.ts';
 import { compareISO, formatShort, weekday } from './dates.ts';
+import { lengthOf } from './eventLength.ts';
 import { festivalArtists, festivalsInText, festivalWhen, festivalWhere, finds, searchFestivals, wordsIn, type CatalogFestival } from './festivalCatalog.ts';
 import { ACTIVITIES, activityAt, inSeasonNow, lower, opensAgain, placeActivity, placePlan, placePrice, placesInOrder, isWalk, tripLine, type CatalogPlace, type PlaceActivity, type PlaceActivityId } from './placeCatalog.ts';
 import { inOrder, KINDS, kindLabel, KITCHENS, kitchensText, MEALS, mentionShort, partOfTown, praise, restaurantPlan, type KitchenId, type MealId, type Restaurant } from './restaurantCatalog.ts';
@@ -395,7 +396,7 @@ const TOGETHER: Field[][] = [
   ['title', 'titleAuto'],
   ['coverImageUrl', 'coverTouched'],
   ['placeName', 'placeOptions'],
-  ['dateMode', 'fixedDate', 'datePreset', 'timeHint', 'startTime', 'optionDates', 'spontaneous', 'clearance', 'suggested'],
+  ['dateMode', 'fixedDate', 'datePreset', 'timeHint', 'startTime', 'durationMinutes', 'optionDates', 'spontaneous', 'clearance', 'suggested'],
   // Only when doing it again with nobody chosen yet.
   ['groupId', 'memberIds', 'guestIds'],
 ];
@@ -441,7 +442,7 @@ export function kitOf(h: Pickable): ActivityTypeId | null {
 }
 
 const evening = (p: { date: string; time: string | null }) =>
-  ({ dateMode: 'fixed', fixedDate: p.date, datePreset: true, optionDates: [], timeHint: p.time ? 'exact' : 'any', startTime: p.time, suggested: true, spontaneous: false, clearance: false }) satisfies Partial<CreateDraft>;
+  ({ dateMode: 'fixed', fixedDate: p.date, datePreset: true, optionDates: [], timeHint: p.time ? 'exact' : 'any', startTime: p.time, durationMinutes: null, suggested: true, spontaneous: false, clearance: false }) satisfies Partial<CreateDraft>;
 
 /** What the pick fills in. `draft` is the plan with the steps chosen. */
 export function pickPatch(h: Pickable, draft: Pick<CreateDraft, 'activityDetails' | 'groupId' | 'memberIds' | 'guestIds' | 'guestNames' | 'datePreset' | 'startTime'>, written: string, cover: string, meId?: string): Partial<CreateDraft> {
@@ -469,7 +470,7 @@ export function pickPatch(h: Pickable, draft: Pick<CreateDraft, 'activityDetails
         category: e.category,
         placeName: e.location?.name ?? '',
         // The time of a day from the calendar is that day's.
-        ...(e.startTime && !(draft.datePreset && draft.startTime) && { timeHint: e.timeHint, startTime: e.startTime }),
+        ...(e.startTime && !(draft.datePreset && draft.startTime) && { timeHint: e.timeHint, startTime: e.startTime, durationMinutes: lengthOf(e) }),
         ...(alone && { groupId: e.groupId ?? null, memberIds: e.members.map((m) => m.userId).filter((id): id is string => !!id && id !== meId), guestIds: e.members.filter((m) => !m.userId).map((m) => m.person.id) }),
       };
     }

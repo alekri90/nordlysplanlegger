@@ -19,7 +19,9 @@ import { useEvent, useSetSeriesBasics, useSetSeriesCover, useUpdateEvent } from 
 import { useMe } from '@/state/session';
 import type { CategoryId, PlannerEvent, TimeHint } from '@/data/types';
 import { defaultCoverFor, thumb } from '@/lib/categories';
+import { lengthOf } from '@/lib/eventLength';
 import type { Price } from '@/lib/price';
+import { lastsDays } from '@/lib/trip';
 import { radius, spacing, useColors } from '@/theme';
 
 /** Short form for the details that come later: picture, place, time, a note. */
@@ -67,11 +69,17 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   const [description, setDescription] = useState(e.description ?? '');
   const [time, setTime] = useState<{ hint: TimeHint; time: string | null }>({ hint: e.startTime ? 'exact' : e.timeHint, time: e.startTime ?? null });
 
+  // Over several days there is no evening to end.
+  const canEnd = !lastsDays(e) && !(e.endDate && e.endDate > (e.selectedDate ?? ''));
+  const [length, setLength] = useState<number | null>(lengthOf(e));
+  const durationMinutes = canEnd && time.time ? length : null;
+
   const basicsChanged =
     title.trim() !== e.title ||
     (description.trim() || null) !== (e.description ?? null) ||
     time.hint !== (e.startTime ? 'exact' : e.timeHint) ||
     time.time !== (e.startTime ?? null) ||
+    durationMinutes !== lengthOf(e) ||
     place.trim() !== (e.location?.name ?? '') ||
     address.trim() !== (e.location?.address ?? '');
   const askScope = inSeries && (coverChanged || basicsChanged);
@@ -84,6 +92,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
         description: description.trim() || null,
         timeHint: time.hint,
         startTime: time.time,
+        ...(durationMinutes !== (e.durationMinutes ?? null) && { durationMinutes }),
         location: place.trim() ? { name: place.trim(), address: address.trim() || null, detailsPending: pending } : null,
         ...(coverChanged && !forSeries && { coverImageUrl: cover }),
         ...(maxParticipants !== (e.maxParticipants ?? null) && { maxParticipants }),
@@ -100,6 +109,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
             title: title.trim() || e.title,
             timeHint: time.hint,
             startTime: time.time,
+            durationMinutes,
             locationName: place.trim() || null,
             locationAddress: place.trim() ? address.trim() || null : null,
             description: description.trim() || null,
@@ -154,7 +164,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
           </Section>
 
           {trip ? null : <Section title={e.selectedDate ? 'Tid og sted' : 'Sted'}>
-            {e.selectedDate ? <TimePicker hint={time.hint} time={time.time} allowHints={false} onChange={(hint, t) => setTime({ hint, time: t })} /> : null}
+            {e.selectedDate ? <TimePicker hint={time.hint} time={time.time} allowHints={false} onChange={(hint, t) => setTime({ hint, time: t })} length={canEnd ? { minutes: length, onChange: setLength } : undefined} /> : null}
             <Input label="Hvor?" icon="map-pin" placeholder="F.eks. Sørenga sjøbad" value={place} onChangeText={setPlace} />
             {place ? <Input label="Adresse" placeholder="Valgfritt" value={address} onChangeText={setAddress} /> : null}
             {place ? (

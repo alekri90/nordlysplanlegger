@@ -91,6 +91,7 @@ export interface SeriesBasics {
   title: string;
   timeHint: import('./types').TimeHint;
   startTime: string | null;
+  durationMinutes: number | null;
   locationName: string | null;
   locationAddress: string | null;
   description: string | null;
@@ -108,6 +109,8 @@ export interface PollSetup {
   optionDetails?: OptionDetail[];
   answerDeadline?: string | null;
   deadlineAction?: DeadlineAction;
+  /** The time chosen along with the days. */
+  time?: Pick<EventPatch, 'timeHint' | 'startTime' | 'durationMinutes'>;
 }
 
 export interface ProfilePatch {

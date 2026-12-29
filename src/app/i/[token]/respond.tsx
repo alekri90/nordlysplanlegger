@@ -13,6 +13,7 @@ import type { InviteView } from '@/data/types';
 import { useBusyItems } from '@/lib/calendarBusy';
 import { conflictsFor } from '@/lib/calendarConflicts';
 import { monthKey } from '@/lib/dates';
+import { lengthOf } from '@/lib/eventLength';
 import { firstName } from '@/lib/eventText';
 import { getGuestName } from '@/lib/guestIdentity';
 import { haptics } from '@/lib/haptics';
@@ -65,7 +66,7 @@ function RespondForm({ invite }: { invite: InviteView }) {
   const busy = useMemo(() => withoutOurs(allBusy, planned), [allBusy, planned]);
   const hasPlan = (date: string) => byDate.has(date) && planned.has(date);
   const [lastDay, setLastDay] = useState<string | null>(null);
-  const moment = (date: string) => ({ date, startTime: invite.event.startTime, timeHint: invite.event.timeHint, eventId: invite.event.id });
+  const moment = (date: string) => ({ date, startTime: invite.event.startTime, durationMinutes: lengthOf(invite.event), timeHint: invite.event.timeHint, eventId: invite.event.id });
   const isBusy = (date: string) => byDate.has(date) && conflictsFor(busy, moment(date)).length > 0;
 
   const needsName = !me && !givenName(invite.myResponse) && !knownName;

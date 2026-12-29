@@ -45,6 +45,7 @@ export function EventFacts({ when, onAddToCalendar, inCalendar, whenAction, plac
       icon="calendar"
       c={c}
       title={when}
+      parts
       trailing={
         whenAction ? (
           <Link label={whenAction.label} color={c.link} onPress={whenAction.onPress} />
@@ -149,16 +150,28 @@ export function EventFacts({ when, onAddToCalendar, inCalendar, whenAction, plac
 
 type Colors = { icon: string; text: string; soft: string };
 
-function Row({ icon, title, subtitle, below, trailing, quiet, c }: { icon: IconName; title: string; subtitle?: string | null; below?: React.ReactNode; trailing?: React.ReactNode; quiet?: boolean; c: Colors }) {
+/** `parts`: a title with « · » in it breaks there and nowhere else, so «kl. 18:00–02:00» stays in one piece. */
+function Row({ icon, title, subtitle, below, trailing, quiet, parts, c }: { icon: IconName; title: string; subtitle?: string | null; below?: React.ReactNode; trailing?: React.ReactNode; quiet?: boolean; parts?: boolean; c: Colors }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: below ? 'flex-start' : 'center', gap: spacing.md, paddingVertical: quiet ? spacing.sm : 11, minHeight: quiet ? 36 : 46 }}>
       <View style={below ? { marginTop: 1 } : undefined}>
         <Icon name={icon} size={quiet ? 16 : 18} tint={c.icon} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant={quiet ? 'footnote' : 'subhead'} style={{ color: quiet ? c.soft : c.text }} numberOfLines={2}>
-          {title}
-        </Text>
+        {parts ? (
+          <View accessible accessibilityLabel={title} style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {title.split(' · ').map((part, i, all) => (
+              <Text key={part} variant="subhead" style={{ color: c.text }} numberOfLines={2}>
+                {part}
+                {i < all.length - 1 ? ' · ' : ''}
+              </Text>
+            ))}
+          </View>
+        ) : (
+          <Text variant={quiet ? 'footnote' : 'subhead'} style={{ color: quiet ? c.soft : c.text }} numberOfLines={2}>
+            {title}
+          </Text>
+        )}
         {subtitle ? (
           <Text variant="caption" style={{ color: c.soft }} numberOfLines={2}>
             {subtitle}
