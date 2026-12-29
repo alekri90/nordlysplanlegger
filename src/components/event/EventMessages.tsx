@@ -14,9 +14,10 @@ const SHOWN = 2;
 /**
  * Updates from the organizer, newest first ("Vi møtes ved inngangen"). Only the organizer writes,
  * so it stays a short notice board, not another group chat. Everyone notifications reach gets a push;
- * the organizer sees how many have seen each one.
+ * the organizer sees how many have seen each one. Not on the page before the first one: «Beskjed» in the
+ * plan's «Legg til» (AddRow) opens the box to write in.
  */
-export function EventMessages({ eventId, isOrganizer, alone, tellThem, style }: { eventId: string; isOrganizer: boolean; /** Nobody else is on the plan yet, so there is nobody to write to. */ alone?: boolean; /** Organizer side: «Nora får ikke varsler, så si fra selv.» */ tellThem?: string | null; style?: StyleProp<ViewStyle> }) {
+export function EventMessages({ eventId, isOrganizer, writing = false, onWriting, tellThem, style }: { eventId: string; isOrganizer: boolean; /** The box to write in is open. */ writing?: boolean; onWriting?: (open: boolean) => void; /** Organizer side: «Nora får ikke varsler, så si fra selv.» */ tellThem?: string | null; style?: StyleProp<ViewStyle> }) {
   const toast = useToast();
   const list = useEventMessages(eventId);
   const post = usePostEventMessage(eventId);
@@ -31,7 +32,8 @@ export function EventMessages({ eventId, isOrganizer, alone, tellThem, style }: 
   };
   useMarkMessagesSeen(eventId, messages[0]?.createdAt);
 
-  if (!messages.length && (!isOrganizer || alone)) return null;
+  const canWrite = isOrganizer && !!onWriting;
+  if (!messages.length && !(canWrite && writing)) return null;
 
   const send = async () => {
     const body = draft.trim();
@@ -40,6 +42,7 @@ export function EventMessages({ eventId, isOrganizer, alone, tellThem, style }: 
       await post.mutateAsync(body);
       haptics.success();
       setDraft('');
+      onWriting?.(false);
       toast({ message: 'Beskjeden er sendt', tone: 'success', icon: 'send' });
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke sende', tone: 'error' });
@@ -50,14 +53,25 @@ export function EventMessages({ eventId, isOrganizer, alone, tellThem, style }: 
 
   return (
     <Card style={style}>
-      <Text variant="headline">Beskjeder</Text>
-      {isOrganizer ? (
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text variant="headline">{messages.length ? 'Beskjeder' : 'Beskjed til alle'}</Text>
+        {canWrite ? (
+          <PressableScale onPress={() => onWriting!(!writing)} hitSlop={12} accessibilityRole="button" accessibilityLabel={writing ? 'Avbryt' : 'Ny beskjed'} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {writing ? null : <Icon name="plus" size={16} color="primary" />}
+            <Text variant="footnote" color={writing ? 'textSecondary' : 'primary'}>
+              {writing ? 'Avbryt' : 'Ny'}
+            </Text>
+          </PressableScale>
+        ) : null}
+      </View>
+      {canWrite && writing ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, marginTop: spacing.md }}>
           <Input
             placeholder={messages.length ? 'Ny beskjed til alle …' : 'F.eks. «Husk håndkle!»'}
             value={draft}
             onChangeText={setDraft}
             multiline
+            autoFocus
             maxLength={1000}
             containerStyle={{ flex: 1 }}
             style={{ maxHeight: 120 }}
@@ -66,7 +80,7 @@ export function EventMessages({ eventId, isOrganizer, alone, tellThem, style }: 
           <Button title="Send" icon="send" size="md" variant="ink" fullWidth={false} accessibilityLabel="Send beskjed" onPress={send} disabled={!draft.trim()} loading={post.isPending} />
         </View>
       ) : null}
-      {isOrganizer && tellThem ? (
+      {canWrite && writing && tellThem ? (
         <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.sm }}>
           {tellThem}
         </Text>

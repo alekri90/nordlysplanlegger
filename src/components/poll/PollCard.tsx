@@ -26,7 +26,7 @@ export const pollError = (e: unknown) => (e instanceof Error ? e.message : 'Noe 
 /** On an event, for the organizer: the event's activity now, and how to turn it into the winner. */
 export type PollActivity = { current: string | null; change: (type: KitActivityType) => Promise<unknown>; pending: boolean };
 
-export function PollCard({ poll, pollRef, onPlan, activity, fold }: { poll: Poll; pollRef: PollRef; /** A decided poll is one line until somebody opens it. */ fold?: boolean; /** «Planlegg»: the winner of an idea poll becomes a new event. */ onPlan?: (label: string) => void; activity?: PollActivity }) {
+export function PollCard({ poll, pollRef, onPlan, activity, fold }: { poll: Poll; pollRef: PollRef; /** One line until somebody opens it, once it is decided or I have voted. */ fold?: boolean; /** «Planlegg»: the winner of an idea poll becomes a new event. */ onPlan?: (label: string) => void; activity?: PollActivity }) {
   const colors = useColors();
   const toast = useToast();
   const actions = usePollActions(pollRef);
@@ -36,6 +36,7 @@ export function PollCard({ poll, pollRef, onPlan, activity, fold }: { poll: Poll
   const [pick, setPick] = useState<string | null>(null);
   // «Rediger alternativene»: the organizer takes options away (the ones the poll started with too).
   const [editing, setEditing] = useState(false);
+  // Opened, or voted in here: it doesn't close under the finger, and with several answers there may be more to tick.
   const [shown, setShown] = useState(false);
   // iOS can't open one sheet while another is still closing: the next waits for the first.
   const afterMenu = useRef<(() => void) | null>(null);
@@ -53,6 +54,7 @@ export function PollCard({ poll, pollRef, onPlan, activity, fold }: { poll: Poll
   const vote = async (optionId: string) => {
     if (!open || !poll.canVote || busy || editNow) return;
     haptics.light();
+    setShown(true);
     const next = mine.includes(optionId) ? mine.filter((x) => x !== optionId) : poll.multiple ? [...mine, optionId] : [optionId];
     try {
       await actions.vote.mutateAsync({ pollId: poll.id, optionIds: next });
@@ -107,15 +109,17 @@ export function PollCard({ poll, pollRef, onPlan, activity, fold }: { poll: Poll
     `${poll.voters} har stemt`,
   ].filter(Boolean);
 
-  // What the winner can still become stays in sight.
-  if (fold && !open && !shown && !convert && !(winner && onPlan)) {
+  // What the winner can still become stays in sight, and so does a vote that waits for me.
+  if (fold && !shown && !menu && !closing && (open ? mine.length > 0 : !convert && !(winner && onPlan))) {
+    const voted = poll.options.filter((o) => o.mine).map((o) => o.label);
+    const line = open ? [poll.canManage ? pollSummary(poll) : `Du stemte på ${voted.join(', ')}`, `${poll.voters} har stemt`].join(' · ') : winner ? poll.question : pollSummary(poll);
     return (
       <Card style={{ paddingVertical: spacing.xs }}>
-        <PressableScale onPress={() => setShown(true)} scaleTo={0.985} accessibilityRole="button" accessibilityState={{ expanded: false }} accessibilityLabel={`${poll.question} ${pollSummary(poll)}`} accessibilityHint="Se stemmene" style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <PressableScale onPress={() => setShown(true)} scaleTo={0.985} accessibilityRole="button" accessibilityState={{ expanded: false }} accessibilityLabel={`${poll.question} ${open ? line : pollSummary(poll)}`} accessibilityHint={open ? 'Se stemmene, eller endre din' : 'Se stemmene'} style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <View style={{ flex: 1, gap: 1 }}>
             <Text variant="callout">{winner ? winner.label : poll.question}</Text>
             <Text variant="footnote" color="textSecondary">
-              {winner ? poll.question : pollSummary(poll)}
+              {line}
             </Text>
           </View>
           <Icon name="chevron-down" size={18} color="textSecondary" />
