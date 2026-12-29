@@ -23,7 +23,7 @@ type Props = {
  */
 export function AskSheet({ item, kit, kitRef, onClose }: Props) {
   return (
-    <Sheet visible={!!item} onClose={onClose} title={item ? `Hvem vil du spørre om ${thingText(item)}?` : ''} subtitle="De får et varsel og svarer ja eller nei. Sier de nei, blir den ledig igjen." scroll>
+    <Sheet visible={!!item} onClose={onClose} title={item ? `Hvem vil du spørre om ${thingText(item)}?` : ''} subtitle={`De får varsel og svarer ja eller nei.${item?.open ? '' : ' Den som svarer ja først, får den.'}`} scroll>
       {item ? <AskForm key={item.id} item={item} kit={kit} kitRef={kitRef} onDone={onClose} /> : null}
     </Sheet>
   );
@@ -33,9 +33,12 @@ function AskForm({ item, kit, kitRef, onDone }: { item: KitBringItem; kit: Event
   const colors = useColors();
   const toast = useToast();
   const actions = useKitActions(kitRef);
-  const already = new Set(item.asked.map((a) => a.memberId));
-  const people = (kit.people ?? []).filter((p) => !already.has(p.memberId) || item.asked.some((a) => a.memberId === p.memberId && a.declined));
-  const declined = new Set(item.asked.filter((a) => a.declined).map((a) => a.memberId));
+  // One answers for everyone they come with.
+  const homeOf = (id: string) => kit.party?.people.find((p) => p.memberId === id)?.household ?? id;
+  const homes = (no: boolean) => new Set(item.asked.filter((a) => a.declined === no).map((a) => a.household ?? homeOf(a.memberId)));
+  const [waiting, refused] = [homes(false), homes(true)];
+  const people = (kit.people ?? []).filter((p) => !waiting.has(homeOf(p.memberId)));
+  const declined = new Set(people.filter((p) => refused.has(homeOf(p.memberId))).map((p) => p.memberId));
   const idle = people.filter((p) => p.things === 0 && !declined.has(p.memberId));
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState('');
@@ -51,7 +54,7 @@ function AskForm({ item, kit, kitRef, onDone }: { item: KitBringItem; kit: Event
       await actions.ask.mutateAsync({ itemId: item.id, memberIds: picked, note });
       haptics.success();
       const names = people.filter((p) => picked.includes(p.memberId)).map((p) => p.name);
-      toast({ message: names.length === 1 ? `${names[0]} er spurt` : `${names.length} er spurt – første ja får den`, tone: 'success', icon: 'send' });
+      toast({ message: names.length === 1 ? `${names[0]} er spurt` : item.open ? `${names.length} er spurt` : `${names.length} er spurt – første ja får den`, tone: 'success', icon: 'send' });
       onDone();
     } catch (e) {
       toast({ message: kitError(e), tone: 'error' });
@@ -138,7 +141,7 @@ function AskForm({ item, kit, kitRef, onDone }: { item: KitBringItem; kit: Event
         >
           <Icon name="users" size={17} color={allIdle ? 'primaryOnSoft' : 'text'} />
           <Text variant="callout" color={allIdle ? 'primaryOnSoft' : 'text'} style={{ flex: 1 }}>
-            Spør alle som ikke har tatt noe ({idle.length}) – første ja får den
+            Spør alle som ikke har tatt noe ({idle.length}){item.open ? '' : ' – første ja får den'}
           </Text>
         </PressableScale>
       ) : null}

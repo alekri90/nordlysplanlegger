@@ -574,7 +574,7 @@ type KitRow = {
     // Missing before the julaften migration.
     category?: BringCategory | null; amount?: number; unit?: string | null; taken?: number; my_count?: number;
     parts?: { name: string; count: number; mine: boolean }[];
-    asked?: { member_id: string; name: string; declined: boolean }[];
+    asked?: { member_id: string; household?: string; name: string; declined: boolean }[];
     ask_me?: { note: string | null; by: string | null } | null;
     open?: boolean;
     dish?: string | null;
@@ -590,6 +590,7 @@ type KitRow = {
     remind: boolean; next_reminder: string | null; told_at: string | null; tells_at: string | null; news: boolean;
     missing: { member_id: string; household: string; needs: TaskNeed[] }[];
     unreached: string[];
+    quiet?: string[];
   } | null;
   // Missing before the nyttårsaften migration; null for someone who only looks.
   party?: {
@@ -620,7 +621,7 @@ const toKit = (k: KitRow): EventKit => ({
     taken: b.taken ?? (b.claimed_by ? 1 : 0),
     myCount: b.my_count ?? (b.mine ? 1 : 0),
     parts: b.parts ?? [],
-    asked: (b.asked ?? []).map((a) => ({ memberId: a.member_id, name: a.name, declined: a.declined })),
+    asked: (b.asked ?? []).map((a) => ({ memberId: a.member_id, household: a.household ?? null, name: a.name, declined: a.declined })),
     askMe: b.ask_me ?? null,
     open: !!b.open,
     dish: b.dish ?? null,
@@ -657,6 +658,7 @@ const toKit = (k: KitRow): EventKit => ({
         news: k.tasks.news,
         missing: k.tasks.missing.map((m) => ({ memberId: m.member_id, household: m.household, needs: m.needs })),
         unreached: k.tasks.unreached,
+        quiet: k.tasks.quiet ?? [],
       }
     : null,
 });
@@ -1449,10 +1451,28 @@ export const supabaseRepository: Repository = {
   },
 
   async kitBringGive(eventId, gifts) {
-    const { data, error } = await getSupabase().rpc('kit_bring_give', { p_event_id: eventId, p_gifts: gifts.map((g) => ({ item_id: g.itemId, member_id: g.memberId })) });
+    const { data, error } = await getSupabase().rpc('kit_bring_give', { p_event_id: eventId, p_gifts: gifts.map((g) => ({ item_id: g.itemId, member_id: g.memberId, confirmed: !!g.confirmed })) });
     fail(error);
     const r = data as { given: number; skipped: string[] | null; unreached: string[] | null };
     return { given: r.given, skipped: r.skipped ?? [], unreached: r.unreached ?? [] };
+  },
+
+  async kitBringEdit(itemId, edit) {
+    const { error } = await getSupabase().rpc('kit_bring_edit', {
+      p_item_id: itemId,
+      p_label: edit.label,
+      p_note: edit.note,
+      p_category: edit.category,
+      p_amount: edit.open ? null : edit.amount,
+      p_open: edit.open,
+    });
+    fail(error);
+  },
+
+  async kitBringNotify(itemId) {
+    const { data, error } = await getSupabase().rpc('kit_bring_notify', { p_item_id: itemId });
+    fail(error);
+    return toRemindResult(data as RemindRow);
   },
 
   async kitTell(eventId) {

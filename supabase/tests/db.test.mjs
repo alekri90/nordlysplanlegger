@@ -7587,20 +7587,27 @@ console.log('\nOppgaver: velg selv, få tildelt, og appen følger opp');
     const g = await give([['Grønnsaker', p.per], ['Lage quiz', p.per], ['Kjøttdeig og krydder', p.lise], ['Lefser, skjell og chips', p.ola], ['Servietter', p.mann]]);
     assert.deepEqual(g, { given: 5, skipped: [], unreached: [lisesId] });
     assert.deepEqual(await news(ev), {
-      per: ['Du har fått to ting | Nyttårsaften: grønnsaker og lage quiz. Si fra hvis det ikke passer.'],
-      lise: ['Du har fått én ting | Nyttårsaften: kjøttdeig og krydder. Si fra hvis det ikke passer.'],
-      kari: ['Dere har fått én ting | Nyttårsaften: lefser, skjell og chips. Si fra hvis det ikke passer.'],
-      ola: ['Dere har fått én ting | Nyttårsaften: lefser, skjell og chips. Si fra hvis det ikke passer.'],
+      per: ['Kan du ta to ting? | Emma spør · Nyttårsaften: grønnsaker og «Lage quiz». Svar ja eller nei.'],
+      lise: ['Kan du ta kjøttdeig og krydder? | Emma spør · Nyttårsaften: 6 pk kjøttdeig, tacokrydder. Svar ja eller nei.'],
+      kari: ['Kan dere ta lefser, skjell og chips? | Emma spør · Nyttårsaften. Svar ja eller nei.'],
+      ola: ['Kan dere ta lefser, skjell og chips? | Emma spør · Nyttårsaften. Svar ja eller nei.'],
     }, 'both who come together, and never her own household');
+    // Nobody has it until they say so, and nobody else can pick it.
     const chips = await item(ev, 'Lefser, skjell og chips', p.kari);
-    assert.deepEqual([chips.mine, chips.ours, chips.given, chips.who.map((w) => w.name)], [false, true, true, ['Kari og Ola']]);
-    assert.deepEqual([(await item(ev, 'Kjøttdeig og krydder', p.kari)).note, (await item(ev, 'Kjøttdeig og krydder', p.kari)).given], ['6 pk kjøttdeig, tacokrydder', false]);
-    await asUser(p.per, `select kit_bring($1, 'unclaim', $2)`, [ev, (await item(ev, 'Lage quiz')).id]);
-    assert.deepEqual(await news(ev), { vert: ['Per kan ikke: lage quiz | Nyttårsaften · Den er ledig igjen.'] });
+    assert.deepEqual([chips.taken, chips.ours, chips.ask_me?.by, chips.asked.map((a) => [a.name, a.declined])], [0, false, 'Emma', [['Kari og Ola', false]]]);
+    assert.equal((await item(ev, 'Lefser, skjell og chips', p.per)).ask_me, null);
+    assert.deepEqual([(await kit(ev, p.kari)).waiting, (await kit(ev, p.ola)).waiting], [['asked'], ['asked']]);
+    assert.equal((await item(ev, 'Servietter')).taken, 1, 'her own household is not asked');
+    const yes = async (u, label) => asUser(u, `select kit_bring_answer($1, true)`, [(await item(ev, label)).id]);
+    await yes(p.per, 'Grønnsaker');
+    await yes(p.lise, 'Kjøttdeig og krydder');
+    await asUser(p.per, `select kit_bring_answer($1, false)`, [(await item(ev, 'Lage quiz')).id]);
+    assert.deepEqual(await news(ev), { vert: ['Per tar grønnsaker | Nyttårsaften · Bekreftet.', 'Lise tar kjøttdeig og krydder | Nyttårsaften · Bekreftet.', 'Per kan ikke ta «Lage quiz» | Nyttårsaften · Den er ledig igjen.'] });
     assert.deepEqual((await item(ev, 'Lage quiz')).asked.map((a) => [a.name, a.declined]), [['Per', true]], 'so he is not given it again');
     // Kari answers for Ola.
-    await asUser(p.kari, `select kit_bring($1, 'unclaim', $2)`, [ev, chips.id]);
-    assert.deepEqual(await news(ev), { vert: ['Kari kan ikke: lefser, skjell og chips | Nyttårsaften · Den er ledig igjen.'] });
+    await asUser(p.kari, `select kit_bring_answer($1, false)`, [chips.id]);
+    assert.deepEqual(await news(ev), { vert: ['Kari kan ikke ta lefser, skjell og chips | Nyttårsaften · Den er ledig igjen.'] });
+    assert.deepEqual([(await kit(ev, p.ola)).waiting, (await item(ev, 'Lefser, skjell og chips')).asked.map((a) => [a.name, a.declined])], [[], [['Kari og Ola', true]]]);
 
     // The day before: what they bring and what they haven't answered, in the one that comes anyway.
     await q(`delete from notifications where event_id = $1 and type = 'event_reminder'`, [ev]);
@@ -7686,7 +7693,14 @@ console.log('\nOppgaver: velg selv, få tildelt, og appen følger opp');
     await news(ev);
     const g = await give(p.vert, [['Rive', perM], ['Male', senM], ['Boller', perM], ['Kaffe', perM]]);
     assert.deepEqual(g, { given: 2, skipped: [id.Rive, id.Male], unreached: [] });
-    assert.deepEqual(await news(ev), { per: ['Du har fått to ting | Dugnad: 3 poser boller og kaffe. Si fra hvis det ikke passer.'] });
+    assert.deepEqual(await news(ev), { per: ['Kan du ta to ting? | Emma spør · Dugnad: 3 poser boller og kaffe. Svar ja eller nei.'] });
+    const yes = (u, label) => asUser(u, `select kit_bring_answer($1, true)`, [id[label]]);
+    assert.equal((await item(ev, 'Boller', p.per)).taken, 1, 'not before he says so');
+    assert.equal((await give(p.vert, [['Boller', perM]])).given, 0, 'asked once');
+    assert.deepEqual(await news(ev), {});
+    await yes(p.per, 'Boller');
+    await yes(p.per, 'Kaffe');
+    assert.deepEqual(await news(ev), { vert: ['Per tar 3 poser boller | Dugnad · Bekreftet.', 'Per tar kaffe | Dugnad · Bekreftet.'] });
     let b = await item(ev, 'Boller', p.per);
     assert.deepEqual([b.taken, b.my_count, b.our_count, b.given, b.who.map((w) => [w.name, w.count])], [4, 3, 3, true, [['Kari', 1], ['Per', 3]]]);
     // None of it is «Kan ikke».
@@ -7702,6 +7716,7 @@ console.log('\nOppgaver: velg selv, få tildelt, og appen følger opp');
     assert.deepEqual(await news(ev), {});
     // Picked again after having been given it: theirs, no longer given.
     await give(p.vert, [['Rive', kariM]]);
+    await yes(p.kari, 'Rive');
     assert.equal((await item(ev, 'Rive', p.kari)).given, true);
     await asUser(p.vert, `select kit_bring($1, 'unclaim', $2)`, [ev, id.Rive]);
     await asUser(p.kari, `select kit_bring($1, 'claim', $2)`, [ev, id.Rive]);
@@ -7710,6 +7725,7 @@ console.log('\nOppgaver: velg selv, få tildelt, og appen følger opp');
     // Fewer than given: Emma hears once, also when Kari takes one off at a time, and it is remembered.
     await asUser(p.kari, `select kit_bring_take($1, $2, 0)`, [ev, id.Boller]);
     await give(p.vert, [['Boller', kariM]]);
+    await yes(p.kari, 'Boller');
     await news(ev);
     await asUser(p.kari, `select kit_bring_take($1, $2, 3)`, [ev, id.Boller]);
     await asUser(p.kari, `select kit_bring_take($1, $2, 2)`, [ev, id.Boller]);
@@ -7738,6 +7754,7 @@ console.log('\nOppgaver: velg selv, få tildelt, og appen følger opp');
     const id = Object.fromEntries((await kit(ev, p.vert)).bring.map((b) => [b.label, b.id]));
     const kariM = await member(ev, p.kari);
     await asUser(p.vert, `select kit_bring_give($1, $2)`, [ev, [id.Vin, id.Brus].map((item_id) => ({ item_id, member_id: kariM }))]);
+    for (const x of [id.Vin, id.Brus]) await asUser(p.kari, `select kit_bring_answer($1, true)`, [x]);
     await asUser(p.kari, `update event_members set status = 'declined', responded_at = now() where event_id = $1 and user_id = $2`, [ev, p.kari]);
     for (const label of ['Vin', 'Brus']) {
       const b = await item(ev, label, p.ola);
@@ -7747,6 +7764,191 @@ console.log('\nOppgaver: velg selv, få tildelt, og appen følger opp');
     await asUser(p.ola, `select kit_bring($1, 'unclaim', $2)`, [ev, id.Vin]);
     await asUser(p.ola, `select kit_bring_take($1, $2, 0)`, [ev, id.Brus]);
     assert.deepEqual(await news(ev), { vert: ['Ola kan ikke: vin | Julebord · Den er ledig igjen.', 'Ola kan ikke: 6 flasker brus | Julebord · Den er ledig igjen.'] });
+  });
+
+  /** A plan where Kari and Ola come together, and Per comes alone. */
+  const together = async (title, items) => {
+    const { ev, tiril } = await make({ title }, null);
+    await add(ev, items);
+    for (const u of [p.per, p.kari, p.ola]) await says(ev, u, 'attending');
+    await asUser(p.kari, `select kit_set_party($1, 2, 0, $2)`, [ev, [await member(ev, p.ola)]]);
+    const id = Object.fromEntries((await kit(ev, p.vert)).bring.map((b) => [b.label, b.id]));
+    const m = { kari: await member(ev, p.kari), ola: await member(ev, p.ola), per: await member(ev, p.per) };
+    const give = async (label, who, more = {}) => (await asUser(p.vert, `select kit_bring_give($1, $2) g`, [ev, [{ item_id: id[label], member_id: who, ...more }]]))[0].g;
+    const answer = (u, label, yes) => asUser(u, `select kit_bring_answer($1, $2)`, [id[label], yes]);
+    await news(ev);
+    return { ev, tiril, id, m, give, answer };
+  };
+
+  await check('given to two who come together: both are asked, one answers, and the same answer twice is one', async () => {
+    const { ev, id, m, give, answer } = await together('Påskelunsj', [{ label: 'Lam' }, { label: 'Egg' }, { label: 'Boller', amount: 4, unit: 'poser' }, { label: 'Kaffe', open: true }]);
+    await give('Lam', m.kari);
+    assert.deepEqual(Object.keys(await news(ev)).sort(), ['kari', 'ola']);
+    await assert.rejects(answer(p.per, 'Lam', true), /not_asked/);
+    await answer(p.ola, 'Lam', true);
+    await answer(p.kari, 'Lam', true);
+    assert.deepEqual(await news(ev), { vert: ['Ola tar lam | Påskelunsj · Bekreftet.'] });
+    await assert.rejects(answer(p.kari, 'Lam', false), /not_asked/, 'Ola has said yes: taking it back is «Kan ikke» on the thing');
+    assert.deepEqual([(await item(ev, 'Lam', p.kari)).ours, (await item(ev, 'Lam', p.kari)).given, (await item(ev, 'Lam', p.kari)).ask_me], [true, true, null]);
+    await give('Egg', m.kari);
+    await news(ev);
+    await answer(p.ola, 'Egg', false);
+    await answer(p.kari, 'Egg', false);
+    assert.deepEqual(await news(ev), { vert: ['Ola kan ikke ta egg | Påskelunsj · Den er ledig igjen.'] });
+    await assert.rejects(answer(p.kari, 'Egg', true), /not_asked/);
+
+    // Kari has picked one bag herself. «Kan ikke» to the rest leaves her that one; yes gives her the rest too.
+    await asUser(p.kari, `select kit_bring_take($1, $2, 1)`, [ev, id.Boller]);
+    await give('Boller', m.ola);
+    assert.deepEqual((await news(ev)).kari, ['Kan dere ta 3 poser boller? | Emma spør · Påskelunsj. Svar ja eller nei.']);
+    await answer(p.kari, 'Boller', false);
+    assert.deepEqual([(await item(ev, 'Boller')).taken, (await item(ev, 'Boller', p.kari)).my_count], [1, 1]);
+    await give('Boller', m.ola);
+    await answer(p.ola, 'Boller', true);
+    assert.deepEqual((await item(ev, 'Boller', p.kari)).our_count, 4);
+    // Asked the other way, one by one: the one she comes with hears it too.
+    await news(ev);
+    await asUser(p.vert, `select kit_bring_ask($1, $2, 'Du lager den beste')`, [id.Kaffe, [m.per, m.kari]]);
+    const one = 'Kan dere ta kaffe? | Emma spør · Påskelunsj: Du lager den beste. Svar ja eller nei.';
+    const both = await news(ev);
+    assert.deepEqual([both.kari, both.ola, both.per], [[one], [one], [one.replace('dere', 'du')]]);
+    assert.deepEqual((await item(ev, 'Kaffe')).asked.map((a) => a.name).sort(), ['Kari og Ola', 'Per']);
+    await asUser(p.vert, `select kit_bring_cancel_ask($1, $2)`, [id.Kaffe, m.kari]);
+    // What several can bring is one for the two of them, and asking them leaves the others asked.
+    await give('Kaffe', m.kari);
+    await answer(p.ola, 'Kaffe', true);
+    assert.deepEqual([(await item(ev, 'Kaffe')).taken, (await item(ev, 'Kaffe')).asked.map((a) => a.name), (await give('Kaffe', m.kari)).given], [1, ['Per'], 0]);
+  });
+
+  await check('asked and not answered: to somebody else, taken back, said yes to for them, or left to the one who still comes', async () => {
+    const { ev, tiril, id, m, give, answer } = await together('Sommerfest', [{ label: 'Grill' }, { label: 'Is' }, { label: 'Salat' }, { label: 'Kake' }]);
+    const asked = async (label) => (await item(ev, label)).asked.map((a) => [a.name, a.declined]);
+    await give('Grill', m.per);
+    await give('Grill', m.kari);
+    assert.deepEqual(await asked('Grill'), [['Kari og Ola', false]], 'one household at a time');
+    assert.deepEqual((await kit(ev, p.per)).waiting, ['tasks']);
+    await assert.rejects(answer(p.per, 'Grill', true), /not_asked/);
+    await asUser(p.vert, `select kit_bring_cancel_ask($1, $2)`, [id.Grill, m.ola]);
+    assert.deepEqual([await asked('Grill'), (await kit(ev, p.kari)).waiting], [[], ['tasks']]);
+
+    // Told by phone: Emma says yes for them, and nobody is notified.
+    await give('Is', m.kari);
+    await news(ev);
+    assert.equal((await give('Is', m.kari, { confirmed: true })).given, 1);
+    assert.deepEqual([await news(ev), await asked('Is'), (await item(ev, 'Is', p.ola)).ours, (await item(ev, 'Is', p.ola)).given], [{}, [], true, true]);
+    await assert.rejects(asUser(p.per, `select kit_bring_give($1, $2)`, [ev, [{ item_id: id.Kake, member_id: m.per, confirmed: true }]]), /not_organizer/);
+
+    // Kari can't come after all; the question is still Ola's.
+    await give('Salat', m.kari);
+    await asUser(p.kari, `update event_members set status = 'declined', responded_at = now() where event_id = $1 and user_id = $2`, [ev, p.kari]);
+    assert.deepEqual(await asked('Salat'), [['Ola', false]]);
+    await assert.rejects(answer(p.kari, 'Salat', true), /not_coming/);
+    await answer(p.ola, 'Salat', true);
+    assert.equal((await item(ev, 'Salat', p.ola)).mine, true);
+
+    // Tiril answers on the link, without an account. No push reaches her, so Emma is told.
+    await asAnon(`select respond_rsvp($1, true, null, null)`, [tiril]);
+    const tirilM = (await q(`select id from event_members where event_id = $1 and user_id is null`, [ev]))[0].id;
+    assert.deepEqual((await give('Kake', tirilM)).unreached, [tirilM]);
+    assert.deepEqual((await kit(ev, p.vert)).tasks.quiet, [tirilM]);
+    const [{ k }] = await asAnon(`select get_event_kit(null, $1) k`, [tiril]);
+    assert.deepEqual([k.waiting, k.bring.find((b) => b.label === 'Kake').ask_me.by], [['asked'], 'Emma']);
+    await asAnon(`select kit_bring_answer($1, true, $2)`, [id.Kake, tiril]);
+    assert.deepEqual((await item(ev, 'Kake')).who.map((w) => w.name), ['Tiril']);
+  });
+
+  await check('not answered: reminded with what they were asked, also on a plan from before the app followed up', async () => {
+    const { ev, id, m, give } = await together('Vinterfest', [{ label: 'Gløgg' }, { label: 'Pynte', category: 'task' }]);
+    await q(`delete from event_task_settings where event_id = $1`, [ev]);
+    await give('Gløgg', m.kari);
+    assert.equal((await kit(ev, p.vert)).tasks.remind, true);
+    assert.deepEqual((await kit(ev, p.vert)).tasks.missing.filter((x) => x.needs.includes('asked')).map((x) => x.member_id).sort(), [m.kari, m.ola].sort());
+    await news(ev);
+    await asUser(p.vert, `select kit_remind($1)`, [ev]);
+    assert.deepEqual((await news(ev)).ola, ['Kan dere ta gløgg? | Emma venter på svar · Vinterfest']);
+    await job('2088-12-30T09:00:00Z');
+    assert.deepEqual((await news(ev, ['day_before'])).kari, ['I morgen: Vinterfest | Gleder du deg? · Si ja eller nei til det dere er spurt om.']);
+
+    // «Send varsel» about one thing: everyone in the household, and not twice in an hour.
+    const notify = async (label, u = p.vert) => (await asUser(u, `select kit_bring_notify($1) r`, [id[label]]))[0].r;
+    await assert.rejects(notify('Gløgg', p.per), /not_allowed/);
+    await assert.rejects(notify('Pynte'), /no_one/);
+    const early = await notify('Gløgg');
+    assert.deepEqual([early.sent, early.recent.length], [0, 2], 'they were just asked');
+    await q(`update event_bring_asks set created_at = now() - interval '2 hours' where item_id = $1`, [id['Gløgg']]);
+    assert.equal((await notify('Gløgg')).sent, 2);
+    assert.equal((await notify('Gløgg')).sent, 0);
+    const ask = ['Kan dere ta gløgg? | Emma venter på svar · Vinterfest'];
+    assert.deepEqual(await news(ev), { kari: ask, ola: ask });
+    await asUser(p.per, `select kit_bring($1, 'claim', $2)`, [ev, id.Pynte]);
+    const r = await notify('Pynte');
+    assert.deepEqual([r.sent, r.reached], [1, [m.per]]);
+    assert.deepEqual(await news(ev), { per: ['Husk: du tar «Pynte» | Vinterfest'] });
+    await q(`update events set status = 'cancelled' where id = $1`, [ev]);
+    await assert.rejects(notify('Pynte'), /event_cancelled/);
+  });
+
+  await check('asked before the invitation is answered: reminded, told about a change, said yes to for them; nobody on the waiting list', async () => {
+    const { ev, id, m, give, answer } = await together('Fjelltur', [{ label: 'Kakao' }, { label: 'Pølser' }, { label: 'Ved' }]);
+    const per = (status) => q(`update event_members set status = $2 where id = $1`, [m.per, status]);
+    const ask = (label) => asUser(p.vert, `select kit_bring_ask($1, $2)`, [id[label], [m.per]]);
+    await per('invited');
+    await ask('Kakao');
+    await q(`update event_bring_asks set created_at = now() - interval '2 hours' where item_id = $1`, [id.Kakao]);
+    await news(ev);
+    assert.equal((await asUser(p.vert, `select kit_bring_notify($1) r`, [id.Kakao]))[0].r.sent, 1);
+    assert.deepEqual(await news(ev), { per: ['Kan du ta kakao? | Emma venter på svar · Fjelltur'] });
+    await asUser(p.vert, `select kit_bring_edit($1, 'Kakao', 'Med krem')`, [id.Kakao]);
+    assert.deepEqual(await news(ev), { per: ['Endret: kakao | Fjelltur · Med krem'] });
+    // Given is for those who come; that they have said yes to it, Emma can put in all the same.
+    assert.deepEqual([(await give('Pølser', m.per)).given, (await give('Kakao', m.per, { confirmed: true })).given], [0, 1]);
+    assert.deepEqual((await item(ev, 'Kakao')).who.map((w) => w.member_id), [m.per]);
+
+    await ask('Pølser');
+    await per('waitlisted');
+    await assert.rejects(answer(p.per, 'Pølser', true), /not_asked/);
+    await assert.rejects(ask('Ved'), /no_one/);
+    assert.equal((await give('Ved', m.per, { confirmed: true })).given, 0);
+    assert.ok(!(await kit(ev, p.vert)).people.some((x) => x.member_id === m.per), 'not in the list to ask');
+
+    // The same thing twice in one go: the first is asked, and the second hears nothing.
+    await per('attending');
+    await news(ev);
+    const [{ g }] = await asUser(p.vert, `select kit_bring_give($1, $2) g`, [ev, [{ item_id: id.Ved, member_id: m.kari }, { item_id: id.Ved, member_id: m.per }]]);
+    assert.deepEqual([g.given, g.skipped, Object.keys(await news(ev)).sort()], [1, [id.Ved], ['kari', 'ola']]);
+  });
+
+  await check('changing a thing: those who have it hear what is new, and what was given stays given', async () => {
+    const { ev, id, m, give, answer } = await together('Høstfest', [{ label: 'Suppe', note: 'Til 8', category: 'food' }, { label: 'Brød' }]);
+    const edit = (label, note, category = null, amount = null, open = null, u = p.vert) => asUser(u, `select kit_bring_edit($1, $2, $3, $4, $5, $6)`, [id.Suppe, label, note, category, amount, open]);
+    await assert.rejects(edit('Suppe', 'x', null, null, null, p.kari), /not_allowed/);
+    await assert.rejects(edit('  ', null), /bad_label/);
+    await assert.rejects(edit('brød', null), /label_used/);
+    await edit('Suppe', 'Til 9');
+    assert.deepEqual(await news(ev), {}, 'nobody has it');
+    await give('Suppe', m.kari);
+    await news(ev);
+    await edit('Suppe', 'Til 10');
+    const told = (x) => ({ kari: [x], ola: [x] });
+    assert.deepEqual(await news(ev), told('Endret: suppe | Høstfest · Til 10'));
+    await answer(p.kari, 'Suppe', true);
+    await news(ev);
+    await edit('Fiskesuppe', 'Til 10');
+    assert.deepEqual(await news(ev), told('Endret: fiskesuppe | Høstfest · Het suppe før'));
+    await edit('Fiskesuppe', 'Til 10', 'task', 3);
+    assert.deepEqual(await news(ev), {}, 'more of it changes nothing for them');
+    const now = async () => { const b = await item(ev, 'Fiskesuppe', p.ola); return [b.category, b.amount, b.our_count, b.given, b.open]; };
+    assert.deepEqual(await now(), ['task', 3, 1, true, false]);
+    await edit('Fiskesuppe', 'Til 10', null, 1);
+    assert.deepEqual(await now(), ['task', 1, 1, true, false]);
+    await edit('Fiskesuppe', 'Til 10', null, 4, true);
+    assert.deepEqual(await now(), ['task', 1, 1, true, true], 'several can bring some: no amount');
+    await edit('Fiskesuppe', 'Til 10', null, 2, false);
+    assert.deepEqual(await now(), ['task', 2, 1, true, false]);
+    await edit('Fiskesuppe', 'Til 10', null, 1);
+    await assert.rejects(edit('Fiskesuppe', null, null, 51), /bad_amount/);
+    await edit('Fiskesuppe', null);
+    assert.deepEqual(await news(ev), told('Endret: «Fiskesuppe» | Høstfest · Ingen detaljer lenger'));
   });
 
   await check('who can\'t come after all: the things are free, and that is in the one notification', async () => {

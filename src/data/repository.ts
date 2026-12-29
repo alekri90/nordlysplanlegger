@@ -4,7 +4,7 @@ import type { MyMoney } from '@/lib/myMoney';
 import type { PlanStep } from '@/lib/planSteps';
 import type { RepeatConfig } from '@/lib/recurrence';
 
-import type { ISODate, ActivityDetailsData, BringGift, BringItemInput, GiveResult, CategoryId, EventKit, KitRef, PartyInput,
+import type { ISODate, ActivityDetailsData, BringEdit, BringGift, BringItemInput, GiveResult, CategoryId, EventKit, KitRef, PartyInput,
   CreatePollInput,
   CinemaAction,
   CinemaView,
@@ -278,8 +278,12 @@ export interface Repository {
   kitBringCancelAsk(itemId: string, memberId: string): Promise<void>;
   /** The one asked answers: yes takes it, no makes it free again. */
   kitBringAnswer(ref: KitRef, itemId: string, accept: boolean): Promise<void>;
-  /** The organizer gives things away. They have them unless they say «Kan ikke»; each household is told once. */
+  /** The organizer gives things away: each household is asked, once about all of it, and has them when one of them says yes. */
   kitBringGive(eventId: string, gifts: BringGift[]): Promise<GiveResult>;
+  /** The organizer changes a thing. Those who have it, or are asked about it, hear if its name or details are new. */
+  kitBringEdit(itemId: string, edit: BringEdit): Promise<void>;
+  /** «Send varsel» about one thing: to answer, or to remember it (not more than once an hour). */
+  kitBringNotify(itemId: string): Promise<RemindResult>;
   /** «Si fra»: tells everyone who comes about the list (not more than every 12 h). */
   kitTell(eventId: string): Promise<RemindResult>;
   /** «Purr nå» on a plan with a date: everyone who lacks something, with what they lack (not more than every 12 h). */

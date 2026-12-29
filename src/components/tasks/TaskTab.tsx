@@ -26,7 +26,7 @@ type Props = {
   /** «Ny oppgave» stands in the list, and not at the bottom of the screen. */
   addHere?: boolean;
   remind?: { send: () => void; pending: boolean };
-  onUnreached?: (result: RemindResult, about: 'list' | 'gift') => void;
+  onUnreached?: (result: RemindResult, about: 'list' | 'gift' | 'notice') => void;
   style?: StyleProp<ViewStyle>;
 };
 

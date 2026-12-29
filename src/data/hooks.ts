@@ -11,7 +11,7 @@ import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { Price } from '@/lib/price';
-import type { BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringEdit, BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export { queryClient };
 
@@ -342,6 +342,8 @@ export function useTaskActions(eventId: string) {
   const done = () => qc.invalidateQueries({ queryKey: ['kit'] });
   return {
     give: useMutation({ mutationFn: (gifts: BringGift[]) => repo.kitBringGive(eventId, gifts), onSettled: done }),
+    edit: useMutation({ mutationFn: ({ itemId, edit }: { itemId: string; edit: BringEdit }) => repo.kitBringEdit(itemId, edit), onSettled: done }),
+    notify: useMutation({ mutationFn: (itemId: string) => repo.kitBringNotify(itemId) }),
     tell: useMutation({ mutationFn: () => repo.kitTell(eventId), onSuccess: done }),
     setRemind: useMutation({ mutationFn: (on: boolean) => repo.kitSetRemind(eventId, on), onSuccess: done }),
   };
@@ -811,8 +813,8 @@ export function useKitActions(ref: KitRef) {
   const done = () => qc.invalidateQueries({ queryKey: ['kit'] });
   return {
     diet: useMutation({ mutationFn: (diet: string | null) => repo.kitSetDiet(ref, diet), onSuccess: done }),
-    bring: useMutation({ mutationFn: ({ action, itemId, label }: { action: 'claim' | 'unclaim' | 'add' | 'remove'; itemId?: string; label?: string }) => repo.kitBring(ref, action, { itemId, label }), onSuccess: done }),
-    take: useMutation({ mutationFn: ({ itemId, count }: { itemId: string; count: number }) => repo.kitBringTake(ref, itemId, count), onSuccess: done }),
+    bring: useMutation({ mutationFn: ({ action, itemId, label }: { action: 'claim' | 'unclaim' | 'add' | 'remove'; itemId?: string; label?: string }) => repo.kitBring(ref, action, { itemId, label }), onSettled: done }),
+    take: useMutation({ mutationFn: ({ itemId, count }: { itemId: string; count: number }) => repo.kitBringTake(ref, itemId, count), onSettled: done }),
     setOpen: useMutation({ mutationFn: ({ itemId, open }: { itemId: string; open: boolean }) => repo.kitBringSetOpen(itemId, open), onSuccess: done }),
     setAmount: useMutation({ mutationFn: ({ itemId, amount, unit }: { itemId: string; amount: number; unit?: string | null }) => repo.kitBringSetAmount(itemId, amount, unit), onSuccess: done }),
     // A household can change what each one pays when the expenses are shared per adult or family.
@@ -821,9 +823,10 @@ export function useKitActions(ref: KitRef) {
       onSuccess: () => Promise.all([done(), qc.invalidateQueries({ queryKey: ['expenses'] }), qc.invalidateQueries({ queryKey: ['payments'] })]),
     }),
     addItems: useMutation({ mutationFn: (items: BringItemInput[]) => repo.kitBringAddItems(ref, items), onSuccess: done }),
-    ask: useMutation({ mutationFn: ({ itemId, memberIds, note }: { itemId: string; memberIds: string[]; note?: string | null }) => repo.kitBringAsk(itemId, memberIds, note), onSuccess: done }),
+    ask: useMutation({ mutationFn: ({ itemId, memberIds, note }: { itemId: string; memberIds: string[]; note?: string | null }) => repo.kitBringAsk(itemId, memberIds, note), onSettled: done }),
     cancelAsk: useMutation({ mutationFn: ({ itemId, memberId }: { itemId: string; memberId: string }) => repo.kitBringCancelAsk(itemId, memberId), onSuccess: done }),
-    answer: useMutation({ mutationFn: ({ itemId, accept }: { itemId: string; accept: boolean }) => repo.kitBringAnswer(ref, itemId, accept), onSuccess: done }),
+    // Also when it fails: somebody else has it now, and the question goes away.
+    answer: useMutation({ mutationFn: ({ itemId, accept }: { itemId: string; accept: boolean }) => repo.kitBringAnswer(ref, itemId, accept), onSettled: done }),
     ride: useMutation({ mutationFn: ({ action, rideId, seats, from }: { action: 'offer' | 'cancel' | 'join' | 'leave'; rideId?: string; seats?: number; from?: string | null }) => repo.kitRide(ref, action, { rideId, seats, from }), onSuccess: done }),
     poker: useMutation({
       mutationFn: ({ eventId, memberId, buyIns, cashOutOre }: { eventId: string; memberId: string; buyIns: number | null; cashOutOre?: number | null }) => repo.kitPokerSet(eventId, memberId, buyIns, cashOutOre),

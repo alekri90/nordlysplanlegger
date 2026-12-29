@@ -9,12 +9,13 @@ import { spacing, useColors } from '@/theme';
 import { ReachTags } from './NoPushSheet';
 import { useMemberLink } from './useMemberLink';
 
-/** What went out: a reminder, word about the list, or something somebody has been given. */
-export type RemindAbout = 'reminder' | 'list' | 'gift';
+/** What went out: a reminder, word about the list, something somebody has been given, or a notification about one thing. */
+export type RemindAbout = 'reminder' | 'list' | 'gift' | 'notice';
 const SENT: Record<RemindAbout, { title: string; what: string }> = {
   reminder: { title: 'Påminnelse sendt', what: 'påminnelsen' },
   list: { title: 'Beskjed sendt', what: 'beskjeden' },
   gift: { title: 'Fordelt', what: 'beskjeden' },
+  notice: { title: 'Varsel sendt', what: 'varselet' },
 };
 
 /** After «Minn på», when some of them can't be reached: who got it, and a link for each of the rest. */
@@ -39,7 +40,7 @@ export function RemindSheet({ event, result, about = 'reminder', onClose }: { ev
               <Icon name="check" size={16} color="success" />
             </View>
             <Text variant="body" style={{ flex: 1 }}>
-              {[reached.length ? `${firstNames(reached)} fikk ${SENT[about].what} i appen.` : null, recent.length ? `${firstNames(recent)} fikk en påminnelse nylig, så det går ikke ut en ny nå.` : null].filter(Boolean).join(' ')}
+              {[reached.length ? `${firstNames(reached)} fikk ${SENT[about].what} i appen.` : null, recent.length ? `${firstNames(recent)} fikk ${about === 'notice' ? 'varsel' : 'en påminnelse'} nylig, så det går ikke ut ${about === 'notice' ? 'et nytt' : 'en ny'} nå.` : null].filter(Boolean).join(' ')}
             </Text>
           </View>
         ) : null}
