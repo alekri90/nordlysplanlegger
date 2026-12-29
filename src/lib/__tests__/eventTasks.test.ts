@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventKit, KitBringItem, KitHousehold, TaskNeed } from '../../data/types';
-import { amComing, askedText, comingHouseholds, concerned, distributionLine, inSentence, isFree, missingHouseholds, missingLine, missingLines, reachText, receiverOf, shareHint, shortNames, suggestDistribution, taskGroups, thingsPerHousehold, thingText, whenText, whoText } from '../eventTasks.ts';
+import { amComing, askedText, comingHouseholds, concerned, distributionLine, inSentence, isFree, loadText, missingHouseholds, missingLine, missingLines, reachText, receiverOf, shareHint, shortNames, suggestDistribution, taskGroups, thingsPerHousehold, thingText, whenText, whoText } from '../eventTasks.ts';
 
 const home = (id: string, names: string[], over: Partial<KitHousehold> = {}): KitHousehold => ({
   id,
@@ -92,7 +92,11 @@ describe('sharing out the rest', () => {
   it('counts what they are asked about as theirs, so nobody is asked about one more than the others', () => {
     const asked = (household: string, name: string) => ({ asked: [{ memberId: `m-${household}`, household, name, declined: false }] });
     const k = kit(five.slice(1, 3), [thing('Is', asked('b', 'Kari og Ola')), thing('Kake'), thing('Brus', { amount: 4, ...has('b', 1), ...asked('b', 'Kari og Ola') })]);
-    assert.deepEqual(Object.fromEntries(thingsPerHousehold(k.bring)), { b: 2 });
+    assert.deepEqual(Object.fromEntries(thingsPerHousehold(k.bring, true)), { b: 2 });
+    assert.deepEqual(Object.fromEntries(thingsPerHousehold(k.bring)), { b: 1 }, 'has is only what somebody took or said yes to');
+    assert.equal(loadText(k, 'b'), 'Har brus og er spurt om is');
+    assert.equal(loadText(k, 'c'), 'Har ingenting ennå');
+    assert.equal(loadText(kit(five, [thing('Is', asked('b', 'Kari')), thing('Kake', asked('b', 'Kari'))]), 'b'), 'Er spurt om to ting');
     assert.deepEqual(suggestDistribution(k), [{ itemId: 'Kake', household: 'c' }]);
   });
 
@@ -125,6 +129,7 @@ describe('who hears about a thing', () => {
     const ids = (b: KitBringItem) => concerned(k, b).map((h) => h.id);
     assert.deepEqual(ids(thing('Is', has('b'))), ['b']);
     assert.deepEqual(ids(thing('Brus', { amount: 4, ...has('c'), asked: [asked('b', 'Kari')] })), ['b']);
+    assert.deepEqual(concerned(k, thing('Brus', { amount: 4, ...has('c'), asked: [asked('b', 'Kari')] }), true).map((h) => h.id), ['b', 'c'], 'a change is for both');
     assert.deepEqual(ids(thing('Kake', has('a'))), []);
     assert.deepEqual(ids(thing('Kake', { asked: [{ ...asked('b', 'Kari'), declined: true }] })), []);
   });

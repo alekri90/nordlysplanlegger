@@ -6,7 +6,7 @@ import { kitError } from '@/components/kit/kitShared';
 import { useTaskActions } from '@/data/hooks';
 import type { EventKit, KitBringItem, KitHousehold } from '@/data/types';
 import { amountText } from '@/lib/activities';
-import { comingHouseholds, householdName, reachText, receiverOf, thingsPerHousehold, thingsText, thingText } from '@/lib/eventTasks';
+import { comingHouseholds, householdName, loadText, reachText, receiverOf, thingText } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { spacing } from '@/theme';
 
@@ -45,7 +45,6 @@ export function GiveSheet({ item, kit, eventId, faces, onClose, onUnreached }: P
   const { give } = useTaskActions(eventId);
   const after = useRef<string[]>([]);
   const homes = comingHouseholds(kit);
-  const has = thingsPerHousehold(kit.bring);
   const said = new Set(item?.asked.filter((a) => a.declined).map((a) => a.memberId));
   const left = item && item.amount > 1 && !item.open ? item.amount - item.taken : 0;
 
@@ -55,7 +54,7 @@ export function GiveSheet({ item, kit, eventId, faces, onClose, onUnreached }: P
     haptics.light();
     try {
       const r = await give.mutateAsync([{ itemId: item.id, memberId }]);
-      if (!r.given) toast(r.skipped.length ? 'Noen tok den i mellomtiden' : `${householdName(h)} er spurt fra før`);
+      if (!r.given) toast(r.skipped.length ? 'Noen tok den i mellomtiden' : item.who.some((w) => w.household === h.id) ? `${householdName(h)} har den fra før` : `${householdName(h)} er spurt fra før`);
       else {
         const mine = h.id === kit.household;
         toast({ message: mine ? `${householdName(h, kit.me)} tar ${thingText(item)}` : `${householdName(h)} er spurt om ${thingText(item)}`, tone: 'success', icon: mine ? 'check' : 'send' });
@@ -83,13 +82,12 @@ export function GiveSheet({ item, kit, eventId, faces, onClose, onUnreached }: P
       <View style={{ gap: spacing.md }}>
         <View>
           {homes.map((h, i) => {
-            const n = has.get(h.id) ?? 0;
             const no = h.members.some((m) => said.has(m.memberId));
             return (
               <View key={h.id}>
                 {i ? <Divider /> : null}
                 <PressableScale onPress={() => void giveTo(h)} disabled={give.isPending} scaleTo={0.985} accessibilityRole="button" accessibilityLabel={`Gi til ${householdName(h, kit.me)}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingVertical: spacing.sm }}>
-                  <HouseholdLine home={h} me={kit.me} faces={faces} note={no ? 'Kunne ikke ta denne' : n ? `Har ${thingsText(n)}` : 'Har ingenting ennå'} reach={reachText(kit, h)} />
+                  <HouseholdLine home={h} me={kit.me} faces={faces} note={no ? 'Kunne ikke ta denne' : loadText(kit, h.id)} reach={reachText(kit, h)} />
                   <Icon name="chevron-right" size={18} color="textTertiary" />
                 </PressableScale>
               </View>

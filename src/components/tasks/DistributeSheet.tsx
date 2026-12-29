@@ -6,7 +6,7 @@ import { kitError } from '@/components/kit/kitShared';
 import { useTaskActions } from '@/data/hooks';
 import type { EventKit, KitBringItem } from '@/data/types';
 import { amountText } from '@/lib/activities';
-import { comingHouseholds, distributionLine, householdName, isFree, numberWord, reachText, receiverOf, suggestDistribution, theirs, thingsText, thingText, upperFirst, type Gift } from '@/lib/eventTasks';
+import { comingHouseholds, distributionLine, householdName, isFree, loadText, numberWord, reachText, receiverOf, suggestDistribution, thingsText, thingText, upperFirst, type Gift } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { spacing } from '@/theme';
 
@@ -122,23 +122,14 @@ function Form({ kit, eventId, faces, onDone }: { kit: EventKit; eventId: string;
       </Text>
       {homes
         .filter((h) => now.some((g) => g.household === h.id))
-        .map((h) => {
-          const before = kit.bring.filter((b) => !b.open && theirs(b, h.id));
-          return (
-            <Card key={h.id} style={{ paddingVertical: spacing.sm }}>
-              <View style={{ minHeight: 52, justifyContent: 'center', paddingBottom: spacing.sm }}>
-                <HouseholdLine
-                  home={h}
-                  me={kit.me}
-                  faces={faces}
-                  note={!before.length ? 'Har ingenting fra før' : before.length === 1 ? `Har ${thingText(before[0])} fra før` : `Har ${thingsText(before.length)} fra før`}
-                  reach={reachText(kit, h)}
-                />
-              </View>
-              {free.filter((b) => now.some((g) => g.itemId === b.id && g.household === h.id)).map((b) => row(b, h.id))}
-            </Card>
-          );
-        })}
+        .map((h) => (
+          <Card key={h.id} style={{ paddingVertical: spacing.sm }}>
+            <View style={{ minHeight: 52, justifyContent: 'center', paddingBottom: spacing.sm }}>
+              <HouseholdLine home={h} me={kit.me} faces={faces} note={loadText(kit, h.id)} reach={reachText(kit, h)} />
+            </View>
+            {free.filter((b) => now.some((g) => g.itemId === b.id && g.household === h.id)).map((b) => row(b, h.id))}
+          </Card>
+        ))}
       {left.length ? (
         <Card style={{ paddingVertical: spacing.sm }}>
           <Text variant="headline" style={{ paddingVertical: spacing.sm }}>

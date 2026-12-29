@@ -1918,7 +1918,7 @@ export const demoRepository: Repository = {
       if (!(e.organizer.id === meId() || e.members.some((m) => m.userId === meId() && m.isCohost))) throw new Error('not_allowed');
       if (bringFull(item)) throw new Error('taken');
       const by = state.signedIn ? (e.members.find((m) => m.userId === meId())?.person.name.split(' ')[0] ?? e.organizer.name.split(' ')[0]) : null;
-      const asked = e.members.filter((m) => memberIds.includes(m.id) && m.status !== 'declined' && m.userId !== meId());
+      const asked = e.members.filter((m) => memberIds.includes(m.id) && m.status !== 'declined' && m.status !== 'waitlisted' && m.userId !== meId());
       if (!asked.length) throw new Error('no_one');
       item.asks ??= new Map();
       for (const m of asked) {

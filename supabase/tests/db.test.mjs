@@ -7888,6 +7888,36 @@ console.log('\nOppgaver: velg selv, få tildelt, og appen følger opp');
     await assert.rejects(notify('Pynte'), /event_cancelled/);
   });
 
+  await check('asked before the invitation is answered: reminded, told about a change, said yes to for them; nobody on the waiting list', async () => {
+    const { ev, id, m, give, answer } = await together('Fjelltur', [{ label: 'Kakao' }, { label: 'Pølser' }, { label: 'Ved' }]);
+    const per = (status) => q(`update event_members set status = $2 where id = $1`, [m.per, status]);
+    const ask = (label) => asUser(p.vert, `select kit_bring_ask($1, $2)`, [id[label], [m.per]]);
+    await per('invited');
+    await ask('Kakao');
+    await q(`update event_bring_asks set created_at = now() - interval '2 hours' where item_id = $1`, [id.Kakao]);
+    await news(ev);
+    assert.equal((await asUser(p.vert, `select kit_bring_notify($1) r`, [id.Kakao]))[0].r.sent, 1);
+    assert.deepEqual(await news(ev), { per: ['Kan du ta kakao? | Emma venter på svar · Fjelltur'] });
+    await asUser(p.vert, `select kit_bring_edit($1, 'Kakao', 'Med krem')`, [id.Kakao]);
+    assert.deepEqual(await news(ev), { per: ['Endret: kakao | Fjelltur · Med krem'] });
+    // Given is for those who come; that they have said yes to it, Emma can put in all the same.
+    assert.deepEqual([(await give('Pølser', m.per)).given, (await give('Kakao', m.per, { confirmed: true })).given], [0, 1]);
+    assert.deepEqual((await item(ev, 'Kakao')).who.map((w) => w.member_id), [m.per]);
+
+    await ask('Pølser');
+    await per('waitlisted');
+    await assert.rejects(answer(p.per, 'Pølser', true), /not_asked/);
+    await assert.rejects(ask('Ved'), /no_one/);
+    assert.equal((await give('Ved', m.per, { confirmed: true })).given, 0);
+    assert.ok(!(await kit(ev, p.vert)).people.some((x) => x.member_id === m.per), 'not in the list to ask');
+
+    // The same thing twice in one go: the first is asked, and the second hears nothing.
+    await per('attending');
+    await news(ev);
+    const [{ g }] = await asUser(p.vert, `select kit_bring_give($1, $2) g`, [ev, [{ item_id: id.Ved, member_id: m.kari }, { item_id: id.Ved, member_id: m.per }]]);
+    assert.deepEqual([g.given, g.skipped, Object.keys(await news(ev)).sort()], [1, [id.Ved], ['kari', 'ola']]);
+  });
+
   await check('changing a thing: those who have it hear what is new, and what was given stays given', async () => {
     const { ev, id, m, give, answer } = await together('Høstfest', [{ label: 'Suppe', note: 'Til 8', category: 'food' }, { label: 'Brød' }]);
     const edit = (label, note, category = null, amount = null, open = null, u = p.vert) => asUser(u, `select kit_bring_edit($1, $2, $3, $4, $5, $6)`, [id.Suppe, label, note, category, amount, open]);

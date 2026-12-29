@@ -39,6 +39,14 @@ returns boolean language sql stable security definer set search_path = public as
     where a.item_id = p_item_id and a.status = 'pending' and me.id = p_member and household_of(x) = household_of(me));
 $$;
 
+/** A notification about this thing is for them: they come, or are asked before they have said whether they do. */
+create or replace function public.thing_reaches(p_item_id uuid, m event_members)
+returns boolean language sql stable security definer set search_path = public as $$
+  select m.status::text = 'attending'
+      or (m.status::text not in ('declined', 'waitlisted')
+          and exists (select 1 from event_bring_asks a where a.item_id = p_item_id and a.member_id = m.id and a.status = 'pending'));
+$$;
+
 /** What the household is asked about, in words. */
 create or replace function public.asked_things(p_member uuid)
 returns text[] language sql stable security definer set search_path = public as $$
@@ -108,6 +116,8 @@ declare
   v_given int := 0;
   v_asked jsonb := '[]'::jsonb;
   v_skipped uuid[] := '{}';
+  v_seen uuid[] := '{}';
+  v_said boolean;
   v_unreached uuid[];
 begin
   if auth.uid() is null or not is_event_organizer(p_event_id) then raise exception 'not_organizer' using errcode = '42501'; end if;
@@ -120,7 +130,11 @@ begin
   for v_x in select * from jsonb_array_elements(p_gifts) loop
     select * into v_item from event_bring_items where id = (v_x ->> 'item_id')::uuid and event_id = p_event_id for update;
     continue when not found;
-    select * into v_m from event_members where id = (v_x ->> 'member_id')::uuid and event_id = p_event_id and status::text = 'attending';
+    -- Asked before they answered the invitation, and yes to this: also theirs.
+    v_said := coalesce((v_x ->> 'confirmed')::boolean, false);
+    select * into v_m from event_members
+    where id = (v_x ->> 'member_id')::uuid and event_id = p_event_id
+      and (status::text = 'attending' or (v_said and status::text not in ('declined', 'waitlisted')));
     if not found then v_skipped := v_skipped || v_item.id; continue; end if;
     select coalesce(sum(s.count) filter (where s.member_id = v_m.id), 0), coalesce(sum(s.count), 0) into v_mine, v_ours
     from bring_shares(v_item) s join event_members o on o.id = s.member_id where household_of(o) = household_of(v_m);
@@ -129,7 +143,7 @@ begin
       if v_ours = 0 then v_skipped := v_skipped || v_item.id; end if;
       continue;
     end if;
-    if household_of(v_m) is not distinct from v_host or coalesce((v_x ->> 'confirmed')::boolean, false) then
+    if household_of(v_m) is not distinct from v_host or v_said then
       perform bring_set_share(v_item, v_m.id, v_mine + v_left);
       if v_item.open or v_item.amount > 1 then
         update event_bring_claims set given_at = now(), given_by = auth.uid() where item_id = v_item.id and member_id = v_m.id;
@@ -139,6 +153,9 @@ begin
     else
       -- Asked already: not once more. «Send varsel» is for that.
       continue when household_asked(v_item.id, v_m.id);
+      -- Given twice in one go: the first one is asked.
+      if v_item.id = any (v_seen) and not v_item.open then v_skipped := v_skipped || v_item.id; continue; end if;
+      v_seen := v_seen || v_item.id;
       -- One household at a time: whoever was asked before them no longer is. Not where several can bring some.
       delete from event_bring_asks where item_id = v_item.id and status = 'pending' and not v_item.open;
       insert into event_bring_asks (item_id, member_id, asked_by, status) values (v_item.id, v_m.id, auth.uid(), 'pending')
@@ -183,6 +200,8 @@ begin
   v_me := kit_member(v_item.event_id, p_token, p_secret);
   if v_me.id is null then raise exception 'not_member' using errcode = '42501'; end if;
   if v_me.status::text = 'declined' then raise exception 'not_coming' using errcode = '22023'; end if;
+  -- On the waiting list nobody brings anything.
+  if v_me.status::text = 'waitlisted' then raise exception 'not_asked' using errcode = '22023'; end if;
 
   select a.* into v_ask from event_bring_asks a join event_members x on x.id = a.member_id
   where a.item_id = v_item.id and a.status = 'pending' and household_of(x) = household_of(v_me)
@@ -240,7 +259,7 @@ begin
     insert into event_bring_asks (item_id, member_id, asked_by, note, status)
     select v_item.id, m.id, auth.uid(), v_note, 'pending'
     from event_members m
-    where m.event_id = v_item.event_id and m.id = any (coalesce(p_member_ids, '{}')) and m.status <> 'declined'
+    where m.event_id = v_item.event_id and m.id = any (coalesce(p_member_ids, '{}')) and m.status::text not in ('declined', 'waitlisted')
       and m.user_id is distinct from auth.uid()
     on conflict (item_id, member_id) do update set status = 'pending', note = excluded.note, asked_by = excluded.asked_by, created_at = now()
     returning member_id
@@ -508,7 +527,7 @@ begin
                            where b.event_id = v_event and c.member_id = m.id))
              order by (m.status = 'attending') desc, kit_name(m))
       from event_members m
-      where m.event_id = v_event and m.status <> 'declined' and m.user_id is distinct from auth.uid()), '[]'::jsonb) end,
+      where m.event_id = v_event and m.status::text not in ('declined', 'waitlisted') and m.user_id is distinct from auth.uid()), '[]'::jsonb) end,
     -- Who comes, per household: those who have said yes, the adults and children they bring.
     -- adults: those who said yes + adults without their own invitation; declared: as said (also those
     -- who haven't answered yet). Every member sees it; the organizer can change it.
@@ -589,7 +608,7 @@ begin
                    case when v_new.note is distinct from v_old.note then coalesce(v_new.note, 'Ingen detaljer lenger') end),
          jsonb_build_object('kind', 'bring_changed', 'item_id', v_new.id, 'url', '/event/' || e.id || '?fane=oppgaver')
   from events e join event_members m on m.event_id = e.id
-  where e.id = v_old.event_id and m.status::text = 'attending' and m.user_id is not null and household_of(m) is distinct from v_host
+  where e.id = v_old.event_id and thing_reaches(v_new.id, m) and m.user_id is not null and household_of(m) is distinct from v_host
     and (household_asked(v_new.id, m.id)
          or exists (select 1 from bring_shares(v_new) s join event_members x on x.id = s.member_id where household_of(x) = household_of(m)));
 end $$;
@@ -621,7 +640,7 @@ begin
   v_wait := exists (select 1 from event_bring_asks a where a.item_id = v_item.id and a.status = 'pending');
   v_who := array(
     select m.id from event_members m
-    where m.event_id = v_event.id and m.status::text = 'attending' and household_of(m) is distinct from v_host
+    where m.event_id = v_event.id and thing_reaches(v_item.id, m) and household_of(m) is distinct from v_host
       and case when v_wait then household_asked(v_item.id, m.id)
                else exists (select 1 from bring_shares(v_item) s join event_members x on x.id = s.member_id where household_of(x) = household_of(m)) end);
   if cardinality(v_who) = 0 then raise exception 'no_one' using errcode = '22023'; end if;
@@ -710,6 +729,6 @@ end $$;
 
 -- What was already there keeps its privileges. Only the two new ones below are for the app.
 revoke all on function public.thing_text(event_bring_items, int), public.short_list(text[]), public.ask_title(text, text[]),
-  public.household_asked(uuid, uuid), public.asked_things(uuid) from public, anon, authenticated;
+  public.household_asked(uuid, uuid), public.thing_reaches(uuid, event_members), public.asked_things(uuid) from public, anon, authenticated;
 revoke all on function public.kit_bring_edit(uuid, text, text, text, int, boolean), public.kit_bring_notify(uuid) from public, anon;
 grant execute on function public.kit_bring_edit(uuid, text, text, text, int, boolean), public.kit_bring_notify(uuid) to authenticated;

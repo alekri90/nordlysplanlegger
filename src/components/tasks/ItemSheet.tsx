@@ -67,12 +67,12 @@ export function ItemSheet({ item, kit, tasks, onClose, onGive, onAsk, onEdit, on
     >
       {item ? (
         <View>
-          {told.length ? <ListRow icon="bell" title="Send varsel" subtitle={reach ?? (asked.length ? 'Spør dem en gang til' : 'Minner dem på det')} onPress={() => then(() => onNotify(item))} /> : null}
+          {told.length || asked.length ? <ListRow icon="bell" title="Send varsel" subtitle={reach ?? (asked.length ? 'Spør dem en gang til' : 'Minner dem på det')} onPress={() => then(() => onNotify(item))} /> : null}
           {asked.map((a) => (
             <ListRow key={a.memberId} icon="check" title={`${a.name} har sagt ja`} subtitle="Hvis du har fått svaret på en annen måte" onPress={() => then(() => onConfirm(item, a.memberId, a.name))} />
           ))}
           {!isFull(item) ? <ListRow icon="gift" title={asked.length ? 'Gi til noen andre' : 'Gi til noen'} subtitle={asked.length ? undefined : 'De får varsel og svarer ja eller nei'} chevron onPress={() => then(() => onGive(item))} /> : null}
-          {!isFull(item) && !asked.length && (kit.people?.length ?? 0) > 1 ? <ListRow icon="users" title="Spør flere" subtitle="Den som svarer ja først, får den" chevron onPress={() => then(() => onAsk(item))} /> : null}
+          {!isFull(item) && !asked.length && (kit.people?.length ?? 0) > 1 ? <ListRow icon="users" title="Spør flere" subtitle={item.open ? 'De som svarer ja, tar med' : 'Den som svarer ja først, får den'} chevron onPress={() => then(() => onAsk(item))} /> : null}
           {asked.length || (who && !item.open) ? (
             <ListRow
               icon="rotate-ccw"

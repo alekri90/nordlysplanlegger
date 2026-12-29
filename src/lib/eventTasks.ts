@@ -81,14 +81,23 @@ export const householdName = (h: KitHousehold, me?: string | null): string => {
 /** A household has it, or is asked about it: theirs as far as the sharing goes. */
 export const theirs = (b: KitBringItem, household: string): boolean => b.who.some((w) => w.household === household) || askedNow(b).some((a) => a.household === household);
 
-/** How many of the things that need somebody each household has, or is asked about. */
-export function thingsPerHousehold(items: KitBringItem[]): Map<string, number> {
+/** How many of the things that need somebody each household has. `asked`: also what they are asked about, for sharing out the rest. */
+export function thingsPerHousehold(items: KitBringItem[], asked = false): Map<string, number> {
   const n = new Map<string, number>();
   for (const b of items) {
     if (b.open) continue;
-    for (const h of new Set([...b.who.map((w) => w.household), ...askedNow(b).flatMap((a) => a.household ?? [])])) n.set(h, (n.get(h) ?? 0) + 1);
+    for (const h of new Set([...b.who.map((w) => w.household), ...(asked ? askedNow(b).flatMap((a) => a.household ?? []) : [])])) n.set(h, (n.get(h) ?? 0) + 1);
   }
   return n;
+}
+
+/** «Har ris og er spurt om dessert»: what a household has, and what it hasn't answered yet, before it gets more. */
+export function loadText(kit: EventKit, household: string): string {
+  const things = kit.bring.filter((b) => !b.open);
+  const has = things.filter((b) => b.who.some((w) => w.household === household));
+  const asked = things.filter((b) => !has.includes(b) && theirs(b, household));
+  const words = (list: KitBringItem[]) => (list.length === 1 ? thingText(list[0]) : thingsText(list.length));
+  return [has.length ? `Har ${words(has)}` : null, asked.length ? `${has.length ? 'er' : 'Er'} spurt om ${words(asked)}` : null].filter(Boolean).join(' og ') || 'Har ingenting ennå';
 }
 
 /** What is worth knowing about notifications before asking a household: who doesn't get them. Null when everyone does. */
@@ -102,10 +111,11 @@ export function reachText(kit: EventKit, h: KitHousehold): string | null {
   return reached.length < Math.max(h.adults, here.length) ? `Bare ${namesText(reached.map((m) => m.name))} får varsel` : null;
 }
 
-/** Those a notification about this thing is for: the ones who haven't answered, else the ones who have it. Never my own household. */
-export function concerned(kit: EventKit, b: KitBringItem): KitHousehold[] {
+/** Those a notification about this thing is for: the ones who haven't answered, else the ones who have it (`both`: either). Never my own household. */
+export function concerned(kit: EventKit, b: KitBringItem, both = false): KitHousehold[] {
   const asked = askedNow(b).flatMap((a) => a.household ?? []);
-  const ids = new Set(asked.length ? asked : b.who.map((w) => w.household));
+  const has = b.who.map((w) => w.household);
+  const ids = new Set(both ? [...asked, ...has] : asked.length ? asked : has);
   return comingHouseholds(kit).filter((h) => ids.has(h.id) && h.id !== kit.household);
 }
 
@@ -133,7 +143,7 @@ export interface Gift {
  */
 export function suggestDistribution(kit: EventKit): Gift[] {
   const homes = comingHouseholds(kit);
-  const count = thingsPerHousehold(kit.bring);
+  const count = thingsPerHousehold(kit.bring, true);
   const homeOf = new Map(kit.party?.households.flatMap((h) => h.members.map((m) => [m.memberId, h.id] as const)));
   const can = (b: KitBringItem) => {
     const no = new Set(b.asked.filter((a) => a.declined).map((a) => homeOf.get(a.memberId)));
@@ -155,7 +165,7 @@ export function suggestDistribution(kit: EventKit): Gift[] {
 /** What the sharing comes to: «Da har alle familiene to ting hver.» */
 export function distributionLine(kit: EventKit, gifts: Gift[]): string {
   const homes = comingHouseholds(kit);
-  const count = thingsPerHousehold(kit.bring);
+  const count = thingsPerHousehold(kit.bring, true);
   for (const g of gifts) if (!kit.bring.find((b) => b.id === g.itemId)?.who.some((w) => w.household === g.household)) count.set(g.household, (count.get(g.household) ?? 0) + 1);
   const each = homes.map((h) => count.get(h.id) ?? 0);
   const [min, max] = [Math.min(...each), Math.max(...each)];

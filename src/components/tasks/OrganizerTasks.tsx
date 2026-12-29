@@ -81,14 +81,22 @@ export function OrganizerTasks({ kit, event, type, tasks, faces, closed, onAdd, 
     haptics.light();
     try {
       const r = await notify.mutateAsync(b.id);
-      const names = namesText(concerned(kit, b).map((h) => householdName(h)));
+      const names = askedText(b) || namesText(concerned(kit, b).map((h) => householdName(h)));
       if (r.unreached.length) onUnreached(r, 'notice');
       else toast(r.sent ? { message: `${names} har fått varsel`, tone: 'success', icon: 'bell' } : `${names} fikk varsel for under en time siden`);
     } catch (e) {
       toast({ message: kitError(e), tone: 'error' });
     }
   };
-  const confirm = (b: KitBringItem, memberId: string, name: string) => tasks.run(() => give.mutateAsync([{ itemId: b.id, memberId, confirmed: true }]), `${name} tar ${thingText(b)}`);
+  const confirm = async (b: KitBringItem, memberId: string, name: string) => {
+    haptics.light();
+    try {
+      const r = await give.mutateAsync([{ itemId: b.id, memberId, confirmed: true }]);
+      toast(r.given ? { message: `${name} tar ${thingText(b)}`, tone: 'success', icon: 'check' } : r.skipped.length ? 'Noen tok den i mellomtiden' : `${name} har den fra før`);
+    } catch (e) {
+      toast({ message: kitError(e), tone: 'error' });
+    }
+  };
 
   const row = (b: KitBringItem, status?: string | null, right?: ReactNode) => (
     <ItemRow key={b.id} item={b} status={status} right={right} onPress={closed ? undefined : () => setManaging(b.id)} hint="Gi til noen, endre eller fjerne" />

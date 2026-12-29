@@ -105,6 +105,7 @@ export function createDemoTasks(d: DemoTasksDeps) {
   /** The households that are asked about a thing and haven't answered. */
   const askedHomes = (e: PlannerEvent, b: DemoBring) => new Set([...(b.asks ?? new Map())].filter(([, a]) => !a.declined).map(([m]) => houseOf(d.kitOf(e.id), m)));
   const askTitle = (e: PlannerEvent, h: string, things: string[]) => `Kan ${inHome(e, h).length > 1 ? 'dere' : 'du'} ta ${things.length === 1 ? things[0] : `${things.length} ting`}?`;
+  const canSay = (m: EventMember) => m.status !== 'declined' && m.status !== 'waitlisted';
   /** Those a thing concerns, never the organizer's own household: asked about it, else those who have it (`both`: either). */
   const concerned = (e: PlannerEvent, b: DemoBring, both = false) => {
     const k = d.kitOf(e.id);
@@ -113,7 +114,8 @@ export function createDemoTasks(d: DemoTasksDeps) {
     const has = bringShares(b).map(([m]) => houseOf(k, m));
     const homes = new Set(both ? [...asked, ...has] : asked.size ? asked : has);
     if (mine) homes.delete(houseOf(k, mine.id));
-    return e.members.filter((m) => m.status === 'attending' && homes.has(houseOf(k, m.id)));
+    // Also somebody asked before they have said whether they come.
+    return e.members.filter((m) => homes.has(houseOf(k, m.id)) && (m.status === 'attending' || (canSay(m) && b.asks?.get(m.id)?.declined === false)));
   };
   /** Theirs, with what was left of it; whoever they come with is no longer asked. */
   const accept = (e: PlannerEvent, b: DemoBring, m: EventMember, left: number) => {
@@ -176,14 +178,14 @@ export function createDemoTasks(d: DemoTasksDeps) {
       mustBeAhead(e);
       const k = d.kitOf(eventId);
       const skipped: string[] = [];
-      const asked: { household: string; member: EventMember; text: string; note: string | null }[] = [];
+      const asked: { item: string; household: string; member: EventMember; text: string; note: string | null }[] = [];
       let given = 0;
       const mine = e.members.find((m) => m.userId === d.meId());
       const by = mine?.person.name.split(' ')[0] ?? e.organizer.name.split(' ')[0];
       for (const g of gifts) {
         const b = k.bring.find((x) => x.id === g.itemId);
         if (!b) continue;
-        const m = e.members.find((x) => x.id === g.memberId && x.status === 'attending');
+        const m = e.members.find((x) => x.id === g.memberId && (x.status === 'attending' || (g.confirmed && canSay(x))));
         if (!m) {
           skipped.push(b.id);
           continue;
@@ -199,9 +201,13 @@ export function createDemoTasks(d: DemoTasksDeps) {
           accept(e, b, m, left);
         } else {
           if (askedHomes(e, b).has(home)) continue;
+          if (!b.open && asked.some((x) => x.item === b.id)) {
+            skipped.push(b.id);
+            continue;
+          }
           if (!b.open) for (const [x, a] of [...(b.asks ?? new Map())]) if (!a.declined) b.asks!.delete(x);
           (b.asks ??= new Map()).set(m.id, { note: null, by, declined: false, at: Date.now() });
-          asked.push({ household: home, member: m, text: thingWords(b, left), note: b.note ?? null });
+          asked.push({ item: b.id, household: home, member: m, text: thingWords(b, left), note: b.note ?? null });
         }
         given++;
       }

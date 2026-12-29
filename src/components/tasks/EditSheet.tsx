@@ -41,7 +41,7 @@ function Form({ item, kit, eventId, onDone }: { item: KitBringItem; kit: EventKi
     setAmount((x) => Math.min(50, Math.max(min, x + d)));
   };
   const news = label.trim() !== item.label || note.trim() !== (item.note ?? '');
-  const told = concerned(kit, item);
+  const told = concerned(kit, item, true);
   const names = namesText(told.map((h) => householdName(h)));
 
   const save = async () => {
