@@ -1037,8 +1037,14 @@ export function useExpenseAction(ref: KitRef) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: ExpenseAction) => repo.expenseAction(ref, input),
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['expenses'] }), qc.invalidateQueries({ queryKey: ['payments'] })]),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['expenses'] }), qc.invalidateQueries({ queryKey: ['payments'] }), qc.invalidateQueries({ queryKey: keys.questions })]),
   });
+}
+
+/** Organizer side: «Be alle legge inn utlegg», and «Purr nå» on those who haven't answered. */
+export function useAskForExpenses(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => repo.askForExpenses(eventId), onSuccess: () => qc.invalidateQueries({ queryKey: ['expenses'] }) });
 }
 
 // --- Betaling ----------------------------------------------------------------

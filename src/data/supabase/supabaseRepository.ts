@@ -1492,6 +1492,12 @@ export const supabaseRepository: Repository = {
     return toRemindResult(data as RemindRow);
   },
 
+  async askForExpenses(eventId) {
+    const { data, error } = await getSupabase().rpc('ask_for_expenses', { p_event_id: eventId });
+    fail(error);
+    return toRemindResult(data as RemindRow);
+  },
+
   async kitRemind(eventId) {
     const { data, error } = await getSupabase().rpc('kit_remind', { p_event_id: eventId });
     fail(error);

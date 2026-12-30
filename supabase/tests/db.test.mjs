@@ -8402,6 +8402,243 @@ console.log('\nPåminnelser om det som ellers aldri ble purret på');
   });
 }
 
+console.log('\nUtlegg: arrangøren ber alle legge inn sine, og hver av dem svarer');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec(`set role ${u ? 'authenticated' : 'anon'}`); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const p = {};
+  for (const n of ['vert', 'kari', 'ola', 'per', 'barn', 'nei']) {
+    [{ id: p[n] }] = await q(`insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id`, [`${n}@utlegg.test`, { display_name: n[0].toUpperCase() + n.slice(1) + ' Utlegg' }]);
+    if (n !== 'vert') await q(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')`, [p.vert, p[n]]);
+  }
+  const DAY = '2087-03-06';
+  const at = (day, time = '10:00') => `2087-03-${String(day).padStart(2, '0')} ${time}:00 Europe/Oslo`;
+  const id = async (ev, u) => (await q('select id from event_members where event_id = $1 and user_id = $2', [ev, u]))[0].id;
+  // Kari, Ola and Per are coming; a child who pays nothing; one who said no; and Liv, without an account, who comes with Per.
+  const make = async () => {
+    const [{ r }] = await asUser(p.vert, `select create_event($1) r`, [{ title: 'Hyttetur', category: 'other', date_mode: 'fixed', fixed_date: DAY, time_hint: 'exact', start_time: '18:00', member_user_ids: [p.kari, p.ola, p.per, p.barn, p.nei], guest_names: ['Liv'] }]);
+    const ev = r.event_id;
+    await as(null);
+    await q(`update event_members set status = 'attending', responded_at = now() where event_id = $1`, [ev]);
+    await q(`update event_members set status = 'declined' where event_id = $1 and user_id = $2`, [ev, p.nei]);
+    await q(`update event_members set household_id = $2 where event_id = $1 and (id = $2 or user_id is null)`, [ev, await id(ev, p.per)]);
+    await as(p.vert);
+    await q(`update event_members set pays_share = false where event_id = $1 and user_id = $2`, [ev, p.barn]);
+    await q('delete from notifications where event_id = $1', [ev]);
+    return ev;
+  };
+  const askAll = async (ev, u = p.vert) => (await asUser(u, 'select ask_for_expenses($1) r', [ev]))[0].r;
+  // The test runs in the present, the plan is in 2087: moved to when it would have been asked.
+  const askedAt = (ev, when) => q(`update event_expense_asks set asked_at = $2 where event_id = $1`, [ev, when]);
+  const seen = async (ev, u) => (await asUser(u, 'select get_event_expenses($1) x', [ev]))[0].x.ask;
+  const names = async (ids) => (await q('select kit_name(m) n from event_members m where id = any($1) order by 1', [ids])).map((r) => r.n);
+  const none = (ev, u) => asUser(u, `select event_expense($1, 'none', '{}')`, [ev]);
+  const add = (ev, u, ore = 30000) => asUser(u, `select event_expense($1, 'add', $2)`, [ev, { label: 'Mat', amount_ore: ore }]);
+  const waits = async (u, ev) => (await asUser(u, 'select my_questions() r'))[0].r.events.find((e) => e.event_id === ev);
+  const told = async (ev, kind) => (await q(`select n.user_id, n.type, n.title, n.body, n.data from notifications n where n.event_id = $1 and n.data ->> 'kind' = $2 order by n.created_at, n.id`, [ev, kind]));
+  const collected = async (ev) => (await q('select payments_collected_at is not null c, payments_auto_done d from events where id = $1', [ev]))[0];
+  const code = (promise) => promise.then(() => null, (e) => e.message);
+
+  await check('everyone who is coming gets one notification and a question, once', async () => {
+    const ev = await make();
+    assert.equal(await seen(ev, p.kari), null, 'nothing before it is asked');
+    const r = await askAll(ev);
+    const all = await told(ev, 'expenses_ask');
+    assert.deepEqual(all.map((n) => n.user_id).sort(), [p.kari, p.ola, p.per].sort(), 'not the one who asks, the child, or the one who said no');
+    assert.deepEqual([all[0].type, all[0].title, all[0].body, all[0].data.url], ['event_updated', 'Vert spør: Har du lagt ut for noe?', 'Hyttetur – legg det inn, eller svar at du ikke har noe.', `/event/${ev}?fane=penger`]);
+    assert.deepEqual([r.sent, r.without_account], [3, 1]);
+    const org = await seen(ev, p.vert);
+    assert.deepEqual([org.mine, org.people, org.again, await names(org.missing)], [false, 4, false, ['Kari', 'Liv', 'Ola', 'Per']]);
+    const kari = await seen(ev, p.kari);
+    assert.deepEqual([kari.by, kari.mine, kari.us, kari.people, kari.missing], ['Vert', true, false, null, null], 'a guest is not told who is missing');
+    assert.equal((await seen(ev, p.per)).us, true, 'Per answers for Liv too');
+    assert.equal((await seen(ev, p.barn)).mine, false);
+    assert.deepEqual((await waits(p.kari, ev)).needs, ['expenses']);
+    assert.equal(await waits(p.vert, ev), undefined);
+    // Again at once: nobody hears twice.
+    assert.equal((await askAll(ev)).sent, 0);
+    assert.equal((await told(ev, 'expenses_ask')).length, 3);
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('answered with «Ingen utlegg» or with an expense, each for themselves; Per answers for Liv', async () => {
+    const ev = await make();
+    // Added before anybody asked: is that all?
+    await add(ev, p.kari);
+    await q(`update event_expenses set created_at = now() - interval '1 day' where event_id = $1`, [ev]);
+    await askAll(ev);
+    assert.equal((await seen(ev, p.kari)).mine, true);
+    await none(ev, p.kari);
+    assert.equal((await seen(ev, p.kari)).mine, false);
+    assert.equal(await waits(p.kari, ev), undefined);
+    await add(ev, p.ola);
+    assert.equal(await waits(p.ola, ev), undefined);
+    assert.deepEqual(await names((await seen(ev, p.vert)).missing), ['Liv', 'Per']);
+    // Only those who are missing are asked again, after twelve hours.
+    await q(`update notifications set created_at = created_at - interval '13 hours' where event_id = $1`, [ev]);
+    assert.deepEqual([(await askAll(ev)).sent, (await told(ev, 'expenses_ask')).filter((n) => n.user_id === p.kari).length], [1, 1]);
+    await none(ev, p.per);
+    const done = await seen(ev, p.vert);
+    assert.deepEqual([done.missing, done.again, done.until], [[], true, null]);
+    // Taken back: asked again. And a new question asks everyone.
+    await asUser(p.ola, `select event_expense($1, 'remove', jsonb_build_object('expense_id', (select x ->> 'id' from jsonb_array_elements(get_event_expenses($1) -> 'expenses') x where (x ->> 'mine')::boolean)))`, [ev]);
+    assert.equal((await seen(ev, p.ola)).mine, true);
+    await none(ev, p.ola);
+    await q(`update event_expense_answers set answered_at = answered_at - interval '1 minute'`);
+    await q(`update event_expense_asks set asked_at = asked_at - interval '2 minutes' where event_id = $1`, [ev]);
+    await q(`update notifications set created_at = created_at - interval '2 hours' where event_id = $1`, [ev]);
+    assert.equal((await askAll(ev)).sent, 3);
+    assert.equal((await seen(ev, p.vert)).missing.length, 4);
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('also when the plan is over, and then nothing else about it is asked', async () => {
+    const ev = await make();
+    const [{ r: poll }] = await asUser(p.vert, 'select create_poll($1) r', [{ event_id: ev, question: 'Hva spiser vi?', options: ['Taco', 'Pizza'] }]);
+    assert.ok(poll);
+    await askAll(ev);
+    assert.deepEqual([(await waits(p.kari, ev)).needs, (await waits(p.kari, ev)).polls.length], [['expenses'], 1], 'one card with both');
+    await q(`update events set status = 'completed', selected_date = current_date - 1 where id = $1`, [ev]);
+    assert.deepEqual([(await waits(p.kari, ev)).needs, (await waits(p.kari, ev)).polls], [['expenses'], []]);
+    await none(ev, p.kari);
+    assert.equal(await waits(p.kari, ev), undefined);
+    await q('delete from event_expense_asks where event_id = $1', [ev]);
+    assert.equal((await askAll(ev)).without_account, 1, 'may be asked afterwards');
+    await q(`update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.equal(await waits(p.ola, ev), undefined, 'not when it is called off');
+    assert.equal(await code(askAll(ev)), 'event_cancelled');
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('the app waits with collecting while somebody is missing, and not longer than to the second day', async () => {
+    for (const how of ['nobody asked', 'all answer', 'time runs out', 'late']) {
+      const ev = await make();
+      await add(ev, p.vert, 60000);
+      await q(`update event_expenses set created_at = $2 where event_id = $1`, [ev, at(6, '20:00')]);
+      if (how === 'nobody asked') {
+        await q('select run_event_payments($1)', [at(7)]);
+        assert.equal((await collected(ev)).c, true, 'as before');
+        await q('delete from events where id = $1', [ev]);
+        continue;
+      }
+      await askAll(ev);
+      await askedAt(ev, at(7, '08:00'));
+      await q('select run_event_payments($1)', [at(7)]);
+      assert.deepEqual(await collected(ev), { c: false, d: false }, 'held');
+      if (how === 'time runs out') {
+        await q('select run_event_payments($1)', [at(8, '20:00')]);
+        assert.equal((await collected(ev)).c, false);
+        await q('select run_event_payments($1)', [at(9)]);
+        assert.equal((await collected(ev)).c, true);
+      } else {
+        const last = how === 'late' ? '20:50' : '12:00';
+        for (const u of [p.kari, p.ola, p.per]) await none(ev, u);
+        await q(`update event_expense_answers set answered_at = $2 where member_id in (select id from event_members where event_id = $1)`, [ev, at(7, last)]);
+        await q('select run_event_payments($1)', [at(7, how === 'late' ? '21:30' : '12:15')]);
+        assert.equal((await collected(ev)).c, false, 'they may be adding more, or it is late');
+        await q('select run_event_payments($1)', [how === 'late' ? at(8) : at(7, '12:30')]);
+        assert.equal((await collected(ev)).c, true);
+      }
+      assert.equal((await q('select count(*)::int n from event_expense_asks where event_id = $1', [ev]))[0].n, 0, 'and the question is over');
+      assert.equal(await waits(p.kari, ev), undefined);
+      await q('delete from events where id = $1', [ev]);
+    }
+  });
+
+  await check('found nothing to collect, then everyone is asked: what they add is collected', async () => {
+    const ev = await make();
+    await q('select run_event_payments($1)', [at(7)]);
+    assert.deepEqual(await collected(ev), { c: false, d: true });
+    await askAll(ev);
+    await askedAt(ev, at(7, '12:00'));
+    for (const u of [p.kari, p.ola, p.per]) await add(ev, u);
+    await q(`update event_expenses set created_at = $2 where event_id = $1`, [ev, at(7, '13:00')]);
+    await q('select run_event_payments($1)', [at(7, '14:00')]);
+    assert.equal((await collected(ev)).c, true);
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('«Krev inn» works all the while, and ends the question', async () => {
+    const ev = await make();
+    await add(ev, p.vert, 60000);
+    await askAll(ev);
+    await asUser(p.vert, 'select collect_event_payments($1)', [ev]);
+    assert.deepEqual([await seen(ev, p.vert), await waits(p.kari, ev)], [null, undefined]);
+    // Something was forgotten: asked once more after the collecting.
+    await q(`update notifications set created_at = created_at - interval '2 hours' where event_id = $1`, [ev]);
+    assert.equal((await askAll(ev)).sent, 3);
+    assert.deepEqual([(await seen(ev, p.kari)).mine, (await seen(ev, p.vert)).until], [true, null]);
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('one reminder the day after, and whoever asked hears when all have answered', async () => {
+    const ev = await make();
+    await askAll(ev);
+    await askedAt(ev, at(4, '22:00'));
+    await q(`update notifications set created_at = $2 where event_id = $1`, [ev, at(4, '22:00')]);
+    await none(ev, p.kari);
+    await q(`update event_expense_answers set answered_at = $2 where member_id = $1`, [await id(ev, p.kari), at(4, '23:00')]);
+    for (const t of [at(4, '22:15'), at(5, '09:45'), at(5, '10:20')]) await q('select run_expense_asks($1)', [t]);
+    assert.equal((await told(ev, 'expenses_reminder')).length, 0);
+    await q('select run_expense_asks($1)', [at(5)]);
+    await q(`update notifications set created_at = $2 where event_id = $1 and data ->> 'kind' = 'expenses_reminder'`, [ev, at(5)]);
+    const all = await told(ev, 'expenses_reminder');
+    assert.deepEqual([all.map((n) => n.user_id).sort(), all[0].title], [[p.ola, p.per].sort(), 'Husk utleggene: Har du lagt ut for noe?']);
+    for (const d of [6, 7, 8]) await q('select run_expense_asks($1)', [at(d)]);
+    assert.equal((await told(ev, 'expenses_reminder')).length, 2);
+    // The reminders about votes and answers don't count these.
+    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and type = 'reminder_respond'`, [ev]))[0].n, 0);
+    await none(ev, p.per);
+    await add(ev, p.ola, 45050);
+    await q(`update event_expense_answers set answered_at = $2 where member_id = $1`, [await id(ev, p.per), at(8, '12:00')]);
+    await q(`update event_expenses set created_at = $2 where event_id = $1`, [ev, at(8, '12:10')]);
+    await q('select run_expense_asks($1)', [at(8, '12:30')]);
+    assert.equal((await told(ev, 'expenses_answered')).length, 0);
+    for (const t of ['12:45', '13:00']) await q('select run_expense_asks($1)', [at(8, t)]);
+    const done = await told(ev, 'expenses_answered');
+    assert.deepEqual(done.map((n) => [n.user_id, n.title, n.body]), [[p.vert, 'Alle har svart om utlegg', 'Hyttetur – 450,50 kr til sammen. Se hvem som skylder hvem.']]);
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('asked before the plan and forgotten: afterwards everyone is asked anew', async () => {
+    const ev = await make();
+    await askAll(ev);
+    await none(ev, p.kari);
+    await q(`update event_expense_answers set answered_at = now() - interval '3 days' where member_id = $1`, [await id(ev, p.kari)]);
+    await q(`update event_expense_asks set asked_at = now() - interval '4 days' where event_id = $1`, [ev]);
+    await q(`update notifications set created_at = created_at - interval '4 days' where event_id = $1`, [ev]);
+    assert.equal((await seen(ev, p.vert)).again, false);
+    await q(`update events set selected_date = current_date - 2, status = 'completed' where id = $1`, [ev]);
+    assert.equal((await seen(ev, p.vert)).again, true);
+    assert.equal((await askAll(ev)).sent, 3, 'Kari too');
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('a guest on their own link answers too', async () => {
+    const ev = await make();
+    await askAll(ev);
+    const [{ token }] = await q(`select i.token from event_invites i join event_members m on m.guest_id = i.guest_profile_id and m.event_id = i.event_id where i.event_id = $1 and m.user_id is null`, [ev]);
+    const look = async () => (await asUser(null, 'select get_event_expenses(null, $1) x', [token]))[0].x.ask;
+    assert.equal((await look()).mine, true);
+    await asUser(null, `select event_expense(null, 'none', '{}', $1)`, [token]);
+    assert.equal((await look()).mine, false);
+    assert.deepEqual(await names((await seen(ev, p.vert)).missing), ['Kari', 'Ola', 'Per'], 'Per still answers for himself');
+    await q('delete from events where id = $1', [ev]);
+  });
+
+  await check('only the organizer asks, only those on the plan answer, and the tables are closed', async () => {
+    const ev = await make();
+    assert.equal(await code(askAll(ev, p.kari)), 'not_organizer');
+    assert.match(await code(asUser(null, 'select ask_for_expenses($1)', [ev])), /permission denied/);
+    await askAll(ev);
+    const [{ id: stranger }] = await q(`insert into auth.users (email, raw_user_meta_data) values ('fremmed@utlegg.test', '{"display_name": "Fremmed"}') returning id`);
+    assert.equal(await code(none(ev, stranger)), 'not_member');
+    for (const t of ['event_expense_asks', 'event_expense_answers']) for (const u of [p.vert, null]) assert.match(await code(asUser(u, `select * from ${t}`)), /permission denied/);
+    for (const role of ['anon', 'authenticated']) for (const f of ['run_expense_asks(timestamptz)', 'expense_ask_people(uuid, timestamptz)', 'expense_ask_holds(uuid, timestamptz)', 'expense_ask_over(uuid, timestamptz)', 'expense_ask_json(uuid, uuid, boolean)']) assert.equal((await q('select has_function_privilege($1, $2, $3) s', [role, `public.${f}`, 'execute']))[0].s, false, `${role} ${f}`);
+    assert.match((await q(`select pg_get_functiondef('public.send_event_reminders_with_series'::regproc) d`))[0].d, /perform run_event_payments[\s\S]*perform run_expense_asks\(p_now\)/);
+    await q('delete from events where id = $1', [ev]);
+  });
+}
+
 console.log('\nUtkast: planen lagres, flere lager den, og den sendes når arrangøren vil');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };

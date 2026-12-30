@@ -618,8 +618,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   ) : null;
   const payPhonePart = !isOrganizer && (mine?.status === 'attending' || mine?.status === 'responded') ? <PayPhoneCard kitRef={{ eventId: e.id }} onlyOwing={festival && !atTable} payee={firstName(e.organizer.name)} style={{ marginTop: spacing.xl }} /> : null;
   const listed = money.list === 'expenses';
-  const paymentPart = payOn ? <PaymentCard key="payment" kitRef={kitRef} eventId={e.id} listed={listed} style={{ marginTop: spacing.xl }} /> : null;
-  const expensePart = splitOn ? <ExpenseCard key="expenses" kitRef={kitRef} startOpen listed={money.list === 'payments'} pictures={Object.fromEntries(e.members.map((m) => [m.id, m.person.avatarUrl]))} split={isOrganizer && (trip || kit?.kit.party) ? { event: e, typeId: kit!.id } : null} style={{ marginTop: spacing.xl }} /> : null;
+  const paymentPart = payOn ? <PaymentCard key="payment" kitRef={kitRef} eventId={e.id} listed={listed} answers={money.answers} style={{ marginTop: spacing.xl }} /> : null;
+  const expensePart = splitOn ? <ExpenseCard key="expenses" kitRef={kitRef} startOpen listed={money.list === 'payments'} onUnreached={isDated(e) || isPast ? (r) => showUnreached(r, 'expenses') : undefined} pictures={Object.fromEntries(e.members.map((m) => [m.id, m.person.avatarUrl]))} split={isOrganizer && (trip || kit?.kit.party) ? { event: e, typeId: kit!.id } : null} style={{ marginTop: spacing.xl }} /> : null;
   // Before it is collected: what was laid out and who pays whom, and then «Krev inn».
   const moneyPart = <>{listed ? [expensePart, paymentPart] : [paymentPart, expensePart]}</>;
   const messagesPart = e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} writing={writing} onWriting={setWriting} tellThem={tellThem} style={{ marginTop: spacing.xl }} /> : null;

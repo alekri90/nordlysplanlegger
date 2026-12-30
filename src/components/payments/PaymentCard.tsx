@@ -10,6 +10,7 @@ import { vippsNumber } from '@/lib/cinema';
 import { haptics } from '@/lib/haptics';
 import { openVipps } from '@/lib/openVipps';
 import { breakdownText } from '@/lib/payments';
+import type { expenseAnswers } from '@/lib/planMoney';
 import { formatPhone } from '@/lib/phone';
 import { formatKr } from '@/lib/price';
 import { radius, spacing, useColors } from '@/theme';
@@ -28,7 +29,7 @@ type Run = (input: PaymentAction, done?: string) => Promise<void>;
  * others owe you (confirm when it has come), and for the organizer «Krev inn». Price, «Utlegg»
  * and tickets are one sum per person. The app reminds those who have not paid.
  */
-export function PaymentCard({ kitRef, eventId, listed = false, style }: { kitRef: KitRef; eventId?: string; /** Who pays whom stands under «Utlegg» already. */ listed?: boolean; style?: StyleProp<ViewStyle> }) {
+export function PaymentCard({ kitRef, eventId, listed = false, answers, style }: { kitRef: KitRef; eventId?: string; /** Who hasn't said what they have laid out (organizer). */ answers?: ReturnType<typeof expenseAnswers>; /** Who pays whom stands under «Utlegg» already. */ listed?: boolean; style?: StyleProp<ViewStyle> }) {
   const toast = useToast();
   const q = useEventPayments(kitRef);
   const { act, collect } = usePaymentActions(kitRef);
@@ -129,10 +130,15 @@ export function PaymentCard({ kitRef, eventId, listed = false, style }: { kitRef
               Noe er endret siden du krevde inn. Krev inn på nytt, så stemmer beløpene. Det som er betalt, blir stående.
             </Text>
           ) : null}
+          {answers?.left ? (
+            <Text variant="footnote" color="textSecondary" style={{ marginBottom: spacing.xs }}>
+              {answers.left} har ikke svart om utlegg ennå.
+            </Text>
+          ) : null}
           <Button title={data.collectedAt ? 'Krev inn på nytt' : 'Krev inn'} icon="send" variant={data.collectedAt ? 'secondary' : 'primary'} loading={collect.isPending} onPress={doCollect} />
           {!data.collectedAt ? (
             <Text variant="caption" color="textSecondary" align="center">
-              Ellers gjør appen det dagen etter. De som får varsler og ikke har betalt, blir minnet på etter 2 og 5 dager, så hver uke.
+              Ellers gjør appen det {answers?.until ? `når alle har svart om utlegg, senest ${answers.until}` : 'dagen etter'}. De som får varsler og ikke har betalt, blir minnet på etter 2 og 5 dager, så hver uke.
             </Text>
           ) : null}
         </View>

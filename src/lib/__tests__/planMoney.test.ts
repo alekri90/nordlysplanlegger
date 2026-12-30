@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventExpenses, EventPayment, EventPayments } from '../../data/types.ts';
-import { debtList, planMoney } from '../planMoney.ts';
+import { debtList, expenseAnswers, expenseQuestion, planMoney } from '../planMoney.ts';
 
-const expenses = (over: Partial<EventExpenses> = {}): EventExpenses => ({ me: 'kari', organizer: false, splitBy: 'person', members: [], expenses: [], settled: [], ...over });
+const expenses = (over: Partial<EventExpenses> = {}): EventExpenses => ({ me: 'kari', organizer: false, splitBy: 'person', members: [], expenses: [], settled: [], ask: null, ...over });
 const payments = (over: Partial<EventPayments> = {}): EventPayments => ({ me: 'kari', organizer: false, collectedAt: null, stale: false, priceToOrganizer: false, myPhone: null, payments: [], plan: null, ...over });
 const owes = (from: string, to: string, over: Partial<EventPayment> = {}): EventPayment => ({ id: `${from}-${to}`, from, fromName: from, to, toName: to, amountOre: 45000, breakdown: {} as EventPayment['breakdown'], paidAt: null, confirmedAt: null, toPhone: null, ...over });
 const bought = { id: 'x', paidBy: 'per', label: 'Pizza', amountOre: 30000, currency: null, mine: false } as unknown as EventExpenses['expenses'][number];
@@ -32,6 +32,32 @@ describe('who pays whom is shown once', () => {
     assert.equal(debtList(expenses({ organizer: true, members }), asked(15000)), null);
     assert.equal(debtList(list, { ...asked(15000), collectedAt: '2026-12-01' }), null);
     assert.equal(debtList(undefined, undefined), null);
+  });
+});
+
+describe('«Be alle legge inn utlegg»', () => {
+  const ask = { by: 'Emma', mine: true, us: false, people: 0, missing: [], again: false, until: null };
+  const own = { ...bought, id: 'y', paidBy: 'kari', mine: true };
+  const members = ['kari', 'per', 'ola', 'nina', 'liv', 'jon', 'eva'].map((id) => ({ id, name: id, shares: true, weight: 1 }));
+
+  it('is asked on the plan before anybody has laid out, and before what I owe', () => {
+    assert.deepEqual(planMoney(expenses({ ask }), undefined), { any: true, note: { text: 'Har du lagt ut for noe?', button: 'Svar' } });
+    assert.equal(planMoney(expenses({ ask }), payments({ payments: [owes('kari', 'Emma')] })).note?.button, 'Svar');
+    assert.deepEqual(planMoney(expenses({ ask: { ...ask, mine: false } }), undefined), { any: false, note: null }, 'answered');
+  });
+  it('asks whether that was all when I have added something before, and for both when I answer for both', () => {
+    assert.deepEqual([expenseQuestion(expenses({ ask }))?.none, expenseQuestion(expenses({ ask, expenses: [bought] }))?.none], ['Ingen utlegg', 'Ingen utlegg']);
+    const q = expenseQuestion(expenses({ ask: { ...ask, us: true }, expenses: [own] }));
+    assert.deepEqual([q?.title, q?.none], ['Har dere flere utlegg?', 'Nei, det er alt']);
+    assert.equal(expenseQuestion(expenses()), null);
+  });
+  it('shows the organizer who is missing', () => {
+    const seen = (missing: string[], until: string | null = null) => expenseAnswers(expenses({ organizer: true, members, ask: { ...ask, mine: false, people: 7, missing, until } }));
+    assert.deepEqual(seen(['per', 'ola'], '2027-01-03'), { title: '5 av 7 har svart om utlegg', missing: 'per og ola', left: 2, until: '3. januar' });
+    assert.equal(seen(['kari', 'per', 'ola', 'nina', 'liv', 'jon'])?.missing, 'kari, per, ola, nina og 2 til');
+    assert.deepEqual(seen([]), { title: 'Alle har svart om utlegg', missing: null, left: 0, until: null });
+    assert.equal(expenseAnswers(expenses({ ask })), null, 'not for a guest');
+    assert.equal(planMoney(expenses({ organizer: true, ask: { ...ask, mine: false, people: 2, missing: ['per'] } }), undefined).any, true);
   });
 });
 

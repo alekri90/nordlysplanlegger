@@ -339,6 +339,8 @@ export interface Repository {
   // --- Utlegg and reactions ----------------------------------------------------
   getEventExpenses(ref: KitRef): Promise<EventExpenses | null>;
   expenseAction(ref: KitRef & { eventId?: string | null }, input: ExpenseAction): Promise<void>;
+  /** «Be alle legge inn utlegg»: everyone coming is asked; again, those who haven't answered. */
+  askForExpenses(eventId: string): Promise<RemindResult>;
   listMessageReactions(eventId: string): Promise<MessageReaction[]>;
 
   // --- Betaling ----------------------------------------------------------------

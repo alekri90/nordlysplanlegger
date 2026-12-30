@@ -1,6 +1,7 @@
+import { toISODate } from '@/lib/dates';
 import { OPEN_TITLE } from '@/lib/planning';
 import type { Repository } from '../repository';
-import type { AppNotification, EventExpenses, EventMember, Group, KitRef, MessageReaction, PlannerEvent, Poll, PollKind, PollRef, ReactionEmoji } from '../types';
+import type { AppNotification, EventExpenses, EventMember, ExpenseAsk, Group, KitRef, MessageReaction, PlannerEvent, Poll, PollKind, PollRef, ReactionEmoji, RemindResult } from '../types';
 
 /** What the planning features need from the demo repository (kept there to avoid a cycle). */
 export type DemoPlanningDeps = {
@@ -12,6 +13,7 @@ export type DemoPlanningDeps = {
   findEvent: (id: string) => PlannerEvent;
   findGroup: (id: string) => Group;
   kitResolve: (ref: KitRef) => { e: PlannerEvent; me: EventMember | undefined; org: boolean };
+  getsPush: (m: EventMember) => boolean;
   notify: (userId: string, n: Omit<AppNotification, 'id' | 'createdAt'>) => void;
   messageEvent: (messageId: string) => string | null;
   /** Shares of the expenses per member (per person, adult or family). */
@@ -47,10 +49,52 @@ const first = (name: string) => name.split(' ')[0] || 'Gjest';
 
 export function createDemoPlanning(d: DemoPlanningDeps) {
   const polls: DemoPoll[] = [];
-  const expenses = new Map<string, { id: string; paidBy: string; label: string; amountOre: number; currency?: { code: string; amount: number } | null }[]>();
+  const expenses = new Map<string, { id: string; paidBy: string; label: string; amountOre: number; currency?: { code: string; amount: number } | null; at?: number }[]>();
+  // «Be alle legge inn utlegg», as event_expense_asks and event_expense_answers.
+  const asks = new Map<string, { at: number; by: string; told: Map<string, number> }>();
+  const noneAt = new Map<string, number>();
   const settled = new Map<string, { from: string; to: string; amountOre: number }[]>();
   const reactions: { messageId: string; userId: string; name: string; emoji: ReactionEmoji; at: number }[] = [];
   let seeded = false;
+
+  /** Mirrors expense_ask_people. */
+  const askedPeople = (e: PlannerEvent) => {
+    const ask = asks.get(e.id);
+    if (!ask || e.status === 'cancelled') return [];
+    const list = expenses.get(e.id) ?? [];
+    const said = (m: EventMember) => (noneAt.get(m.id) ?? 0) >= ask.at || list.some((x) => x.paidBy === m.id && (x.at ?? 0) >= ask.at);
+    const all = e.members.filter((m) => m.status === 'attending' && (m.paysShare !== false || m.userId === ask.by || list.some((x) => x.paidBy === m.id)));
+    return all
+      .filter((m) => m.userId !== ask.by)
+      .map((m) => ({ m, answered: said(m) || (!m.userId && all.some((o) => d.householdOf(e, o.id) === d.householdOf(e, m.id) && (o.userId === ask.by || said(o)))) }));
+  };
+  const lastDay = (e: PlannerEvent) => e.endDate ?? e.selectedDate ?? '9999';
+  const dayOf = (at: number, plus = 0) => {
+    const day = new Date(at);
+    day.setDate(day.getDate() + plus);
+    return toISODate(day);
+  };
+  const askOver = (e: PlannerEvent) => {
+    const ask = asks.get(e.id);
+    return !askedPeople(e).some((p) => !p.answered) || (!!ask && dayOf(ask.at) < lastDay(e) && dayOf(Date.now()) > lastDay(e));
+  };
+  const askOf = (e: PlannerEvent, me: string | undefined, org: boolean): ExpenseAsk | null => {
+    const people = askedPeople(e);
+    if (!people.length) return null;
+    const ask = asks.get(e.id)!;
+    const missing = people.filter((p) => !p.answered).map((p) => p.m.id);
+    const until = dayOf(ask.at, 2);
+    const collects = e.selectedDate ? dayOf(Date.parse(`${lastDay(e)}T12:00:00`), 1) : '9999';
+    return {
+      by: first(e.members.find((m) => m.userId === ask.by)?.person.name ?? e.organizer.name),
+      mine: !!me && missing.includes(me),
+      us: !!me && e.members.some((m) => m.id !== me && !m.userId && m.status === 'attending' && d.householdOf(e, m.id) === d.householdOf(e, me)),
+      people: org ? people.length : 0,
+      missing: org ? missing : [],
+      again: org && askOver(e),
+      until: org && missing.length && until > collects && until > dayOf(Date.now()) ? until : null,
+    };
+  };
 
   const isClosed = (p: DemoPoll) => !!p.closedAt || (!!p.closesAt && p.closesAt <= d.now());
 
@@ -273,6 +317,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     | 'removePollOption'
     | 'getEventExpenses'
     | 'expenseAction'
+    | 'askForExpenses'
     | 'listMessageReactions'
     | 'toggleMessageReaction'
   > = {
@@ -443,6 +488,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
           .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false, weight: weights.get(m.id) ?? 0, household: d.householdOf(e, m.id) })),
         expenses: list.map((x) => ({ ...x, currency: x.currency ?? null, mine: x.paidBy === me?.id })),
         settled: [...(settled.get(e.id) ?? [])],
+        ask: askOf(e, me?.id, org),
       };
       return out;
     },
@@ -457,7 +503,10 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
         if (!me) throw new Error('Du er ikke med på dette');
         if (!input.label.trim() || input.amountOre < 1) throw new Error('Skriv hva og hvor mye');
         if (input.currency && !(input.currency.amount > 0)) throw new Error('Skriv hva og hvor mye');
-        list.push({ id: d.uid('x'), paidBy: me.id, label: input.label.trim().slice(0, 80), amountOre: input.amountOre, currency: input.currency ?? null });
+        list.push({ id: d.uid('x'), paidBy: me.id, label: input.label.trim().slice(0, 80), amountOre: input.amountOre, currency: input.currency ?? null, at: Date.now() });
+      } else if (input.action === 'none') {
+        if (!me) throw new Error('Du er ikke med på dette');
+        noneAt.set(me.id, Date.now());
       } else if (input.action === 'remove') {
         const i = list.findIndex((x) => x.id === input.expenseId && (x.paidBy === me?.id || org));
         if (i >= 0) list.splice(i, 1);
@@ -467,6 +516,31 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
         if (input.action === 'settle') done.push({ from: input.from, to: input.to, amountOre: input.amountOre });
         settled.set(e.id, done);
       }
+    },
+
+    /** Mirrors ask_for_expenses. */
+    async askForExpenses(eventId) {
+      await d.wait(200);
+      const { e, org } = d.kitResolve({ eventId });
+      if (!org) throw new Error('not_organizer');
+      const fresh = askOver(e);
+      if (fresh) asks.set(e.id, { at: Date.now(), by: d.meId(), told: asks.get(e.id)?.told ?? new Map() });
+      const { told } = asks.get(e.id)!;
+      const all = askedPeople(e).filter((p) => !p.answered).map((p) => p.m);
+      if (!all.length) {
+        asks.delete(e.id);
+        throw new Error('no_one');
+      }
+      const quiet = (fresh ? 1 : 12) * 3600_000;
+      const sent = all.filter((m) => m.userId && Date.now() - (told.get(m.id) ?? 0) > quiet);
+      const by = first(e.members.find((m) => m.userId === d.meId())?.person.name ?? e.organizer.name);
+      for (const m of sent) {
+        told.set(m.id, Date.now());
+        d.notify(m.userId!, { type: 'event_updated', kind: 'expenses_ask', title: `${by} spør: Har du lagt ut for noe?`, body: `${e.title} – legg det inn, eller svar at du ikke har noe.`, url: `/event/${e.id}?fane=penger` });
+      }
+      const ids = (ms: EventMember[]) => ms.map((m) => m.id);
+      const out: RemindResult = { sent: sent.length, withoutAccount: all.filter((m) => !m.userId).length, reached: ids(sent.filter(d.getsPush)), recent: ids(all.filter((m) => d.getsPush(m) && !sent.includes(m))), unreached: ids(all.filter((m) => !d.getsPush(m))) };
+      return out;
     },
 
     async listMessageReactions(eventId) {
@@ -506,5 +580,9 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       return (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre }));
     },
     settledOf: (eventId: string) => settled.get(eventId) ?? [],
+    /** «Har du lagt ut for noe?» waits for this member. */
+    expensesWait: (e: PlannerEvent, memberId: string) => askedPeople(e).some((p) => p.m.id === memberId && !p.answered),
+    /** The money is collected: nobody is asked any more. */
+    closeAsk: (eventId: string) => void asks.delete(eventId),
   });
 }

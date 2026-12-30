@@ -4,14 +4,17 @@ import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { usePayPhoneRequired } from '@/components/payments/PhonePrompt';
 import { Avatar, Button, Card, Chip, Divider, Icon, Input, PressableScale, Segmented, Text, useToast } from '@/components/ui';
 import { useEventExpenses, useEventPayments, useExpenseAction, useSetActivityDetails } from '@/data/hooks';
-import type { KitRef, PlannerEvent } from '@/data/types';
+import type { KitRef, PlannerEvent, RemindResult } from '@/data/types';
 import { CURRENCIES, currencyInfo, formatMoney, parseAmount, rateDayText, toKr } from '@/lib/currency';
 import { haptics } from '@/lib/haptics';
 import type { SplitBy } from '@/lib/payments';
+import { expenseQuestion } from '@/lib/planMoney';
 import { namesText, settleExpenses } from '@/lib/planning';
 import { formatKr, parseKr } from '@/lib/price';
 import { useRates } from '@/lib/useRates';
 import { radius, spacing, useColors } from '@/theme';
+
+import { AskForExpenses } from './AskForExpenses';
 
 /**
  * «Utlegg»: who paid for what, and who owes whom so that everyone who is coming pays the same.
@@ -74,7 +77,7 @@ function myShareLine(splitBy: SplitBy, weight: number, shares: boolean): string 
  * per person, per adult or per family – children are free. Everyone sees which. On a holiday, and when a list already has
  * something paid in another currency, the amount can be given in that currency with the kroner from Norges Bank's rate.
  */
-export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, pictures, style }: { kitRef: KitRef; /** Member id to picture, where the page knows them. Initials otherwise. */ pictures?: Record<string, string | null | undefined>; /** Who pays whom stands under «Betaling» already. */ listed?: boolean; /** Ready to write in, also before there is anything on it. */ startOpen?: boolean; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
+export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, pictures, onUnreached, style }: { kitRef: KitRef; /** The organizer can ask everyone to add theirs. Gets who the app can't tell. */ onUnreached?: (result: RemindResult) => void; /** Member id to picture, where the page knows them. Initials otherwise. */ pictures?: Record<string, string | null | undefined>; /** Who pays whom stands under «Betaling» already. */ listed?: boolean; /** Ready to write in, also before there is anything on it. */ startOpen?: boolean; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const toast = useToast();
   const setDetails = useSetActivityDetails();
@@ -131,7 +134,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
     if (!label.trim() || !ore || (isForeign && !foreignIn)) return;
     // Those who owe you need somewhere to Vipps.
     phone.ensure(async () => {
-      await run({ action: 'add', label: label.trim(), amountOre: ore, currency: foreignIn });
+      await run({ action: 'add', label: label.trim(), amountOre: ore, currency: foreignIn }, question ? 'Takk! Har du flere, legg dem inn også.' : undefined);
       setLabel('');
       setAmount('');
       setKroner(null);
@@ -146,6 +149,8 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
     // A new amount gets the kroner from the rate again.
     setKroner(null);
   };
+  // «Be alle legge inn utlegg»: it waits for my answer.
+  const question = expenseQuestion(data);
   const mineOwed = summary.transfers.filter((t) => t.from === data.me && !t.settled);
   const mine = data.members.find((m) => m.id === data.me);
   // Per family we settle as one: whose family is mine, and which of us does it.
@@ -168,7 +173,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
     }
   };
 
-  if (!data.expenses.length && data.me && !open) {
+  if (!data.expenses.length && data.me && !open && !question) {
     return (
       <Card style={[{ paddingVertical: spacing.sm }, style]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 }}>
@@ -189,6 +194,41 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
     );
   }
 
+  // Where it is asked for, it stands with the question.
+  const form = data.me ? (
+    <View style={{ gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <Input containerStyle={{ flex: 1 }} placeholder="Hva? F.eks. «Pizza»" value={label} onChangeText={(t) => setLabel(t.slice(0, 80))} accessibilityLabel="Hva du la ut for" />
+        <Input
+          containerStyle={{ width: 110 }}
+          placeholder={isForeign ? (currencyInfo(currency)?.symbol ?? currency) : 'kr'}
+          keyboardType="decimal-pad"
+          value={amount}
+          onChangeText={changeAmount}
+          accessibilityLabel={isForeign ? `Beløp i ${currencyName}` : 'Beløp i kroner'}
+          returnKeyType="done"
+          onSubmitEditing={add}
+        />
+      </View>
+      {showCurrency ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+          {CURRENCY_CHOICES.map((c) => (
+            <Chip key={c.code} label={c.label} accessibilityHint={c.hint} selected={currency === c.code} onPress={() => changeCurrency(c.code)} />
+          ))}
+        </ScrollView>
+      ) : null}
+      {isForeign ? (
+        <View style={{ gap: spacing.xs }}>
+          <Input label="I kroner" placeholder="kr" keyboardType="decimal-pad" value={krText} onChangeText={(t) => setKroner(t.slice(0, 10))} accessibilityLabel="I kroner" returnKeyType="done" onSubmitEditing={add} />
+          <Text variant="caption" color="textSecondary">
+            {rateLine}
+          </Text>
+        </View>
+      ) : null}
+      <Button title="Legg til utlegg" size="sm" variant="secondary" icon="plus" disabled={!canAdd} loading={act.isPending} onPress={add} />
+    </View>
+  ) : null;
+
   return (
     <Card style={[{ gap: spacing.md }, style]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -203,6 +243,21 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
         ) : null}
       </View>
 
+      {question ? (
+        <View style={{ gap: spacing.md, borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md }}>
+          <View style={{ gap: 2 }}>
+            <Text variant="headline" accessibilityRole="header">
+              {question.title}
+            </Text>
+            <Text variant="footnote" color="textSecondary">
+              {question.help}
+            </Text>
+          </View>
+          {form}
+          <Button title={question.none} size="sm" variant="ink" fullWidth disabled={act.isPending || !!label.trim() || !!amount.trim()} onPress={() => run({ action: 'none' }, question.thanks)} />
+        </View>
+      ) : null}
+
       {split ? (
         <View style={{ gap: spacing.xs }}>
           <Segmented items={holiday ? TRIP_SPLITS : SPLITS} value={data.splitBy} onChange={chooseSplit} />
@@ -216,7 +271,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
         </Text>
       ) : null}
 
-      {!data.expenses.length ? (
+      {!data.expenses.length ? question ? null : (
         <Text variant="footnote" color="textSecondary">
           Har noen lagt ut for mat, leie eller billetter? Legg det inn, så regner appen ut hvem som skylder hvem.
         </Text>
@@ -320,39 +375,8 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
         </View>
       ) : null}
 
-      {data.me ? (
-        <View style={{ gap: spacing.sm }}>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Input containerStyle={{ flex: 1 }} placeholder="Hva? F.eks. «Pizza»" value={label} onChangeText={(t) => setLabel(t.slice(0, 80))} accessibilityLabel="Hva du la ut for" />
-            <Input
-              containerStyle={{ width: 110 }}
-              placeholder={isForeign ? (currencyInfo(currency)?.symbol ?? currency) : 'kr'}
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={changeAmount}
-              accessibilityLabel={isForeign ? `Beløp i ${currencyName}` : 'Beløp i kroner'}
-              returnKeyType="done"
-              onSubmitEditing={add}
-            />
-          </View>
-          {showCurrency ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-              {CURRENCY_CHOICES.map((c) => (
-                <Chip key={c.code} label={c.label} accessibilityHint={c.hint} selected={currency === c.code} onPress={() => changeCurrency(c.code)} />
-              ))}
-            </ScrollView>
-          ) : null}
-          {isForeign ? (
-            <View style={{ gap: spacing.xs }}>
-              <Input label="I kroner" placeholder="kr" keyboardType="decimal-pad" value={krText} onChangeText={(t) => setKroner(t.slice(0, 10))} accessibilityLabel="I kroner" returnKeyType="done" onSubmitEditing={add} />
-              <Text variant="caption" color="textSecondary">
-                {rateLine}
-              </Text>
-            </View>
-          ) : null}
-          <Button title="Legg til utlegg" size="sm" variant="secondary" icon="plus" disabled={!canAdd} loading={act.isPending} onPress={add} />
-        </View>
-      ) : null}
+      {question ? null : form}
+      {data.organizer && onUnreached && kitRef.eventId ? <AskForExpenses eventId={kitRef.eventId} data={data} onUnreached={onUnreached} /> : null}
       {phone.element}
     </Card>
   );

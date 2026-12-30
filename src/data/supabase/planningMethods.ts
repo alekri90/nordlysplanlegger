@@ -57,6 +57,7 @@ type ExpensesRow = {
   members: { id: string; name: string; shares: boolean; weight: number | string | null; household?: string | null }[];
   expenses: { id: string; paid_by: string; label: string; amount_ore: number; currency: string | null; currency_amount: number | string | null; mine: boolean }[];
   settled: { from: string; to: string; amount_ore: number }[];
+  ask?: { by: string; mine: boolean; us: boolean; people: number | null; missing: string[] | null; again: boolean | null; until: string | null } | null;
 };
 
 /** Polls, expenses and reactions: the Supabase side. */
@@ -165,6 +166,7 @@ export const planningMethods: Pick<
         mine: e.mine,
       })),
       settled: (x.settled ?? []).map((s) => ({ from: s.from, to: s.to, amountOre: s.amount_ore })),
+      ask: x.ask ? { ...x.ask, people: x.ask.people ?? 0, missing: x.ask.missing ?? [], again: x.ask.again ?? false } : null,
     };
     return out;
   },
@@ -175,7 +177,9 @@ export const planningMethods: Pick<
         ? { label: input.label.trim(), amount_ore: input.amountOre, currency: input.currency?.code ?? null, currency_amount: input.currency?.amount ?? null }
         : input.action === 'remove'
           ? { expense_id: input.expenseId }
-          : { from: input.from, to: input.to, amount_ore: input.amountOre };
+          : input.action === 'none'
+            ? {}
+            : { from: input.from, to: input.to, amount_ore: input.amountOre };
     const { error } = await getSupabase().rpc('event_expense', {
       p_event_id: ref.eventId ?? null,
       p_action: input.action,

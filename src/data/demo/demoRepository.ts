@@ -593,6 +593,7 @@ const planning = createDemoPlanning({
   findEvent: (id) => findEvent(id),
   findGroup: (id) => findGroup(id),
   kitResolve: (ref) => kitResolve(ref),
+  getsPush: (m) => demoGetsPush(m),
   notify: (userId, n) => notify(userId, n),
   messageEvent: (id) => messages.find((m) => m.id === id)?.eventId ?? null,
   weightsOf: (e) => weightsOf(e),
@@ -845,23 +846,30 @@ export const demoRepository: Repository = {
   ...tasks.methods,
   getEventPayments: payments.getEventPayments,
   paymentAction: payments.paymentAction,
-  collectPayments: payments.collectPayments,
+  async collectPayments(eventId) {
+    const n = await payments.collectPayments(eventId);
+    if (n) planning.closeAsk(eventId);
+    return n;
+  },
   getPayPhone: payments.getPayPhone,
   getMyMoney: money.getMyMoney,
 
-  /** Mirrors my_questions (20270111000001_question_cards.sql). */
+  /** Mirrors my_questions (20270116000001_ask_for_expenses.sql). */
   async myQuestions() {
     await wait(120);
     if (!state.signedIn) return { events: [], groups: [] };
     const cards = ['rsvp', 'asked', 'party', 'diet'];
     const events = state.events
       .map((e) => ({ e, m: e.members.find((x) => x.userId === meId()) }))
-      .filter(({ e, m }) => m && m.status !== 'declined' && m.status !== 'waitlisted' && e.status !== 'cancelled' && !isOver(e))
+      .filter(({ e, m }) => m && m.status !== 'declined' && m.status !== 'waitlisted' && e.status !== 'cancelled')
       .sort((a, b) => `${a.e.selectedDate ?? '9999'}${a.e.startTime ?? '99'}`.localeCompare(`${b.e.selectedDate ?? '9999'}${b.e.startTime ?? '99'}`))
       .map(({ e, m }) => {
+        // Asked mostly after the plan, when nothing else about it is.
+        const paid = planning.expensesWait(e, m!.id) ? (['expenses'] as const) : [];
+        if (isOver(e)) return { eventId: e.id, title: e.title, needs: [...paid], polls: [] };
         const invited = m!.role === 'guest' && (m!.status === 'invited' || m!.status === 'opened' || !!trip.waitingOn(e)?.some((x) => x.id === m!.id));
-        const missing = tasks.waiting(e, m!.id).filter((n): n is QuestionNeed => n !== 'rsvp' && cards.includes(n));
-        return { eventId: e.id, title: e.title, needs: [...(invited ? (['rsvp'] as const) : []), ...missing], polls: planning.waitingPolls({ eventId: e.id }) };
+        const missing = tasks.waiting(e, m!.id).filter((n): n is Exclude<QuestionNeed, 'expenses'> => n !== 'rsvp' && cards.includes(n));
+        return { eventId: e.id, title: e.title, needs: [...(invited ? (['rsvp'] as const) : []), ...missing, ...paid], polls: planning.waitingPolls({ eventId: e.id }) };
       });
     const gangs = state.groups.filter((g) => userMemberIds(g).includes(meId())).map((g) => ({ groupId: g.id, name: g.name, polls: planning.waitingPolls({ groupId: g.id }) }));
     return { events: events.filter((x) => x.needs.length || x.polls.length), groups: gangs.filter((g) => g.polls.length) };
