@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventKit, KitBringItem, KitHousehold, TaskNeed } from '../../data/types';
-import { amComing, askedText, comingHouseholds, concerned, distributionLine, inSentence, isFree, loadText, missingHouseholds, missingLine, missingLines, reachText, receiverOf, shareHint, shortNames, suggestDistribution, taskGroups, thingsPerHousehold, thingText, whenText, whoText } from '../eventTasks.ts';
+import { amComing, askedText, comingHouseholds, concerned, distributionLine, inSentence, isFree, loadText, missingHouseholds, missingLine, missingLines, ourAmount, ourLines, reachText, receiverOf, shareHint, shortNames, suggestDistribution, taskGroups, thingsPerHousehold, thingText, whenText, whoText } from '../eventTasks.ts';
 
 const home = (id: string, names: string[], over: Partial<KitHousehold> = {}): KitHousehold => ({
   id,
@@ -183,6 +183,26 @@ describe('what the pages say', () => {
     assert.equal(whoText(k, thing('Raketter', { open: true, who: [who('d', 'Lise'), who('e', 'Siv')] })), 'Lise og Jon, Siv');
     // Both in the same household have put their name on it.
     assert.equal(whoText(k, thing('Brus', { amount: 4, taken: 3, who: [who('d', 'Lise', 1), who('d', 'Jon', 2)] })), 'Lise og Jon 3');
+  });
+
+  it('says what of it is ours, with whom, and what is left of it', () => {
+    const who = (household: string, name: string, count = 1) => ({ household, memberId: `m-${name}`, name, count });
+    const ask = (household: string, name: string, declined = false) => ({ memberId: `m-${name}`, household, name, declined });
+    const k = kit(five, [], { me: 'm-Per', household: 'c' });
+    const mine = (label: string, over: Partial<KitBringItem>) => thing(label, { ours: true, ourCount: 1, taken: 1, who: [who('c', 'Per')], ...over });
+    const says = (b: KitBringItem) => [ourAmount(b), ...ourLines(k, b)];
+
+    assert.deepEqual(says(mine('Kake', {})), [null]);
+    assert.deepEqual(says(mine('Kake', { note: 'Uten nøtter', dish: 'Dessert' })), [null, 'Uten nøtter']);
+    assert.deepEqual(says(mine('Rømme', { dish: 'Taco' })), [null, 'Til taco']);
+    assert.deepEqual(says(mine('Raketter', { open: true, taken: 2, who: [who('c', 'Per'), who('d', 'Lise')] })), [null, 'Sammen med Lise og Jon']);
+    assert.deepEqual(says(mine('Drikke', { open: true, asked: [ask('b', 'Kari og Ola'), ask('e', 'Siv', true)] })), [null, 'Venter på svar fra Kari og Ola']);
+    const brus = { amount: 6, unit: 'flasker' };
+    assert.deepEqual(says(mine('Brus', { ...brus, ourCount: 6, taken: 6, who: [who('c', 'Per', 6)] })), ['6 flasker']);
+    assert.deepEqual(says(mine('Brus', { ...brus, ourCount: 2, taken: 5, who: [who('c', 'Per', 2), who('e', 'Siv', 3)] })), ['2 av 6 flasker', 'Sammen med Siv · Én til er ledig']);
+    assert.deepEqual(says(mine('Brus', { ...brus, asked: [ask('e', 'Siv')] })), ['1 av 6 flasker', 'Venter på svar fra Siv']);
+    // Asked about the rest of it ourselves: that question stands above, with its own buttons.
+    assert.deepEqual(says(mine('Brus', { ...brus, asked: [ask('c', 'Per')] })), ['1 av 6 flasker']);
   });
 
   it('gathers those who lack the same in one line, and counts the rest', () => {

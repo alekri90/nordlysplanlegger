@@ -8,7 +8,7 @@ import { Button, Card, Icon, PressableScale, Text, useToast } from '@/components
 import { useTaskActions } from '@/data/hooks';
 import type { EventKit, KitBringItem, KitRef, PlannerEvent, RemindResult, TaskNeed } from '@/data/types';
 import type { ActivityType } from '@/lib/activities';
-import { askedNow, askedText, comingHouseholds, concerned, householdName, isFull, missingHouseholds, taskGroups, thingText, whenText } from '@/lib/eventTasks';
+import { askedNow, askedText, comingHouseholds, concerned, householdName, missingHouseholds, taskGroups, thingText, whenText } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { namesText } from '@/lib/planning';
 import { spacing, useColors } from '@/theme';
@@ -19,6 +19,7 @@ import { EditSheet } from './EditSheet';
 import { FollowUp } from './FollowUp';
 import { GiveSheet } from './GiveSheet';
 import { ItemSheet } from './ItemSheet';
+import { MineCard } from './MineCard';
 import { ItemRow, Rows, Section, TakenBar, Who, type Faces } from './TaskBits';
 import type { useTasks } from './useTasks';
 
@@ -57,8 +58,6 @@ export function OrganizerTasks({ kit, event, type, tasks, faces, closed, onAdd, 
   const find = (id: string | null) => (id ? (kit.bring.find((b) => b.id === id) ?? null) : null);
 
   const g = taskGroups(kit.bring);
-  const taken = kit.bring.filter((b) => !b.open && isFull(b));
-  const open = kit.bring.filter((b) => b.open);
   const others = comingHouseholds(kit).some((h) => h.id !== kit.household);
   const missing = !closed && missingHouseholds(kit, LIST).length > 0;
   const share = !closed && g.free.length > 0 && others;
@@ -104,7 +103,6 @@ export function OrganizerTasks({ kit, event, type, tasks, faces, closed, onAdd, 
 
   return (
     <View style={[{ gap: spacing.xl }, style]}>
-      {!closed ? <MenuFromPoll type={type} event={event} kit={kit} /> : null}
       {kit.bring.some((b) => b.askMe) ? (
         <Card style={{ paddingVertical: spacing.sm }}>
           {kit.bring.filter((b) => b.askMe).map((b) => (
@@ -112,6 +110,9 @@ export function OrganizerTasks({ kit, event, type, tasks, faces, closed, onAdd, 
           ))}
         </Card>
       ) : null}
+      {/* What I have to do myself, before how far the others have come. */}
+      <MineCard kit={kit} items={g.ours} us={tasks.us} closed={closed} onPress={closed ? undefined : (b) => setManaging(b.id)} />
+      {!closed ? <MenuFromPoll type={type} event={event} kit={kit} /> : null}
 
       {!kit.bring.length ? (
         <Card style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl }}>
@@ -170,15 +171,15 @@ export function OrganizerTasks({ kit, event, type, tasks, faces, closed, onAdd, 
         </Section>
       ) : null}
 
-      {open.length ? (
+      {g.open.length ? (
         <Section title="Flere kan ta med">
-          <Rows>{open.map((b) => row(b, askedNow(b).length ? `Venter på svar fra ${askedText(b)}` : b.who.length ? null : 'Ingen ennå', <Who kit={kit} item={b} faces={faces} />))}</Rows>
+          <Rows>{g.open.map((b) => row(b, askedNow(b).length ? `Venter på svar fra ${askedText(b)}` : b.who.length ? null : 'Ingen ennå', <Who kit={kit} item={b} faces={faces} />))}</Rows>
         </Section>
       ) : null}
 
-      {taken.length ? (
-        <Section title="Tatt">
-          <Rows>{taken.map((b) => row(b, undefined, <Who kit={kit} item={b} faces={faces} />))}</Rows>
+      {g.taken.length ? (
+        <Section title={g.ours.length ? 'Tatt av andre' : 'Tatt'}>
+          <Rows>{g.taken.map((b) => row(b, undefined, <Who kit={kit} item={b} faces={faces} />))}</Rows>
         </Section>
       ) : null}
 

@@ -3,10 +3,11 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button, Card, Divider, Icon, PressableScale, Text } from '@/components/ui';
 import type { EventKit, KitBringItem } from '@/data/types';
-import { askedNow, askedText, numberWord, shareHint, taskGroups, thingText, upperFirst, whoText } from '@/lib/eventTasks';
+import { askedNow, askedText, shareHint, taskGroups, thingText, whoText } from '@/lib/eventTasks';
 import { spacing } from '@/theme';
 
 import { AskedMe } from './AskedMe';
+import { MineCard } from './MineCard';
 import { Fold, ItemRow, Rows, Section, Stepper, Who, type Faces } from './TaskBits';
 import type { useTasks } from './useTasks';
 
@@ -22,19 +23,12 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** «To til er ledige»: of one we have a part of. */
-const restText = (b: KitBringItem): string | null => {
-  const left = b.open ? 0 : b.amount - b.taken;
-  return left > 0 ? `${upperFirst(numberWord(left))} til er ${left === 1 ? 'ledig' : 'ledige'}` : null;
-};
-
 /** «Oppgaver» for those who come: what is ours, what is free with one button on each, and the rest folded away. */
 export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }: Props) {
   const [shown, setShown] = useState(false);
   const { us } = tasks;
   const g = taskGroups(kit.bring);
   const settled = [...g.taken, ...g.asked];
-  const ours = g.ours.filter((b) => b.ourCount > 0);
   // The rest of one I have a part of: the plus button is up there.
   const free = canTake ? g.free.filter((b) => !b.myCount) : g.free;
   const asked = kit.bring.filter((b) => b.askMe);
@@ -57,7 +51,7 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
     }
     return (
       <PressableScale onPress={() => tasks.giveBack(b)} disabled={tasks.busy} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${b.given ? 'Kan ikke ta' : 'Angre'} ${thingText(b)}`} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs }}>
-        <Text variant="footnote" color="textSecondary">
+        <Text variant="footnote" color="onTileMint">
           {b.given ? 'Kan ikke' : 'Angre'}
         </Text>
       </PressableScale>
@@ -77,24 +71,10 @@ export function GuestTasks({ kit, tasks, faces, canTake, closed, onAdd, style }:
         </Card>
       ) : null}
 
-      {ours.length ? (
-        <Section title={us ? 'Dere tar' : 'Du tar'}>
-          <Rows>
-            {ours.map((b) => (
-              <ItemRow
-                key={b.id}
-                item={b.amount > 1 && !b.open ? { ...b, amount: b.ourCount } : b}
-                status={[b.note, restText(b)].filter(Boolean).join(' · ') || undefined}
-                leading={<Icon name="check-circle" size={20} color="success" />}
-                right={mineRight(b)}
-              />
-            ))}
-          </Rows>
-        </Section>
-      ) : null}
+      <MineCard kit={kit} items={g.ours} us={us} closed={closed} right={mineRight} />
 
       {free.length || g.open.length ? (
-        <Section title={ours.length || !canTake ? 'Ledig' : us ? 'Velg noe dere tar' : 'Velg noe du tar'} note={canTake ? shareHint(kit) : closed ? null : 'Svar at du kommer, så kan du velge.'}>
+        <Section title={g.ours.length || !canTake ? 'Ledig' : us ? 'Velg noe dere tar' : 'Velg noe du tar'} note={canTake ? shareHint(kit) : closed ? null : 'Svar at du kommer, så kan du velge.'}>
           <Rows>
             {[...free, ...g.open].map((b) => {
               const who = b.open && b.who.length ? `${whoText(kit, b)} tar med` : null;

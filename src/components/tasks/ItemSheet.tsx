@@ -88,6 +88,20 @@ export function ItemSheet({ item, kit, tasks, onClose, onGive, onAsk, onEdit, on
               }
             />
           ) : null}
+          {item.open && item.ours ? (
+            <ListRow
+              icon="rotate-ccw"
+              title={tasks.us ? 'Vi tar ikke med likevel' : 'Jeg tar ikke med likevel'}
+              onPress={
+                busy
+                  ? undefined
+                  : () => {
+                      onClose();
+                      void run(() => actions.bring.mutateAsync({ action: 'unclaim', itemId: item.id }), `${tasks.you} tar ikke med ${thingText(item)} lenger`);
+                    }
+              }
+            />
+          ) : null}
           <ListRow icon="edit-2" title="Endre" subtitle="Navn, detaljer og hvor mye som trengs" chevron onPress={() => then(() => onEdit(item))} />
           <ListRow
             icon="trash-2"
