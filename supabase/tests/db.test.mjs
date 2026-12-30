@@ -8671,6 +8671,8 @@ console.log('\nUtlegg: arrangøren ber alle legge inn sine, og hver av dem svare
     const ev = await make();
     await as(p.vert);
     await q(`update event_members set status = 'attending', pays_share = true where event_id = $1`, [ev]);
+    // Per was invited before Liv: made in one go they are equals, and either could stand for the family.
+    await q(`update event_members set created_at = created_at + interval '1 minute' where event_id = $1 and user_id is null`, [ev]);
     const split = (by) => q(`update events set activity_details = jsonb_build_object('splitBy', $2::text) where id = $1`, [ev, by]);
     const lays = async (list) => {
       await q('delete from event_expenses where event_id = $1', [ev]);
