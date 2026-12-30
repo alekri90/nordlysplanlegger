@@ -29,6 +29,7 @@ revoke all on public.event_expense_answers from public, anon, authenticated;
 
 -- Everyone who is asked: those coming who pay a share, or have laid out for something, but not whoever asked. Each answers for
 -- themselves, since both in a couple may have paid. Only somebody without an account is answered for by those they come with.
+-- Nobody where «Utlegg» isn't shown: Kino, and a holiday where «Spleis» has been turned off.
 create function public.expense_ask_people(p_event_id uuid, p_now timestamptz default now())
 returns table (member_id uuid, user_id uuid, answered boolean, answered_at timestamptz)
 language sql stable security definer set search_path = public as $$
@@ -38,6 +39,7 @@ language sql stable security definer set search_path = public as $$
                     (select max(y.created_at) from event_expenses y where y.paid_by = x.id and y.created_at >= a.asked_at)) as said
     from event_expense_asks a join events e on e.id = a.event_id join event_members x on x.event_id = a.event_id
     where a.event_id = p_event_id and a.asked_at > p_now - interval '30 days' and e.status::text <> 'cancelled' and x.status::text = 'attending'
+      and e.activity_type is distinct from 'cinema' and (e.activity_type is null or e.activity_type not in ('christmas_eve', 'new_year') or coalesce(e.activity_details -> 'blocks' ? 'split', true))
       and (x.pays_share or x.user_id = a.asked_by or exists (select 1 from event_expenses y where y.paid_by = x.id))
   )
   select m.id, m.user_id,
@@ -113,7 +115,7 @@ begin
     update events set payments_auto_done = false where id = p_event_id and payments_auto_done and payments_collected_at is null;
   end if;
   v_wait := array(select x.member_id from expense_ask_people(p_event_id) x where not x.answered);
-  if cardinality(v_wait) = 0 then raise exception 'no_one' using errcode = '22023'; end if;
+  if cardinality(v_wait) = 0 then raise exception 'nobody_to_ask' using errcode = '22023'; end if;
   v_name := split_part(coalesce(nullif((select display_name from profiles where id = auth.uid()), ''), 'Arrangøren'), ' ', 1);
 
   with sent as (
@@ -267,7 +269,7 @@ begin
   if auth.uid() is null or not is_event_organizer(p_event_id) then raise exception 'not_allowed' using errcode = '42501'; end if;
   v_n := collect_event_payments_core(p_event_id, true, auth.uid());
   -- The organizer has decided: nobody is asked about it any more.
-  if v_n > 0 then delete from event_expense_asks where event_id = p_event_id; end if;
+  delete from event_expense_asks where event_id = p_event_id;
   return v_n;
 end $$;
 revoke all on function public.collect_event_payments(uuid) from public, anon;

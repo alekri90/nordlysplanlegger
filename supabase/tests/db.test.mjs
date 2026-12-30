@@ -8505,6 +8505,12 @@ console.log('\nUtlegg: arrangøren ber alle legge inn sine, og hver av dem svare
     assert.equal((await askAll(ev)).without_account, 1, 'may be asked afterwards');
     await q(`update events set status = 'cancelled' where id = $1`, [ev]);
     assert.equal(await waits(p.ola, ev), undefined, 'not when it is called off');
+    await q(`update events set status = 'confirmed', activity_type = 'new_year', activity_details = '{"blocks": ["bring", "split"]}' where id = $1`, [ev]);
+    assert.deepEqual((await waits(p.ola, ev)).needs.includes('expenses'), true);
+    await q(`update events set activity_details = '{"blocks": ["bring"]}' where id = $1`, [ev]);
+    assert.equal((await waits(p.ola, ev))?.needs.includes('expenses') ?? false, false, 'nor where Spleis is turned off');
+    assert.equal(await code(askAll(ev)), 'nobody_to_ask');
+    await q(`update events set status = 'cancelled' where id = $1`, [ev]);
     assert.equal(await code(askAll(ev)), 'event_cancelled');
     await q('delete from events where id = $1', [ev]);
   });
@@ -8563,6 +8569,12 @@ console.log('\nUtlegg: arrangøren ber alle legge inn sine, og hver av dem svare
     await askAll(ev);
     await asUser(p.vert, 'select collect_event_payments($1)', [ev]);
     assert.deepEqual([await seen(ev, p.vert), await waits(p.kari, ev)], [null, undefined]);
+    // Also when there turns out to be nothing left to ask for.
+    const none = await make();
+    await askAll(none);
+    assert.equal((await asUser(p.vert, 'select collect_event_payments($1) n', [none]))[0].n, 0);
+    assert.equal(await seen(none, p.vert), null);
+    await q('delete from events where id = $1', [none]);
     // Something was forgotten: asked once more after the collecting.
     await q(`update notifications set created_at = created_at - interval '2 hours' where event_id = $1`, [ev]);
     assert.equal((await askAll(ev)).sent, 3);

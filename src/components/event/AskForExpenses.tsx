@@ -25,8 +25,8 @@ export function AskForExpenses({ eventId, data, onUnreached }: { eventId: string
       if (r.unreached.length) onUnreached(r);
       else if (r.sent) toast({ message: r.sent === 1 ? 'Varsel sendt' : `Varsel sendt til ${r.sent}`, tone: 'success', icon: 'bell' });
       else toast('De har fått varsel nylig. Prøv igjen senere.');
-    } catch {
-      toast({ message: 'Kunne ikke spørre. Prøv igjen.', tone: 'error' });
+    } catch (e) {
+      toast({ message: e instanceof Error ? e.message : 'Kunne ikke spørre. Prøv igjen.', tone: 'error' });
     }
   };
 

@@ -529,7 +529,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       const all = askedPeople(e).filter((p) => !p.answered).map((p) => p.m);
       if (!all.length) {
         asks.delete(e.id);
-        throw new Error('no_one');
+        throw new Error('Det er ingen andre å spørre ennå');
       }
       const quiet = (fresh ? 1 : 12) * 3600_000;
       const sent = all.filter((m) => m.userId && Date.now() - (told.get(m.id) ?? 0) > quiet);

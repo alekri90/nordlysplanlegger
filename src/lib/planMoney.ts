@@ -38,7 +38,7 @@ export function expenseQuestion(expenses: Pick<EventExpenses, 'ask' | 'expenses'
     title: more ? `Har ${you} flere utlegg?` : `Har ${you} lagt ut for noe?`,
     help: `${ask.by} spør alle, så regnestykket blir riktig.`,
     none: more ? 'Nei, det er alt' : 'Ingen utlegg',
-    thanks: more ? 'Takk! Da er alt med.' : 'Takk! Ingen utlegg fra deg.',
+    thanks: more ? 'Takk! Da er alt med.' : `Takk! Ingen utlegg fra ${ask.us ? 'dere' : 'deg'}.`,
   };
 }
 

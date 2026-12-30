@@ -49,6 +49,7 @@ describe('«Be alle legge inn utlegg»', () => {
     assert.deepEqual([expenseQuestion(expenses({ ask }))?.none, expenseQuestion(expenses({ ask, expenses: [bought] }))?.none], ['Ingen utlegg', 'Ingen utlegg']);
     const q = expenseQuestion(expenses({ ask: { ...ask, us: true }, expenses: [own] }));
     assert.deepEqual([q?.title, q?.none], ['Har dere flere utlegg?', 'Nei, det er alt']);
+    assert.equal(expenseQuestion(expenses({ ask: { ...ask, us: true } }))?.thanks, 'Takk! Ingen utlegg fra dere.');
     assert.equal(expenseQuestion(expenses()), null);
   });
   it('shows the organizer who is missing', () => {

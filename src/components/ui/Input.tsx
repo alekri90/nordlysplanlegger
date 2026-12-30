@@ -65,6 +65,8 @@ export const Input = forwardRef<TextInput, Props>(function Input(
           style={[
             {
               flex: 1,
+              // A browser's own width is about 20 letters: a narrow field stuck out, and the page slid sideways when it was used.
+              minWidth: 0,
               minHeight: height - 4,
               fontFamily: size === 'lg' ? fonts.semibold : fonts.medium,
               fontSize: size === 'lg' ? 18 : 16,
