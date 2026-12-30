@@ -6,6 +6,7 @@
  * Self-contained so it runs in the Node test runner.
  */
 import type { EventKit, KitBringItem, KitHousehold, TaskNeed } from '../data/types';
+import { amountText } from './activities.ts';
 import { formatDayMonth, toISODate, WEEKDAYS, weekday } from './dates.ts';
 import { namesText } from './planning.ts';
 
@@ -233,6 +234,25 @@ export function whoText(kit: EventKit, item: KitBringItem): string {
   }
   const names = [...homes].sort(([a], [b]) => Number(b === kit.household) - Number(a === kit.household)).map(([, h]) => (item.amount > 1 && !item.open ? `${h.name} ${h.count}` : h.name));
   return joinHomes(names);
+}
+
+/** «To til er ledige»: of one somebody has a part of. */
+export const restText = (b: KitBringItem): string | null => {
+  const left = b.open ? 0 : b.amount - b.taken;
+  return left > 0 ? `${upperFirst(numberWord(left))} til er ${left === 1 ? 'ledig' : 'ledige'}` : null;
+};
+
+/** How much of it is ours: «2 av 6 flasker», or «6 flasker» when it is all of it. Null for one single thing. */
+export const ourAmount = (b: KitBringItem): string | null =>
+  b.open || b.amount <= 1 || !b.ourCount ? null : b.ourCount >= b.amount ? amountText(b.amount, b.unit) : `${b.ourCount} av ${amountText(b.amount, b.unit)}`;
+
+/** Under one of ours: what it is made of, then who else has it, and what is left of it or waits for an answer. */
+export function ourLines(kit: EventKit, b: KitBringItem): string[] {
+  const others = whoText(kit, { ...b, amount: 1, who: b.who.filter((w) => w.household !== kit.household) });
+  const asked = askedNow(b);
+  const waits = askedText({ ...b, asked: asked.filter((a) => a.household !== kit.household) });
+  const rest = waits ? `Venter på svar fra ${waits}` : asked.length ? null : restText(b);
+  return [b.note ?? (b.dish ? `Til ${b.dish.toLowerCase()}` : null), [others ? `Sammen med ${others}` : null, rest].filter(Boolean).join(' · ')].filter((l): l is string => !!l);
 }
 
 /** What somebody is called here, by their place in the event. */
