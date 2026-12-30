@@ -199,10 +199,14 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
   const splitOn = member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split'));
   const payOn = member && isDated && !cinema;
   const money = usePlanMoney({ token: invite.token }, { expenses: splitOn, payments: payOn });
+  const expensePart = splitOn ? <ExpenseCard kitRef={{ token: invite.token }} startOpen /> : null;
+  // «Har du lagt ut for noe?» stands first.
+  const asked = money.note?.button === 'Svar';
   const moneyPart = (
     <>
+      {asked ? expensePart : null}
       {payOn ? <PaymentCard kitRef={{ token: invite.token }} /> : null}
-      {splitOn ? <ExpenseCard kitRef={{ token: invite.token }} startOpen /> : null}
+      {asked ? null : expensePart}
     </>
   );
   const coming = invite.myResponse?.status === 'attending';
