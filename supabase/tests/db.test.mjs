@@ -2570,7 +2570,7 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
       const seen = async () => {
         const [{ x }] = await asUser(kari, `select get_event_expenses($1) x`, [ev]);
         const members = x.members.map((m) => ({ ...m, weight: Number(m.weight) }));
-        return settleExpenses({ members, expenses: x.expenses.map((e) => ({ paidBy: e.paid_by, amountOre: e.amount_ore })), settled: [] });
+        return settleExpenses({ members, expenses: x.expenses.map((e) => ({ paidBy: e.paid_by, amountOre: e.amount_ore })), settled: [], splitBy: x.split_by });
       };
       await q(`update events set activity_details = activity_details || '{"splitBy": "family"}' where id = $1`, [ev]);
       await q(`update event_members set household_id = null where event_id = $1`, [ev]);
@@ -2585,7 +2585,19 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
       assert.deepEqual((await plan()).sort(), ['Kari→Per 100', 'Lise→Per 1000', 'Nina→Per 1000']);
       const s = await seen();
       assert.deepEqual([s.sharers, s.perPersonOre], [4, 100000], 'whole families in the app');
-      assert.deepEqual(s.transfers.map((t) => `${t.fromName}→${t.toName} ${t.amountOre / 100}`).sort(), ['Kari→Per 100', 'Lise→Per 1000', 'Nina→Per 1000']);
+      assert.deepEqual(s.transfers.map((t) => `${t.fromName}→${t.toName} ${t.amountOre / 100}`).sort(), ['Kari og Ola→Per 100', 'Lise→Per 1000', 'Nina→Per 1000']);
+      // Both are owed: the others pay one of them, the one who laid out the most.
+      await paid([[ids.kari, 90000], [ids.ola, 110000]]);
+      assert.deepEqual((await plan()).sort(), ['Lise→Ola 500', 'Nina→Ola 500', 'Per→Ola 500']);
+      // A price to the organizer in the same sum, and what it is for added up for both.
+      await paid([[ids.ola, 40000]]);
+      await q(`update events set price_ore = 50000, price_mode = 'split', price_paid_to = 'organizer' where id = $1`, [ev]);
+      const withPrice = await q(`select from_member f, to_member t, amount_ore::int a, breakdown b from event_payment_plan($1)`, [ev]);
+      assert.deepEqual(withPrice.map((r) => [nameOf[r.f], nameOf[r.t], r.a]).sort(), [['Lise', 'Nina', 20000], ['Per', 'Ola', 10000], ['Per', 'Nina', 10000]].sort());
+      await paid([[ids.nina, 40000]]);
+      const [ours] = (await q(`select from_member f, amount_ore::int a, breakdown b from event_payment_plan($1)`, [ev])).filter((r) => r.f === ids.kari || r.f === ids.ola);
+      assert.deepEqual([ours.a, ours.b], [30000, { family: true, price_ore: 20000, expenses_ore: 10000 }]);
+      await q(`update events set price_ore = null, price_mode = null, price_paid_to = null where id = $1`, [ev]);
       // Kari paid what was collected, and then Ola lays out for something.
       await paid([[ids.nina, 120000], [ids.ola, 10000]]);
       await q(`insert into event_payments (event_id, from_member, to_member, amount_ore, breakdown, paid_at) values ($1, $2, $3, 30000, '{}', now())`, [ev, ids.kari, ids.nina]);
@@ -2618,8 +2630,10 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
         const server = await q(`select from_member f, to_member t, amount_ore::int a from event_payment_plan($1)`, [ev]);
         const home = Object.fromEntries(rows.map((r) => [r.id, r.household_id ?? r.id]));
         for (const t of server) assert.notEqual(home[t.f], home[t.t], `round ${round}: a debt inside a family`);
+        const does = new Set(server.flatMap((t) => [t.f, t.t]));
+        assert.equal(does.size, new Set([...does].map((id) => home[id])).size, `round ${round}: one in each family pays or is paid`);
         const inOrder = [...rows.filter((r) => r.org), ...rows.filter((r) => !r.org)];
-        const app = paymentPlan({ ownerId: null, members: inOrder.map((r) => ({ id: r.id, name: r.id, attending: r.sharing, hasPlace: r.sharing, paysShare: r.sharing, weight: w.get(r.id) })), expenses, price: null });
+        const app = paymentPlan({ ownerId: null, members: inOrder.map((r) => ({ id: r.id, name: r.id, attending: r.sharing, hasPlace: r.sharing, paysShare: r.sharing, weight: w.get(r.id), household: r.household_id })), expenses, price: null, splitBy: 'family' });
         assert.deepEqual(server.map((t) => [t.f, t.t, t.a]), app.map((t) => [t.from, t.to, t.amountOre]), `round ${round}`);
       }
     } finally {

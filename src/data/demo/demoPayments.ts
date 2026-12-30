@@ -13,6 +13,8 @@ export type DemoPaymentsDeps = {
   expensesOf: (eventId: string) => { paidBy: string; amountOre: number }[];
   /** Shares of the expenses per member (per person, adult or family). */
   weightsOf: (e: PlannerEvent) => Map<string, number>;
+  /** Who comes together. */
+  householdOf: (e: PlannerEvent, memberId: string) => string;
   /** Seats at a festival table, owed to the organizer. */
   ticketsOf: (e: PlannerEvent) => { memberId: string; amountOre: number; count: number }[];
   /** The organizer lays out for something other than the price. */
@@ -47,12 +49,14 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
         hasPlace: m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || !!m.isCohost),
         paysShare: m.paysShare !== false,
         weight: weights.get(m.id) ?? 0,
+        household: d.householdOf(e, m.id),
       })),
       expenses: d.expensesOf(e.id),
       price: e.price ?? null,
       tickets: d.ticketsOf(e),
       throughOwner: e.activityType === 'festival' && d.ticketsOf(e).length > 0,
       paid: paid.map((r) => ({ from: r.from, to: r.to, amountOre: r.amountOre })),
+      splitBy: e.activityDetails?.splitBy,
     });
   };
   const snapshot = (e: PlannerEvent) =>

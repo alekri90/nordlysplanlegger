@@ -16,6 +16,8 @@ export type DemoPlanningDeps = {
   messageEvent: (messageId: string) => string | null;
   /** Shares of the expenses per member (per person, adult or family). */
   weightsOf: (e: PlannerEvent) => Map<string, number>;
+  /** Who comes together. */
+  householdOf: (e: PlannerEvent, memberId: string) => string;
 };
 
 type DemoPoll = {
@@ -438,7 +440,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
         members: e.members
           .filter((m) => m.status === 'attending' || list.some((x) => x.paidBy === m.id))
           .sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'))
-          .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false, weight: weights.get(m.id) ?? 0 })),
+          .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false, weight: weights.get(m.id) ?? 0, household: d.householdOf(e, m.id) })),
         expenses: list.map((x) => ({ ...x, currency: x.currency ?? null, mine: x.paidBy === me?.id })),
         settled: [...(settled.get(e.id) ?? [])],
       };

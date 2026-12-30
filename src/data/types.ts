@@ -1149,6 +1149,8 @@ export interface ExpenseMember {
   shares: boolean;
   /** How many shares they carry: 1, or per adult / per family (children free). */
   weight: number;
+  /** Who comes together: the same for everyone in it. */
+  household?: string | null;
 }
 
 export interface Expense {

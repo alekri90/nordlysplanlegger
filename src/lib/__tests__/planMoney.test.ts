@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventExpenses, EventPayment, EventPayments } from '../../data/types.ts';
-import { planMoney } from '../planMoney.ts';
+import { debtList, planMoney } from '../planMoney.ts';
 
 const expenses = (over: Partial<EventExpenses> = {}): EventExpenses => ({ me: 'kari', organizer: false, splitBy: 'person', members: [], expenses: [], settled: [], ...over });
 const payments = (over: Partial<EventPayments> = {}): EventPayments => ({ me: 'kari', organizer: false, collectedAt: null, stale: false, priceToOrganizer: false, myPhone: null, payments: [], plan: null, ...over });
@@ -11,6 +11,29 @@ const owes = (from: string, to: string, over: Partial<EventPayment> = {}): Event
 const bought = { id: 'x', paidBy: 'per', label: 'Pizza', amountOre: 30000, currency: null, mine: false } as unknown as EventExpenses['expenses'][number];
 // The app writes a space that doesn't break before «kr».
 const plain = (s: string | undefined) => s?.replace(/\s/g, ' ');
+
+describe('who pays whom is shown once', () => {
+  const members = [{ id: 'kari', name: 'Kari', shares: true, weight: 1 }, { id: 'per', name: 'Per', shares: true, weight: 1 }];
+  const list = expenses({ organizer: true, members, expenses: [bought] });
+  const asked = (amountOre: number) => payments({ organizer: true, plan: [{ from: 'kari', fromName: 'Kari', to: 'per', toName: 'Per', amountOre }] });
+  it('under Utlegg when «Krev inn» would ask for the same', () => {
+    assert.equal(debtList(list, asked(15000)), 'expenses');
+    assert.equal(debtList(list, asked(15100)), 'expenses', 'a krone apart is rounding');
+  });
+  it('under Betaling when a price or tickets are in it too', () => {
+    assert.equal(debtList(list, asked(25000)), 'payments');
+    assert.equal(debtList(list, payments({ organizer: true, plan: [] })), 'payments');
+  });
+  it('what is marked as paid under Utlegg is no longer asked for', () => {
+    assert.equal(debtList({ ...list, settled: [{ from: 'kari', to: 'per', amountOre: 15000 }] }, payments({ organizer: true, plan: [] })), 'expenses');
+  });
+  it('says nothing to a guest, without expenses, or when the money is collected', () => {
+    assert.equal(debtList(list, payments()), null);
+    assert.equal(debtList(expenses({ organizer: true, members }), asked(15000)), null);
+    assert.equal(debtList(list, { ...asked(15000), collectedAt: '2026-12-01' }), null);
+    assert.equal(debtList(undefined, undefined), null);
+  });
+});
 
 describe('«Penger» on a plan', () => {
   it('is not there before there is something to show', () => {

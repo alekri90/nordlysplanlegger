@@ -28,7 +28,7 @@ type Run = (input: PaymentAction, done?: string) => Promise<void>;
  * others owe you (confirm when it has come), and for the organizer «Krev inn». Price, «Utlegg»
  * and tickets are one sum per person. The app reminds those who have not paid.
  */
-export function PaymentCard({ kitRef, eventId, style }: { kitRef: KitRef; eventId?: string; style?: StyleProp<ViewStyle> }) {
+export function PaymentCard({ kitRef, eventId, listed = false, style }: { kitRef: KitRef; eventId?: string; /** Who pays whom stands under «Utlegg» already. */ listed?: boolean; style?: StyleProp<ViewStyle> }) {
   const toast = useToast();
   const q = useEventPayments(kitRef);
   const { act, collect } = usePaymentActions(kitRef);
@@ -103,9 +103,9 @@ export function PaymentCard({ kitRef, eventId, style }: { kitRef: KitRef; eventI
       {data.organizer && !data.collectedAt && plan.length ? (
         <View style={{ gap: spacing.xs }}>
           <Text variant="footnote" color="textSecondary">
-            Dette kreves inn:
+            {listed ? `${plan.length === 1 ? '1 betaling' : `${plan.length} betalinger`} kreves inn, ${formatKr(plan.reduce((s, p) => s + p.amountOre, 0))} til sammen. Hvem som betaler hvem, står under Utlegg.` : 'Dette kreves inn:'}
           </Text>
-          {plan.map((p) => (
+          {(listed ? [] : plan).map((p) => (
             <View key={`${p.from}-${p.to}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <Icon name="arrow-right-circle" size={16} color="textTertiary" />
               <Text variant="callout" style={{ flex: 1 }}>

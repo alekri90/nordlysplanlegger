@@ -5,7 +5,7 @@ import type { EventPayments, PayPhone } from '../types';
 import { getSupabase } from './client';
 import { fail } from './errors';
 
-type Breakdown = { price_ore?: number; expenses_ore?: number; paid_out_ore?: number; tickets_ore?: number; tickets?: number };
+type Breakdown = { price_ore?: number; expenses_ore?: number; paid_out_ore?: number; tickets_ore?: number; tickets?: number; family?: boolean };
 type PaymentsRow = {
   me: string | null;
   organizer: boolean;
@@ -77,6 +77,7 @@ export const paymentMethods: Pick<Repository, 'getEventPayments' | 'paymentActio
           paidOutOre: p.breakdown?.paid_out_ore,
           ticketsOre: p.breakdown?.tickets_ore,
           tickets: p.breakdown?.tickets,
+          family: p.breakdown?.family,
         },
         paidAt: p.paid_at,
         confirmedAt: p.confirmed_at,

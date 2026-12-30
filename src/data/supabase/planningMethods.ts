@@ -54,7 +54,7 @@ type ExpensesRow = {
   me: string | null;
   organizer: boolean;
   split_by: SplitBy | null;
-  members: { id: string; name: string; shares: boolean; weight: number | string | null }[];
+  members: { id: string; name: string; shares: boolean; weight: number | string | null; household?: string | null }[];
   expenses: { id: string; paid_by: string; label: string; amount_ore: number; currency: string | null; currency_amount: number | string | null; mine: boolean }[];
   settled: { from: string; to: string; amount_ore: number }[];
 };
@@ -154,7 +154,7 @@ export const planningMethods: Pick<
       me: x.me,
       organizer: x.organizer,
       splitBy: x.split_by ?? 'person',
-      members: (x.members ?? []).map((m) => ({ id: m.id, name: m.name, shares: m.shares, weight: Number(m.weight ?? (m.shares ? 1 : 0)) })),
+      members: (x.members ?? []).map((m) => ({ id: m.id, name: m.name, shares: m.shares, weight: Number(m.weight ?? (m.shares ? 1 : 0)), household: m.household ?? null })),
       // numeric comes back as a string from some clients: the amount is read as a number either way.
       expenses: (x.expenses ?? []).map((e) => ({
         id: e.id,

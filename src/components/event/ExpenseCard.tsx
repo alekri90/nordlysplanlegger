@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react';
 import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePayPhoneRequired } from '@/components/payments/PhonePrompt';
-import { Button, Card, Chip, Divider, Icon, Input, PressableScale, Segmented, Text, useToast } from '@/components/ui';
+import { Avatar, Button, Card, Chip, Divider, Icon, Input, PressableScale, Segmented, Text, useToast } from '@/components/ui';
 import { useEventExpenses, useEventPayments, useExpenseAction, useSetActivityDetails } from '@/data/hooks';
 import type { KitRef, PlannerEvent } from '@/data/types';
 import { CURRENCIES, currencyInfo, formatMoney, parseAmount, rateDayText, toKr } from '@/lib/currency';
 import { haptics } from '@/lib/haptics';
 import type { SplitBy } from '@/lib/payments';
-import { settleExpenses } from '@/lib/planning';
+import { namesText, settleExpenses } from '@/lib/planning';
 import { formatKr, parseKr } from '@/lib/price';
 import { useRates } from '@/lib/useRates';
 import { radius, spacing, useColors } from '@/theme';
@@ -66,16 +66,15 @@ function myShareLine(splitBy: SplitBy, weight: number, shares: boolean): string 
   if (!shares) return null;
   if (splitBy === 'night') return `Du betaler for ${weight} ${weight === 1 ? 'natt' : 'netter'}.`;
   if (splitBy === 'adult' && weight > 1) return `Du betaler for ${weight} voksne – deg og dem som er med deg uten egen invitasjon.`;
-  if (splitBy === 'family' && weight === 0) return 'Familien deres deler én andel, og den står på en av de andre i familien.';
   return null;
 }
 
 /**
- * Utlegg. On a holiday the organizer chooses how it is shared (`split`): per night, per person or per family. Otherwise
+ * Utlegg: who has laid out for what, and under it how it is settled with as few payments as possible. On a holiday the organizer chooses how it is shared (`split`): per night, per person or per family. Otherwise
  * per person, per adult or per family – children are free. Everyone sees which. On a holiday, and when a list already has
  * something paid in another currency, the amount can be given in that currency with the kroner from Norges Bank's rate.
  */
-export function ExpenseCard({ kitRef, split, startOpen = false, style }: { kitRef: KitRef; /** Ready to write in, also before there is anything on it. */ startOpen?: boolean; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
+export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, style }: { kitRef: KitRef; /** Who pays whom stands under «Betaling» already. */ listed?: boolean; /** Ready to write in, also before there is anything on it. */ startOpen?: boolean; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const toast = useToast();
   const setDetails = useSetActivityDetails();
@@ -149,6 +148,13 @@ export function ExpenseCard({ kitRef, split, startOpen = false, style }: { kitRe
   };
   const mineOwed = summary.transfers.filter((t) => t.from === data.me && !t.settled);
   const mine = data.members.find((m) => m.id === data.me);
+  // Per family we settle as one: whose family is mine, and which of us does it.
+  const ours = data.splitBy === 'family' && mine ? data.members.filter((m) => m.id !== mine.id && !!m.household && m.household === mine.household) : [];
+  const has = (ids: string[]) => !!data.me && ids.includes(data.me);
+  // What concerns me first.
+  const transfers = [...summary.transfers].sort((a, b) => Number(has([...b.fromAll, ...b.toAll])) - Number(has([...a.fromAll, ...a.toAll])));
+  const ourLead = transfers.find((t) => has([...t.fromAll, ...t.toAll]));
+  const leadId = ourLead ? (has(ourLead.fromAll) ? ourLead.from : ourLead.to) : null;
   const myLine = mine ? myShareLine(data.splitBy, mine.weight, mine.shares) : null;
   const chooseSplit = async (splitBy: SplitBy) => {
     if (!split || splitBy === data.splitBy) return;
@@ -215,14 +221,18 @@ export function ExpenseCard({ kitRef, split, startOpen = false, style }: { kitRe
         </Text>
       ) : (
         <View>
+          <Text variant="footnote" color="textSecondary">
+            Lagt ut
+          </Text>
           {data.expenses.map((x, i) => (
             <View key={x.id}>
               {i ? <Divider /> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}>
+                <Avatar name={data.members.find((m) => m.id === x.paidBy)?.name ?? 'Noen'} size={36} />
                 <View style={{ flex: 1 }}>
-                  <Text variant="callout">{x.label}</Text>
-                  <Text variant="footnote" color={x.mine ? 'primary' : 'textSecondary'}>
-                    {x.mine ? 'Du la ut' : `${name(x.paidBy)} la ut`}
+                  <Text variant="headline">{x.mine ? 'Du la ut' : `${name(x.paidBy)} la ut`}</Text>
+                  <Text variant="footnote" color="textSecondary">
+                    {x.label}
                   </Text>
                 </View>
                 <Text variant="headline" style={{ flexShrink: 1, textAlign: 'right' }}>
@@ -244,6 +254,11 @@ export function ExpenseCard({ kitRef, split, startOpen = false, style }: { kitRe
           <Text variant="footnote" color="textSecondary">
             {shareLine(data.splitBy, summary.perPersonOre, summary.sharers)}
           </Text>
+          {ours.length ? (
+            <Text variant="footnote" color="textSecondary">
+              {`Du og ${namesText(ours.map((m) => m.name))} gjør opp samlet${leadId && !listed ? `, og ${leadId === data.me ? 'du' : name(leadId)} står for det` : ''}.`}
+            </Text>
+          ) : null}
           {myLine ? (
             <Text variant="footnote" color="textSecondary">
               {myLine}
@@ -253,15 +268,19 @@ export function ExpenseCard({ kitRef, split, startOpen = false, style }: { kitRe
             <Text variant="callout" color="textSecondary">
               Pengene er krevd inn. Hvem som skylder hvem, står under Betaling.
             </Text>
-          ) : summary.transfers.length ? (
-            summary.transfers.map((t) => {
-              const involved = t.from === data.me || t.to === data.me;
-              const canMark = involved || data.organizer;
+          ) : listed ? (
+            <Text variant="footnote" color="textSecondary">
+              Hvem som betaler hvem, står under Betaling.
+            </Text>
+          ) : transfers.length ? (
+            transfers.map((t) => {
+              const involved = has([...t.fromAll, ...t.toAll]);
+              const canMark = t.from === data.me || t.to === data.me || data.organizer;
               return (
                 <View key={`${t.from}-${t.to}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                   <Icon name={t.settled ? 'check-circle' : 'arrow-right-circle'} size={18} color={t.settled ? 'success' : involved ? 'primary' : 'textTertiary'} />
                   <Text variant="callout" style={{ flex: 1, textDecorationLine: t.settled ? 'line-through' : 'none' }} color={t.settled ? 'textSecondary' : 'text'}>
-                    {t.from === data.me ? `Du skylder ${t.toName}` : t.to === data.me ? `${t.fromName} skylder deg` : `${t.fromName} → ${t.toName}`}
+                    {has(t.fromAll) ? `${t.fromAll.length > 1 ? 'Dere' : 'Du'} skylder ${t.toName}` : has(t.toAll) ? `${t.fromName} skylder ${t.toAll.length > 1 ? 'dere' : 'deg'}` : `${t.fromName} → ${t.toName}`}
                   </Text>
                   <Text variant="headline" color={t.settled ? 'textSecondary' : 'text'}>
                     {formatKr(t.amountOre)}
@@ -287,6 +306,11 @@ export function ExpenseCard({ kitRef, split, startOpen = false, style }: { kitRe
               Alt går opp – ingen skylder noe
             </Text>
           )}
+          {!collected && !listed && transfers.length > 1 ? (
+            <Text variant="caption" color="textSecondary">
+              Beløpene er slått sammen, så det blir få betalinger.
+            </Text>
+          ) : null}
           {mineOwed.length && !collected ? (
             <Text variant="caption" color="textSecondary">
               Arrangøren krever inn, eller appen gjør det dagen etter. Da får du Vipps-nummeret.

@@ -1,4 +1,5 @@
 import type { EventExpenses, EventPayments } from '../data/types.ts';
+import { settleExpenses } from './planning.ts';
 import { formatKr } from './price.ts';
 
 /**
@@ -11,6 +12,20 @@ export type PlanMoney = {
   /** One line on the plan: what I owe, or who says they have paid me. */
   note: { text: string; button: 'Se' | 'Bekreft' } | null;
 };
+
+/**
+ * Before the money is collected the organizer has two lists of who pays whom: «Utlegg», and what «Krev inn» would ask.
+ * Only one is shown. The same payments: under Utlegg, where they can be marked as paid. Otherwise (a price or tickets
+ * are in it too): under Betaling, which has it all. Null when there is only one to begin with.
+ */
+export function debtList(expenses: EventExpenses | null | undefined, payments: EventPayments | null | undefined): 'expenses' | 'payments' | null {
+  if (!expenses?.expenses.length || !payments?.organizer || !payments.plan || payments.collectedAt) return null;
+  const plan = payments.plan;
+  const here = settleExpenses(expenses).transfers.filter((t) => !t.settled);
+  // A krone apart is only rounding.
+  const same = here.length === plan.length && here.every((t) => plan.some((p) => p.from === t.from && p.to === t.to && Math.abs(p.amountOre - t.amountOre) <= 100));
+  return same ? 'expenses' : 'payments';
+}
 
 export function planMoney(expenses: EventExpenses | null | undefined, payments: EventPayments | null | undefined): PlanMoney {
   const seesExpenses = !!expenses && (!!expenses.me || expenses.organizer);

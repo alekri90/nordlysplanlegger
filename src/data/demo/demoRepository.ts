@@ -596,6 +596,7 @@ const planning = createDemoPlanning({
   notify: (userId, n) => notify(userId, n),
   messageEvent: (id) => messages.find((m) => m.id === id)?.eventId ?? null,
   weightsOf: (e) => weightsOf(e),
+  householdOf: (e, memberId) => kitOf(e.id).party.get(memberId)?.household ?? memberId,
 });
 
 const tasks = createDemoTasks({
@@ -637,6 +638,7 @@ const payments = createDemoPayments({
   signedIn: () => state.signedIn,
   expensesOf: (eventId) => planning.expensesOf(eventId),
   weightsOf: (e) => weightsOf(e),
+  householdOf: (e, memberId) => kitOf(e.id).party.get(memberId)?.household ?? memberId,
   ticketsOf: (e) => festival.ticketsOf(e),
   laysOut: (e) => festival.hasTables(e),
   // Me: what I typed in. The others: a made-up number, so the demo shows the Vipps part.
