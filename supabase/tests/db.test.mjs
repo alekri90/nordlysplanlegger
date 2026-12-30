@@ -2555,6 +2555,78 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
     await q(`update events set payments_collected_at = null, payments_stale = false where id = $1`, [ev]);
   });
 
+  await check('per family a couple never owe each other, whoever of them has paid; the app\'s copy of the rule says the same', async () => {
+    const { expenseWeights, paymentPlan } = await import('../../src/lib/payments.ts');
+    const { settleExpenses } = await import('../../src/lib/planning.ts');
+    await db.exec('begin');
+    try {
+      const ids = { nina: await member(vert), kari: await member(kari), ola: await member(ola), per: await member(per) };
+      const nameOf = Object.fromEntries((await q(`select m.id, kit_name(m) as name from event_members m where m.event_id = $1`, [ev])).map((r) => [r.id, r.name]));
+      const paid = async (list) => {
+        await q(`delete from event_expenses where event_id = $1`, [ev]);
+        for (const [who, ore] of list) await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Mat', $3)`, [ev, who, ore]);
+      };
+      const plan = async () => (await q(`select from_member f, to_member t, amount_ore::int a from event_payment_plan($1)`, [ev])).map((r) => `${nameOf[r.f]}→${nameOf[r.t]} ${r.a / 100}`);
+      const seen = async () => {
+        const [{ x }] = await asUser(kari, `select get_event_expenses($1) x`, [ev]);
+        const members = x.members.map((m) => ({ ...m, weight: Number(m.weight) }));
+        return settleExpenses({ members, expenses: x.expenses.map((e) => ({ paidBy: e.paid_by, amountOre: e.amount_ore })), settled: [] });
+      };
+      await q(`update events set activity_details = activity_details || '{"splitBy": "family"}' where id = $1`, [ev]);
+      await q(`update event_members set household_id = null where event_id = $1`, [ev]);
+      await q(`update event_members set household_id = gen_random_uuid() where id = $1`, [ids.kari]);
+      await q(`update event_members set household_id = (select household_id from event_members where id = $1), created_at = (select created_at from event_members where id = $1) + interval '1 second' where id = $2`, [ids.kari, ids.ola]);
+
+      // Four families. Ola, who came into the family second, paid it all.
+      await paid([[ids.ola, 120000]]);
+      assert.deepEqual((await plan()).sort(), ['Lise→Ola 300', 'Nina→Ola 300', 'Per→Ola 300']);
+      // Both have paid, together less than their share of 1 000 kr: the rest is one sum, from Kari.
+      await paid([[ids.kari, 50000], [ids.ola, 40000], [ids.per, 310000]]);
+      assert.deepEqual((await plan()).sort(), ['Kari→Per 100', 'Lise→Per 1000', 'Nina→Per 1000']);
+      const s = await seen();
+      assert.deepEqual([s.sharers, s.perPersonOre], [4, 100000], 'whole families in the app');
+      assert.deepEqual(s.transfers.map((t) => `${t.fromName}→${t.toName} ${t.amountOre / 100}`).sort(), ['Kari→Per 100', 'Lise→Per 1000', 'Nina→Per 1000']);
+      // Kari paid what was collected, and then Ola lays out for something.
+      await paid([[ids.nina, 120000], [ids.ola, 10000]]);
+      await q(`insert into event_payments (event_id, from_member, to_member, amount_ore, breakdown, paid_at) values ($1, $2, $3, 30000, '{}', now())`, [ev, ids.kari, ids.nina]);
+      assert.ok((await plan()).every((t) => !/^(Kari|Ola)→(Kari|Ola)/.test(t)), (await plan()).join(', '));
+      await q(`delete from event_payments where event_id = $1`, [ev]);
+      // Said yes, paid, and isn't coming after all: still in the family.
+      await paid([[ids.ola, 120000]]);
+      await q(`update event_members set status = 'declined' where id = $1`, [ids.ola]);
+      assert.deepEqual((await plan()).sort(), ['Lise→Ola 300', 'Nina→Ola 300', 'Per→Ola 300']);
+
+      // Whatever the families and whoever has paid.
+      const all = (await q(`select id from event_members where event_id = $1 order by id`, [ev])).map((r) => r.id);
+      const [{ priced }] = await q(`select price_ore is not null and price_ore > 0 as priced from events where id = $1`, [ev]);
+      assert.equal(priced, false);
+      // Only the organizer changes who pays a share.
+      await as(vert);
+      let seed = 11;
+      const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+      const homes = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
+      for (let round = 0; round < 40; round++) {
+        for (const [i, id] of all.entries()) {
+          await q(`update event_members set household_id = $2, status = $3, pays_share = $4, created_at = '2087-01-01'::timestamptz + ($5 || ' minutes')::interval where id = $1`,
+            [id, rnd(4) ? homes[rnd(2)] : null, rnd(6) ? 'attending' : 'declined', rnd(8) > 0, String(rnd(500) * 10 + i)]);
+        }
+        await paid(Array.from({ length: 1 + rnd(5) }, () => [all[rnd(all.length)], 1 + rnd(700000)]));
+        const rows = await q(`select m.id, m.household_id, m.status::text = 'attending' and m.pays_share as sharing, expense_weight(m.id)::text as w, m.role::text = 'organizer' as org from event_members m where m.event_id = $1 order by m.created_at, m.id`, [ev]);
+        const expenses = (await q(`select paid_by, amount_ore from event_expenses where event_id = $1`, [ev])).map((x) => ({ paidBy: x.paid_by, amountOre: x.amount_ore }));
+        const w = expenseWeights(rows.map((r) => ({ id: r.id, sharing: r.sharing, household: r.household_id })), 'family', expenses);
+        assert.deepEqual(rows.map((r) => Number(r.w)), rows.map((r) => w.get(r.id)), `round ${round}`);
+        const server = await q(`select from_member f, to_member t, amount_ore::int a from event_payment_plan($1)`, [ev]);
+        const home = Object.fromEntries(rows.map((r) => [r.id, r.household_id ?? r.id]));
+        for (const t of server) assert.notEqual(home[t.f], home[t.t], `round ${round}: a debt inside a family`);
+        const inOrder = [...rows.filter((r) => r.org), ...rows.filter((r) => !r.org)];
+        const app = paymentPlan({ ownerId: null, members: inOrder.map((r) => ({ id: r.id, name: r.id, attending: r.sharing, hasPlace: r.sharing, paysShare: r.sharing, weight: w.get(r.id) })), expenses, price: null });
+        assert.deepEqual(server.map((t) => [t.f, t.t, t.a]), app.map((t) => [t.from, t.to, t.amountOre]), `round ${round}`);
+      }
+    } finally {
+      await db.exec('rollback');
+    }
+  });
+
   await check('the organizer changes how much is needed, never below what is taken', async () => {
     const kk = (await kit(vert)).bring.find((b) => b.label === 'Kransekake');
     await assert.rejects(asUser(kari, `select kit_bring_set_amount($1, 3, 'stk')`, [kk.id]), /not_allowed/);

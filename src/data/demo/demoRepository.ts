@@ -450,6 +450,7 @@ function weightsOf(e: PlannerEvent): Map<string, number> {
       nights: Math.max(1, trip.nightsOf(e.id, m.id) ?? stay),
     })),
     e.activityDetails?.splitBy,
+    planning.expensesOf(e.id),
   );
 }
 const kitOf = (eventId: string): DemoKit => {

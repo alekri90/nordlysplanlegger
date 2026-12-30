@@ -24,25 +24,44 @@ export interface WeightMember {
   nights?: number;
 }
 
+/** A family's share is split in parts of this many: a power of two, so that the parts add up to exactly one. */
+const FAMILY_PARTS = 2 ** 20;
+
 /**
  * How many shares of the expenses each one carries – the same as expense_weight() on the server.
  * person: 1 each. adult: 1 each, and the first in a household also carries the adults without an
- * invitation. family: 1 per household, carried by the first in it. night: a share for every head and night; the first in
- * the household also carries the adults and children without an invitation. Members in the order they joined.
+ * invitation. family: 1 per household, carried by those in it who have laid out (`expenses`), and what is left by the
+ * first, so a couple never owes each other. night: a share for every head and night; the first in the household also
+ * carries the adults and children without an invitation. Members in the order they joined.
  */
-export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null | undefined): Map<string, number> {
+export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null | undefined, expenses: { paidBy: string; amountOre: number }[] = []): Map<string, number> {
   const out = new Map<string, number>();
   const firstOf = new Map<string, string>();
   for (const m of members) {
     const key = m.household ?? m.id;
     if (m.sharing && !firstOf.has(key)) firstOf.set(key, m.id);
   }
+  if (splitBy === 'family') {
+    const paidBy = (id: string) => expenses.reduce((s, x) => s + (x.paidBy === id ? x.amountOre : 0), 0);
+    const total = expenses.reduce((s, x) => s + x.amountOre, 0);
+    const homes = new Map<string, WeightMember[]>();
+    for (const m of members) homes.set(m.household ?? m.id, [...(homes.get(m.household ?? m.id) ?? []), m]);
+    for (const [key, home] of homes) {
+      const paid = home.reduce((s, m) => s + paidBy(m.id), 0);
+      const covers = paid > 0 && paid * firstOf.size >= total;
+      // The rest of the share, or only the rounding when the family has laid out for all of it.
+      const carrier = covers ? home.reduce((a, m) => (paidBy(m.id) > paidBy(a.id) ? m : a)).id : firstOf.get(key);
+      const part = (id: string) => (!carrier || !paid ? 0 : Math.floor(covers ? (paidBy(id) * FAMILY_PARTS) / paid : (paidBy(id) * firstOf.size * FAMILY_PARTS) / total));
+      const others = home.reduce((s, m) => s + (m.id === carrier ? 0 : part(m.id)), 0);
+      for (const m of home) out.set(m.id, !firstOf.has(key) ? 0 : m.id === carrier ? 1 - others / FAMILY_PARTS : part(m.id) / FAMILY_PARTS);
+    }
+    return out;
+  }
   for (const m of members) {
     const first = firstOf.get(m.household ?? m.id) === m.id;
     let w = 0;
     if (m.sharing) {
-      if (splitBy === 'family') w = first ? 1 : 0;
-      else if (splitBy === 'adult') w = 1 + (first ? (m.extraAdults ?? 0) : 0);
+      if (splitBy === 'adult') w = 1 + (first ? (m.extraAdults ?? 0) : 0);
       else if (splitBy === 'night') w = Math.max(1, m.nights ?? 1) * (1 + (first ? (m.extraAdults ?? 0) + (m.children ?? 0) : 0));
       else w = 1;
     }
