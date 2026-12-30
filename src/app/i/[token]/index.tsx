@@ -199,12 +199,10 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
   const splitOn = member && isDated && (!kit || blockOn(kit, kitData.data?.details, 'split'));
   const payOn = member && isDated && !cinema;
   const money = usePlanMoney({ token: invite.token }, { expenses: splitOn, payments: payOn });
-  const moneyPart = (
-    <>
-      {payOn ? <PaymentCard kitRef={{ token: invite.token }} /> : null}
-      {splitOn ? <ExpenseCard kitRef={{ token: invite.token }} startOpen /> : null}
-    </>
-  );
+  const expensePart = splitOn ? <ExpenseCard key="expenses" kitRef={{ token: invite.token }} startOpen /> : null;
+  const paymentPart = payOn ? <PaymentCard key="payment" kitRef={{ token: invite.token }} /> : null;
+  // «Har du lagt ut for noe?» stands first.
+  const moneyPart = <>{money.note?.button === 'Svar' ? [expensePart, paymentPart] : [paymentPart, expensePart]}</>;
   const coming = invite.myResponse?.status === 'attending';
   // Said yes, and nothing more to choose here: the plan comes first.
   const settled = coming && !vote && !changing && !ticketsBooked;

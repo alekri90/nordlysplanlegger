@@ -18,7 +18,7 @@ const MUST: [string, (string | null)[]][] = [
   ['event_updated', [null, 'poll', 'poll_closed', 'answer_set', 'waitlisted', 'role_assigned', 'min_reached', 'trip_changed', 'festival_changed', 'festival_closed']],
   ['event_cancelled', [null, 'cancelled', 'role_cancelled']],
   // Money, places, and the owner's own alarm.
-  ['event_updated', ['payment_due', 'payment_reminder', 'payment_paid', 'payment_confirm_reminder', 'payments_collected', 'tickets_booked', 'ticket_paid', 'festival_seat', 'festival_unbooked', 'festival_released', 'waitlist_promoted', 'place_without_push', 'waitlisted_without_push', 'cron_failed']],
+  ['event_updated', ['expenses_ask', 'expenses_reminder', 'expenses_answered', 'payment_due', 'payment_reminder', 'payment_paid', 'payment_confirm_reminder', 'payments_collected', 'tickets_booked', 'ticket_paid', 'festival_seat', 'festival_unbooked', 'festival_released', 'waitlist_promoted', 'place_without_push', 'waitlisted_without_push', 'cron_failed']],
 ];
 
 /** Everything off, as an earlier app can have written it. */

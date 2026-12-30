@@ -20,6 +20,12 @@ describe('what waits for my answer, one card at a time', () => {
     assert.deepEqual(keys(myCards(mine)), ['party:nyttar', 'poll:dessert', 'poll:film', 'diet:nyttar', 'asked:nyttar', 'rsvp:padel', 'poll:neste']);
   });
 
+  it('asks last what we have laid out, also on a plan that is over', () => {
+    const over: MyQuestions = { events: [{ eventId: 'i-gar', title: 'I går', needs: ['expenses'], polls: [] }, { eventId: 'nyttar', title: 'nyttar', needs: ['expenses', 'asked'], polls: [] }], groups: [] };
+    assert.deepEqual(keys(myCards(over)), ['expenses:i-gar', 'asked:nyttar', 'expenses:nyttar']);
+    assert.equal(questionsLine(waitingOnHome(over, [])[0].cards), 'Har du lagt ut for noe?');
+  });
+
   it('can be about one plan, or one gang', () => {
     assert.deepEqual(keys(myCards(mine, { eventId: 'padel' })), ['rsvp:padel']);
     assert.deepEqual(keys(myCards(mine, { groupId: 'gjengen' })), ['poll:neste']);

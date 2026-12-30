@@ -20,6 +20,7 @@ const CODES: Record<string, string> = {
   bad_label: 'Skriv hva det er',
   label_used: 'Det står allerede på lista',
   no_one: 'Velg noen som er med på arrangementet',
+  nobody_to_ask: 'Det er ingen andre å spørre ennå',
   too_many: 'Listen er full',
   several: 'Flere tar med denne – be dem angre først, så bare én har den',
   bad_count: 'Velg mellom 1 og 30 voksne og opptil 30 barn',

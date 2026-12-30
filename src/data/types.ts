@@ -357,7 +357,7 @@ export type BringCategory = 'food' | 'drink' | 'task' | 'other';
 export type TaskNeed = 'rsvp' | 'asked' | 'tasks' | 'party' | 'polls' | 'diet';
 
 /** What gets a card of its own (lib/questions.ts), beside the votes. «Velg noe å ta med» is not a question. */
-export type QuestionNeed = Exclude<TaskNeed, 'tasks' | 'polls'>;
+export type QuestionNeed = Exclude<TaskNeed, 'tasks' | 'polls'> | 'expenses';
 
 /** Everything that waits for my answer (my_questions in the database): per plan, and the votes in my gangs. */
 export interface MyQuestions {
@@ -1149,6 +1149,10 @@ export interface ExpenseMember {
   shares: boolean;
   /** How many shares they carry: 1, or per adult / per family (children free). */
   weight: number;
+  /** Who comes together: the same for everyone in it. */
+  household?: string | null;
+  /** What they pay of a full share: 25, 50 or 75 with a discount, else 100. */
+  percent?: number;
 }
 
 export interface Expense {
@@ -1370,6 +1374,24 @@ export interface EventExpenses {
   expenses: Expense[];
   /** Transfers marked as done. */
   settled: Settlement[];
+  /** «Be alle legge inn utlegg»: set while the question stands. */
+  ask: ExpenseAsk | null;
+}
+
+export interface ExpenseAsk {
+  /** First name of whoever asked. */
+  by: string;
+  /** It waits for my answer. */
+  mine: boolean;
+  /** I answer for somebody I come with too: they have no account. */
+  us: boolean;
+  /** The rest is for the organizer: how many were asked, and the member ids of those who haven't answered. */
+  people: number;
+  missing: string[];
+  /** Asking now asks everyone once more, not only those who are missing. */
+  again: boolean;
+  /** The app waits with collecting until this day at the latest. Null when it doesn't wait. */
+  until: ISODate | null;
 }
 
 /** One payment: locked when the money is collected («Krev inn» or the day after). */
@@ -1429,6 +1451,8 @@ export type ExpenseAction =
   /** `currency` is what was on the receipt; amountOre is always kroner. */
   | { action: 'add'; label: string; amountOre: number; currency?: { code: string; amount: number } | null }
   | { action: 'remove'; expenseId: string }
+  /** «Ingen utlegg», or «Det er alt». */
+  | { action: 'none' }
   | { action: 'settle' | 'unsettle'; from: string; to: string; amountOre: number };
 
 // ---------------------------------------------------------------------------

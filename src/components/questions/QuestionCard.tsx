@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
@@ -14,7 +15,7 @@ import { askedText } from '@/components/tasks/AskedMe';
 import { useTasks } from '@/components/tasks/useTasks';
 import { readSuggestion } from '@/components/trip/SuggestionSheet';
 import { BottomBar, Button, ErrorState, Input, PageSkeleton, PageTitle, PressableScale, ScreenScroll, Text, useToast } from '@/components/ui';
-import { useEvent, useEventKit, useGroup, useInvite, useKitActions, usePollActions, usePolls } from '@/data/hooks';
+import { useEvent, useEventExpenses, useEventKit, useExpenseAction, useGroup, useInvite, useKitActions, usePollActions, usePolls } from '@/data/hooks';
 import type { EventKit, KitRef, PlannerEvent, Poll, PollRef } from '@/data/types';
 import { kitActivity } from '@/lib/activities';
 import { thumb } from '@/lib/categories';
@@ -24,7 +25,8 @@ import { firstName } from '@/lib/eventText';
 import { myHousehold } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { deadlineText } from '@/lib/planning';
-import { priceView } from '@/lib/price';
+import { expenseQuestion } from '@/lib/planMoney';
+import { formatKr, priceView } from '@/lib/price';
 import type { Question } from '@/lib/questions';
 import { daysText, lastsDays } from '@/lib/trip';
 import { useMe } from '@/state/session';
@@ -45,6 +47,7 @@ export type CardProps = {
 export function QuestionCard(props: CardProps) {
   if (props.q.kind === 'rsvp') return <InvitationQuestion {...props} />;
   if (props.q.kind === 'poll') return <PollQuestion {...props} />;
+  if (props.q.kind === 'expenses') return <ExpensesQuestion {...props} />;
   return <KitQuestion {...props} />;
 }
 
@@ -231,6 +234,62 @@ function Vote({ q, token, moving, onNext, onLater, poll, pollRef, reload }: Card
               <Button title="Legg til" size="sm" variant="ink" fullWidth={false} disabled={working} loading={actions.add.isPending} onPress={() => void add()} />
             </View>
           ) : null}
+        </View>
+      ) : null}
+    </Page>
+  );
+}
+
+// «Har du lagt ut for noe?» -----------------------------------------------------------------------------------------------
+
+/** «Ingen utlegg» is one tap. What somebody has paid for is written on «Penger», where the rest of the money is, and the cards go on from there. */
+function ExpensesQuestion(props: CardProps) {
+  const { q, moving, onNext, onLater } = props;
+  const toast = useToast();
+  const ref: KitRef = { eventId: q.eventId };
+  const expenses = useEventExpenses(ref);
+  const act = useExpenseAction(ref);
+  if (expenses.data === undefined) return expenses.isError ? <ErrorState onRetry={() => void expenses.refetch()} /> : <PageSkeleton />;
+  const question = expenses.data ? expenseQuestion(expenses.data) : null;
+  if (!expenses.data || !question) return <Settled {...props} />;
+  const mine = expenses.data.expenses.filter((x) => x.mine);
+  const working = act.isPending || moving;
+  const none = async () => {
+    try {
+      await act.mutateAsync({ action: 'none' });
+      onNext();
+    } catch {
+      toast({ message: 'Kunne ikke lagre svaret. Prøv igjen.', tone: 'error' });
+    }
+  };
+  return (
+    <Page
+      q={q}
+      title={question.title}
+      subtitle={question.help}
+      bar={
+        <>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button title={question.none} variant="secondary" style={{ flex: 1 }} loading={working} onPress={() => void none()} />
+            <Button title="Legg inn" icon="plus" style={{ flex: 1 }} disabled={working} onPress={() => router.push({ pathname: '/event/[id]', params: { id: q.eventId!, fane: 'penger' } })} />
+          </View>
+          <Later onLater={onLater} moving={working} />
+        </>
+      }
+    >
+      {mine.length ? (
+        <View style={{ gap: spacing.sm }}>
+          <Text variant="footnote" color="textSecondary">
+            Du har lagt inn
+          </Text>
+          {mine.map((x) => (
+            <View key={x.id} accessible style={{ flexDirection: 'row', gap: spacing.md }}>
+              <Text variant="body" style={{ flex: 1 }}>
+                {x.label}
+              </Text>
+              <Text variant="headline">{formatKr(x.amountOre)}</Text>
+            </View>
+          ))}
         </View>
       ) : null}
     </Page>

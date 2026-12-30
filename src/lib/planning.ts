@@ -4,6 +4,7 @@
  */
 import type { DateOption, OptionDetail, Poll } from '../data/types';
 import { addDays, formatShort, formatTime, MONTHS_SHORT, parseISODate, WEEKDAYS_SHORT, weekday } from './dates.ts';
+import { familiesAsOne, fewestPayments, whole, type SplitBy } from './payments.ts';
 
 // ---------------------------------------------------------------------------
 // Date options
@@ -133,23 +134,29 @@ export function pollSummary(poll: Pick<Poll, 'options' | 'closed' | 'winnerOptio
 
 export interface ExpenseInput {
   /** weight: shares each carries (per adult, per family); missing = 1 for those who share. */
-  members: { id: string; name: string; shares: boolean; weight?: number }[];
+  members: { id: string; name: string; shares: boolean; weight?: number; /** Members who come together. */ household?: string | null; /** What they pay of a full share: 25, 50 or 75 with a discount. */ percent?: number }[];
   expenses: { paidBy: string; amountOre: number }[];
   settled: { from: string; to: string; amountOre: number }[];
+  /** «Per familie»: a family settles as one. */
+  splitBy?: SplitBy | null;
 }
 
 export interface ExpenseTransfer {
   from: string;
+  /** Per family: everyone in it, «Kari og Ola». */
   fromName: string;
+  /** Everyone the payment is for: the one who pays, and per family the others in it. */
+  fromAll: string[];
   to: string;
   toName: string;
+  toAll: string[];
   amountOre: number;
   settled: boolean;
 }
 
 export interface ExpenseSummary {
   totalOre: number;
-  /** What one share is (a person, an adult or a family), rounded up to whole kroner. */
+  /** What one share is (a person, an adult or a family), to the nearest krone as the payments. */
   perPersonOre: number;
   /** Shares in all: people, adults or families. */
   sharers: number;
@@ -159,11 +166,11 @@ export interface ExpenseSummary {
 }
 
 /**
- * Everyone who shares pays the same; those who paid more get it back. As few transfers as
- * possible (largest to largest). A transfer already marked as done stays done while the sum is
- * the same.
+ * Everyone who shares pays the same; those who paid more get it back, with as few transfers as
+ * possible (fewestPayments), and per family a family settles as one. A transfer already marked as
+ * done stays done while the sum is the same.
  */
-export function settleExpenses({ members, expenses, settled }: ExpenseInput): ExpenseSummary {
+export function settleExpenses({ members, expenses, settled, splitBy }: ExpenseInput): ExpenseSummary {
   const totalOre = expenses.reduce((s, x) => s + x.amountOre, 0);
   const weight = (m: ExpenseInput['members'][number]) => m.weight ?? (m.shares ? 1 : 0);
   const n = members.reduce((s, m) => s + weight(m), 0);
@@ -173,34 +180,62 @@ export function settleExpenses({ members, expenses, settled }: ExpenseInput): Ex
   };
   const balances = members.map((m) => {
     const paidOre = expenses.filter((x) => x.paidBy === m.id).reduce((s, x) => s + x.amountOre, 0);
-    return { id: m.id, name: m.name, paidOre, balanceOre: Math.round(paidOre - shareOf(m.id)) };
+    return { id: m.id, name: m.name, paidOre, balanceOre: whole(paidOre - shareOf(m.id)) };
   });
 
-  const transfers: ExpenseTransfer[] = [];
-  const up = balances.filter((b) => b.balanceOre > 0).map((b) => ({ ...b, left: b.balanceOre }));
-  const down = balances.filter((b) => b.balanceOre < 0).map((b) => ({ ...b, left: -b.balanceOre })).sort((a, b) => b.left - a.left);
-  for (const d of down) {
-    while (d.left > 50) {
-      const u = up.filter((x) => x.left > 50).sort((a, b) => b.left - a.left)[0];
-      if (!u) break;
-      const amount = Math.min(d.left, u.left);
-      // Whole kroner: easier to Vipps.
-      const amountOre = Math.round(amount / 100) * 100;
-      if (amountOre > 0) {
-        transfers.push({
-          from: d.id,
-          fromName: d.name,
-          to: u.id,
-          toName: u.name,
-          amountOre,
-          settled: settled.some((s) => s.from === d.id && s.to === u.id && s.amountOre === amountOre),
-        });
-      }
-      d.left -= amount;
-      u.left -= amount;
-    }
-  }
-  return { totalOre, perPersonOre: n ? Math.ceil(totalOre / n / 100) * 100 : 0, sharers: n, balances, transfers };
+  const families = splitBy === 'family';
+  const homeOf = (id: string) => members.find((m) => m.id === id)?.household ?? id;
+  // The family: those in it who pay a share or have laid out, not a child with an invitation of its own.
+  const all = (id: string) => members.filter((m) => m.id === id || (families && homeOf(m.id) === homeOf(id) && (m.shares || expenses.some((x) => x.paidBy === m.id))));
+  const each = balances.map((b) => ({ id: b.id, ore: b.balanceOre }));
+  const transfers = fewestPayments(families ? familiesAsOne(each, homeOf) : each).map((t): ExpenseTransfer => ({
+    from: t.from,
+    fromName: namesText(all(t.from).map((m) => m.name)),
+    fromAll: all(t.from).map((m) => m.id),
+    to: t.to,
+    toName: namesText(all(t.to).map((m) => m.name)),
+    toAll: all(t.to).map((m) => m.id),
+    amountOre: t.amountOre,
+    settled: settled.some((s) => s.from === t.from && s.to === t.to && s.amountOre === t.amountOre),
+  }));
+  return { totalOre, perPersonOre: n ? toKroner(totalOre / n) : 0, sharers: fullShares(members, splitBy) ?? n, balances, transfers };
+}
+
+/** The nearest krone, as the payments: a share says the same as what is owed for it. */
+const toKroner = (ore: number) => Math.round(whole(ore) / 100) * 100;
+
+/** How many share, for «6 familier deler»: with a discount the weights add up to 5.5. Null when nobody has one. */
+function fullShares(members: ExpenseInput['members'], splitBy: ExpenseInput['splitBy']): number | null {
+  const sharing = members.filter((m) => m.shares);
+  if (!sharing.some((m) => (m.percent ?? 100) < 100)) return null;
+  if (splitBy === 'family') return new Set(sharing.map((m) => m.household ?? m.id)).size;
+  return Math.round(sharing.reduce((s, m) => s + ((m.weight ?? 1) * 100) / (m.percent ?? 100), 0));
+}
+
+/** One who pays a share of the expenses, or per family everyone in it. */
+export interface ExpenseSharer {
+  /** The first one's member id: a discount is set on that. */
+  id: string;
+  ids: string[];
+  names: string[];
+  /** 0, 25, 50 or 75. */
+  discount: number;
+  /** Their share of what has been laid out so far, in whole kroner. */
+  shareOre: number;
+}
+
+export function expenseSharers({ members, expenses, splitBy }: Pick<ExpenseInput, 'members' | 'expenses' | 'splitBy'>): ExpenseSharer[] {
+  const totalOre = expenses.reduce((s, x) => s + x.amountOre, 0);
+  const weight = (m: ExpenseInput['members'][number]) => m.weight ?? (m.shares ? 1 : 0);
+  const n = members.reduce((s, m) => s + weight(m), 0);
+  const homeOf = (m: ExpenseInput['members'][number]) => (splitBy === 'family' ? (m.household ?? m.id) : m.id);
+  const sharing = members.filter((m) => m.shares);
+  return [...new Set(sharing.map(homeOf))].map((home) => {
+    const all = sharing.filter((m) => homeOf(m) === home);
+    // Also what somebody in the family who isn't coming after all carries of it.
+    const units = members.filter((m) => homeOf(m) === home).reduce((s, m) => s + weight(m), 0);
+    return { id: all[0].id, ids: all.map((m) => m.id), names: all.map((m) => m.name), discount: 100 - (all[0].percent ?? 100), shareOre: n ? toKroner((totalOre * units) / n) : 0 };
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -7,9 +7,9 @@ import type { EventKit, MyQuestions, Poll, QuestionNeed } from '../data/types.ts
  */
 export type Question = { key: string; kind: QuestionNeed | 'poll'; eventId: string | null; groupId: string | null; pollId: string | null; /** What the vote is about, where it is known. */ question?: string };
 
-/** The invitation first, then how many we are, the votes, allergies, and last what we are asked to bring. */
+/** The invitation first, then how many we are, the votes, allergies, what we are asked to bring, and last what we have paid for. */
 const BEFORE_POLLS: QuestionNeed[] = ['rsvp', 'party'];
-const AFTER_POLLS: QuestionNeed[] = ['diet', 'asked'];
+const AFTER_POLLS: QuestionNeed[] = ['diet', 'asked', 'expenses'];
 
 type Asked = { id: string; question: string };
 const pollCard = ({ id, question }: Asked, eventId: string | null, groupId: string | null): Question => ({ key: `poll:${id}`, kind: 'poll', eventId, groupId, pollId: id, question });
@@ -86,6 +86,8 @@ export function questionTitle(q: Question, us: boolean): string {
       return `Har ${you} allergier?`;
     case 'asked':
       return `Kan ${you} ta med noe?`;
+    case 'expenses':
+      return `Har ${you} lagt ut for noe?`;
     default:
       return `Kommer ${you}?`;
   }

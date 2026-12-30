@@ -98,7 +98,7 @@ describe('expenses', () => {
   it('rounds to whole kroner and skips crumbs', () => {
     const s = settleExpenses({ members: members.slice(0, 3), expenses: [{ paidBy: 'a', amountOre: kr(100) }], settled: [] });
     assert.deepEqual(s.transfers.map((t) => t.amountOre), [kr(33), kr(33)]);
-    assert.equal(s.perPersonOre, kr(34));
+    assert.equal(s.perPersonOre, kr(33), 'the share says what they owe');
   });
 });
 

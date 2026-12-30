@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { breakdownText, expenseWeights, paymentPlan, priceToOrganizer } from '../payments.ts';
-import { settleExpenses } from '../planning.ts';
+import { breakdownText, expenseWeights, fewestPayments, paymentPlan, priceToOrganizer, sharePercents } from '../payments.ts';
+import { expenseSharers, settleExpenses } from '../planning.ts';
 import { formatKr } from '../price.ts';
 
 const m = (id: string, name: string, extra: Partial<{ attending: boolean; hasPlace: boolean; paysShare: boolean }> = {}) => ({ id, name, attending: true, hasPlace: true, paysShare: true, ...extra });
@@ -90,17 +90,19 @@ const families = [
   { id: 'd', sharing: true },
   { id: 'e', sharing: true },
 ];
+const homeOf = (members: typeof families) => (id: string) => members.find((x) => x.id === id)!.household ?? id;
 type Paid = { paidBy: string; amountOre: number }[];
 /** Who pays whom, from «Utlegg» and from «Krev inn». */
-const familyPlans = (members: typeof families, expenses: Paid, paid: { from: string; to: string; amountOre: number }[] = []) => {
+const familyPlans = (members: typeof families, expenses: Paid, paid: { from: string; to: string; amountOre: number }[] = [], price: { mode: 'split'; amountOre: number } | null = null) => {
   const w = expenseWeights(members, 'family', expenses);
-  const summary = settleExpenses({ members: members.map((x) => ({ id: x.id, name: x.id, shares: x.sharing, weight: w.get(x.id)! })), expenses, settled: [] });
+  const summary = settleExpenses({ members: members.map((x) => ({ id: x.id, name: x.id, shares: x.sharing, weight: w.get(x.id)!, household: x.household })), expenses, settled: [], splitBy: 'family' });
   const collected = paymentPlan({
-    ownerId: null,
-    members: members.map((x) => ({ id: x.id, name: x.id, attending: x.sharing, hasPlace: x.sharing, paysShare: true, weight: w.get(x.id)! })),
+    ownerId: price ? 'a1' : null,
+    members: members.map((x) => ({ id: x.id, name: x.id, attending: x.sharing, hasPlace: x.sharing, paysShare: true, weight: w.get(x.id)!, household: x.household })),
     expenses,
-    price: null,
+    price,
     paid,
+    splitBy: 'family',
   });
   const text = (l: { from: string; to: string; amountOre: number }[]) => l.map((t) => `${t.from}→${t.to} ${t.amountOre / 100}`);
   return { w, summary, shown: text(summary.transfers), collected: text(collected) };
@@ -148,7 +150,7 @@ test('per family, whatever has been paid: no debt inside a family, every family 
   for (let round = 0; round < 2000; round++) {
     const members = Array.from({ length: 2 + rnd(11) }, (_, i) => ({ id: `m${i}`, sharing: rnd(6) > 0, household: rnd(3) ? `h${rnd(4)}` : undefined })) as typeof families;
     const expenses: Paid = Array.from({ length: 1 + rnd(6) }, () => ({ paidBy: `m${rnd(members.length)}`, amountOre: 1 + rnd(rnd(2) ? 900000 : 9000) }));
-    const home = (id: string) => members.find((x) => x.id === id)!.household ?? id;
+    const home = homeOf(members);
     const homes = new Set(members.filter((x) => x.sharing).map((x) => home(x.id)));
     const p = familyPlans(members, expenses);
     const about = JSON.stringify({ members, expenses, shown: p.shown });
@@ -157,6 +159,11 @@ test('per family, whatever has been paid: no debt inside a family, every family 
     // Without anyone to share it, there is nothing to settle.
     if (!homes.size) continue;
     for (const t of p.summary.transfers) assert.notEqual(home(t.from), home(t.to), about);
+    // One in each family pays or is paid, and each payment is somebody's last one.
+    const does = new Map<string, Set<string>>();
+    for (const t of p.summary.transfers) for (const id of [t.from, t.to]) does.set(home(id), (does.get(home(id)) ?? new Set()).add(id));
+    for (const who of does.values()) assert.equal(who.size, 1, about);
+    assert.ok(p.shown.length <= Math.max(0, does.size - 1), about);
     for (const h of new Set(members.map((x) => home(x.id)))) {
       const inHome = members.filter((x) => home(x.id) === h).map((x) => x.id);
       const paid = expenses.filter((x) => inHome.includes(x.paidBy)).reduce((s, x) => s + x.amountOre, 0);
@@ -165,6 +172,53 @@ test('per family, whatever has been paid: no debt inside a family, every family 
       assert.ok(Math.abs(balance - (paid - share)) <= inHome.length, `${h}: ${balance} ${about}`);
     }
   }
+});
+
+test('per family: both in a couple are owed: the others pay one of them, the one who laid out the most', () => {
+  const p = familyPlans(families, [{ paidBy: 'a1', amountOre: 130000 }, { paidBy: 'a2', amountOre: 170000 }]);
+  assert.deepEqual(p.shown, ['b1→a2 600', 'c→a2 600', 'd→a2 600', 'e→a2 600']);
+  assert.deepEqual(p.collected, p.shown);
+  assert.deepEqual([p.summary.transfers[0].fromName, p.summary.transfers[0].toName], ['b1 og b2', 'a1 og a2']);
+});
+
+test('per family: a child with an invitation of its own pays nothing, and is not named', () => {
+  const p = familyPlans(families.map((x) => (x.id === 'b2' ? { ...x, sharing: false } : x)), [{ paidBy: 'c', amountOre: 100000 }]);
+  const t = p.summary.transfers.find((x) => x.from === 'b1')!;
+  assert.deepEqual([t.fromName, t.fromAll, t.amountOre], ['b1', ['b1'], 20000]);
+});
+
+test('per family: with a price to the organizer, a family still pays once, and it says what for', () => {
+  const members = families.map((x) => ({ ...x }));
+  const w = expenseWeights(members, 'family', [{ paidBy: 'b2', amountOre: 20000 }, { paidBy: 'a1', amountOre: 80000 }]);
+  const plan = paymentPlan({
+    ownerId: 'a1',
+    members: members.map((x) => ({ id: x.id, name: x.id, attending: true, hasPlace: true, paysShare: true, weight: w.get(x.id)!, household: x.household })),
+    expenses: [{ paidBy: 'b2', amountOre: 20000 }, { paidBy: 'a1', amountOre: 80000 }],
+    price: { mode: 'split', amountOre: 70000 },
+    splitBy: 'family',
+  });
+  assert.deepEqual(plan.map((t) => [t.from, t.to, t.amountOre]).sort(), [['b1', 'a1', 20000], ['c', 'a1', 30000], ['d', 'a1', 30000], ['e', 'a1', 30000]]);
+  const b = plan.find((t) => t.from === 'b1')!.breakdown;
+  assert.equal(breakdownText(b, formatKr), '200 kr i pris · 200 kr som familiens del av utleggene · minus 200 kr dere la ut');
+});
+
+test('per family: paid back already, and then the partner lays out for something: nothing inside the couple', () => {
+  const p = familyPlans(families, [{ paidBy: 'a1', amountOre: 100000 }, { paidBy: 'a2', amountOre: 50000 }], [
+    { from: 'b1', to: 'a1', amountOre: 20000 },
+    { from: 'c', to: 'a1', amountOre: 20000 },
+    { from: 'd', to: 'a1', amountOre: 20000 },
+    { from: 'e', to: 'a1', amountOre: 20000 },
+  ]);
+  assert.deepEqual(p.collected, ['b1→a2 100', 'c→a2 100', 'd→a2 100', 'e→a2 100']);
+});
+
+test('somebody who owes just what somebody is owed pays them, so it takes fewer payments', () => {
+  const pay = (b: Record<string, number>) => fewestPayments(Object.entries(b).map(([id, kr]) => ({ id, ore: kr * 100 }))).map((t) => `${t.from}→${t.to} ${t.amountOre / 100}`);
+  // Largest to largest would take four: a→x 500, b→y 300, c→... and so on.
+  assert.deepEqual(pay({ a: -500, b: -300, x: 300, y: 500 }), ['a→y 500', 'b→x 300']);
+  assert.deepEqual(pay({ a: -400, b: -300, c: -200, x: 600, y: 300 }), ['b→y 300', 'a→x 400', 'c→x 200']);
+  assert.deepEqual(pay({ a: 0, b: 0 }), []);
+  assert.deepEqual(fewestPayments([{ id: 'a', ore: -50 }, { id: 'b', ore: 50 }]), [], 'half a krone is only rounding');
 });
 
 test('seats at a festival table: everyone settles with the organizer, also when somebody is owed theirs back', () => {
@@ -188,4 +242,41 @@ test('seats at a festival table: half a krone from rounding is not a claim back'
     throughOwner: true,
   });
   assert.deepEqual(plan, []);
+});
+
+test('a discount: six families, and the one who comes alone pays half', () => {
+  const homes = ['vert', 'kari', 'ola', 'per', 'nina', 'jon'];
+  const who = (percent: number) => homes.map((id) => ({ id, sharing: true, household: `h-${id}`, percent: id === 'per' ? percent : undefined }));
+  const expenses = [{ paidBy: 'vert', amountOre: 550000 }];
+  const split = (percent: number) => {
+    const members = who(percent);
+    const w = expenseWeights(members, 'family', expenses);
+    const p = sharePercents(members, 'family');
+    return { members: members.map((x) => ({ id: x.id, name: x.id, shares: true, household: x.household, weight: w.get(x.id)!, percent: p.get(x.id)! })), expenses, settled: [], splitBy: 'family' as const };
+  };
+  const s = settleExpenses(split(50));
+  assert.deepEqual([s.perPersonOre, s.sharers], [100000, 6], 'a full share, and six families, not 5.5');
+  assert.deepEqual(s.transfers.map((x) => [x.from, x.amountOre]), [['kari', 100000], ['ola', 100000], ['nina', 100000], ['jon', 100000], ['per', 50000]]);
+  assert.deepEqual(expenseSharers(split(50)).map((x) => [x.id, x.discount, x.shareOre]), homes.map((id) => [id, id === 'per' ? 50 : 0, id === 'per' ? 50000 : 100000]));
+  assert.deepEqual(expenseSharers(split(100)).map((x) => x.discount), [0, 0, 0, 0, 0, 0]);
+  assert.equal(settleExpenses(split(100)).sharers, 6);
+  // A sum that doesn't divide: the share is what they owe.
+  const odd = { ...split(50), expenses: [{ paidBy: 'vert', amountOre: 330000 }] };
+  assert.deepEqual([settleExpenses(odd).perPersonOre, expenseSharers(odd)[1].shareOre, settleExpenses(odd).transfers[0].amountOre], [60000, 60000, 60000]);
+  const third = { ...split(100), expenses: [{ paidBy: 'vert', amountOre: 140000 }] };
+  assert.deepEqual([settleExpenses(third).perPersonOre, expenseSharers(third)[1].shareOre, settleExpenses(third).transfers[0].amountOre], [23300, 23300, 23300]);
+});
+
+test('a discount per adult counts the adults, and a couple with one has it together per family', () => {
+  const adults = [{ id: 'a', sharing: true, extraAdults: 1, percent: 50 }, { id: 'b', sharing: true }, { id: 'c', sharing: true }];
+  const w = expenseWeights(adults, 'adult');
+  assert.deepEqual([...w.values()], [1, 1, 1]);
+  const members = adults.map((x) => ({ id: x.id, name: x.id, shares: true, weight: w.get(x.id)!, percent: x.percent ?? 100 }));
+  assert.equal(settleExpenses({ members, expenses: [{ paidBy: 'b', amountOre: 30000 }], settled: [], splitBy: 'adult' }).sharers, 4, 'four adults, two of them for half');
+  const couple = [{ id: 'a', sharing: true, household: 'h', percent: 50 }, { id: 'b', sharing: true, household: 'h', percent: 50 }, { id: 'c', sharing: true, household: 'h2' }];
+  assert.deepEqual([...sharePercents(couple, 'family').values()], [50, 50, 100]);
+  const list = expenseSharers({ members: couple.map((x) => ({ id: x.id, name: x.id, shares: true, household: x.household, weight: expenseWeights(couple, 'family').get(x.id)!, percent: sharePercents(couple, 'family').get(x.id)! })), expenses: [{ paidBy: 'c', amountOre: 30000 }], splitBy: 'family' });
+  assert.deepEqual(list.map((x) => [x.names.join('+'), x.discount, x.shareOre]), [['a+b', 50, 10000], ['c', 0, 20000]]);
+  // One more in the family pays a full share: then all of them do.
+  assert.equal(sharePercents([...couple, { id: 'd', sharing: true, household: 'h' }], 'family').get('a'), 100);
 });

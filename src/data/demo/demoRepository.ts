@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { canChangeActivity } from '@/lib/activities';
 import { deadlineFor } from '@/lib/planning';
 import { addDays, daysBetween, periodLabelFor, today } from '@/lib/dates';
-import { expenseWeights } from '@/lib/payments';
+import { expenseWeights, sharePercents, type WeightMember } from '@/lib/payments';
 import { dateStatus } from '@/lib/roleRequest';
 import { isOver } from '@/lib/trip';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
@@ -437,21 +437,21 @@ function viewerMember(e: PlannerEvent, personalGuestId: string | null): EventMem
 const kits = new Map<string, DemoKit>();
 /** Shares of «Utlegg» per member, as expense_weight() on the server. */
 function weightsOf(e: PlannerEvent): Map<string, number> {
+  return expenseWeights(sharersOf(e), e.activityDetails?.splitBy, planning.expensesOf(e.id));
+}
+function sharersOf(e: PlannerEvent): WeightMember[] {
   const k = kitOf(e.id);
   // A holiday is shared by the nights each one is there: their own days, else the whole stay.
   const stay = e.endDate && e.selectedDate ? daysBetween(e.selectedDate, e.endDate) : 1;
-  return expenseWeights(
-    e.members.map((m) => ({
-      id: m.id,
-      sharing: m.status === 'attending' && m.paysShare !== false,
-      household: k.party.get(m.id)?.household ?? null,
-      extraAdults: k.party.get(m.id)?.extraAdults ?? 0,
-      children: k.party.get(m.id)?.children ?? 0,
-      nights: Math.max(1, trip.nightsOf(e.id, m.id) ?? stay),
-    })),
-    e.activityDetails?.splitBy,
-    planning.expensesOf(e.id),
-  );
+  return e.members.map((m) => ({
+    id: m.id,
+    sharing: m.status === 'attending' && m.paysShare !== false,
+    household: k.party.get(m.id)?.household ?? null,
+    extraAdults: k.party.get(m.id)?.extraAdults ?? 0,
+    children: k.party.get(m.id)?.children ?? 0,
+    nights: Math.max(1, trip.nightsOf(e.id, m.id) ?? stay),
+    percent: planning.percentOf(e, m.id),
+  }));
 }
 const kitOf = (eventId: string): DemoKit => {
   let k = kits.get(eventId);
@@ -593,9 +593,13 @@ const planning = createDemoPlanning({
   findEvent: (id) => findEvent(id),
   findGroup: (id) => findGroup(id),
   kitResolve: (ref) => kitResolve(ref),
+  getsPush: (m) => demoGetsPush(m),
   notify: (userId, n) => notify(userId, n),
   messageEvent: (id) => messages.find((m) => m.id === id)?.eventId ?? null,
   weightsOf: (e) => weightsOf(e),
+  percentsOf: (e) => sharePercents(sharersOf(e), e.activityDetails?.splitBy),
+  eventOfMember: (id) => state.events.find((e) => e.members.some((m) => m.id === id))?.id ?? null,
+  householdOf: (e, memberId) => kitOf(e.id).party.get(memberId)?.household ?? memberId,
 });
 
 const tasks = createDemoTasks({
@@ -637,6 +641,7 @@ const payments = createDemoPayments({
   signedIn: () => state.signedIn,
   expensesOf: (eventId) => planning.expensesOf(eventId),
   weightsOf: (e) => weightsOf(e),
+  householdOf: (e, memberId) => kitOf(e.id).party.get(memberId)?.household ?? memberId,
   ticketsOf: (e) => festival.ticketsOf(e),
   laysOut: (e) => festival.hasTables(e),
   // Me: what I typed in. The others: a made-up number, so the demo shows the Vipps part.
@@ -843,23 +848,30 @@ export const demoRepository: Repository = {
   ...tasks.methods,
   getEventPayments: payments.getEventPayments,
   paymentAction: payments.paymentAction,
-  collectPayments: payments.collectPayments,
+  async collectPayments(eventId) {
+    const n = await payments.collectPayments(eventId);
+    if (n) planning.closeAsk(eventId);
+    return n;
+  },
   getPayPhone: payments.getPayPhone,
   getMyMoney: money.getMyMoney,
 
-  /** Mirrors my_questions (20270111000001_question_cards.sql). */
+  /** Mirrors my_questions (20270116000001_ask_for_expenses.sql). */
   async myQuestions() {
     await wait(120);
     if (!state.signedIn) return { events: [], groups: [] };
     const cards = ['rsvp', 'asked', 'party', 'diet'];
     const events = state.events
       .map((e) => ({ e, m: e.members.find((x) => x.userId === meId()) }))
-      .filter(({ e, m }) => m && m.status !== 'declined' && m.status !== 'waitlisted' && e.status !== 'cancelled' && !isOver(e))
+      .filter(({ e, m }) => m && m.status !== 'declined' && m.status !== 'waitlisted' && e.status !== 'cancelled')
       .sort((a, b) => `${a.e.selectedDate ?? '9999'}${a.e.startTime ?? '99'}`.localeCompare(`${b.e.selectedDate ?? '9999'}${b.e.startTime ?? '99'}`))
       .map(({ e, m }) => {
+        // Asked mostly after the plan, when nothing else about it is.
+        const paid = planning.expensesWait(e, m!.id) ? (['expenses'] as const) : [];
+        if (isOver(e)) return { eventId: e.id, title: e.title, needs: [...paid], polls: [] };
         const invited = m!.role === 'guest' && (m!.status === 'invited' || m!.status === 'opened' || !!trip.waitingOn(e)?.some((x) => x.id === m!.id));
-        const missing = tasks.waiting(e, m!.id).filter((n): n is QuestionNeed => n !== 'rsvp' && cards.includes(n));
-        return { eventId: e.id, title: e.title, needs: [...(invited ? (['rsvp'] as const) : []), ...missing], polls: planning.waitingPolls({ eventId: e.id }) };
+        const missing = tasks.waiting(e, m!.id).filter((n): n is Exclude<QuestionNeed, 'expenses'> => n !== 'rsvp' && cards.includes(n));
+        return { eventId: e.id, title: e.title, needs: [...(invited ? (['rsvp'] as const) : []), ...missing, ...paid], polls: planning.waitingPolls({ eventId: e.id }) };
       });
     const gangs = state.groups.filter((g) => userMemberIds(g).includes(meId())).map((g) => ({ groupId: g.id, name: g.name, polls: planning.waitingPolls({ groupId: g.id }) }));
     return { events: events.filter((x) => x.needs.length || x.polls.length), groups: gangs.filter((g) => g.polls.length) };

@@ -10,17 +10,19 @@ import { ReachTags } from './NoPushSheet';
 import { useMemberLink } from './useMemberLink';
 
 /** What went out: a reminder, word about the list, something somebody has been given, or a notification about one thing. */
-export type RemindAbout = 'reminder' | 'list' | 'gift' | 'notice';
+export type RemindAbout = 'reminder' | 'list' | 'gift' | 'notice' | 'expenses';
 const SENT: Record<RemindAbout, { title: string; what: string }> = {
   reminder: { title: 'Påminnelse sendt', what: 'påminnelsen' },
   list: { title: 'Beskjed sendt', what: 'beskjeden' },
   gift: { title: 'Fordelt', what: 'beskjeden' },
   notice: { title: 'Varsel sendt', what: 'varselet' },
+  expenses: { title: 'Spørsmål sendt', what: 'spørsmålet' },
 };
 
 /** After «Minn på», when some of them can't be reached: who got it, and a link for each of the rest. */
 export function RemindSheet({ event, result, about = 'reminder', onClose }: { event: PlannerEvent; /** Open while set. */ result: RemindResult | null; about?: RemindAbout; onClose: () => void }) {
   const colors = useColors();
+  const news = about === 'notice' || about === 'expenses';
   const [shown, setShown] = useState(result);
   if (result && result !== shown) setShown(result);
   const { send, busy } = useMemberLink(event);
@@ -40,7 +42,7 @@ export function RemindSheet({ event, result, about = 'reminder', onClose }: { ev
               <Icon name="check" size={16} color="success" />
             </View>
             <Text variant="body" style={{ flex: 1 }}>
-              {[reached.length ? `${firstNames(reached)} fikk ${SENT[about].what} i appen.` : null, recent.length ? `${firstNames(recent)} fikk ${about === 'notice' ? 'varsel' : 'en påminnelse'} nylig, så det går ikke ut ${about === 'notice' ? 'et nytt' : 'en ny'} nå.` : null].filter(Boolean).join(' ')}
+              {[reached.length ? `${firstNames(reached)} fikk ${SENT[about].what} i appen.` : null, recent.length ? `${firstNames(recent)} fikk ${news ? 'varsel' : 'en påminnelse'} nylig, så det går ikke ut ${news ? 'et nytt' : 'en ny'} nå.` : null].filter(Boolean).join(' ')}
             </Text>
           </View>
         ) : null}

@@ -1,7 +1,7 @@
 /**
  * Who owes whom for an event: the price (when the organizer lays it out), «Utlegg» and Kino
  * tickets, netted to one sum per pair. Same rules as event_payment_plan() on the server: each
- * member's balance, then those who owe most pay those owed most, in whole kroner. Payments already
+ * member's (per family: each family's) balance, then as few payments as possible, in whole kroner. Payments already
  * made count as done. Self-contained so it runs in the Node test runner.
  */
 
@@ -22,6 +22,16 @@ export interface WeightMember {
   children?: number;
   /** How many nights this one is there (at least one). */
   nights?: number;
+  /** What they pay of a full share, the way it is shared now: 25, 50 or 75 with a discount. Missing: 100. */
+  percent?: number;
+}
+
+/** What each one pays of a full share. A family has one: the highest of those in it who share. As expense_percent() on the server. */
+export function sharePercents(members: WeightMember[], splitBy: SplitBy | null | undefined): Map<string, number> {
+  if (splitBy !== 'family') return new Map(members.map((m) => [m.id, m.percent ?? 100]));
+  const homes = new Map<string, number>();
+  for (const m of members) if (m.sharing) homes.set(m.household ?? m.id, Math.max(homes.get(m.household ?? m.id) ?? 0, m.percent ?? 100));
+  return new Map(members.map((m) => [m.id, homes.get(m.household ?? m.id) ?? 100]));
 }
 
 /** A family's share is split in parts of this many: a power of two, so that the parts add up to exactly one. */
@@ -32,11 +42,14 @@ const FAMILY_PARTS = 2 ** 20;
  * person: 1 each. adult: 1 each, and the first in a household also carries the adults without an
  * invitation. family: 1 per household, carried by those in it who have laid out (`expenses`), and what is left by the
  * first, so a couple never owes each other. night: a share for every head and night; the first in the household also
- * carries the adults and children without an invitation. Members in the order they joined.
+ * carries the adults and children without an invitation. Somebody with a discount (`percent`) carries less of a share.
+ * Members in the order they joined.
  */
 export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null | undefined, expenses: { paidBy: string; amountOre: number }[] = []): Map<string, number> {
   const out = new Map<string, number>();
   const firstOf = new Map<string, string>();
+  const percents = sharePercents(members, splitBy);
+  const factor = (m: WeightMember) => percents.get(m.id)! / 100;
   for (const m of members) {
     const key = m.household ?? m.id;
     if (m.sharing && !firstOf.has(key)) firstOf.set(key, m.id);
@@ -46,14 +59,17 @@ export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null 
     const total = expenses.reduce((s, x) => s + x.amountOre, 0);
     const homes = new Map<string, WeightMember[]>();
     for (const m of members) homes.set(m.household ?? m.id, [...(homes.get(m.household ?? m.id) ?? []), m]);
+    // How many full shares there are: a family with a discount counts for less than one.
+    const shares = [...homes].reduce((s, [key, home]) => s + (firstOf.has(key) ? factor(home[0]) : 0), 0);
     for (const [key, home] of homes) {
+      const f = factor(home[0]);
       const paid = home.reduce((s, m) => s + paidBy(m.id), 0);
-      const covers = paid > 0 && paid * firstOf.size >= total;
+      const covers = paid > 0 && paid * shares >= total * f;
       // The rest of the share, or only the rounding when the family has laid out for all of it.
       const carrier = covers ? home.reduce((a, m) => (paidBy(m.id) > paidBy(a.id) ? m : a)).id : firstOf.get(key);
-      const part = (id: string) => (!carrier || !paid ? 0 : Math.floor(covers ? (paidBy(id) * FAMILY_PARTS) / paid : (paidBy(id) * firstOf.size * FAMILY_PARTS) / total));
+      const part = (id: string) => (!carrier || !paid ? 0 : Math.floor(covers ? (paidBy(id) * f * FAMILY_PARTS) / paid : (paidBy(id) * shares * FAMILY_PARTS) / total));
       const others = home.reduce((s, m) => s + (m.id === carrier ? 0 : part(m.id)), 0);
-      for (const m of home) out.set(m.id, !firstOf.has(key) ? 0 : m.id === carrier ? 1 - others / FAMILY_PARTS : part(m.id) / FAMILY_PARTS);
+      for (const m of home) out.set(m.id, !firstOf.has(key) ? 0 : m.id === carrier ? f - others / FAMILY_PARTS : part(m.id) / FAMILY_PARTS);
     }
     return out;
   }
@@ -65,14 +81,60 @@ export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null 
       else if (splitBy === 'night') w = Math.max(1, m.nights ?? 1) * (1 + (first ? (m.extraAdults ?? 0) + (m.children ?? 0) : 0));
       else w = 1;
     }
-    out.set(m.id, w);
+    out.set(m.id, w * factor(m));
   }
   return out;
+}
+
+/** Nearest whole number, halves away from zero as in the database. */
+export const whole = (n: number) => Math.sign(n) * Math.round(Math.abs(n));
+
+/**
+ * Who pays whom, in whole kroner and with as few payments as possible: somebody who owes just what somebody is owed pays
+ * them, and otherwise the one who owes the most pays the one who is owed the most. The same as the last part of
+ * event_payment_plan() on the server. Ties go to the one who comes first in the list.
+ */
+export function fewestPayments(balances: { id: string; ore: number }[]): { from: string; to: string; amountOre: number }[] {
+  const down = balances.filter((b) => b.ore < 0).map((b) => ({ id: b.id, left: -b.ore }));
+  const up = balances.filter((b) => b.ore > 0).map((b) => ({ id: b.id, left: b.ore }));
+  const out: { from: string; to: string; amountOre: number }[] = [];
+  for (;;) {
+    // Half a krone or less is only rounding. The sort keeps the order of the list for equal sums.
+    const owes = down.filter((x) => x.left > 50).sort((a, b) => b.left - a.left);
+    const owed = up.filter((x) => x.left > 50).sort((a, b) => b.left - a.left);
+    if (!owes.length || !owed.length) return out;
+    let [d, u] = [owes[0], owed[0]];
+    for (const x of owes) {
+      const same = owed.find((y) => Math.abs(x.left - y.left) <= 50);
+      if (!same) continue;
+      [d, u] = [x, same];
+      break;
+    }
+    const amount = Math.min(d.left, u.left);
+    out.push({ from: d.id, to: u.id, amountOre: Math.round(amount / 100) * 100 });
+    d.left -= amount;
+    u.left -= amount;
+  }
+}
+
+/** Per family, a family settles as one: the one with the most to pay or to get does it for all of them. */
+export function familiesAsOne(balances: { id: string; ore: number }[], homeOf: (id: string) => string): { id: string; ore: number }[] {
+  const homes = new Map<string, { id: string; ore: number }[]>();
+  for (const b of balances) homes.set(homeOf(b.id), [...(homes.get(homeOf(b.id)) ?? []), { id: b.id, ore: whole(b.ore) }]);
+  const lead = new Map<string, number>();
+  for (const home of homes.values()) {
+    const sum = home.reduce((s, b) => s + b.ore, 0);
+    const way = sum < 0 ? -1 : 1;
+    lead.set(home.reduce((a, b) => (b.ore * way > a.ore * way ? b : a)).id, sum);
+  }
+  return balances.map((b) => ({ id: b.id, ore: lead.get(b.id) ?? 0 }));
 }
 
 export interface PlanMember {
   id: string;
   name: string;
+  /** Members who come together. */
+  household?: string | null;
   /** Said yes. */
   attending: boolean;
   /** Has a place (coming, or the organizer / co-host). */
@@ -92,6 +154,8 @@ export interface PlanInput {
   paid?: { from: string; to: string; amountOre: number }[];
   /** Seats at a festival table: each one said yes to paying the organizer, so nobody is asked to pay another guest. */
   throughOwner?: boolean;
+  /** «Per familie»: a family settles as one. */
+  splitBy?: SplitBy | null;
 }
 
 export interface PaymentBreakdown {
@@ -100,6 +164,8 @@ export interface PaymentBreakdown {
   paidOutOre?: number;
   ticketsOre?: number;
   tickets?: number;
+  /** For several in the family together. */
+  family?: boolean;
 }
 
 export interface PlannedPayment {
@@ -176,27 +242,20 @@ export function paymentPlan(input: PlanInput): PlannedPayment[] {
       return [{ from, fromName: name(from), to, toName: name(to), amountOre, breakdown: left < 0 ? (parts.get(m.id) ?? {}) : {} }];
     });
   }
-  const order = new Map(members.map((m, i) => [m.id, i]));
-  const up = members.filter((m) => Math.round(bal.get(m.id)!) > 0).map((m) => ({ id: m.id, left: Math.round(bal.get(m.id)!) }));
-  const down = members
-    .filter((m) => Math.round(bal.get(m.id)!) < 0)
-    .map((m) => ({ id: m.id, left: -Math.round(bal.get(m.id)!) }))
-    .sort((a, b) => b.left - a.left || order.get(a.id)! - order.get(b.id)!);
-
-  const out: PlannedPayment[] = [];
-  for (const d of down) {
-    while (d.left > 50) {
-      let best: (typeof up)[number] | undefined;
-      for (const u of up) if (u.left > 50 && (!best || u.left > best.left)) best = u;
-      if (!best) break;
-      const amount = Math.min(d.left, best.left);
-      const amountOre = Math.round(amount / 100) * 100;
-      if (amountOre > 0) out.push({ from: d.id, fromName: name(d.id), to: best.id, toName: name(best.id), amountOre, breakdown: parts.get(d.id) ?? {} });
-      d.left -= amount;
-      best.left -= amount;
+  const homeOf = (id: string) => members.find((m) => m.id === id)?.household ?? id;
+  let balances = members.map((m) => ({ id: m.id, ore: whole(bal.get(m.id)!) }));
+  if (input.splitBy === 'family') {
+    balances = familiesAsOne(balances, homeOf);
+    for (const b of balances) {
+      const home = members.filter((m) => homeOf(m.id) === homeOf(b.id));
+      if (!b.ore || home.length < 2) continue;
+      // What it is for, added up for all of them.
+      const sum: PaymentBreakdown = { family: true };
+      for (const m of home) for (const k of ['priceOre', 'expensesOre', 'paidOutOre', 'ticketsOre', 'tickets'] as const) if (parts.get(m.id)?.[k] != null) sum[k] = (sum[k] ?? 0) + parts.get(m.id)![k]!;
+      parts.set(b.id, sum);
     }
   }
-  return out;
+  return fewestPayments(balances).map((t) => ({ from: t.from, fromName: name(t.from), to: t.to, toName: name(t.to), amountOre: t.amountOre, breakdown: parts.get(t.from) ?? {} }));
 }
 
 /** «100 kr i pris · 200 kr i utlegg» for one payment. */
@@ -204,7 +263,7 @@ export function breakdownText(b: PaymentBreakdown, kr: (ore: number) => string):
   const bits: string[] = [];
   if (b.priceOre) bits.push(`${kr(b.priceOre)} i pris`);
   if (b.ticketsOre) bits.push(`${kr(b.ticketsOre)} for ${b.tickets === 1 ? 'billetten' : 'billettene'}`);
-  if (b.expensesOre) bits.push(`${kr(b.expensesOre)} som din del av utleggene`);
-  if (b.paidOutOre) bits.push(`minus ${kr(b.paidOutOre)} du la ut`);
+  if (b.expensesOre) bits.push(`${kr(b.expensesOre)} som ${b.family ? 'familiens' : 'din'} del av utleggene`);
+  if (b.paidOutOre) bits.push(`minus ${kr(b.paidOutOre)} ${b.family ? 'dere' : 'du'} la ut`);
   return bits.length ? bits.join(' · ') : null;
 }
