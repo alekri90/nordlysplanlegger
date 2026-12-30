@@ -83,8 +83,8 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     if (!people.length) return null;
     const ask = asks.get(e.id)!;
     const missing = people.filter((p) => !p.answered).map((p) => p.m.id);
-    const until = dayOf(ask.at, 2);
-    const collects = e.selectedDate ? dayOf(Date.parse(`${lastDay(e)}T12:00:00`), 1) : '9999';
+    // As expense_ask_until: from the plan, or from the question when that came later.
+    const until = dayOf(e.selectedDate && lastDay(e) > dayOf(ask.at) ? Date.parse(`${lastDay(e)}T12:00:00`) : ask.at, 2);
     return {
       by: first(e.members.find((m) => m.userId === ask.by)?.person.name ?? e.organizer.name),
       mine: !!me && missing.includes(me),
@@ -92,7 +92,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       people: org ? people.length : 0,
       missing: org ? missing : [],
       again: org && askOver(e),
-      until: org && missing.length && until > collects && until > dayOf(Date.now()) ? until : null,
+      until: org && missing.length && until > dayOf(Date.now()) ? until : null,
     };
   };
 
@@ -531,8 +531,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
         asks.delete(e.id);
         throw new Error('Det er ingen andre å spørre ennå');
       }
-      const quiet = (fresh ? 1 : 12) * 3600_000;
-      const sent = all.filter((m) => m.userId && Date.now() - (told.get(m.id) ?? 0) > quiet);
+      const sent = all.filter((m) => m.userId && (fresh || Date.now() - (told.get(m.id) ?? 0) > 12 * 3600_000));
       const by = first(e.members.find((m) => m.userId === d.meId())?.person.name ?? e.organizer.name);
       for (const m of sent) {
         told.set(m.id, Date.now());

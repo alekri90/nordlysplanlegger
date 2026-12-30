@@ -8485,8 +8485,8 @@ console.log('\nUtlegg: arrangøren ber alle legge inn sine, og hver av dem svare
     await none(ev, p.ola);
     await q(`update event_expense_answers set answered_at = answered_at - interval '1 minute'`);
     await q(`update event_expense_asks set asked_at = asked_at - interval '2 minutes' where event_id = $1`, [ev]);
-    await q(`update notifications set created_at = created_at - interval '2 hours' where event_id = $1`, [ev]);
-    assert.equal((await askAll(ev)).sent, 3);
+    assert.equal((await askAll(ev)).sent, 3, 'they hear, also when it is soon after');
+    assert.equal((await askAll(ev)).sent, 0, 'but two taps are one question');
     assert.equal((await seen(ev, p.vert)).missing.length, 4);
     await q('delete from events where id = $1', [ev]);
   });
@@ -8546,6 +8546,30 @@ console.log('\nUtlegg: arrangøren ber alle legge inn sine, og hver av dem svare
       }
       assert.equal((await q('select count(*)::int n from event_expense_asks where event_id = $1', [ev]))[0].n, 0, 'and the question is over');
       assert.equal(await waits(p.kari, ev), undefined);
+      await q('delete from events where id = $1', [ev]);
+    }
+  });
+
+  await check('asked before the plan or the same day, it waits just as long', async () => {
+    for (const day of [5, 6]) for (const answered of [false, true]) {
+      const ev = await make();
+      await add(ev, p.vert, 60000);
+      await q(`update event_expenses set created_at = $2 where event_id = $1`, [ev, at(5, '08:00')]);
+      await askAll(ev);
+      await askedAt(ev, at(day, '12:00'));
+      assert.equal((await q('select expense_ask_until($1)::text d', [ev]))[0].d, '2087-03-08');
+      if (answered) {
+        for (const u of [p.kari, p.ola, p.per]) await none(ev, u);
+        await q(`update event_expense_answers set answered_at = $2 where member_id in (select id from event_members where event_id = $1)`, [ev, at(6, '22:00')]);
+      } else {
+        assert.equal((await seen(ev, p.vert)).until, '2087-03-08', 'and the organizer is told');
+      }
+      await q('select run_event_payments($1)', [at(7)]);
+      assert.equal((await collected(ev)).c, answered, `asked day ${day}, ${answered ? 'all have answered' : 'held'}`);
+      await q('select run_event_payments($1)', [at(8, '09:45')]);
+      assert.equal((await collected(ev)).c, answered);
+      await q('select run_event_payments($1)', [at(8)]);
+      assert.equal((await collected(ev)).c, true);
       await q('delete from events where id = $1', [ev]);
     }
   });
@@ -8645,7 +8669,7 @@ console.log('\nUtlegg: arrangøren ber alle legge inn sine, og hver av dem svare
     const [{ id: stranger }] = await q(`insert into auth.users (email, raw_user_meta_data) values ('fremmed@utlegg.test', '{"display_name": "Fremmed"}') returning id`);
     assert.equal(await code(none(ev, stranger)), 'not_member');
     for (const t of ['event_expense_asks', 'event_expense_answers']) for (const u of [p.vert, null]) assert.match(await code(asUser(u, `select * from ${t}`)), /permission denied/);
-    for (const role of ['anon', 'authenticated']) for (const f of ['run_expense_asks(timestamptz)', 'expense_ask_people(uuid, timestamptz)', 'expense_ask_holds(uuid, timestamptz)', 'expense_ask_over(uuid, timestamptz)', 'expense_ask_json(uuid, uuid, boolean)']) assert.equal((await q('select has_function_privilege($1, $2, $3) s', [role, `public.${f}`, 'execute']))[0].s, false, `${role} ${f}`);
+    for (const role of ['anon', 'authenticated']) for (const f of ['run_expense_asks(timestamptz)', 'expense_ask_people(uuid, timestamptz)', 'expense_ask_holds(uuid, timestamptz)', 'expense_ask_until(uuid)', 'expense_ask_over(uuid, timestamptz)', 'expense_ask_json(uuid, uuid, boolean)']) assert.equal((await q('select has_function_privilege($1, $2, $3) s', [role, `public.${f}`, 'execute']))[0].s, false, `${role} ${f}`);
     assert.match((await q(`select pg_get_functiondef('public.send_event_reminders_with_series'::regproc) d`))[0].d, /perform run_event_payments[\s\S]*perform run_expense_asks\(p_now\)/);
     await q('delete from events where id = $1', [ev]);
   });

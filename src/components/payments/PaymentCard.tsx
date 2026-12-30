@@ -138,7 +138,7 @@ export function PaymentCard({ kitRef, eventId, listed = false, answers, style }:
           <Button title={data.collectedAt ? 'Krev inn på nytt' : 'Krev inn'} icon="send" variant={data.collectedAt ? 'secondary' : 'primary'} loading={collect.isPending} onPress={doCollect} />
           {!data.collectedAt ? (
             <Text variant="caption" color="textSecondary" align="center">
-              Ellers gjør appen det {answers?.until ? `når alle har svart om utlegg, senest ${answers.until}` : 'dagen etter'}. De som får varsler og ikke har betalt, blir minnet på etter 2 og 5 dager, så hver uke.
+              Ellers gjør appen det {answers?.until ? `når planen er over og alle har svart om utlegg, senest ${answers.until}` : 'dagen etter'}. De som får varsler og ikke har betalt, blir minnet på etter 2 og 5 dager, så hver uke.
             </Text>
           ) : null}
         </View>

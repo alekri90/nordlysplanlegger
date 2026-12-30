@@ -2,8 +2,8 @@
 -- betalt eller svarer «Ingen utlegg». Spørsmålet står på Hjem og under Penger til det er svart på, også etter at
 -- arrangementet er over: det er da folk vet hva de har betalt.
 --
--- Appen krever ellers inn selv kl. 10 dagen etter. Mens noen mangler, venter den, men ikke mer enn til andre dagen etter at
--- det ble spurt. «Krev inn» virker hele tiden, og avslutter spørsmålet.
+-- Appen krever ellers inn selv kl. 10 dagen etter. Mens noen mangler, venter den, men ikke mer enn til andre dagen etter
+-- arrangementet, eller etter at det ble spurt når det var senere. «Krev inn» virker hele tiden, og avslutter spørsmålet.
 --
 -- Appene som er ute, virker som før: de viser utleggene uten spørsmålet, og et nytt utlegg teller som svar.
 
@@ -47,6 +47,14 @@ language sql stable security definer set search_path = public as $$
   from m where not m.asker;
 $$;
 
+-- The day the app stops waiting, at 10: the second day after the plan, or after the question when that came later. Counted from
+-- the question alone, one asked before the plan would run out just as the app collects.
+create function public.expense_ask_until(p_event_id uuid)
+returns date language sql stable security definer set search_path = public as $$
+  select greatest((a.asked_at at time zone e.timezone)::date, coalesce(e.end_date, e.selected_date)) + 2
+  from event_expense_asks a join events e on e.id = a.event_id where a.event_id = p_event_id;
+$$;
+
 -- The app waits with collecting: until all have answered and nobody is in the middle of adding more, but not for ever. The
 -- last answer may come late in the evening: then the claims go out in the morning.
 create function public.expense_ask_holds(p_event_id uuid, p_now timestamptz default now())
@@ -55,7 +63,7 @@ returns boolean language sql stable security definer set search_path = public as
     select 1 from event_expense_asks a join events e on e.id = a.event_id
     where a.event_id = p_event_id and (
       extract(hour from p_now at time zone e.timezone) >= 21
-      or ((p_now at time zone e.timezone)::date < (a.asked_at at time zone e.timezone)::date + 2
+      or ((p_now at time zone e.timezone)::date < expense_ask_until(p_event_id)
           and exists (select 1 from expense_ask_people(p_event_id, p_now) x where not x.answered or x.answered_at > p_now - interval '30 minutes'))));
 $$;
 
@@ -80,14 +88,14 @@ returns jsonb language sql stable security definer set search_path = public as $
     'people', case when p_org then count(*) end,
     'missing', case when p_org then coalesce(jsonb_agg(x.member_id) filter (where not x.answered), '[]') end,
     'again', case when p_org then expense_ask_over(p_event_id) end,
-    -- The day the app stops waiting, when it is later than the day it collects anyway.
+    -- The day the app stops waiting, while it does.
     'until', case when p_org then (
-      select (a.asked_at at time zone e.timezone)::date + 2 from event_expense_asks a join events e on e.id = a.event_id
-      where a.event_id = p_event_id and e.payments_collected_at is null and not e.payments_auto_done and bool_or(not x.answered)
-        and (a.asked_at at time zone e.timezone)::date + 2 > greatest(coalesce(e.end_date, e.selected_date) + 1, (now() at time zone e.timezone)::date)) end) end
+      select expense_ask_until(p_event_id) from events e
+      where e.id = p_event_id and e.payments_collected_at is null and not e.payments_auto_done and bool_or(not x.answered)
+        and expense_ask_until(p_event_id) > (now() at time zone e.timezone)::date) end) end
   from expense_ask_people(p_event_id) x;
 $$;
-revoke all on function public.expense_ask_people(uuid, timestamptz), public.expense_ask_holds(uuid, timestamptz), public.expense_ask_over(uuid, timestamptz), public.expense_ask_json(uuid, uuid, boolean) from public, anon, authenticated;
+revoke all on function public.expense_ask_people(uuid, timestamptz), public.expense_ask_until(uuid), public.expense_ask_holds(uuid, timestamptz), public.expense_ask_over(uuid, timestamptz), public.expense_ask_json(uuid, uuid, boolean) from public, anon, authenticated;
 
 -- 2. Asking --------------------------------------------------------------------------------------------------------------
 
@@ -125,8 +133,8 @@ begin
            jsonb_build_object('kind', 'expenses_ask', 'url', '/event/' || p_event_id || '?fane=penger')
     from event_members m
     where m.id = any (v_wait) and m.user_id is not null
-      and not exists (select 1 from notifications n where n.user_id = m.user_id and n.event_id = p_event_id and n.data ->> 'kind' in ('expenses_ask', 'expenses_reminder')
-                      and n.created_at > now() - case when v_new then interval '1 hour' else interval '12 hours' end)
+      and (v_new or not exists (select 1 from notifications n where n.user_id = m.user_id and n.event_id = p_event_id and n.data ->> 'kind' in ('expenses_ask', 'expenses_reminder')
+                      and n.created_at > now() - interval '12 hours'))
     returning user_id
   )
   select coalesce(array_agg(user_id), '{}') into v_sent from sent;
