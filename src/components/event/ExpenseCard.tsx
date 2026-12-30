@@ -74,7 +74,7 @@ function myShareLine(splitBy: SplitBy, weight: number, shares: boolean): string 
  * per person, per adult or per family – children are free. Everyone sees which. On a holiday, and when a list already has
  * something paid in another currency, the amount can be given in that currency with the kroner from Norges Bank's rate.
  */
-export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, style }: { kitRef: KitRef; /** Who pays whom stands under «Betaling» already. */ listed?: boolean; /** Ready to write in, also before there is anything on it. */ startOpen?: boolean; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
+export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, pictures, style }: { kitRef: KitRef; /** Member id to picture, where the page knows them. Initials otherwise. */ pictures?: Record<string, string | null | undefined>; /** Who pays whom stands under «Betaling» already. */ listed?: boolean; /** Ready to write in, also before there is anything on it. */ startOpen?: boolean; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const toast = useToast();
   const setDetails = useSetActivityDetails();
@@ -149,12 +149,13 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
   const mineOwed = summary.transfers.filter((t) => t.from === data.me && !t.settled);
   const mine = data.members.find((m) => m.id === data.me);
   // Per family we settle as one: whose family is mine, and which of us does it.
-  const ours = data.splitBy === 'family' && mine ? data.members.filter((m) => m.id !== mine.id && !!m.household && m.household === mine.household) : [];
+  const ours = data.splitBy === 'family' && mine ? data.members.filter((m) => m.id !== mine.id && !!m.household && m.household === mine.household && (m.shares || data.expenses.some((x) => x.paidBy === m.id))) : [];
   const has = (ids: string[]) => !!data.me && ids.includes(data.me);
   // What concerns me first.
   const transfers = [...summary.transfers].sort((a, b) => Number(has([...b.fromAll, ...b.toAll])) - Number(has([...a.fromAll, ...a.toAll])));
   const ourLead = transfers.find((t) => has([...t.fromAll, ...t.toAll]));
-  const leadId = ourLead ? (has(ourLead.fromAll) ? ourLead.from : ourLead.to) : null;
+  const who = (id: string) => (id === data.me ? 'du' : name(id));
+  const ourWay = !ourLead || listed || collected ? '' : has(ourLead.fromAll) ? `, og ${who(ourLead.from)} betaler` : `, og pengene går til ${ourLead.to === data.me ? 'deg' : name(ourLead.to)}`;
   const myLine = mine ? myShareLine(data.splitBy, mine.weight, mine.shares) : null;
   const chooseSplit = async (splitBy: SplitBy) => {
     if (!split || splitBy === data.splitBy) return;
@@ -228,7 +229,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
             <View key={x.id}>
               {i ? <Divider /> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}>
-                <Avatar name={data.members.find((m) => m.id === x.paidBy)?.name ?? 'Noen'} size={36} />
+                <Avatar name={data.members.find((m) => m.id === x.paidBy)?.name ?? 'Noen'} uri={pictures?.[x.paidBy]} size={36} />
                 <View style={{ flex: 1 }}>
                   <Text variant="headline">{x.mine ? 'Du la ut' : `${name(x.paidBy)} la ut`}</Text>
                   <Text variant="footnote" color="textSecondary">
@@ -256,7 +257,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
           </Text>
           {ours.length ? (
             <Text variant="footnote" color="textSecondary">
-              {`Du og ${namesText(ours.map((m) => m.name))} gjør opp samlet${leadId && !listed ? `, og ${leadId === data.me ? 'du' : name(leadId)} står for det` : ''}.`}
+              {`Du og ${namesText(ours.map((m) => m.name))} gjør opp samlet${ourWay}.`}
             </Text>
           ) : null}
           {myLine ? (
@@ -270,7 +271,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
             </Text>
           ) : listed ? (
             <Text variant="footnote" color="textSecondary">
-              Hvem som betaler hvem, står under Betaling.
+              {payments.data?.plan?.length ? 'Hvem som betaler hvem, står under Betaling.' : 'Med prisen regnet inn går alt opp – ingen skylder noe.'}
             </Text>
           ) : transfers.length ? (
             transfers.map((t) => {
@@ -290,7 +291,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
                       onPress={() => run({ action: t.settled ? 'unsettle' : 'settle', from: t.from, to: t.to, amountOre: t.amountOre }, t.settled ? undefined : 'Markert som betalt')}
                       disabled={act.isPending}
                       accessibilityRole="button"
-                      accessibilityLabel={t.settled ? 'Angre betalt' : 'Marker som betalt'}
+                      accessibilityLabel={`${t.settled ? 'Angre betalt' : 'Marker som betalt'}: ${t.fromName} til ${t.toName}, ${formatKr(t.amountOre)}`}
                       hitSlop={6}
                     >
                       <Text variant="footnote" color={t.settled ? 'textSecondary' : 'primary'}>
@@ -311,7 +312,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
               Beløpene er slått sammen, så det blir få betalinger.
             </Text>
           ) : null}
-          {mineOwed.length && !collected ? (
+          {mineOwed.length && !collected && !listed ? (
             <Text variant="caption" color="textSecondary">
               Arrangøren krever inn, eller appen gjør det dagen etter. Da får du Vipps-nummeret.
             </Text>

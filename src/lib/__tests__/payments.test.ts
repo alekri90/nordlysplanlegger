@@ -181,6 +181,12 @@ test('per family: both in a couple are owed: the others pay one of them, the one
   assert.deepEqual([p.summary.transfers[0].fromName, p.summary.transfers[0].toName], ['b1 og b2', 'a1 og a2']);
 });
 
+test('per family: a child with an invitation of its own pays nothing, and is not named', () => {
+  const p = familyPlans(families.map((x) => (x.id === 'b2' ? { ...x, sharing: false } : x)), [{ paidBy: 'c', amountOre: 100000 }]);
+  const t = p.summary.transfers.find((x) => x.from === 'b1')!;
+  assert.deepEqual([t.fromName, t.fromAll, t.amountOre], ['b1', ['b1'], 20000]);
+});
+
 test('per family: with a price to the organizer, a family still pays once, and it says what for', () => {
   const members = families.map((x) => ({ ...x }));
   const w = expenseWeights(members, 'family', [{ paidBy: 'b2', amountOre: 20000 }, { paidBy: 'a1', amountOre: 80000 }]);

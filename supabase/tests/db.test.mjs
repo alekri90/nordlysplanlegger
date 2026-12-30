@@ -2577,6 +2577,9 @@ console.log('\nNyttårsaften: alternativer, husstander og ting flere tar med');
       await q(`update event_members set household_id = gen_random_uuid() where id = $1`, [ids.kari]);
       await q(`update event_members set household_id = (select household_id from event_members where id = $1), created_at = (select created_at from event_members where id = $1) + interval '1 second' where id = $2`, [ids.kari, ids.ola]);
 
+      // One after the other, so that equal sums always go the same way.
+      for (const [i, who] of [vert, kari, ola, per].entries()) await q(`update event_members set created_at = '2086-01-01'::timestamptz + ($2 || ' minutes')::interval where id = $1`, [await member(who), String(i)]);
+
       // Four families. Ola, who came into the family second, paid it all.
       await paid([[ids.ola, 120000]]);
       assert.deepEqual((await plan()).sort(), ['Lise→Ola 300', 'Nina→Ola 300', 'Per→Ola 300']);

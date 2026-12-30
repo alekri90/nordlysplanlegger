@@ -185,7 +185,8 @@ export function settleExpenses({ members, expenses, settled, splitBy }: ExpenseI
 
   const families = splitBy === 'family';
   const homeOf = (id: string) => members.find((m) => m.id === id)?.household ?? id;
-  const all = (id: string) => (families ? members.filter((m) => homeOf(m.id) === homeOf(id)) : members.filter((m) => m.id === id));
+  // The family: those in it who pay a share or have laid out, not a child with an invitation of its own.
+  const all = (id: string) => members.filter((m) => m.id === id || (families && homeOf(m.id) === homeOf(id) && (m.shares || expenses.some((x) => x.paidBy === m.id))));
   const each = balances.map((b) => ({ id: b.id, ore: b.balanceOre }));
   const transfers = fewestPayments(families ? familiesAsOne(each, homeOf) : each).map((t): ExpenseTransfer => ({
     from: t.from,
