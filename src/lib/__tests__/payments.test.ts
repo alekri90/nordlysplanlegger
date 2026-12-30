@@ -260,6 +260,11 @@ test('a discount: six families, and the one who comes alone pays half', () => {
   assert.deepEqual(expenseSharers(split(50)).map((x) => [x.id, x.discount, x.shareOre]), homes.map((id) => [id, id === 'per' ? 50 : 0, id === 'per' ? 50000 : 100000]));
   assert.deepEqual(expenseSharers(split(100)).map((x) => x.discount), [0, 0, 0, 0, 0, 0]);
   assert.equal(settleExpenses(split(100)).sharers, 6);
+  // A sum that doesn't divide: the share is what they owe.
+  const odd = { ...split(50), expenses: [{ paidBy: 'vert', amountOre: 330000 }] };
+  assert.deepEqual([settleExpenses(odd).perPersonOre, expenseSharers(odd)[1].shareOre, settleExpenses(odd).transfers[0].amountOre], [60000, 60000, 60000]);
+  const third = { ...split(100), expenses: [{ paidBy: 'vert', amountOre: 140000 }] };
+  assert.deepEqual([settleExpenses(third).perPersonOre, expenseSharers(third)[1].shareOre, settleExpenses(third).transfers[0].amountOre], [23300, 23300, 23300]);
 });
 
 test('a discount per adult counts the adults, and a couple with one has it together per family', () => {

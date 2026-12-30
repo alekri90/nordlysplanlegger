@@ -198,8 +198,11 @@ export function settleExpenses({ members, expenses, settled, splitBy }: ExpenseI
     amountOre: t.amountOre,
     settled: settled.some((s) => s.from === t.from && s.to === t.to && s.amountOre === t.amountOre),
   }));
-  return { totalOre, perPersonOre: n ? Math.ceil(totalOre / n / 100) * 100 : 0, sharers: fullShares(members, splitBy) ?? n, balances, transfers };
+  return { totalOre, perPersonOre: n ? toKroner(totalOre / n) : 0, sharers: fullShares(members, splitBy) ?? n, balances, transfers };
 }
+
+/** The nearest krone, as the payments: a share says the same as what is owed for it. */
+const toKroner = (ore: number) => Math.round(whole(ore) / 100) * 100;
 
 /** How many share, for «6 familier deler»: with a discount the weights add up to 5.5. Null when nobody has one. */
 function fullShares(members: ExpenseInput['members'], splitBy: ExpenseInput['splitBy']): number | null {
@@ -231,7 +234,7 @@ export function expenseSharers({ members, expenses, splitBy }: Pick<ExpenseInput
     const all = sharing.filter((m) => homeOf(m) === home);
     // Also what somebody in the family who isn't coming after all carries of it.
     const units = members.filter((m) => homeOf(m) === home).reduce((s, m) => s + weight(m), 0);
-    return { id: all[0].id, ids: all.map((m) => m.id), names: all.map((m) => m.name), discount: 100 - (all[0].percent ?? 100), shareOre: n ? Math.ceil(whole((totalOre * units) / n) / 100) * 100 : 0 };
+    return { id: all[0].id, ids: all.map((m) => m.id), names: all.map((m) => m.name), discount: 100 - (all[0].percent ?? 100), shareOre: n ? toKroner((totalOre * units) / n) : 0 };
   });
 }
 
