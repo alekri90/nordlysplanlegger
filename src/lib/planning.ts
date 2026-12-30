@@ -156,7 +156,7 @@ export interface ExpenseTransfer {
 
 export interface ExpenseSummary {
   totalOre: number;
-  /** What one share is (a person, an adult or a family), rounded up to whole kroner. */
+  /** What one share is (a person, an adult or a family), to the nearest krone as the payments. */
   perPersonOre: number;
   /** Shares in all: people, adults or families. */
   sharers: number;
