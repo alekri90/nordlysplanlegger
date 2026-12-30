@@ -1151,6 +1151,8 @@ export interface ExpenseMember {
   weight: number;
   /** Who comes together: the same for everyone in it. */
   household?: string | null;
+  /** What they pay of a full share: 25, 50 or 75 with a discount, else 100. */
+  percent?: number;
 }
 
 export interface Expense {

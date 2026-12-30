@@ -54,7 +54,7 @@ type ExpensesRow = {
   me: string | null;
   organizer: boolean;
   split_by: SplitBy | null;
-  members: { id: string; name: string; shares: boolean; weight: number | string | null; household?: string | null }[];
+  members: { id: string; name: string; shares: boolean; weight: number | string | null; household?: string | null; percent?: number | null }[];
   expenses: { id: string; paid_by: string; label: string; amount_ore: number; currency: string | null; currency_amount: number | string | null; mine: boolean }[];
   settled: { from: string; to: string; amount_ore: number }[];
   ask?: { by: string; mine: boolean; us: boolean; people: number | null; missing: string[] | null; again: boolean | null; until: string | null } | null;
@@ -74,6 +74,7 @@ export const planningMethods: Pick<
   | 'removePollOption'
   | 'getEventExpenses'
   | 'expenseAction'
+  | 'setExpenseShare'
   | 'listMessageReactions'
   | 'toggleMessageReaction'
 > = {
@@ -155,7 +156,7 @@ export const planningMethods: Pick<
       me: x.me,
       organizer: x.organizer,
       splitBy: x.split_by ?? 'person',
-      members: (x.members ?? []).map((m) => ({ id: m.id, name: m.name, shares: m.shares, weight: Number(m.weight ?? (m.shares ? 1 : 0)), household: m.household ?? null })),
+      members: (x.members ?? []).map((m) => ({ id: m.id, name: m.name, shares: m.shares, weight: Number(m.weight ?? (m.shares ? 1 : 0)), household: m.household ?? null, percent: m.percent ?? 100 })),
       // numeric comes back as a string from some clients: the amount is read as a number either way.
       expenses: (x.expenses ?? []).map((e) => ({
         id: e.id,
@@ -169,6 +170,11 @@ export const planningMethods: Pick<
       ask: x.ask ? { ...x.ask, people: x.ask.people ?? 0, missing: x.ask.missing ?? [], again: x.ask.again ?? false } : null,
     };
     return out;
+  },
+
+  async setExpenseShare(memberId, percent) {
+    const { error } = await getSupabase().rpc('set_expense_share', { p_member_id: memberId, p_percent: percent });
+    fail(error);
   },
 
   async expenseAction(ref, input) {

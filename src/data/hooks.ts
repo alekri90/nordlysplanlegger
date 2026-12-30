@@ -1041,6 +1041,15 @@ export function useExpenseAction(ref: KitRef) {
   });
 }
 
+/** Organizer side: a discount on somebody's share of the expenses. */
+export function useSetExpenseShare() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ memberId, percent }: { memberId: string; percent: number }) => repo.setExpenseShare(memberId, percent),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['expenses'] }), qc.invalidateQueries({ queryKey: ['payments'] })]),
+  });
+}
+
 /** Organizer side: «Be alle legge inn utlegg», and «Purr nå» on those who haven't answered. */
 export function useAskForExpenses(eventId: string) {
   const qc = useQueryClient();

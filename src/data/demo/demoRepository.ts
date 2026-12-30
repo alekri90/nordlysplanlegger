@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { canChangeActivity } from '@/lib/activities';
 import { deadlineFor } from '@/lib/planning';
 import { addDays, daysBetween, periodLabelFor, today } from '@/lib/dates';
-import { expenseWeights } from '@/lib/payments';
+import { expenseWeights, sharePercents, type WeightMember } from '@/lib/payments';
 import { dateStatus } from '@/lib/roleRequest';
 import { isOver } from '@/lib/trip';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
@@ -437,21 +437,21 @@ function viewerMember(e: PlannerEvent, personalGuestId: string | null): EventMem
 const kits = new Map<string, DemoKit>();
 /** Shares of «Utlegg» per member, as expense_weight() on the server. */
 function weightsOf(e: PlannerEvent): Map<string, number> {
+  return expenseWeights(sharersOf(e), e.activityDetails?.splitBy, planning.expensesOf(e.id));
+}
+function sharersOf(e: PlannerEvent): WeightMember[] {
   const k = kitOf(e.id);
   // A holiday is shared by the nights each one is there: their own days, else the whole stay.
   const stay = e.endDate && e.selectedDate ? daysBetween(e.selectedDate, e.endDate) : 1;
-  return expenseWeights(
-    e.members.map((m) => ({
-      id: m.id,
-      sharing: m.status === 'attending' && m.paysShare !== false,
-      household: k.party.get(m.id)?.household ?? null,
-      extraAdults: k.party.get(m.id)?.extraAdults ?? 0,
-      children: k.party.get(m.id)?.children ?? 0,
-      nights: Math.max(1, trip.nightsOf(e.id, m.id) ?? stay),
-    })),
-    e.activityDetails?.splitBy,
-    planning.expensesOf(e.id),
-  );
+  return e.members.map((m) => ({
+    id: m.id,
+    sharing: m.status === 'attending' && m.paysShare !== false,
+    household: k.party.get(m.id)?.household ?? null,
+    extraAdults: k.party.get(m.id)?.extraAdults ?? 0,
+    children: k.party.get(m.id)?.children ?? 0,
+    nights: Math.max(1, trip.nightsOf(e.id, m.id) ?? stay),
+    percent: planning.percentOf(e, m.id),
+  }));
 }
 const kitOf = (eventId: string): DemoKit => {
   let k = kits.get(eventId);
@@ -597,6 +597,8 @@ const planning = createDemoPlanning({
   notify: (userId, n) => notify(userId, n),
   messageEvent: (id) => messages.find((m) => m.id === id)?.eventId ?? null,
   weightsOf: (e) => weightsOf(e),
+  percentsOf: (e) => sharePercents(sharersOf(e), e.activityDetails?.splitBy),
+  eventOfMember: (id) => state.events.find((e) => e.members.some((m) => m.id === id))?.id ?? null,
   householdOf: (e, memberId) => kitOf(e.id).party.get(memberId)?.household ?? memberId,
 });
 

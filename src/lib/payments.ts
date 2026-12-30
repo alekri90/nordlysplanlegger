@@ -22,6 +22,16 @@ export interface WeightMember {
   children?: number;
   /** How many nights this one is there (at least one). */
   nights?: number;
+  /** What they pay of a full share, the way it is shared now: 25, 50 or 75 with a discount. Missing: 100. */
+  percent?: number;
+}
+
+/** What each one pays of a full share. A family has one: the highest of those in it who share. As expense_percent() on the server. */
+export function sharePercents(members: WeightMember[], splitBy: SplitBy | null | undefined): Map<string, number> {
+  if (splitBy !== 'family') return new Map(members.map((m) => [m.id, m.percent ?? 100]));
+  const homes = new Map<string, number>();
+  for (const m of members) if (m.sharing) homes.set(m.household ?? m.id, Math.max(homes.get(m.household ?? m.id) ?? 0, m.percent ?? 100));
+  return new Map(members.map((m) => [m.id, homes.get(m.household ?? m.id) ?? 100]));
 }
 
 /** A family's share is split in parts of this many: a power of two, so that the parts add up to exactly one. */
@@ -32,11 +42,14 @@ const FAMILY_PARTS = 2 ** 20;
  * person: 1 each. adult: 1 each, and the first in a household also carries the adults without an
  * invitation. family: 1 per household, carried by those in it who have laid out (`expenses`), and what is left by the
  * first, so a couple never owes each other. night: a share for every head and night; the first in the household also
- * carries the adults and children without an invitation. Members in the order they joined.
+ * carries the adults and children without an invitation. Somebody with a discount (`percent`) carries less of a share.
+ * Members in the order they joined.
  */
 export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null | undefined, expenses: { paidBy: string; amountOre: number }[] = []): Map<string, number> {
   const out = new Map<string, number>();
   const firstOf = new Map<string, string>();
+  const percents = sharePercents(members, splitBy);
+  const factor = (m: WeightMember) => percents.get(m.id)! / 100;
   for (const m of members) {
     const key = m.household ?? m.id;
     if (m.sharing && !firstOf.has(key)) firstOf.set(key, m.id);
@@ -46,14 +59,17 @@ export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null 
     const total = expenses.reduce((s, x) => s + x.amountOre, 0);
     const homes = new Map<string, WeightMember[]>();
     for (const m of members) homes.set(m.household ?? m.id, [...(homes.get(m.household ?? m.id) ?? []), m]);
+    // How many full shares there are: a family with a discount counts for less than one.
+    const shares = [...homes].reduce((s, [key, home]) => s + (firstOf.has(key) ? factor(home[0]) : 0), 0);
     for (const [key, home] of homes) {
+      const f = factor(home[0]);
       const paid = home.reduce((s, m) => s + paidBy(m.id), 0);
-      const covers = paid > 0 && paid * firstOf.size >= total;
+      const covers = paid > 0 && paid * shares >= total * f;
       // The rest of the share, or only the rounding when the family has laid out for all of it.
       const carrier = covers ? home.reduce((a, m) => (paidBy(m.id) > paidBy(a.id) ? m : a)).id : firstOf.get(key);
-      const part = (id: string) => (!carrier || !paid ? 0 : Math.floor(covers ? (paidBy(id) * FAMILY_PARTS) / paid : (paidBy(id) * firstOf.size * FAMILY_PARTS) / total));
+      const part = (id: string) => (!carrier || !paid ? 0 : Math.floor(covers ? (paidBy(id) * f * FAMILY_PARTS) / paid : (paidBy(id) * shares * FAMILY_PARTS) / total));
       const others = home.reduce((s, m) => s + (m.id === carrier ? 0 : part(m.id)), 0);
-      for (const m of home) out.set(m.id, !firstOf.has(key) ? 0 : m.id === carrier ? 1 - others / FAMILY_PARTS : part(m.id) / FAMILY_PARTS);
+      for (const m of home) out.set(m.id, !firstOf.has(key) ? 0 : m.id === carrier ? f - others / FAMILY_PARTS : part(m.id) / FAMILY_PARTS);
     }
     return out;
   }
@@ -65,7 +81,7 @@ export function expenseWeights(members: WeightMember[], splitBy: SplitBy | null 
       else if (splitBy === 'night') w = Math.max(1, m.nights ?? 1) * (1 + (first ? (m.extraAdults ?? 0) + (m.children ?? 0) : 0));
       else w = 1;
     }
-    out.set(m.id, w);
+    out.set(m.id, w * factor(m));
   }
   return out;
 }

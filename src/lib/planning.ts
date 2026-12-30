@@ -134,7 +134,7 @@ export function pollSummary(poll: Pick<Poll, 'options' | 'closed' | 'winnerOptio
 
 export interface ExpenseInput {
   /** weight: shares each carries (per adult, per family); missing = 1 for those who share. */
-  members: { id: string; name: string; shares: boolean; weight?: number; /** Members who come together. */ household?: string | null }[];
+  members: { id: string; name: string; shares: boolean; weight?: number; /** Members who come together. */ household?: string | null; /** What they pay of a full share: 25, 50 or 75 with a discount. */ percent?: number }[];
   expenses: { paidBy: string; amountOre: number }[];
   settled: { from: string; to: string; amountOre: number }[];
   /** «Per familie»: a family settles as one. */
@@ -198,7 +198,41 @@ export function settleExpenses({ members, expenses, settled, splitBy }: ExpenseI
     amountOre: t.amountOre,
     settled: settled.some((s) => s.from === t.from && s.to === t.to && s.amountOre === t.amountOre),
   }));
-  return { totalOre, perPersonOre: n ? Math.ceil(totalOre / n / 100) * 100 : 0, sharers: n, balances, transfers };
+  return { totalOre, perPersonOre: n ? Math.ceil(totalOre / n / 100) * 100 : 0, sharers: fullShares(members, splitBy) ?? n, balances, transfers };
+}
+
+/** How many share, for «6 familier deler»: with a discount the weights add up to 5.5. Null when nobody has one. */
+function fullShares(members: ExpenseInput['members'], splitBy: ExpenseInput['splitBy']): number | null {
+  const sharing = members.filter((m) => m.shares);
+  if (!sharing.some((m) => (m.percent ?? 100) < 100)) return null;
+  if (splitBy === 'family') return new Set(sharing.map((m) => m.household ?? m.id)).size;
+  return Math.round(sharing.reduce((s, m) => s + ((m.weight ?? 1) * 100) / (m.percent ?? 100), 0));
+}
+
+/** One who pays a share of the expenses, or per family everyone in it. */
+export interface ExpenseSharer {
+  /** The first one's member id: a discount is set on that. */
+  id: string;
+  ids: string[];
+  names: string[];
+  /** 0, 25, 50 or 75. */
+  discount: number;
+  /** Their share of what has been laid out so far, in whole kroner. */
+  shareOre: number;
+}
+
+export function expenseSharers({ members, expenses, splitBy }: Pick<ExpenseInput, 'members' | 'expenses' | 'splitBy'>): ExpenseSharer[] {
+  const totalOre = expenses.reduce((s, x) => s + x.amountOre, 0);
+  const weight = (m: ExpenseInput['members'][number]) => m.weight ?? (m.shares ? 1 : 0);
+  const n = members.reduce((s, m) => s + weight(m), 0);
+  const homeOf = (m: ExpenseInput['members'][number]) => (splitBy === 'family' ? (m.household ?? m.id) : m.id);
+  const sharing = members.filter((m) => m.shares);
+  return [...new Set(sharing.map(homeOf))].map((home) => {
+    const all = sharing.filter((m) => homeOf(m) === home);
+    // Also what somebody in the family who isn't coming after all carries of it.
+    const units = members.filter((m) => homeOf(m) === home).reduce((s, m) => s + weight(m), 0);
+    return { id: all[0].id, ids: all.map((m) => m.id), names: all.map((m) => m.name), discount: 100 - (all[0].percent ?? 100), shareOre: n ? Math.ceil(whole((totalOre * units) / n) / 100) * 100 : 0 };
+  });
 }
 
 // ---------------------------------------------------------------------------

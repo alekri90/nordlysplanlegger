@@ -2,19 +2,20 @@ import { useMemo, useState } from 'react';
 import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePayPhoneRequired } from '@/components/payments/PhonePrompt';
-import { Avatar, Button, Card, Chip, Divider, Icon, Input, PressableScale, Segmented, Text, useToast } from '@/components/ui';
+import { Avatar, Button, Card, Chip, Divider, Icon, IconButton, Input, PressableScale, Segmented, Text, useToast } from '@/components/ui';
 import { useEventExpenses, useEventPayments, useExpenseAction, useSetActivityDetails } from '@/data/hooks';
 import type { KitRef, PlannerEvent, RemindResult } from '@/data/types';
 import { CURRENCIES, currencyInfo, formatMoney, parseAmount, rateDayText, toKr } from '@/lib/currency';
 import { haptics } from '@/lib/haptics';
 import type { SplitBy } from '@/lib/payments';
 import { expenseQuestion } from '@/lib/planMoney';
-import { namesText, settleExpenses } from '@/lib/planning';
+import { expenseSharers, namesText, settleExpenses } from '@/lib/planning';
 import { formatKr, parseKr } from '@/lib/price';
 import { useRates } from '@/lib/useRates';
 import { radius, spacing, useColors } from '@/theme';
 
 import { AskForExpenses } from './AskForExpenses';
+import { DiscountSheet } from './DiscountSheet';
 
 /**
  * «Utlegg»: who paid for what, and who owes whom so that everyone who is coming pays the same.
@@ -77,7 +78,7 @@ function myShareLine(splitBy: SplitBy, weight: number, shares: boolean): string 
  * per person, per adult or per family – children are free. Everyone sees which. On a holiday, and when a list already has
  * something paid in another currency, the amount can be given in that currency with the kroner from Norges Bank's rate.
  */
-export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, pictures, onUnreached, style }: { kitRef: KitRef; /** The organizer can ask everyone to add theirs. Gets who the app can't tell. */ onUnreached?: (result: RemindResult) => void; /** Member id to picture, where the page knows them. Initials otherwise. */ pictures?: Record<string, string | null | undefined>; /** Who pays whom stands under «Betaling» already. */ listed?: boolean; /** Ready to write in, also before there is anything on it. */ startOpen?: boolean; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
+export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, pictures, onUnreached, hasPrice = false, style }: { kitRef: KitRef; /** The plan has a price of its own, beside what is laid out. */ hasPrice?: boolean; /** The organizer can ask everyone to add theirs. Gets who the app can't tell. */ onUnreached?: (result: RemindResult) => void; /** Member id to picture, where the page knows them. Initials otherwise. */ pictures?: Record<string, string | null | undefined>; /** Who pays whom stands under «Betaling» already. */ listed?: boolean; /** Ready to write in, also before there is anything on it. */ startOpen?: boolean; split?: { event: PlannerEvent; typeId: string } | null; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const toast = useToast();
   const setDetails = useSetActivityDetails();
@@ -94,6 +95,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
   const [kroner, setKroner] = useState<string | null>(null);
   // One line until somebody has paid for something.
   const [open, setOpen] = useState(startOpen);
+  const [discounts, setDiscounts] = useState(false);
   const isForeign = currency !== 'NOK';
   // Only fetched once a foreign currency is picked.
   const rates = useRates(isForeign);
@@ -161,7 +163,9 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
   const ourLead = transfers.find((t) => has([...t.fromAll, ...t.toAll]));
   const who = (id: string) => (id === data.me ? 'du' : name(id));
   const ourWay = !ourLead || listed || collected ? '' : has(ourLead.fromAll) ? `, og ${who(ourLead.from)} betaler` : `, og pengene går til ${ourLead.to === data.me ? 'deg' : name(ourLead.to)}`;
-  const myLine = mine ? myShareLine(data.splitBy, mine.weight, mine.shares) : null;
+  const myLine = mine ? myShareLine(data.splitBy, Math.round((mine.weight * 100) / (mine.percent ?? 100)), mine.shares) : null;
+  const sharers = expenseSharers(data);
+  const canDiscount = data.organizer && !!kitRef.eventId && sharers.length > 1;
   const chooseSplit = async (splitBy: SplitBy) => {
     if (!split || splitBy === data.splitBy) return;
     try {
@@ -241,6 +245,8 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
             {formatKr(summary.totalOre)} totalt
           </Text>
         ) : null}
+        {/* A full-size button that doesn't make the line any taller. */}
+        {canDiscount ? <IconButton icon="settings" accessibilityLabel="Rabatt på utlegg" onPress={() => setDiscounts(true)} style={{ margin: -spacing.md }} /> : null}
       </View>
 
       {question ? (
@@ -310,6 +316,13 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
           <Text variant="footnote" color="textSecondary">
             {shareLine(data.splitBy, summary.perPersonOre, summary.sharers)}
           </Text>
+          {sharers
+            .filter((s) => s.discount)
+            .map((s) => (
+              <Text key={s.id} variant="footnote" color="textSecondary">
+                {`${has(s.ids) ? (s.ids.length > 1 ? 'Dere' : 'Du') : namesText(s.names)} har ${s.discount} % rabatt, så andelen er ${formatKr(s.shareOre)}.`}
+              </Text>
+            ))}
           {ours.length ? (
             <Text variant="footnote" color="textSecondary">
               {`Du og ${namesText(ours.map((m) => m.name))} gjør opp samlet${ourWay}.`}
@@ -378,6 +391,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
       {question ? null : form}
       {data.organizer && onUnreached && kitRef.eventId ? <AskForExpenses eventId={kitRef.eventId} data={data} onUnreached={onUnreached} /> : null}
       {phone.element}
+      {canDiscount ? <DiscountSheet visible={discounts} data={data} pictures={pictures} collected={collected} hasPrice={hasPrice} onClose={() => setDiscounts(false)} /> : null}
     </Card>
   );
 }

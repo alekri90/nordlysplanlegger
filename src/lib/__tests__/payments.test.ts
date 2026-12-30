@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { breakdownText, expenseWeights, fewestPayments, paymentPlan, priceToOrganizer } from '../payments.ts';
-import { settleExpenses } from '../planning.ts';
+import { breakdownText, expenseWeights, fewestPayments, paymentPlan, priceToOrganizer, sharePercents } from '../payments.ts';
+import { expenseSharers, settleExpenses } from '../planning.ts';
 import { formatKr } from '../price.ts';
 
 const m = (id: string, name: string, extra: Partial<{ attending: boolean; hasPlace: boolean; paysShare: boolean }> = {}) => ({ id, name, attending: true, hasPlace: true, paysShare: true, ...extra });
@@ -242,4 +242,36 @@ test('seats at a festival table: half a krone from rounding is not a claim back'
     throughOwner: true,
   });
   assert.deepEqual(plan, []);
+});
+
+test('a discount: six families, and the one who comes alone pays half', () => {
+  const homes = ['vert', 'kari', 'ola', 'per', 'nina', 'jon'];
+  const who = (percent: number) => homes.map((id) => ({ id, sharing: true, household: `h-${id}`, percent: id === 'per' ? percent : undefined }));
+  const expenses = [{ paidBy: 'vert', amountOre: 550000 }];
+  const split = (percent: number) => {
+    const members = who(percent);
+    const w = expenseWeights(members, 'family', expenses);
+    const p = sharePercents(members, 'family');
+    return { members: members.map((x) => ({ id: x.id, name: x.id, shares: true, household: x.household, weight: w.get(x.id)!, percent: p.get(x.id)! })), expenses, settled: [], splitBy: 'family' as const };
+  };
+  const s = settleExpenses(split(50));
+  assert.deepEqual([s.perPersonOre, s.sharers], [100000, 6], 'a full share, and six families, not 5.5');
+  assert.deepEqual(s.transfers.map((x) => [x.from, x.amountOre]), [['kari', 100000], ['ola', 100000], ['nina', 100000], ['jon', 100000], ['per', 50000]]);
+  assert.deepEqual(expenseSharers(split(50)).map((x) => [x.id, x.discount, x.shareOre]), homes.map((id) => [id, id === 'per' ? 50 : 0, id === 'per' ? 50000 : 100000]));
+  assert.deepEqual(expenseSharers(split(100)).map((x) => x.discount), [0, 0, 0, 0, 0, 0]);
+  assert.equal(settleExpenses(split(100)).sharers, 6);
+});
+
+test('a discount per adult counts the adults, and a couple with one has it together per family', () => {
+  const adults = [{ id: 'a', sharing: true, extraAdults: 1, percent: 50 }, { id: 'b', sharing: true }, { id: 'c', sharing: true }];
+  const w = expenseWeights(adults, 'adult');
+  assert.deepEqual([...w.values()], [1, 1, 1]);
+  const members = adults.map((x) => ({ id: x.id, name: x.id, shares: true, weight: w.get(x.id)!, percent: x.percent ?? 100 }));
+  assert.equal(settleExpenses({ members, expenses: [{ paidBy: 'b', amountOre: 30000 }], settled: [], splitBy: 'adult' }).sharers, 4, 'four adults, two of them for half');
+  const couple = [{ id: 'a', sharing: true, household: 'h', percent: 50 }, { id: 'b', sharing: true, household: 'h', percent: 50 }, { id: 'c', sharing: true, household: 'h2' }];
+  assert.deepEqual([...sharePercents(couple, 'family').values()], [50, 50, 100]);
+  const list = expenseSharers({ members: couple.map((x) => ({ id: x.id, name: x.id, shares: true, household: x.household, weight: expenseWeights(couple, 'family').get(x.id)!, percent: sharePercents(couple, 'family').get(x.id)! })), expenses: [{ paidBy: 'c', amountOre: 30000 }], splitBy: 'family' });
+  assert.deepEqual(list.map((x) => [x.names.join('+'), x.discount, x.shareOre]), [['a+b', 50, 10000], ['c', 0, 20000]]);
+  // One more in the family pays a full share: then all of them do.
+  assert.equal(sharePercents([...couple, { id: 'd', sharing: true, household: 'h' }], 'family').get('a'), 100);
 });

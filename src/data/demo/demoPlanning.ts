@@ -18,6 +18,9 @@ export type DemoPlanningDeps = {
   messageEvent: (messageId: string) => string | null;
   /** Shares of the expenses per member (per person, adult or family). */
   weightsOf: (e: PlannerEvent) => Map<string, number>;
+  /** What each one pays of a full share. */
+  percentsOf: (e: PlannerEvent) => Map<string, number>;
+  eventOfMember: (memberId: string) => string | null;
   /** Who comes together. */
   householdOf: (e: PlannerEvent, memberId: string) => string;
 };
@@ -53,6 +56,9 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
   // «Be alle legge inn utlegg», as event_expense_asks and event_expense_answers.
   const asks = new Map<string, { at: number; by: string; told: Map<string, number> }>();
   const noneAt = new Map<string, number>();
+  // As event_expense_shares: member and how it is shared.
+  const shares = new Map<string, number>();
+  const shareKey = (e: PlannerEvent, memberId: string) => `${e.activityDetails?.splitBy ?? 'person'}:${memberId}`;
   const settled = new Map<string, { from: string; to: string; amountOre: number }[]>();
   const reactions: { messageId: string; userId: string; name: string; emoji: ReactionEmoji; at: number }[] = [];
   let seeded = false;
@@ -317,6 +323,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
     | 'removePollOption'
     | 'getEventExpenses'
     | 'expenseAction'
+    | 'setExpenseShare'
     | 'askForExpenses'
     | 'listMessageReactions'
     | 'toggleMessageReaction'
@@ -485,12 +492,26 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
         members: e.members
           .filter((m) => m.status === 'attending' || list.some((x) => x.paidBy === m.id))
           .sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'))
-          .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false, weight: weights.get(m.id) ?? 0, household: d.householdOf(e, m.id) })),
+          .map((m) => ({ id: m.id, name: first(m.person.name), shares: m.status === 'attending' && m.paysShare !== false, weight: weights.get(m.id) ?? 0, household: d.householdOf(e, m.id), percent: d.percentsOf(e).get(m.id) ?? 100 })),
         expenses: list.map((x) => ({ ...x, currency: x.currency ?? null, mine: x.paidBy === me?.id })),
         settled: [...(settled.get(e.id) ?? [])],
         ask: askOf(e, me?.id, org),
       };
       return out;
+    },
+
+    /** Mirrors set_expense_share. */
+    async setExpenseShare(memberId, percent) {
+      await d.wait(200);
+      const eventId = d.eventOfMember(memberId);
+      if (!eventId) throw new Error('not_organizer');
+      const { e, org } = d.kitResolve({ eventId });
+      if (!org) throw new Error('not_organizer');
+      const family = e.activityDetails?.splitBy === 'family';
+      for (const m of e.members.filter((x) => x.id === memberId || (family && d.householdOf(e, x.id) === d.householdOf(e, memberId)))) {
+        if (percent < 100) shares.set(shareKey(e, m.id), percent);
+        else shares.delete(shareKey(e, m.id));
+      }
     },
 
     async expenseAction(ref, input) {
@@ -579,6 +600,7 @@ export function createDemoPlanning(d: DemoPlanningDeps) {
       return (expenses.get(eventId) ?? []).map((x) => ({ paidBy: x.paidBy, amountOre: x.amountOre }));
     },
     settledOf: (eventId: string) => settled.get(eventId) ?? [],
+    percentOf: (e: PlannerEvent, memberId: string) => shares.get(shareKey(e, memberId)) ?? 100,
     /** «Har du lagt ut for noe?» waits for this member. */
     expensesWait: (e: PlannerEvent, memberId: string) => askedPeople(e).some((p) => p.m.id === memberId && !p.answered),
     /** The money is collected: nobody is asked any more. */

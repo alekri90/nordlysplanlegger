@@ -341,6 +341,8 @@ export interface Repository {
   expenseAction(ref: KitRef & { eventId?: string | null }, input: ExpenseAction): Promise<void>;
   /** «Be alle legge inn utlegg»: everyone coming is asked; again, those who haven't answered. */
   askForExpenses(eventId: string): Promise<RemindResult>;
+  /** What somebody pays of a full share of the expenses, or per family all of them: 25, 50, 75, or 100 for a full one. */
+  setExpenseShare(memberId: string, percent: number): Promise<void>;
   listMessageReactions(eventId: string): Promise<MessageReaction[]>;
 
   // --- Betaling ----------------------------------------------------------------
