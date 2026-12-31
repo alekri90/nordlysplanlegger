@@ -123,6 +123,9 @@ type EventRow = {
     pays_share: boolean;
     answer_set_by: string | null;
     invited_by: string | null;
+    household_id: string | null;
+    party_extra_adults: number;
+    party_children: number;
     profile: ProfileRow | null;
     availability: { date_option_id: string; status: string }[];
   }[];
@@ -160,7 +163,7 @@ const EVENT_SELECT = `
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
   location:event_locations(name, address, details_pending),
   options:event_date_options!event_date_options_event_id_fkey(id, date, start_time, end_date),
-  members:event_members!event_members_event_id_fkey(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by, invited_by,
+  members:event_members!event_members_event_id_fkey(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by, invited_by, household_id, party_extra_adults, party_children,
     profile:profiles(id, display_name, avatar_url, username),
     availability:event_availability(date_option_id, status)),
   invites:event_invites(token, revoked_at, guest_profile_id, created_by),
@@ -332,6 +335,9 @@ function toEvent(r: EventRow): PlannerEvent {
       paysShare: m.pays_share,
       answerSetBy: m.answer_set_by,
       invitedBy: m.invited_by,
+      household: m.household_id,
+      extraAdults: m.party_extra_adults,
+      children: m.party_children,
     })),
     maxParticipants: r.max_participants,
     placesTaken: r.places_taken,

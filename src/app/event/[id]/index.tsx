@@ -68,6 +68,7 @@ import { ReportForm } from '@/components/people/ReportSheet';
 import { thumb } from '@/lib/categories';
 import { formatLong, formatMedium, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
+import { alongCount, companyNotes } from '@/lib/headcount';
 import { invitedLine, inviters } from '@/lib/inviters';
 import { countdown, firstName, timePart } from '@/lib/eventText';
 import { isNoNetwork } from '@/lib/network';
@@ -390,7 +391,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const invitedBy = inviters(e, meId);
   const coming = e.members.filter((m) => m.status === 'attending').sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'));
   // A festival: those who come with somebody, without an answer of their own, count too.
-  const along = festival ? (festivalQ.data?.along ?? 0) : 0;
+  const along = festival ? (festivalQ.data?.along ?? 0) : alongCount(e);
+  const brings = companyNotes(e);
   const placesLabel = e.maxParticipants
     ? full
       ? `Fullt${waitlist.length ? ` · ${waitlist.length} venter` : ''}`
@@ -1115,7 +1117,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         onClose={() => setWhoOpen(false)}
         subtitle={e.maxParticipants ? placesLabel : undefined}
         role={activity && e.activityRole?.status === 'confirmed' && e.activityRole.name ? { label: activity.role.label, name: e.activityRole.name } : null}
-        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
+        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : (brings.get(m.id) ?? invitedLine(invitedBy.get(m.id))), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         along={along}
         waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, note: invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         onPressPerson={(id, ev) => fromWho(id, ev, people.onPress)}

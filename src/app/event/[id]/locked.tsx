@@ -11,6 +11,7 @@ import { useEvent, useEventPeopleStatus } from '@/data/hooks';
 import { thumb } from '@/lib/categories';
 import { formatLong } from '@/lib/dates';
 import { clockSpan } from '@/lib/eventLength';
+import { comingTotal } from '@/lib/headcount';
 import { formatRange } from '@/lib/planning';
 import { addEventToCalendar } from '@/lib/eventActions';
 import { toldNowLine, withoutPush } from '@/lib/reach';
@@ -37,7 +38,7 @@ export default function Locked() {
   if (!e) return <Screen><PageSkeleton /></Screen>;
 
   const done = () => router.replace(`/event/${id}`);
-  const coming = e.members.filter((m) => m.status === 'attending').length;
+  const coming = comingTotal(e);
 
   return (
     <Screen>
