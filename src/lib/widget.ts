@@ -98,13 +98,23 @@ export const PICTURE_WIDTH = 480;
 export const MAX_PICTURE_PIXELS = 300_000;
 
 /**
+ * A picture for the widget and the Live Activity: at most `width` wide, and never taller than that. A
+ * portrait photo is 480 × 720 when only the width is asked for, which is too many pixels, and the widget
+ * lost its picture. Unsplash cuts the top and bottom off (max-h), which the widget would have done anyway.
+ */
+export function widgetPicture(url: string, width = PICTURE_WIDTH): string {
+  const small = thumb(url, width);
+  return small.includes('images.unsplash.com') ? `${small}${small.includes('?') ? '&' : '?'}max-h=${width}` : small;
+}
+
+/**
  * Where to fetch a picture, best first. A photo someone uploaded (Supabase Storage) is full size: first
- * ask Storage for a smaller one, then the original (kept only if it's small enough).
+ * ask Storage for one that fits in a square of `width`, then the original (kept only if it's small enough).
  */
 export function pictureSources(url: string, width = PICTURE_WIDTH): string[] {
   const marker = '/storage/v1/object/public/';
   if (!url.includes(marker)) return [url];
-  const resized = `${url.replace(marker, '/storage/v1/render/image/public/')}${url.includes('?') ? '&' : '?'}width=${width}&resize=contain&quality=75`;
+  const resized = `${url.replace(marker, '/storage/v1/render/image/public/')}${url.includes('?') ? '&' : '?'}width=${width}&height=${width}&resize=contain&quality=75`;
   return [resized, url];
 }
 
@@ -191,7 +201,7 @@ function nextEvent(e: PlannerEvent, at: number, countdownHours: number): WidgetE
     timer,
     detail: e.activityTheme ? `${themeLabel}: ${e.activityTheme}` : (e.location?.name ?? null),
     coming: coming(e),
-    image: e.coverImageUrl ? thumb(e.coverImageUrl, PICTURE_WIDTH) : null,
+    image: e.coverImageUrl ? widgetPicture(e.coverImageUrl) : null,
     ...(act && { playing: `Nå: ${act.title}` }),
     ...(following && { upNext: `${following.time} ${following.title}` }),
   };
@@ -201,11 +211,11 @@ function laterEvent(e: PlannerEvent): WidgetLater {
   const when = e.selectedDate
     ? [formatShort(e.selectedDate), formatTime(e.startTime), `${coming(e)} kommer`].filter(Boolean).join(' · ')
     : 'Dere finner dag sammen';
-  return { id: e.id, title: e.title, url: eventUrl(e.id), when, image: e.coverImageUrl ? thumb(e.coverImageUrl, 200) : null };
+  return { id: e.id, title: e.title, url: eventUrl(e.id), when, image: e.coverImageUrl ? widgetPicture(e.coverImageUrl, 200) : null };
 }
 
 export function widgetIdeas(): WidgetIdea[] {
-  return featuredCards().map((c) => ({ title: c.title, url: `${APP_URL}ny?idee=${encodeURIComponent(c.title)}`, image: thumb(c.cover, 400) }));
+  return featuredCards().map((c) => ({ title: c.title, url: `${APP_URL}ny?idee=${encodeURIComponent(c.title)}`, image: widgetPicture(c.cover, 400) }));
 }
 
 /** The dated plans still to show at `at`, the earliest start first (without a time: as the day ends). */
@@ -225,7 +235,7 @@ export function widgetProps(lists: WidgetLists, at: number, countdownHours: numb
     invitations: lists.invitations,
     // Only shown with nothing ahead; left out otherwise, as the timeline is stored on the phone entry by entry.
     ideas: next ? [] : widgetIdeas(),
-    gatherImage: next ? null : thumb(GATHER_PHOTO, PICTURE_WIDTH),
+    gatherImage: next ? null : widgetPicture(GATHER_PHOTO),
     homeUrl: APP_URL,
     planUrl: `${APP_URL}ny`,
     ideasUrl: `${APP_URL}ny?ideer=1`,

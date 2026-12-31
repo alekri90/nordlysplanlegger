@@ -50,7 +50,8 @@ async function publish(entries: WidgetEntry[]) {
   if (key === published) return;
   // Without pictures (no shared folder, no network) the widget still gets the texts.
   let pictureError = '';
-  const local = await savePictures(widgetImages(entries)).catch((e: unknown) => {
+  const pictures = widgetImages(entries);
+  const local = await savePictures(pictures).catch((e: unknown) => {
     pictureError = ` · bilder: ${String(e)}`;
     return {} as Record<string, string>;
   });
@@ -63,7 +64,8 @@ async function publish(entries: WidgetEntry[]) {
     status(`feil: ${String(e)}`);
     return;
   }
-  published = key;
+  // A picture that couldn't be fetched (no network) is tried again the next time the plans are read.
+  if (pictures.every((url) => local[url])) published = key;
 }
 
 /** Saves each picture once (measured, see ./pictures) and removes the ones no longer shown. URL → local file. */
