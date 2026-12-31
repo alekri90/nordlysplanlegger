@@ -8285,6 +8285,262 @@ console.log('\nOppgaver: velg selv, få tildelt, og appen følger opp');
   });
 }
 
+console.log('\nSommerfest: påmelding med frist, og alle kan ta med én');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const p = {};
+  for (const [k, name] of [['vert', 'Emma Sommer'], ['kari', 'Kari Sommer'], ['ola', 'Ola Sommer'], ['per', 'Per Sommer'], ['lise', 'Lise Sommer'], ['ny', 'Sara Sommer']]) p[k] = await newUser(`sommer-${k}@example.com`, { display_name: name, username: `sommer${k}` });
+  for (const k of ['kari', 'ola', 'per', 'lise', 'ny']) { await as(p.vert); await q('select send_friend_request($1)', [p[k]]); await as(p[k]); await q('select send_friend_request($1)', [p.vert]); }
+  await phones(p.vert, p.kari, p.ola, p.per, p.lise, p.ny);
+  const ALL = ['program', 'signup', 'plus_one'];
+  const make = async ({ blocks = ALL, until = '2088-06-10', type = 'summer_party', max = null, ...over } = {}) => {
+    const [{ r }] = await asUser(p.vert, `select create_event($1) r`, [{ title: 'Sommerfest', category: 'party', date_mode: 'fixed', fixed_date: '2088-06-20', member_user_ids: [p.kari, p.ola, p.per, p.lise], guest_names: ['Tiril'], ...over }]);
+    await asUser(p.vert, `select set_activity_details($1, $2, $3)`, [r.event_id, type, { fields: {}, blocks }]);
+    await asUser(p.vert, `update events set signup_until = $2, max_participants = $3 where id = $1`, [r.event_id, until, max]);
+    const link = (await q(`select token from event_invites where event_id = $1 and guest_profile_id is null limit 1`, [r.event_id]))[0]?.token;
+    return { ev: r.event_id, tiril: r.guests[0].token, link };
+  };
+  const row = async (ev, u) => (await q(`select id, status::text, party_extra_adults extra, party_children children, party_names names, household_id home, party_set_at is not null as said from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0];
+  const kit = async (ev, u) => (await asUser(u, `select get_event_kit($1) k`, [ev]))[0].k;
+  const answer = (ev, u, s) => asUser(u, `update event_members set status = $3, responded_at = now() where event_id = $1 and user_id = $2`, [ev, u, s]);
+  const taken = async (ev) => (await q(`select event_places_taken($1) n`, [ev]))[0].n;
+  const along = (ev, u, names = ['Thea'], adults = 2) => asUser(u, `select kit_set_party(p_event_id => $1, p_adults => $2, p_children => 0, p_names => $3)`, [ev, adults, names]);
+  const over = (ev) => q(`update events set signup_until = current_date - 1 where id = $1`, [ev]);
+  const waits = async (ev, u) => (await asUser(u, 'select my_questions() r'))[0].r.events.find((e) => e.event_id === ev)?.needs ?? null;
+
+  await check('«Kommer», and then one question: do you bring somebody?', async () => {
+    const { ev } = await make();
+    assert.deepEqual(await waits(ev, p.kari), ['rsvp']);
+    await answer(ev, p.kari, 'attending');
+    assert.deepEqual(await waits(ev, p.kari), ['party']);
+    await along(ev, p.kari);
+    assert.equal(await waits(ev, p.kari), null);
+    const k = await kit(ev, p.ola);
+    const home = k.party.households.find((h) => h.members.some((m) => m.name === 'Kari'));
+    assert.deepEqual([home.adults, home.names, home.set, k.plus_one], [2, ['Thea'], true, { open: true }]);
+    await answer(ev, p.ola, 'attending');
+    await along(ev, p.ola, [], 1);
+    assert.equal(await waits(ev, p.ola), null, 'alone is an answer too');
+    assert.equal(await taken(ev), 4, 'Emma, Kari and Thea, and Ola');
+  });
+
+  await check('one each: a guest can bring no more, the organizer adds whoever they like, also for somebody else', async () => {
+    const { ev, tiril } = await make();
+    await answer(ev, p.kari, 'attending');
+    await assert.rejects(along(ev, p.kari, ['Thea', 'Filip'], 3), /only_one_along/);
+    await assert.rejects(asUser(p.kari, `select kit_set_party($1, 1, 1)`, [ev]), /only_one_along/);
+    const kari = (await row(ev, p.kari)).id;
+    await asUser(p.vert, `select kit_set_party(p_event_id => $1, p_adults => 3, p_children => 1, p_member_id => $2, p_names => $3)`, [ev, kari, [' Thea ', '', 'Filip', 'Ida']]);
+    assert.deepEqual([(await row(ev, p.kari)).names, await taken(ev)], [['Thea', 'Filip', 'Ida'], 5]);
+    await asUser(p.kari, `select kit_set_party($1, 3, 1)`, [ev]);
+    assert.deepEqual([(await row(ev, p.kari)).names, (await row(ev, p.kari)).extra], [['Thea', 'Filip', 'Ida'], 2], 'saved again: as the organizer set it');
+    await along(ev, p.kari, ['Thea'], 2);
+    assert.equal(await taken(ev), 3);
+    // Taking somebody else along who is on the plan: they answer for themselves.
+    await answer(ev, p.ola, 'attending');
+    await along(ev, p.ola, ['Lars']);
+    await asUser(p.kari, `select kit_set_party($1, 2, 0, $2)`, [ev, [(await row(ev, p.ola)).id]]);
+    assert.deepEqual([(await row(ev, p.ola)).names, (await row(ev, p.ola)).home], [['Lars'], null]);
+    await assert.rejects(asUser(p.per, `select kit_set_party($1, 2, 0)`, [ev]), /rsvp_first/);
+    await assert.rejects(asUser(p.ola, `select kit_set_party(p_event_id => $1, p_adults => 1, p_children => 0, p_member_id => $2)`, [ev, kari]), /not_allowed/);
+    // Without an account it is the same.
+    await asAnon(`select respond_rsvp($1, true)`, [tiril]);
+    await asAnon(`select kit_set_party(p_event_id => null, p_adults => 2, p_children => 0, p_token => $1, p_names => '{Nora}')`, [tiril]);
+    await assert.rejects(asAnon(`select kit_set_party(p_event_id => null, p_adults => 3, p_children => 0, p_token => $1)`, [tiril]), /only_one_along/);
+    assert.equal(await taken(ev), 7);
+  });
+
+  await check('without the part nobody brings anybody', async () => {
+    const { ev } = await make({ blocks: ['program', 'signup'] });
+    await answer(ev, p.kari, 'attending');
+    assert.equal(await waits(ev, p.kari), null);
+    assert.equal((await kit(ev, p.kari)).plus_one, null);
+    await assert.rejects(along(ev, p.kari), /only_one_along/);
+    await asUser(p.kari, `select kit_set_party($1, 1, 0)`, [ev]);
+  });
+
+  await check('full: the last place goes to one of them, and is free again when somebody comes alone after all', async () => {
+    const { ev } = await make({ max: 4 });
+    await answer(ev, p.kari, 'attending');
+    await answer(ev, p.ola, 'attending');
+    await along(ev, p.kari);
+    await assert.rejects(along(ev, p.ola), /ikke plass til flere/);
+    assert.equal(await waits(ev, p.ola), null, 'and it is not asked about');
+    assert.deepEqual((await kit(ev, p.ola)).plus_one, { open: false });
+    await answer(ev, p.per, 'attending');
+    assert.equal((await row(ev, p.per)).status, 'waitlisted');
+    await along(ev, p.kari, [], 1);
+    assert.deepEqual([(await row(ev, p.per)).status, await taken(ev)], ['attending', 4]);
+    // The organizer decides themselves, also past the limit.
+    await asUser(p.vert, `select kit_set_party(p_event_id => $1, p_adults => 2, p_children => 0, p_member_id => $2)`, [ev, (await row(ev, p.kari)).id]);
+    assert.equal(await taken(ev), 5);
+  });
+
+  await check('two who come together leave two places, and nobody comes along with somebody who isn’t coming', async () => {
+    const { ev } = await make({ max: 3 });
+    await answer(ev, p.kari, 'attending');
+    await along(ev, p.kari);
+    for (const u of [p.ola, p.per]) await answer(ev, u, 'attending');
+    assert.deepEqual([(await row(ev, p.ola)).status, (await row(ev, p.per)).status], ['waitlisted', 'waitlisted']);
+    await answer(ev, p.kari, 'declined');
+    const k = await row(ev, p.kari);
+    assert.deepEqual([k.status, k.extra, k.names, k.said], ['declined', 0, [], false]);
+    assert.deepEqual([(await row(ev, p.ola)).status, (await row(ev, p.per)).status, await taken(ev)], ['attending', 'attending', 3]);
+  });
+
+  await check('fewer places afterwards: those who answered first stay, counted with whom they bring', async () => {
+    const { ev } = await make();
+    for (const u of [p.kari, p.ola, p.per]) await answer(ev, u, 'attending');
+    await q(`update event_members set responded_at = now() - interval '3 hours' where event_id = $1 and user_id = $2`, [ev, p.kari]);
+    await q(`update event_members set responded_at = now() - interval '2 hours' where event_id = $1 and user_id = $2`, [ev, p.ola]);
+    await along(ev, p.ola);
+    await q(`update events set max_participants = 4 where id = $1`, [ev]);
+    await q(`select apply_capacity($1)`, [ev]);
+    assert.deepEqual([(await row(ev, p.kari)).status, (await row(ev, p.ola)).status, (await row(ev, p.per)).status, await taken(ev)], ['attending', 'attending', 'waitlisted', 4]);
+    await q(`update events set max_participants = 3 where id = $1`, [ev]);
+    await q(`select apply_capacity($1)`, [ev]);
+    assert.deepEqual([(await row(ev, p.kari)).status, (await row(ev, p.ola)).status, (await row(ev, p.ola)).extra], ['attending', 'waitlisted', 0]);
+  });
+
+  await check('after the last day: no yes, no more people, but «Kan ikke» goes, and the organizer decides', async () => {
+    const { ev, tiril, link } = await make({ max: 4 });
+    for (const u of [p.kari, p.ola]) await answer(ev, u, 'attending');
+    await along(ev, p.kari);
+    await answer(ev, p.per, 'attending');
+    assert.equal((await row(ev, p.per)).status, 'waitlisted');
+    await over(ev);
+    await assert.rejects(answer(ev, p.lise, 'attending'), /Påmeldingen er stengt/);
+    await assert.rejects(answer(ev, p.lise, 'waitlisted'), /Påmeldingen er stengt/);
+    await assert.rejects(asAnon(`select respond_rsvp($1, true)`, [tiril]), /Påmeldingen er stengt/);
+    const before = (await q(`select count(*)::int n from event_members where event_id = $1`, [ev]))[0].n;
+    if (link) {
+      await assert.rejects(asUser(p.ny, `select respond_rsvp($1, true)`, [link]), /Påmeldingen er stengt/);
+      assert.equal((await q(`select count(*)::int n from event_members where event_id = $1`, [ev]))[0].n, before, 'and nobody is left behind on the plan');
+    }
+    assert.deepEqual([await waits(ev, p.lise), await waits(ev, p.ola)], [['rsvp'], null], 'the invitation stays; whom Ola brings is no longer asked');
+    assert.equal((await kit(ev, p.vert)).tasks.missing.length, 0, 'nobody to remind');
+    // Whoever is in line gets the place, though the sign-up is over.
+    await answer(ev, p.ola, 'declined');
+    assert.deepEqual([(await row(ev, p.ola)).status, (await row(ev, p.per)).status], ['declined', 'attending']);
+    await asAnon(`select respond_rsvp($1, false)`, [tiril]);
+    // Fewer goes, more doesn't.
+    await assert.rejects(along(ev, p.per), /Påmeldingen er stengt/);
+    await along(ev, p.kari, [], 1);
+    await assert.rejects(along(ev, p.kari), /Påmeldingen er stengt/);
+    // The organizer.
+    assert.equal((await asUser(p.vert, `select set_member_answer($1, 'attending') s`, [(await row(ev, p.lise)).id]))[0].s, 'attending');
+    await asUser(p.vert, `select kit_set_party(p_event_id => $1, p_adults => 2, p_children => 0, p_member_id => $2, p_names => '{Ida}')`, [ev, (await row(ev, p.lise)).id]);
+    assert.deepEqual((await row(ev, p.lise)).names, ['Ida']);
+    await q(`update events set signup_until = current_date where id = $1`, [ev]);
+    await answer(ev, p.ola, 'attending');
+    assert.equal((await row(ev, p.ola)).status, 'waitlisted', 'the last day itself is in time');
+  });
+
+  await check('no last day, or the part left out: always open', async () => {
+    const { ev } = await make({ until: null });
+    await answer(ev, p.kari, 'attending');
+    const { ev: uten } = await make({ blocks: ['plus_one'] });
+    await over(uten);
+    await answer(uten, p.kari, 'attending');
+    await along(uten, p.kari);
+    assert.equal(await taken(uten), 3);
+  });
+
+  await check('whoever comes along gets a link of their own, also when it is full and over', async () => {
+    const { ev } = await make({ max: 3 });
+    await answer(ev, p.kari, 'attending');
+    await along(ev, p.kari, ['Thea']);
+    await over(ev);
+    const news = async () => (await q(`select count(*)::int n from notifications where event_id = $1 and data ->> 'kind' = 'yes'`, [ev]))[0].n;
+    const heard = await news();
+    const invite = (u, args) => asUser(u, `select kit_invite_company(p_event_id => $1, p_name => $2, p_member_id => $3, p_invited => $4) t`, [ev, args.name ?? null, args.host ?? null, args.again ?? null]).then((r) => r[0].t);
+    await assert.rejects(invite(p.ola, { name: 'Thea', host: (await row(ev, p.kari)).id }), /not_allowed/);
+    await assert.rejects(invite(p.kari, { name: '  ' }), /name_required/);
+    const token = await invite(p.kari, { name: 'Thea' });
+    const [thea] = await q(`select id, status::text, household_id home, party_extra_adults extra from event_members where event_id = $1 and guest_id is not null and display_name = 'Thea'`, [ev]);
+    const kari = await row(ev, p.kari);
+    assert.deepEqual([thea.status, thea.home, thea.extra, kari.extra, kari.names, await taken(ev), await news()], ['attending', kari.home, 0, 0, [], 3, heard]);
+    assert.equal(await invite(p.kari, { again: thea.id }), token);
+    await assert.rejects(invite(p.kari, { name: 'Filip' }), /nobody_along/);
+    const seen = (await asAnon(`select get_invite($1) i`, [token]))[0].i;
+    assert.deepEqual([seen.my_response.name, seen.my_response.status, seen.claimable], ['Thea', 'attending', true]);
+    assert.deepEqual((await asAnon(`select get_event_kit(null, $1) k`, [token]))[0].k.waiting, [], 'nothing to say about whom they bring');
+    // They are two now, so neither brings another, and saving again leaves the other one be.
+    await q(`update events set signup_until = null, max_participants = null where id = $1`, [ev]);
+    await assert.rejects(along(ev, p.kari, ['Filip'], 3), /only_one_along/);
+    await assert.rejects(asAnon(`select kit_set_party(p_event_id => null, p_adults => 3, p_children => 0, p_token => $1)`, [token]), /only_one_along/);
+    await along(ev, p.kari, [], 1);
+    assert.equal((await q(`select household_id h from event_members where id = $1`, [thea.id]))[0].h, kari.home);
+    // Thea can't after all: Kari may bring somebody else.
+    await asAnon(`select respond_rsvp($1, false)`, [token]);
+    await along(ev, p.kari, ['Filip'], 2);
+    assert.deepEqual([(await row(ev, p.kari)).names, await taken(ev)], [['Filip'], 3]);
+  });
+
+  await check('a yes on a link follows into the account that was invited, with whoever they bring, also after the last day', async () => {
+    const { ev, tiril } = await make({ max: 3 });
+    await asAnon(`select respond_rsvp($1, true)`, [tiril]);
+    await asAnon(`select kit_set_party(p_event_id => null, p_adults => 2, p_children => 0, p_token => $1, p_names => '{Nora}')`, [tiril]);
+    await answer(ev, p.ola, 'attending');
+    assert.equal((await row(ev, p.ola)).status, 'waitlisted');
+    await over(ev);
+    await asUser(p.lise, `select claim_guest_invite($1)`, [tiril]);
+    const lise = await row(ev, p.lise);
+    assert.deepEqual([lise.status, lise.names, (await row(ev, p.ola)).status, await taken(ev)], ['attending', ['Nora'], 'waitlisted', 3]);
+  });
+
+  await check('the day before the last day at ten: those who haven’t answered hear it once', async () => {
+    const { ev } = await make({ until: '2088-06-10' });
+    await answer(ev, p.kari, 'attending');
+    const got = async () => (await q(`select n.user_id, n.title, n.body, n.data ->> 'kind' kind from notifications n where n.event_id = $1 and n.type = 'reminder_respond' order by n.created_at, n.id`, [ev]));
+    const at = async (t) => { const n = (await got()).length; await q(`select send_event_reminders_with_series($1)`, [t]); return (await got()).slice(n); };
+    const errors = async () => (await q(`select count(*)::int n from cron_errors`))[0].n;
+    const failed = await errors();
+    await at('2088-06-08T08:05:00Z');
+    const told = await at('2088-06-09T08:05:00Z');
+    assert.deepEqual(told.filter((n) => n.kind === 'signup_reminder').map((n) => n.user_id).sort(), [p.ola, p.per, p.lise].sort());
+    const last = told.find((n) => n.kind === 'signup_reminder');
+    assert.deepEqual([last.title, last.body], ['Påmeldingen stenger i morgen', 'Sommerfest – kommer du?']);
+    assert.equal(told.filter((n) => n.kind !== 'signup_reminder' && n.user_id !== p.kari).length, 0, 'and nothing besides');
+    assert.equal((await at('2088-06-09T08:10:00Z')).filter((n) => n.kind === 'signup_reminder').length, 0);
+    assert.equal((await at('2088-06-12T08:05:00Z')).filter((n) => n.user_id !== p.kari).length, 0, 'over: nobody is asked any more');
+    assert.equal(await errors(), failed);
+    const [{ m }] = await q(`select missing_message($1, $2, '{party,diet}', 'Emma') m`, [ev, (await row(ev, p.kari)).id]);
+    assert.equal(m.body, 'Sommerfest: si om du tar med noen og svar på om du har allergier.');
+    assert.equal((await q(`select missing_message($1, $2, '{rsvp}', 'Emma') ->> 'body' b`, [ev, (await row(ev, p.ola)).id]))[0].b, 'Sommerfest – svar innen 10. juni');
+  });
+
+  await check('the other parts follow the plan, whatever kind it is', async () => {
+    const on = async (ev, part) => (await q(`select event_part_on(e, $2) o from events e where id = $1`, [ev, part]))[0].o;
+    const { ev } = await make({ blocks: ['signup', 'bring'], type: 'garden_party' });
+    assert.deepEqual([await on(ev, 'bring'), await on(ev, 'diet'), await on(ev, 'signup')], [true, false, true]);
+    // Plans from before the list of parts was saved.
+    const { ev: gammel } = await make({ type: 'new_year' });
+    await q(`update events set activity_details = '{"fields": {}}' where id = $1`, [gammel]);
+    assert.deepEqual([await on(gammel, 'bring'), await on(gammel, 'diet'), await on(gammel, 'plus_one'), await on(gammel, 'signup')], [true, true, false, false]);
+    await answer(gammel, p.kari, 'attending');
+    await asUser(p.kari, `select kit_set_party($1, 4, 2)`, [gammel]);
+    assert.equal(await taken(gammel), 2, 'New Year’s Eve counts the invited, as before');
+    await answer(gammel, p.kari, 'declined');
+    assert.equal((await row(gammel, p.kari)).extra, 3);
+  });
+
+  await check('a plan made of parts stays what it is; and only the organizer sets the last day', async () => {
+    const { ev } = await make();
+    await assert.rejects(asUser(p.vert, `select change_activity($1, 'dinner', '{}', 'dinner')`, [ev]), /type_locked/);
+    const { ev: ukjent } = await make({ type: 'garden_party' });
+    await assert.rejects(asUser(p.vert, `select change_activity($1, 'dinner', '{}', 'dinner')`, [ukjent]), /type_locked/);
+    await asUser(p.kari, `update events set signup_until = '2030-01-01' where id = $1`, [ev]);
+    assert.equal((await q(`select signup_until::text d from events where id = $1`, [ev]))[0].d, '2088-06-10');
+    await assert.rejects(asUser(p.kari, `update event_members set party_names = '{X}' where event_id = $1 and user_id = $2`, [ev, p.kari]), /permission denied|member_fields_locked/);
+    for (const f of ['signup_closed(events, timestamptz)', 'event_company(uuid, uuid)', 'run_signup_reminders(timestamptz)', 'counts_heads(events)']) {
+      for (const role of ['anon', 'authenticated']) assert.equal((await q(`select has_function_privilege($1, $2, 'execute') s`, [role, `public.${f}`]))[0].s, false, `${role} ${f}`);
+    }
+    assert.equal((await q(`select count(*)::int n from pg_proc where proname = 'kit_set_party'`))[0].n, 1);
+  });
+}
+
 console.log('\nSpørsmålskort: alt som venter på svar, samlet');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
