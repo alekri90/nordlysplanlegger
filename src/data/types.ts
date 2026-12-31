@@ -199,6 +199,8 @@ export interface EventMember {
   /** Adults and children they bring, without an invitation of their own: the same on everyone in the household (lib/headcount.ts). */
   extraAdults?: number;
   children?: number;
+  /** Those of them who have a name. */
+  partyNames?: string[];
   /** The account that invited them, also when they answer through a link without an account. Null: not known. */
   invitedBy?: string | null;
 }
@@ -303,6 +305,8 @@ export interface PlannerEvent {
   /** Svarfrist for the date poll (ISO time). */
   answerDeadline?: string | null;
   deadlineAction?: DeadlineAction;
+  /** «Påmelding med frist»: the last day to say yes (lib/signupUntil.ts). Null without that part. */
+  signupUntil?: ISODate | null;
   /** «Blir noe av hvis minst N er med». */
   minParticipants?: number | null;
   minReached?: boolean;
@@ -369,7 +373,7 @@ export type QuestionNeed = Exclude<TaskNeed, 'tasks' | 'polls'> | 'expenses' | '
 
 /** Everything that waits for my answer (my_questions in the database): per plan, and the votes in my gangs. */
 export interface MyQuestions {
-  events: { eventId: string; title: string; needs: QuestionNeed[]; polls: { id: string; question: string }[] }[];
+  events: { eventId: string; title: string; needs: QuestionNeed[]; polls: { id: string; question: string }[]; /** «Alle kan ta med én»: `party` asks about that. */ plusOne?: boolean }[];
   groups: { groupId: string; name: string; polls: { id: string; question: string }[] }[];
 }
 
@@ -418,6 +422,8 @@ export interface KitHousehold {
   /** As said, also those in it who haven't answered yet. */
   declaredAdults: number;
   children: number;
+  /** Those without an invitation of their own who have a name (lib/headcount.ts alongWith). */
+  names: string[];
   /** Someone has said how many they are. */
   set: boolean;
 }
@@ -470,6 +476,8 @@ export interface EventKit {
   poker: KitPokerRow[];
   /** Adults and children per household; null for someone who hasn't answered (or an old server). */
   party: KitParty | null;
+  /** «Alle kan ta med én». Open: they still can, as there is room and time. Null without that part. */
+  plusOne: { open: boolean; /** Those I brought, who answer on a link of their own (member ids): I can send it again. */ links: string[] } | null;
   /** My household's id. */
   household: string | null;
   /** «Ingen» is an answer about allergies too. */
@@ -540,9 +548,14 @@ export interface PartyInput {
   adults: number;
   children: number;
   withMemberIds: string[];
+  /** Those of them without an invitation of their own who have a name. Left out: as they are. */
+  names?: string[];
   /** The organizer setting it for someone else. */
   memberId?: string | null;
 }
+
+/** By name, from whoever brings them (left out: me), or somebody who has been invited already. */
+export type CompanyInvite = { name: string; memberId?: string | null } | { invited: string };
 
 // ---------------------------------------------------------------------------
 // Activity types: a role confirmed per date (the sauna master), saved venues
@@ -825,7 +838,7 @@ export interface InviteView {
   event: Pick<
     PlannerEvent,
     'id' | 'title' | 'category' | 'coverImageUrl' | 'status' | 'dateMode' | 'periodLabel' | 'timeHint' | 'startTime' | 'durationMinutes' | 'selectedDate' | 'location' | 'description' | 'options'
-    | 'answerDeadline' | 'minParticipants' | 'minReached' | 'endDate'
+    | 'answerDeadline' | 'signupUntil' | 'minParticipants' | 'minReached' | 'endDate'
   >;
   organizer: Person;
   /** Opened through a personal link (a guest seat made for this person). */
@@ -1057,6 +1070,8 @@ export interface EventPatch {
   /** null removes the deadline. */
   answerDeadline?: string | null;
   deadlineAction?: DeadlineAction;
+  /** null: no last day to say yes. */
+  signupUntil?: ISODate | null;
   /** null removes the minimum. */
   minParticipants?: number | null;
 }

@@ -162,6 +162,8 @@ describe('words', () => {
     const [party, dessert, , diet, asked] = myCards(mine);
     assert.equal(waitingTitle([dessert], false), 'Hva skal vi ha til dessert?');
     assert.equal(waitingTitle([party], false), 'Hvor mange blir dere?');
+    assert.equal(waitingTitle(linkCards('fest', { waiting: ['party'], plusOne: { open: true, links: [] } }, []), false), 'Tar du med noen?');
+    assert.equal(waitingTitle(myCards({ events: [{ eventId: 'fest', title: 'Sommerfest', needs: ['party'], polls: [], plusOne: true }], groups: [] }), false), 'Tar du med noen?');
     assert.equal(waitingTitle([diet], true), 'Har dere allergier?');
     assert.equal(waitingTitle([asked], false), 'Kan du ta med noe?');
     assert.equal(waitingTitle([party, dessert], true), '2 spørsmål venter på dere');

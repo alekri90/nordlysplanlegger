@@ -1,6 +1,7 @@
 export { Avatar, AvatarStack, initials } from './Avatar';
 export { Button, type ButtonVariant } from './Button';
 export { Card } from './Card';
+export { Choice } from './Choice';
 export { Chip, Tag } from './Chip';
 export { Confetti } from './Confetti';
 export { Icon, type IconName } from './Icon';

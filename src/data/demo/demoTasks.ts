@@ -1,3 +1,6 @@
+import type { BlockId } from '@/lib/activities';
+import { signupClosed } from '@/lib/signupUntil';
+
 import type { Repository } from '../repository';
 import type { AppNotification, BringCategory, EventMember, KitTasks, PlannerEvent, RemindResult, TaskNeed } from '../types';
 
@@ -5,6 +8,8 @@ import type { DemoParty } from './demoTrip';
 
 /** Activity kits: diets, the list, rides, poker (in memory, per event). */
 export type DemoKit = {
+  /** Whose company somebody was before they got a link of their own: member → member. */
+  brought: Map<string, string>;
   diets: Map<string, string>;
   /** Those who answered «Ingen». */
   noDiet: Set<string>;
@@ -36,7 +41,7 @@ export type DemoBring = {
   dish?: string | null;
 };
 
-export const newKit = (): DemoKit => ({ diets: new Map(), noDiet: new Set(), bring: [], rides: [], poker: new Map(), party: new Map(), tasks: { remind: true, changedAt: null, toldAt: null } });
+export const newKit = (): DemoKit => ({ brought: new Map(), diets: new Map(), noDiet: new Set(), bring: [], rides: [], poker: new Map(), party: new Map(), tasks: { remind: true, changedAt: null, toldAt: null } });
 
 /** Everyone who has it, or a part of it. */
 export const bringShares = (b: DemoBring): [string, number][] => (b.open || (b.amount ?? 1) > 1 ? [...(b.claims ?? new Map())] : b.claimedBy ? [[b.claimedBy, 1]] : []);
@@ -95,6 +100,11 @@ export type DemoTasksDeps = {
 };
 
 const HOLIDAYS = ['christmas_eve', 'new_year'];
+const holidayPlan = (e: PlannerEvent) => HOLIDAYS.includes(e.activityType ?? '');
+/** As event_has_part, counts_heads and plus_one_open in 20270119000001_summer_party.sql. */
+export const hasPart = (e: PlannerEvent, part: BlockId) => !!e.activityDetails?.blocks?.includes(part);
+export const countsHeads = (e: PlannerEvent) => !!e.activityDetails?.blocks && !holidayPlan(e);
+export const plusOneOpen = (e: PlannerEvent) => hasPart(e, 'plus_one') && !signupClosed(e) && (!e.maxParticipants || (e.placesTaken ?? 0) < e.maxParticipants);
 const TWELVE_HOURS = 12 * 3600_000;
 
 /** Giving things away, telling about the list and following up (mirrors 20270108000001_event_tasks.sql and 20270109000001_task_answers.sql; no jobs here). */
@@ -128,7 +138,7 @@ export function createDemoTasks(d: DemoTasksDeps) {
   };
   const isGuest = (m: EventMember) => m.role === 'guest' && !m.isCohost;
   const partOn = (e: PlannerEvent, part: 'bring' | 'diet') =>
-    HOLIDAYS.includes(e.activityType ?? '') ? (e.activityDetails?.blocks?.includes(part) ?? true) : part === 'bring' || ['dinner', 'potluck'].includes(e.activityType ?? '');
+    e.activityDetails?.blocks || holidayPlan(e) ? (e.activityDetails?.blocks?.includes(part) ?? true) : part === 'bring' || ['dinner', 'potluck'].includes(e.activityType ?? '');
   const organizes = (e: PlannerEvent) => d.signedIn() && (e.organizer.id === d.meId() || e.members.some((m) => m.userId === d.meId() && m.isCohost));
   const mustBeAhead = (e: PlannerEvent) => {
     if (e.status === 'cancelled') throw new Error('event_cancelled');
@@ -140,7 +150,8 @@ export function createDemoTasks(d: DemoTasksDeps) {
   function missingOf(e: PlannerEvent): { m: EventMember; household: string; needs: TaskNeed[] }[] {
     if (e.status !== 'date_selected' && e.status !== 'confirmed') return [];
     const k = d.kitOf(e.id);
-    const holiday = HOLIDAYS.includes(e.activityType ?? '');
+    const asksParty = holidayPlan(e) || plusOneOpen(e);
+    const closed = signupClosed(e);
     const own = ['trip', 'festival'].includes(e.activityType ?? '');
     const live = e.members.filter((m) => m.status !== 'declined' && m.status !== 'waitlisted');
     const host = e.members.find((m) => m.userId === e.organizer.id);
@@ -152,10 +163,10 @@ export function createDemoTasks(d: DemoTasksDeps) {
       const coming = m.status === 'attending';
       const needs: TaskNeed[] = [];
       const askedUs = k.bring.some((b) => askedHomes(e, b).has(household));
-      if (isGuest(m) && (m.status === 'invited' || m.status === 'opened') && e.activityType !== 'trip' && !d.signupOut(e)) needs.push('rsvp');
+      if (isGuest(m) && (m.status === 'invited' || m.status === 'opened') && e.activityType !== 'trip' && !d.signupOut(e) && !closed) needs.push('rsvp');
       if (partOn(e, 'bring') && (coming ? askedUs : k.bring.some((b) => b.asks?.get(m.id)?.declined === false))) needs.push('asked');
       if (coming && free && !askedUs && household !== hostHouse && !k.bring.some((b) => bringShares(b).some(([x]) => together.includes(x)))) needs.push('tasks');
-      if (coming && holiday && !together.some((x) => k.party.get(x)?.set)) needs.push('party');
+      if (coming && asksParty && !together.some((x) => k.party.get(x)?.set)) needs.push('party');
       if (coming && !own && d.voteWaits(e.id, together)) needs.push('polls');
       if (coming && partOn(e, 'diet') && household !== hostHouse && !together.some((x) => k.diets.has(x) || k.noDiet.has(x))) needs.push('diet');
       return needs.length ? [{ m, household, needs }] : [];

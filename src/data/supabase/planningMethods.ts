@@ -82,9 +82,9 @@ export const planningMethods: Pick<
     const { data, error } = await getSupabase().rpc('my_questions');
     fail(error);
     type Asked = { id: string; question: string };
-    type Row = { events: { event_id: string; title: string; needs: QuestionNeed[]; polls: Asked[] }[]; groups: { group_id: string; name: string; polls: Asked[] }[] };
+    type Row = { events: { event_id: string; title: string; needs: QuestionNeed[]; polls: Asked[]; plus_one?: boolean }[]; groups: { group_id: string; name: string; polls: Asked[] }[] };
     const mine = data as Row;
-    return { events: mine.events.map((e) => ({ eventId: e.event_id, title: e.title, needs: e.needs, polls: e.polls })), groups: mine.groups.map((g) => ({ groupId: g.group_id, name: g.name, polls: g.polls })) };
+    return { events: mine.events.map((e) => ({ eventId: e.event_id, title: e.title, needs: e.needs, polls: e.polls, plusOne: !!e.plus_one })), groups: mine.groups.map((g) => ({ groupId: g.group_id, name: g.name, polls: g.polls })) };
   },
 
   async listPolls(ref: PollRef) {

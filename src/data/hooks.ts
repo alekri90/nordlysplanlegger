@@ -12,7 +12,7 @@ import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
 import type { SignupAction } from '@/lib/festivalSignup';
 import type { Price } from '@/lib/price';
-import type { BringEdit, BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, SavePlanDraftInput, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
+import type { BringEdit, BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, CompanyInvite, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, SavePlanDraftInput, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
 export { queryClient };
 
@@ -865,6 +865,8 @@ export async function fetchLinkAnswers(token: string) {
 export function useKitActions(ref: KitRef) {
   const qc = useQueryClient();
   const done = () => Promise.all([qc.invalidateQueries({ queryKey: ['kit'] }), qc.invalidateQueries({ queryKey: keys.questions })]);
+  // «N kommer» counts everybody, and so do the places and what each one pays.
+  const headsChanged = () => Promise.all([done(), ...['events', 'event', 'invite', 'expenses', 'payments'].map((key) => qc.invalidateQueries({ queryKey: [key] }))]);
   return {
     diet: useMutation({ mutationFn: (diet: string | null) => repo.kitSetDiet(ref, diet), onSuccess: done }),
     bring: useMutation({ mutationFn: ({ action, itemId, label }: { action: 'claim' | 'unclaim' | 'add' | 'remove'; itemId?: string; label?: string }) => repo.kitBring(ref, action, { itemId, label }), onSettled: done }),
@@ -874,8 +876,10 @@ export function useKitActions(ref: KitRef) {
     // A household can change what each one pays when the expenses are shared per adult or family.
     party: useMutation({
       mutationFn: (input: PartyInput) => repo.kitSetParty(ref, input),
-      onSuccess: () => Promise.all([done(), qc.invalidateQueries({ queryKey: ['expenses'] }), qc.invalidateQueries({ queryKey: ['payments'] })]),
+      onSuccess: headsChanged,
     }),
+    // Somebody who comes along becomes a person on the plan, with a link of their own.
+    inviteCompany: useMutation({ mutationFn: (who: CompanyInvite) => repo.kitInviteCompany(ref, who), onSettled: headsChanged }),
     addItems: useMutation({ mutationFn: (items: BringItemInput[]) => repo.kitBringAddItems(ref, items), onSuccess: done }),
     ask: useMutation({ mutationFn: ({ itemId, memberIds, note }: { itemId: string; memberIds: string[]; note?: string | null }) => repo.kitBringAsk(itemId, memberIds, note), onSettled: done }),
     cancelAsk: useMutation({ mutationFn: ({ itemId, memberId }: { itemId: string; memberId: string }) => repo.kitBringCancelAsk(itemId, memberId), onSuccess: done }),

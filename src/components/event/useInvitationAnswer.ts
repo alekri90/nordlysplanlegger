@@ -9,6 +9,7 @@ import { formatShort, formatTime } from '@/lib/dates';
 import { firstName, optionsSummary, spontaneousWhen } from '@/lib/eventText';
 import { priceToOrganizer } from '@/lib/payments';
 import { krInText } from '@/lib/price';
+import { SIGNUP_CLOSED, signupClosed } from '@/lib/signupUntil';
 import { daysText, isTrip, lastsDays } from '@/lib/trip';
 
 type Options = {
@@ -44,8 +45,13 @@ export function useInvitationAnswer(e: PlannerEvent, { onAnswered, fromCard }: O
   // Until we know that the app can tell them, the invitation decides.
   const mayAsk = laidOut && push !== true;
 
+  // Too late to say yes: the invitation says so, and who to ask.
+  const closed = !poll && !interest && signupClosed(e);
+
   const time = e.startTime ? `kl. ${formatTime(e.startTime)}` : null;
-  const when = trip
+  const when = closed
+    ? SIGNUP_CLOSED
+    : trip
     ? (e.selectedDate ? daysText(e.selectedDate, e.endDate) : 'Bli med å planlegge')
     : poll
     ? `Velg dager · ${optionsSummary(e.options.map((o) => o.date))}`
@@ -54,8 +60,8 @@ export function useInvitationAnswer(e: PlannerEvent, { onAnswered, fromCard }: O
       : signup
       ? [formatShort(signup.days[0]), `${krInText(signup.priceOre)} per person`].join(' · ')
       : (e.spontaneous && spontaneousWhen(e)) || [e.selectedDate ? (lastsDays(e) ? daysText(e.selectedDate, e.endDate) : formatShort(e.selectedDate)) : null, time].filter(Boolean).join(' · ');
-  const yes = poll || festival || (trip && !interest) ? 'Svar' : trip ? 'Bli med' : interest ? 'Jeg er med' : full ? (canWait ? 'Venteliste' : 'Se invitasjonen') : e.spontaneous ? 'Jeg blir med' : 'Bli med';
-  const icon: IconName | undefined = signup ? undefined : poll || festival ? 'calendar' : full ? (canWait ? 'clock' : undefined) : 'check';
+  const yes = closed ? 'Se invitasjonen' : poll || festival || (trip && !interest) ? 'Svar' : trip ? 'Bli med' : interest ? 'Jeg er med' : full ? (canWait ? 'Venteliste' : 'Se invitasjonen') : e.spontaneous ? 'Jeg blir med' : 'Bli med';
+  const icon: IconName | undefined = signup || closed ? undefined : poll || festival ? 'calendar' : full ? (canWait ? 'clock' : undefined) : 'check';
 
   const params = { token, ...(fromCard ? { tilbake: '1' } : {}) };
   const open = () => router.push({ pathname: '/i/[token]', params });
@@ -79,7 +85,7 @@ export function useInvitationAnswer(e: PlannerEvent, { onAnswered, fromCard }: O
     if (signup) return openSignup({ eventId: e.id }, fromCard ? '1' : undefined);
     if (trip) return interest ? router.push({ pathname: '/i/[token]/ferie', params }) : open();
     if (poll) return router.push({ pathname: '/i/[token]/respond', params });
-    if ((full && !canWait) || mayAsk || festival) return open();
+    if (closed || (full && !canWait) || mayAsk || festival) return open();
     void answer(true);
   };
   const decline = () => confirmDecline(host, true, () => void answer(false));

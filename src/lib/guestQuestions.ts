@@ -1,5 +1,5 @@
 import type { CreateDraft } from '../state/createDraft';
-import { dietOn, kitActivity } from './activities.ts';
+import { dietOn, kitActivity, type BlockId } from './activities.ts';
 import { CHOOSE_QUESTION, OPEN_TITLE } from './planning.ts';
 
 /**
@@ -53,12 +53,14 @@ export function guestQuestions(d: Asked): AskedItem[] {
   const places = filled(d.placeOptions);
   const days = d.dateMode === 'poll' && d.optionDates.length > 0;
   const suggest = 'Gjestene kan foreslå selv';
+  const partOn = (id: BlockId) => d.blocks.includes(id) && !!type?.kit.blocks?.some((b) => b.id === id);
   const items: (AskedItem | null | undefined | false)[] = [
     days
       ? { key: 'days', short: 'Dato', title: 'Hvilke dager de kan', detail: `${d.optionDates.length} ${d.optionDates.length === 1 ? 'dag' : 'dager'} å velge mellom`, without: null }
       : { key: 'coming', short: 'Om de kommer', title: 'Om de kommer', detail: null, without: null },
     type?.kit.party && { key: 'party', short: 'Hvor mange', title: 'Hvor mange de blir', detail: 'Voksne og barn', without: null },
     d.choose && { key: 'choose', short: 'Hva dere gjør', title: CHOOSE_QUESTION, detail: d.choose.map((c) => c.label).join(' · ') || suggest, without: d.title.trim() === OPEN_TITLE ? null : { choose: null } },
+    partOn('plus_one') && { key: 'plus_one', short: 'Om de tar med noen', title: 'Om de tar med noen', detail: 'Alle kan ta med én', without: { blocks: d.blocks.filter((b) => b !== 'plus_one') } },
     ...menuPolls(d).map((p) => ({ key: p.question, short: p.label, title: p.question, detail: p.options.join(' · '), without: { polls: d.polls.filter((q) => q !== p.question) } })),
     ...d.ownQuestions.map((q, i) => ({
       key: `own-${i}`,
@@ -95,6 +97,9 @@ export function questionIdeas(d: Ideas): QuestionIdea[] {
   const type = kitActivity(d.activityType);
   const { kit } = type ?? {};
   const asked = new Set(guestQuestions(d).map((q) => q.title));
+  // Off, the part has questions nobody has said yes to: only the one tapped comes with it.
+  const polls = d.blocks.includes('polls') ? d.polls : [];
+  const part = (id: BlockId, label: string) => (kit?.blocks?.some((b) => b.id === id) && !d.blocks.includes(id) ? [{ label, patch: { blocks: [...d.blocks, id] } }] : []);
   const own = (label: string, question: string, options: string[], kind: TypedQuestion['kind'] = 'general') => (asked.has(question) ? [] : [{ label, own: { question, options, kind, canAdd: true } }]);
   // As on step 1: not when what to do is chosen already.
   const open = !d.activityType && d.source !== 'event' && !d.suggested && !(d.picked && d.picked.place === d.placeName);
@@ -102,9 +107,10 @@ export function questionIdeas(d: Ideas): QuestionIdea[] {
   return [
     ...(open ? own('Hva dere skal gjøre', CHOOSE_QUESTION, [], 'idea') : []),
     ...(kit?.blocks && d.fixedDate
-      ? (kit.polls ?? []).filter((p) => !asked.has(p.question)).map((p) => ({ label: p.label, patch: { polls: [...d.polls.filter((q) => q !== p.question), p.question], blocks: d.blocks.includes('polls') ? d.blocks : [...d.blocks, 'polls' as const] } }))
+      ? (kit.polls ?? []).filter((p) => !asked.has(p.question)).map((p) => ({ label: p.label, patch: { polls: [...polls.filter((q) => q !== p.question), p.question], blocks: d.blocks.includes('polls') ? d.blocks : [...d.blocks, 'polls' as const] } }))
       : []),
-    ...(kit?.blocks?.some((b) => b.id === 'diet') && !d.blocks.includes('diet') ? [{ label: 'Allergier', patch: { blocks: [...d.blocks, 'diet' as const] } }] : []),
+    ...part('plus_one', 'Om de tar med noen'),
+    ...part('diet', 'Allergier'),
     ...(food ? [] : own('Mat', 'Hva skal vi spise?', ['Pizza', 'Taco'])),
     ...(d.placeName.trim() || filled(d.placeOptions).length ? [] : own('Sted', PLACE_QUESTION, [], 'place')),
     ...(d.startTime ? [] : own('Tidspunkt', 'Når skal vi møtes?', ['18:00', '19:00', '20:00'])),

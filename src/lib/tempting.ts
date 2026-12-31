@@ -70,6 +70,7 @@ export const TEMPTING: Temptation[] = [
   { title: 'Grillkveld', seasonal: true },
   { title: 'Båttur', seasonal: true },
   { title: 'St. Hans', seasonal: true },
+  { title: 'Sommerfest', kit: 'summer_party', seasonal: true },
 ];
 
 /** The three on the home screen: the big one first, then the two beside it. Pictures in categories.ts. */

@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { alongCount, comingTotal, companyNotes } from '../headcount.ts';
+import { alongCount, alongWith, comingTotal, companyNames, companyNotes } from '../headcount.ts';
 
-const m = (id: string, status = 'attending', home: { household?: string | null; extraAdults?: number; children?: number } = {}) => ({ id, status, ...home });
+const m = (id: string, status = 'attending', home: { household?: string | null; extraAdults?: number; children?: number; partyNames?: string[] } = {}) => ({ id, status, ...home });
 
 describe('comingTotal', () => {
   it('counts those who said yes when nobody brings anybody', () => {
@@ -39,5 +39,25 @@ describe('companyNotes', () => {
     const home = { household: 'h', children: 2 };
     const notes = companyNotes({ members: [m('a', 'invited', home), m('b', 'attending', home), m('c', 'attending', { extraAdults: 1 }), m('d', 'attending', { extraAdults: 2, children: 1 }), m('e')] });
     assert.deepEqual([...notes], [['b', 'Med 2 barn'], ['c', 'Med 1 voksen'], ['d', 'Med 2 voksne og 1 barn']]);
+  });
+
+  it('by name when all of them have one', () => {
+    const notes = companyNotes({ members: [m('a', 'attending', { extraAdults: 1, partyNames: ['Thea'] }), m('b', 'attending', { extraAdults: 2, partyNames: ['Oskar'] })] });
+    assert.deepEqual([...notes], [['a', 'Med Thea'], ['b', 'Med 2 voksne']]);
+  });
+});
+
+describe('those who come along, one by one', () => {
+  it('each household once, by name as far as there are names', () => {
+    const home = { household: 'h', extraAdults: 1, partyNames: ['Oskar'] };
+    const names = companyNames({ members: [m('a', 'attending', home), m('b', 'attending', home), m('c', 'attending', { extraAdults: 1 }), m('d', 'attending', { extraAdults: 2, partyNames: ['Thea'] }), m('e'), m('f', 'declined', { extraAdults: 1 })] });
+    assert.deepEqual([...names], [['a', ['Oskar']], ['c', ['én til']], ['d', ['Thea', 'én til']]]);
+  });
+
+  it('for one household: not those who have an invitation of their own', () => {
+    const member = (memberId: string) => ({ memberId, name: memberId, attending: true });
+    assert.deepEqual(alongWith({ members: [member('a')], declaredAdults: 1, children: 0, names: [] }), []);
+    assert.deepEqual(alongWith({ members: [member('a')], declaredAdults: 2, children: 0, names: [] }), [null]);
+    assert.deepEqual(alongWith({ members: [member('a'), member('b')], declaredAdults: 3, children: 1, names: ['Thea'] }), ['Thea', null]);
   });
 });

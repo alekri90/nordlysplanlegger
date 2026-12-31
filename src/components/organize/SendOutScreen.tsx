@@ -9,7 +9,7 @@ import { Chips, KindFields } from '@/components/festival/ChoiceFields';
 import { SeatsFields } from '@/components/festival/PlanFields';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
 import { Hint, Title } from '@/components/signup/Parts';
-import { Button, Card, Chip, EmptyState, Header, PageSkeleton, PressableScale, Radio, Screen, ScreenScroll, Sheet, Text } from '@/components/ui';
+import { Button, Card, Chip, Choice, EmptyState, Header, PageSkeleton, Screen, ScreenScroll, Sheet, Text } from '@/components/ui';
 import type { FestivalView, PlannerEvent } from '@/data/types';
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { addMonths, formatMedium, monthKey, today, toISODate } from '@/lib/dates';
@@ -18,7 +18,7 @@ import { kindOf, type TableKind } from '@/lib/festivalChoices';
 import { fillLine, sendChoices, tablesFor, tablesWord } from '@/lib/festivalSignup';
 import { formatDeadline } from '@/lib/planning';
 import { krInText } from '@/lib/price';
-import { radius, spacing, useColors } from '@/theme';
+import { spacing } from '@/theme';
 
 import { SentPage } from './SentPage';
 import { useOrganize, type Organize } from './useOrganize';
@@ -109,7 +109,7 @@ function SendForm({ v, event, plan, o, onSent }: { v: FestivalView; event: Plann
       {choices.length > 1 || !s ? (
         <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
           {choices.map((c) => (
-            <DayChoice key={c.join()} title={c.length === 1 ? dayTitle(c[0]) : c.length === all.length ? allDaysLabel(all) : daysText(c, all).replace(/^./, (x) => x.toUpperCase())} note={dayNote(v, c, oneDay)} selected={key === c.join()} onPress={() => setKey(c.join())} />
+            <Choice key={c.join()} title={c.length === 1 ? dayTitle(c[0]) : c.length === all.length ? allDaysLabel(all) : daysText(c, all).replace(/^./, (x) => x.toUpperCase())} note={dayNote(v, c, oneDay)} selected={key === c.join()} onPress={() => setKey(c.join())} />
           ))}
         </View>
       ) : null}
@@ -205,29 +205,4 @@ function dayNote(v: FestivalView, days: string[], oneDay: number | null): string
   const d = v.days.find((x) => x.day === days[0])!;
   const said = ableCount(d) + d.no;
   return [said ? `${ableCount(d)} av ${said} kan` : null, each].filter(Boolean).join(' · ');
-}
-
-function DayChoice({ title, note, selected, onPress }: { title: string; note: string; selected: boolean; onPress: () => void }) {
-  const colors = useColors();
-  return (
-    <PressableScale
-      onPress={onPress}
-      scaleTo={0.985}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      aria-checked={selected}
-      accessibilityLabel={note ? `${title}, ${note}` : title}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: selected ? 2 : 1, margin: selected ? 0 : 1, borderColor: selected ? colors.primary : colors.border, backgroundColor: colors.surface }}
-    >
-      <View style={{ flex: 1 }}>
-        <Text variant="callout">{title}</Text>
-        {note ? (
-          <Text variant="footnote" color="textSecondary">
-            {note}
-          </Text>
-        ) : null}
-      </View>
-      <Radio selected={selected} />
-    </PressableScale>
-  );
 }

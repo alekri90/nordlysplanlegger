@@ -54,6 +54,8 @@ import { askAbout, useAskOnArrival } from '@/components/questions/ask';
 import { WaitingRow } from '@/components/questions/WaitingRow';
 import { useMemberActions } from '@/components/event/MemberMenu';
 import { CompanionsSheet, type CompanyOf } from '@/components/festival/CompanionsSheet';
+import { CompanySheet } from '@/components/kit/CompanySheet';
+import { PlusOneSheet } from '@/components/kit/PlusOne';
 import { isDated, RemindButton, useSendReminder } from '@/components/event/RemindButton';
 import { ResultsView } from '@/components/event/ResultsView';
 import { SeriesPeopleEditor } from '@/components/event/SeriesPeopleEditor';
@@ -70,11 +72,13 @@ import { ReportForm } from '@/components/people/ReportSheet';
 import { thumb } from '@/lib/categories';
 import { formatLong, formatMedium, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
-import { comingTotal, companyNotes } from '@/lib/headcount';
+import { comingTotal, companyNames, companyNotes } from '@/lib/headcount';
+import { partyOf, withWords } from '@/lib/plusOne';
+import { SIGNUP_CLOSED, signupClosed, signupNote } from '@/lib/signupUntil';
 import { invitedLine, inviters } from '@/lib/inviters';
 import { countdown, firstName, timePart } from '@/lib/eventText';
 import { isNoNetwork } from '@/lib/network';
-import { activityType, blockOn, dietOn, isNewerType, kitActivity, roleActivity, tasksOn } from '@/lib/activities';
+import { activityType, blockOn, countsHeads, defaultBlocks, dietOn, isNewerType, kitActivity, roleActivity, tasksOn } from '@/lib/activities';
 import { myHousehold } from '@/lib/eventTasks';
 import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { signupStep } from '@/lib/festivalSignup';
@@ -176,10 +180,12 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   // A festival: coming costs nothing until «Blir du med?» is sent out, and that has a page of its own.
   const festival = !!kitActivity(e.activityType)?.kit.festival;
   const festivalQ = useFestival({ eventId: e.id }, festival);
-  const withThem = new Map(festivalQ.data?.parties.map((p) => [p.memberId, p.names]));
+  // «Sommerfest»: everybody counts, also those somebody brings.
+  const heads = countsHeads(activityType(e.activityType));
+  const withThem = heads ? companyNames(e) : new Map(festivalQ.data?.parties.map((p) => [p.memberId, p.names]));
   // «Legg til følge»: the organizer can write who anybody comes with.
   const [companyOf, setCompanyOf] = useState<CompanyOf | null>(null);
-  const company: Company | undefined = festival && isOrganizer && e.status !== 'cancelled' && e.status !== 'completed' ? { names: withThem, open: (m) => setCompanyOf({ memberId: m.id }) } : undefined;
+  const company: Company | undefined = (festival || heads) && isOrganizer && e.status !== 'cancelled' && e.status !== 'completed' ? { names: withThem, open: (m) => setCompanyOf({ memberId: m.id }) } : undefined;
   // Who notifications don't reach: the organizer side tells them.
   const peopleStatus = useEventPeopleStatus(e.id, isOrganizer && e.status !== 'completed');
   const noPush = isOrganizer && e.status !== 'completed' ? withoutPush(e.members, peopleStatus.data) : NOBODY;
@@ -338,7 +344,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const waitlist = e.members.filter((m) => m.status === 'waitlisted').sort((a, b) => (a.waitlistedAt ?? '').localeCompare(b.waitlistedAt ?? ''));
   const full = !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
   // Full, and a push can't reach me: what to do first instead of «Sett meg på venteliste».
-  const wait = useWaitlistGate({ full: full && showRsvp, status: mine?.status, organizer: firstName(e.organizer.name) });
+  const closed = showRsvp && signupClosed(e);
+  const wait = useWaitlistGate({ full: full && showRsvp && !closed, status: mine?.status, organizer: firstName(e.organizer.name) });
   // Then the answer is a card on the page instead of the buttons at the bottom.
   const gated = showRsvp && !!wait.gate && !ticketsBooked;
   // «Du får beskjed» only when a push reaches me (undefined until we know).
@@ -366,6 +373,10 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const [partyOpen, setPartyOpen] = useState(false);
   const afterAnswer = useRef<(() => void) | null>(null);
   const families = !!kit?.kit.party && !!kitData?.party;
+  // «Alle kan ta med én»: who comes with me, and whether I can still change it.
+  const myParty = heads && kitData?.plusOne ? partyOf(kitData, kitData.me) : null;
+  const myPeople = myParty ? withWords(myParty) : null;
+  const canBring = !!myParty && (!!myPeople || !!kitData?.plusOne?.open);
   const canList = e.status !== 'cancelled' && !roleHolder && tasksOn(activityType(e.activityType), e.activityDetails);
   // Guests have nothing to see before there is something on it.
   const showTasks = canList && (kitData ? kitData.bring.length > 0 || (isOrganizer && !isPast && !(trip && e.status === 'draft')) : tab === 'tasks' && kitQ.isPending);
@@ -407,6 +418,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const seated = signupView ? new Set((signupView.signup!.people ?? []).filter((p) => p.signedUp && p.memberId).map((p) => p.memberId)) : null;
   // «Tir 24. november · kl. 19:00»
   const whenLine = [e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatMedium(e.selectedDate)) : (e.periodLabel ?? 'Dato kommer'), time].filter(Boolean).join(' · ');
+  // Said yes: then the last day is nothing to think about.
+  const lastDayNote = isPast || e.status === 'cancelled' || (!isOrganizer && mine?.status === 'attending') ? null : signupNote(e);
   const minNote = isPast || e.status === 'cancelled' ? null : minimumNote(e);
   // A shared total (Aufguss): total, how many share it, and per person — an estimate until full.
   // A building-block type names its price (the card's heading): «Buy-in», «Banepris».
@@ -536,6 +549,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       place={e.location ? { name: e.location.name, detail: e.location.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : null, address: e.location.address, people: e.members.map((m) => m.person.name) } : null}
       price={price ? { view: price, title: kit?.kit.price?.label ?? 'Pris', exempt: mine?.paysShare === false } : null}
       notes={[
+        ...(lastDayNote ? [{ icon: 'clock' as const, text: lastDayNote }] : []),
         ...(minNote ? [{ icon: minNote.reached ? ('check-circle' as const) : ('users' as const), text: minNote.text }] : []),
         ...(e.series && e.series.status !== 'ended' ? [{ icon: 'repeat' as const, text: `${repeatSummary(e.series, e.selectedDate)}${e.series.status === 'paused' ? ' · på pause' : ''}` }] : []),
       ]}
@@ -664,6 +678,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       <LinkedText variant="body">{e.description}</LinkedText>
     </Card>
   ) : null;
+  const parts = e.activityDetails?.blocks ?? (kit ? defaultBlocks(kit) : []);
+  const hasMoreParts = !!kit?.kit.blocks?.some((b) => b.id !== 'polls' && !parts.includes(b.id));
   const infoLabel = isOrganizer ? emptyInfo(kit, e.activityDetails) : null;
   const addPart = e.status === 'cancelled' || roleHolder ? null : (
     <AddRow
@@ -671,6 +687,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         isOrganizer && messages?.length === 0 && !writing && e.members.length > 1 && { icon: 'message-circle', label: 'Beskjed', alone: 'Send en beskjed til alle', onPress: () => setWriting(true) },
         isOrganizer && !isPast && polls.data && !ownPolls.length && { icon: 'bar-chart-2', label: 'Avstemning', alone: 'Lag en avstemning', onPress: () => router.push({ pathname: '/poll/new', params: { eventId: e.id } }) },
         money.canLayOut && !money.any && { icon: 'credit-card', label: 'Utlegg', alone: 'Legg til utlegg', onPress: () => openTab('money') },
+        heads && isOrganizer && !isPast && !!e.selectedDate && !e.signupUntil && blockOn(kit!, e.activityDetails, 'signup') && { icon: 'clock', label: 'Påmeldingsfrist', alone: 'Velg siste dag å melde seg på', onPress: () => setPartsOpen(true) },
+        heads && isOrganizer && !isPast && hasMoreParts && { icon: 'grid', label: 'Flere deler', alone: 'Legg til flere deler', onPress: () => setPartsOpen(true) },
         !!infoLabel && { icon: 'info', label: infoLabel, alone: `Legg til ${infoLabel.toLowerCase()}`, onPress: () => setInfoOpen(true) },
       ]}
       style={{ marginTop: spacing.xxl }}
@@ -767,6 +785,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         <People
           kit={kitData}
           kitRef={kitRef}
+          plan={{ title: e.title, date: e.selectedDate }}
           by={by}
           us={tasks.us}
           families={families}
@@ -775,6 +794,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
           declined={e.members.filter((m) => m.status === 'declined').length}
           faces={faces}
           onInvite={inviteHere}
+          onMyCompany={company && heads && kitData.me ? () => setCompanyOf({ memberId: kitData.me! }) : undefined}
           style={{ marginTop: spacing.xl }}
         >
           {guestList}
@@ -863,21 +883,35 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
         <Icon name="check-circle" size={22} color="success" />
         <View style={{ flex: 1 }}>
-          <Text variant="headline">{ticketsBooked ? 'Billetten din er bestilt' : families && tasks.us ? 'Dere kommer' : 'Du kommer'}</Text>
+          <Text variant="headline">{ticketsBooked ? 'Billetten din er bestilt' : families && tasks.us ? 'Dere kommer' : myPeople ? `Du kommer med ${myPeople}` : 'Du kommer'}</Text>
           {families && mineHome?.set ? (
             <Text variant="footnote" color="textSecondary">
               {householdLine(mineHome)}
             </Text>
           ) : null}
         </View>
-        {ticketsBooked ? null : families ? (
+        {ticketsBooked ? null : families || canBring ? (
           <Button title="Endre" accessibilityLabel="Endre svaret" variant="secondary" size="sm" loading={rsvp.isPending} onPress={() => setAnswerOpen(true)} />
         ) : (
           <Button title="Kan ikke likevel" variant="secondary" size="sm" loading={rsvp.isPending} onPress={cantAfterAll} />
         )}
       </View>
     </BottomBar>
-  ) : gated ? null : showRsvp ? (
+  ) : gated ? null : closed ? (
+    // Too late for a yes. «Kan ikke» never is, and the organizer can always add somebody.
+    <BottomBar>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <Icon name="lock" size={22} color="textSecondary" />
+        <View style={{ flex: 1 }}>
+          <Text variant="headline">{SIGNUP_CLOSED}</Text>
+          <Text variant="footnote" color="textSecondary">
+            {mine!.status === 'declined' ? 'Du har sagt at du ikke kan.' : `Spør ${by} om du vil være med likevel.`}
+          </Text>
+        </View>
+        {mine!.status === 'declined' ? null : <Button title="Kan ikke" variant="secondary" size="sm" loading={rsvp.isPending} onPress={() => confirmDecline(by, true, () => rsvp.mutate(false, { onSuccess: () => toast('Svaret ditt er sendt') }))} />}
+      </View>
+    </BottomBar>
+  ) : showRsvp ? (
     <BottomBar>
       {mine!.status !== 'declined' ? <CalendarConflict when={{ date: e.selectedDate!, startTime: e.startTime, durationMinutes: lengthOf(e), timeHint: e.timeHint, eventId: e.id }} /> : null}
       <Text variant="callout" align="center" color="textSecondary">
@@ -1030,9 +1064,13 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         onManage={(m) => people.openMenu(m)}
         canManage={people.canHold}
       />
-      {company ? <CompanionsSheet event={e} open={companyOf} onClose={() => setCompanyOf(null)} /> : null}
+      {!company ? null : !heads ? (
+        <CompanionsSheet event={e} open={companyOf} onClose={() => setCompanyOf(null)} />
+      ) : kitData ? (
+        <CompanySheet event={e} kit={kitData} memberId={companyOf?.memberId ?? null} onClose={() => setCompanyOf(null)} />
+      ) : null}
       <RemindSheet event={e} result={reminded} about={remindedAbout} onClose={() => setReminded(null)} />
-      {families ? (
+      {families || canBring ? (
         <>
           <Sheet
             visible={answerOpen}
@@ -1046,9 +1084,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
           >
             <Card style={{ paddingVertical: spacing.xs }}>
               <ListRow
-                icon="users"
-                title="Hvor mange dere er"
-                subtitle={mineHome?.set ? householdLine(mineHome) : 'Ikke svart'}
+                icon={families ? 'users' : 'user-plus'}
+                title={families ? 'Hvor mange dere er' : 'Hvem du tar med'}
+                subtitle={!mineHome?.set ? 'Ikke svart' : families ? householdLine(mineHome) : (myPeople?.replace(/^./, (c) => c.toUpperCase()) ?? 'Ingen')}
                 chevron
                 onPress={() => {
                   afterAnswer.current = () => setPartyOpen(true);
@@ -1066,7 +1104,11 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
               />
             </Card>
           </Sheet>
-          <PartySheet kit={kitData!} kitRef={kitRef} memberId={partyOpen ? kitData!.me : null} onClose={() => setPartyOpen(false)} />
+          {families ? (
+            <PartySheet kit={kitData!} kitRef={kitRef} memberId={partyOpen ? kitData!.me : null} onClose={() => setPartyOpen(false)} />
+          ) : (
+            <PlusOneSheet kit={kitData!} kitRef={kitRef} plan={{ title: e.title, date: e.selectedDate }} by={by} visible={partyOpen} onClose={() => setPartyOpen(false)} />
+          )}
         </>
       ) : null}
       {kit?.kit.blocks && !trip && isOrganizer ? <PartsSheet visible={partsOpen} onClose={() => setPartsOpen(false)} type={kit} event={e} /> : null}

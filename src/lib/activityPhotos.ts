@@ -887,7 +887,7 @@ export const ACTIVITY_PHOTOS: PhotoSet[] = [
     ],
   },
   {
-    id: 'summerParty',
+    id: 'summer_party',
     keywords: ['sommerfest'],
     photos: [
       '1782500161728-3920566cd907', // friends eating outdoors

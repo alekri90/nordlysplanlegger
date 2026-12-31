@@ -4,7 +4,7 @@ import type { MyMoney } from '@/lib/myMoney';
 import type { PlanStep } from '@/lib/planSteps';
 import type { RepeatConfig } from '@/lib/recurrence';
 
-import type { ISODate, ActivityDetailsData, BringEdit, BringGift, BringItemInput, GiveResult, CategoryId, EventKit, KitRef, PartyInput,
+import type { ISODate, ActivityDetailsData, BringEdit, BringGift, BringItemInput, CompanyInvite, GiveResult, CategoryId, EventKit, KitRef, PartyInput,
   CreatePollInput,
   CinemaAction,
   CinemaView,
@@ -297,6 +297,8 @@ export interface Repository {
   kitBringSetAmount(itemId: string, amount: number, unit?: string | null): Promise<void>;
   /** Adults and children in my household (or, for the organizer, anyone's). */
   kitSetParty(ref: KitRef, input: PartyInput): Promise<void>;
+  /** «Inviter Thea»: somebody who comes along gets a link of their own, and answers for themselves from then on. `invited`: the same link again. */
+  kitInviteCompany(ref: KitRef, who: CompanyInvite): Promise<string>;
   /** Several things at once; from a guest they are theirs. Same name twice is skipped. Returns how many were added. */
   kitBringAddItems(ref: KitRef, items: BringItemInput[]): Promise<number>;
   /** The organizer asks someone (or several) to bring a thing. */

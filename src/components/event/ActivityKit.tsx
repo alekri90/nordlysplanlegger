@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { SignupUntil } from '@/components/event/SignupUntil';
 import { BlockToggles } from '@/components/kit/BlockToggles';
 import { KitCinema } from '@/components/kit/KitCinema';
 import { KitFestival } from '@/components/kit/KitFestival';
@@ -15,6 +16,7 @@ import type { ActivityDetailsData, KitRef, PlannerEvent } from '@/data/types';
 import { useEventKit, useSetActivityDetails, useUpdateEvent } from '@/data/hooks';
 import { CATEGORIES } from '@/lib/categories';
 import { cinemaTitle } from '@/lib/cinema';
+import { signupUntilFor } from '@/lib/signupUntil';
 import { blockOn, defaultBlocks, kitFields, kitLines, type BlockId, type KitActivityType } from '@/lib/activities';
 import { spacing } from '@/theme';
 
@@ -153,7 +155,7 @@ export function ActivityKit({ type, event, token, details, isOrganizer, date, pr
   );
 }
 
-/** Turn a holiday's parts on and off after the invitation has gone out: behind the gear. */
+/** Turn the plan's parts on and off after the invitation has gone out: behind the gear. */
 export function PartsSheet({ visible, onClose, type, event }: { visible: boolean; onClose: () => void; type: KitActivityType; event: PlannerEvent }) {
   return (
     <Sheet visible={visible} onClose={onClose} title="Hva skal være med?" subtitle="Det som er av, synes ikke for gjestene." scroll>
@@ -165,18 +167,32 @@ export function PartsSheet({ visible, onClose, type, event }: { visible: boolean
 function PartsForm({ type, event, onDone }: { type: KitActivityType; event: PlannerEvent; onDone: () => void }) {
   const toast = useToast();
   const save = useSetActivityDetails();
+  const update = useUpdateEvent(event.id);
   const current = event.activityDetails ?? {};
   const [blocks, setBlocks] = useState<BlockId[]>((current.blocks as BlockId[] | undefined) ?? defaultBlocks(type));
+  const [until, setUntil] = useState(event.signupUntil ?? null);
+  const signup = blocks.includes('signup');
+  const change = (next: BlockId[]) => {
+    // Turned on now: a day that fits, until another is chosen.
+    if (!signup && next.includes('signup') && !until) setUntil(signupUntilFor('auto', event.selectedDate));
+    setBlocks(next);
+  };
   return (
     <View style={{ gap: spacing.lg }}>
+      {signup && event.selectedDate ? (
+        <Card>
+          <SignupUntil date={event.selectedDate} value={until} onChange={setUntil} />
+        </Card>
+      ) : null}
       {/* The menu questions are asked once, with the invitation; more can be made under «Avstemninger». */}
-      <BlockToggles type={type} value={blocks} onChange={setBlocks} hide={['polls']} />
+      <BlockToggles type={type} value={blocks} onChange={change} hide={['polls']} />
       <Button
         title="Lagre"
         variant="ink"
-        loading={save.isPending}
+        loading={save.isPending || update.isPending}
         onPress={async () => {
           try {
+            if (signup && until !== (event.signupUntil ?? null)) await update.mutateAsync({ signupUntil: until });
             await save.mutateAsync({ eventId: event.id, type: type.id, details: { ...current, blocks } });
             toast({ message: 'Lagret', tone: 'success', icon: 'check' });
             onDone();
