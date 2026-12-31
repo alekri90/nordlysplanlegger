@@ -17,6 +17,7 @@ export function AttendeesSheet({
   along = 0,
   waitlist = [],
   role,
+  title,
   subtitle,
   onPressPerson,
   onLongPressPerson,
@@ -31,6 +32,8 @@ export function AttendeesSheet({
   waitlist?: Attendee[];
   /** The sauna master: on top of the places. */
   role?: { label: string; name: string } | null;
+  /** Instead of how many are coming. */
+  title?: string;
   subtitle?: string;
   /** Tap: their profile. Hold (organizers): the menu. The page closes the sheet first. */
   onPressPerson?: PersonPress;
@@ -40,7 +43,7 @@ export function AttendeesSheet({
 }) {
   const actions: Actions = { onPress: onPressPerson, onLongPress: onLongPressPerson, canHold };
   return (
-    <Sheet visible={visible} onClose={onClose} title={coming.length ? `${coming.length + along} kommer` : 'Ingen har sagt ja ennå'} subtitle={subtitle} scroll onClosed={onClosed}>
+    <Sheet visible={visible} onClose={onClose} title={title ?? (coming.length ? `${coming.length + along} kommer` : 'Ingen har sagt ja ennå')} subtitle={subtitle} scroll onClosed={onClosed}>
       <View>
         {role ? (
           <>
