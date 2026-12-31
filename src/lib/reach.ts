@@ -184,13 +184,14 @@ export function waitlistGateText(gate: WaitlistGate, organizer: string, where: W
 
 /** The message that goes with the link to someone who doesn't get notifications: it fits what they have answered. */
 /**
- * `signupOut`: the sign-up («Blir du med?») is sent out. Then the words are about answering and paying, and a seat comes
- * only when it is paid.
+ * `signup`: «Blir du med?» is sent out at a festival. Then the words are about answering and paying, and a seat comes only when
+ * it is paid; `in` when theirs is.
  */
-export function followUpMessage(e: PlannerEvent, m: EventMember, url: string, when: string | null, signupOut = false): string | null {
+export function followUpMessage(e: PlannerEvent, m: EventMember, url: string, when: string | null, signup: 'out' | 'in' | null = null): string | null {
   const hi = `Hei ${first(m.person.name)}!`;
   const what = `${e.title}${when ? ` ${when.charAt(0).toLowerCase()}${when.slice(1)}` : ''}`;
-  if (e.activityType === 'festival' && signupOut && m.status !== 'declined') return `${hi} Svar og betal for ${what} her, så er du påmeldt. Plassen din er ikke klar før betalingen er registrert: ${url}`;
+  if (signup === 'in') return `${hi} Du er påmeldt til ${what}. Her ser du planen: ${url}`;
+  if (signup === 'out' && m.status !== 'declined') return `${hi} Svar og betal for ${what} her, så er du påmeldt. Plassen din er ikke klar før betalingen er registrert: ${url}`;
   if (e.activityType === 'trip' && m.status === 'attending') return `${hi} Her er planen for ${what}. Du ser hvem som er der når, og hva dere kan bestille: ${url}`;
   if (e.activityType === 'trip' && m.status === 'responded') return `${hi} Her er planen for ${what}. Se forslagene, og stem når avstemningen er i gang: ${url}`;
   // «Du har plass» would be about a table here.

@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Avatar, EmptyState, Icon, PressableScale, Text } from '@/components/ui';
 import { MONTHS, MONTHS_SHORT, today } from '@/lib/dates';
-import { dayText, kr, type OpenMoney, type OpenSide, type Spending } from '@/lib/myMoney';
+import { claimPath, dayText, kr, type OpenMoney, type OpenSide, type Spending } from '@/lib/myMoney';
 import { spacing, useColors } from '@/theme';
 
 /** Who or what, a line about it, and the amount at the end. Without `onPress` it is a heading for the rows under it. */
@@ -47,6 +47,7 @@ export function MoneyRow({ title, subtitle, amount, good, label: says, leading, 
 export const Face = ({ person }: { person: { name: string; avatarUrl: string | null } }) => <Avatar name={person.name} uri={person.avatarUrl} size={40} />;
 
 export const openEvent = (eventId: string) => router.push({ pathname: '/event/[id]', params: { id: eventId, fane: 'penger' } });
+export const openClaim = (row: OpenMoney) => router.push(claimPath(row) as Href);
 export const whenOf = (date: string | null) => dayText(date, today());
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** «til 2 personer» */
@@ -55,7 +56,7 @@ export const TO_PLAN = 'Åpner planen';
 
 /** One claim by itself: who, for what and how much. */
 export function Claim({ row }: { row: OpenMoney }) {
-  return <MoneyRow leading={<Face person={row.person} />} title={row.person.name} subtitle={`${row.title} · ${whenOf(row.date)}`} amount={kr(row.amountOre)} onPress={() => openEvent(row.eventId)} hint={TO_PLAN} />;
+  return <MoneyRow leading={<Face person={row.person} />} title={row.person.name} subtitle={`${row.title} · ${whenOf(row.date)}`} amount={kr(row.amountOre)} onPress={() => openClaim(row)} hint={TO_PLAN} />;
 }
 
 export const NoMoney = () => <EmptyState icon="credit-card" title="Ingen penger å holde styr på" body="Når en plan har en pris, billetter eller utlegg, ser du her hva du skylder, hva du har til gode og hva det kostet deg." />;

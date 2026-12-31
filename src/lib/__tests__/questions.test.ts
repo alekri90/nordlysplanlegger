@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { MyQuestions } from '../../data/types.ts';
-import { cardsAfter, linkCards, myCards, notificationPath, questionsLine, questionTitle, stepOf, waitingOnHome, waitingTitle, type Question } from '../questions.ts';
+import { cardsAfter, linkCards, myCards, notificationPath, ownPage, questionsLine, questionTitle, stepOf, waitingOnHome, waitingTitle, type Question } from '../questions.ts';
 
 const keys = (cards: Question[]) => cards.map((c) => c.key);
 const none = new Set<string>();
@@ -119,7 +119,7 @@ describe('a festival: one question instead of three', () => {
     assert.equal(waitingTitle([signup], true), 'Blir dere med på festivalen?');
     assert.equal(questionTitle(myCards(fest, { eventId: 'betal' })[0], false), 'Betal for plassen din');
     assert.equal(questionTitle(myCards(fest, { eventId: 'betal' })[0], true), 'Betal for plassene deres');
-    assert.equal(questionTitle(myCards(fest, { eventId: 'sjekk' })[0], false), 'Er pengene kommet?');
+    assert.equal(questionTitle(myCards(fest, { eventId: 'sjekk' })[0], false), 'Påmeldingen venter på deg');
     assert.equal(questionTitle(diet, false), 'Har du allergier?');
   });
 
@@ -135,9 +135,25 @@ describe('a festival: one question instead of three', () => {
   it('a sign-up push opens the sign-up page of the plan', () => {
     assert.equal(notificationPath('/event/1', 'festival_signup'), '/event/1/pamelding');
     assert.equal(notificationPath('/event/1', 'festival_reminder'), '/event/1/pamelding');
-    assert.equal(notificationPath('/event/1', 'festival_deadline'), '/event/1/pamelding');
+    assert.equal(notificationPath('/event/1', 'festival_wait_due'), '/event/1/pamelding');
+    // The time limit is out, somebody has paid: to the organizer.
+    assert.equal(notificationPath('/event/1', 'festival_deadline'), '/event/1/pameldte');
+    assert.equal(notificationPath('/event/1', 'festival_paid'), '/event/1/pameldte');
+    assert.equal(notificationPath('/event/1', 'festival_taken_back'), '/event/1');
     assert.equal(notificationPath('/event/1', 'festival_booked'), '/event/1');
-    assert.equal(notificationPath('/event/1', 'festival_owner_waits'), '/event/1');
+    assert.equal(notificationPath('/event/1', 'festival_owner_waits'), '/event/1/pameldte');
+  });
+});
+
+describe('one thing, with a page of its own', () => {
+  const of = (needs: string[], polls: { id: string; question: string }[] = []) => ownPage(myCards({ events: [{ eventId: 'fest', title: 'Fest', needs, polls }], groups: [] } as MyQuestions));
+  it('goes straight there; with more to answer, one card at a time', () => {
+    assert.equal(of(['rsvp', 'signup']), 'signup');
+    assert.equal(of(['pay']), 'pay');
+    assert.equal(of(['check']), 'check');
+    assert.equal(of(['rsvp']), null);
+    assert.equal(of(['pay'], [{ id: 'mat', question: 'Hva spiser vi?' }]), null);
+    assert.equal(of(['pay', 'expenses']), null);
   });
 });
 

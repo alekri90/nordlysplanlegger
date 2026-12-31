@@ -43,13 +43,13 @@ describe('how many have answered', () => {
 });
 
 describe('the card a link preview gets', () => {
-  const card = async (body: unknown, token = 'abcdefgh1234', kind = 'i', rpc = 'get_invite') => {
+  const card = async (body: unknown, token = 'abcdefgh1234', kind = 'i', rpc = 'get_invite', more: Record<string, unknown> = {}) => {
     process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://example.test';
     process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'anon';
     const real = globalThis.fetch;
     globalThis.fetch = (async (url: string) => {
       const name = String(url).split('/rpc/')[1];
-      return new Response(JSON.stringify(name === rpc ? body : null), { status: 200, headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify(name === rpc ? body : (more[name] ?? null)), { status: 200, headers: { 'content-type': 'application/json' } });
     }) as typeof fetch;
     try {
       return await (await GET(new Request(`https://samlegjengen.no/api/preview?kind=${kind}&token=${token}`))).text();
@@ -71,6 +71,14 @@ describe('the card a link preview gets', () => {
     assert.match(html, /<meta property="og:locale" content="nb_NO" \/>/);
     assert.match(html, /<meta property="og:image:alt" content="Emma inviterer deg til Aufguss" \/>/);
     assert.match(html, /content="17\. jan\. 4 har svart\. Trykk og si om du kommer – du trenger ikke appen\."/);
+  });
+
+  it('a festival: which days, and once the sign-up is out what it costs and when to pay', async () => {
+    const fest = (signup: unknown) => card(invite({ title: 'Bryggefesten', selected_date: '2099-06-11' }), 'abcdefgh1234', 'i', 'get_invite', { get_invite_activity: { activity_type: 'festival' }, get_festival: { signup } });
+    assert.match(await fest(null), /content="11\. juni\. Trykk og si hvilke dager du kan\. Du trenger ikke appen\."/);
+    const out = { days: ['2099-06-11'], price_ore: 237500, deadline: '2099-01-14T19:00:00Z', booked_at: null };
+    assert.match((await fest(out)).replace(/\u00a0/g, ' '), /content="11\. juni\. 2 375 kr per person\. Trykk, svar og betal innen 14\. jan\. Du trenger ikke appen\."/);
+    assert.match(await fest({ ...out, booked_at: '2099-01-15T10:00:00Z' }), /Billettene er bestilt\. Trykk og se planen\."/);
   });
 
   it('leaves the size out for an uploaded picture', async () => {

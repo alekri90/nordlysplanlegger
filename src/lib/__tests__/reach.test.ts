@@ -192,9 +192,11 @@ describe('the message with the link fits the answer', () => {
   });
 
   it('once the sign-up is out, the words are about paying: a seat comes when it is paid', () => {
-    const text = followUpMessage(event({ activityType: 'festival' }), nora, url, null, true)!;
+    const text = followUpMessage(event({ activityType: 'festival' }), nora, url, null, 'out')!;
     assert.match(text, /Svar og betal/);
     assert.match(text, /påmeldt/);
-    assert.equal(followUpMessage(event({ activityType: 'festival' }), { ...nora, status: 'declined' }, url, null, true), null);
+    assert.equal(followUpMessage(event({ activityType: 'festival' }), { ...nora, status: 'declined' }, url, null, 'out'), null);
+    // Paid: nothing to ask for.
+    assert.doesNotMatch(followUpMessage(event({ activityType: 'festival' }), nora, url, null, 'in')!, /betal/i);
   });
 });

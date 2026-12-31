@@ -8,6 +8,7 @@ import { AppLogo } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { KitFestival } from '@/components/kit/KitFestival';
 import { WaitingRow } from '@/components/questions/WaitingRow';
+import { SignupCard } from '@/components/signup/SignupCard';
 import { WebPushCard } from '@/components/WebPushCard';
 import { BottomBar, Button, Card, Icon, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
 import { useCanGetPush, useEventKit, useFestival, useInvite, usePolls } from '@/data/hooks';
@@ -15,6 +16,7 @@ import { kitActivity } from '@/lib/activities';
 import { APP_STORE_URL, PLAY_STORE_URL } from '@/lib/config';
 import { isSeveral, myHousehold } from '@/lib/eventTasks';
 import { firstName } from '@/lib/eventText';
+import { bound } from '@/lib/festivalSignup';
 import { isIosWeb, openAppStore, whereAmI } from '@/lib/getApp';
 import { getGuestSecret } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
@@ -61,6 +63,8 @@ export default function Done() {
   // A festival: which days they can, and a table or not.
   const festival = !!kitActivity(invite.data?.activity?.activityType)?.kit.festival;
   const festivalQ = useFestival({ token }, festival && attending === '1');
+  // Asked with a price: they are on when it is paid, and the card says how far they have come.
+  const signup = festivalQ.data?.signup ? festivalQ.data : null;
   const kit = useEventKit({ token: attending === '0' ? null : token });
   const [secret, setSecret] = useState<string | null>(null);
   useEffect(() => {
@@ -93,7 +97,9 @@ export default function Done() {
         : `${organizer} vet at du er med. Når det er foreslått datoer, åpner du den samme lenken og svarer.`
       : `${organizer} vet at du ikke er med denne gangen.`
     : attending === '1'
-      ? festival
+      ? signup
+        ? `${organizer} har fått svaret ditt.`
+        : festival
         ? `${organizer} vet at du er med.${festivalQ.data && !festivalQ.data.setup.decided ? ' Dagene dine kan du endre her.' : ''}`
         : `${organizer} vet at du kommer. Vi sees!`
       : attending === '0'
@@ -117,7 +123,9 @@ export default function Done() {
           </Text>
         </Animated.View>
 
-        {attending === '1' && !waitlisted && invite.data && !undecided && invite.data.event.selectedDate ? (
+        {signup && !waitlisted ? <SignupCard v={signup} kitRef={{ token }} style={{ marginTop: spacing.xxl }} /> : null}
+
+        {attending === '1' && !waitlisted && invite.data && !undecided && invite.data.event.selectedDate && !(signup && !bound(signup)) ? (
           <Animated.View entering={FadeInDown.delay(200).duration(380)} style={{ marginTop: spacing.xl }}>
             <AddToCalendarButton event={invite.data.event} token={invite.data.personal ? null : token} />
           </Animated.View>
@@ -127,7 +135,7 @@ export default function Done() {
           <WaitingRow eventId={invite.data.event.id} kit={kit.data} polls={polls.data} us={!!kit.data && isSeveral(myHousehold(kit.data))} onAnswer={() => router.push({ pathname: '/i/[token]/svar', params: { token } })} style={{ marginTop: spacing.xxl }} />
         ) : null}
 
-        {festival && attending === '1' && !waitlisted ? (
+        {festival && !signup && attending === '1' && !waitlisted ? (
           <Animated.View entering={FadeInDown.delay(220).duration(380)} style={{ marginTop: spacing.xxl }}>
             <KitFestival kitRef={{ token }} event={null} details={kit.data?.details ?? null} compact />
           </Animated.View>

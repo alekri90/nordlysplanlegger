@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { dayText, hasMoney, kr, moneyLine, overview, spending, spendingYears, waitsForMe, type MyMoney, type OpenMoney, type PlanCost } from '../myMoney.ts';
+import { claimPath, dayText, hasMoney, kr, moneyLine, overview, spending, spendingYears, waitsForMe, type MyMoney, type OpenMoney, type PlanCost } from '../myMoney.ts';
 
 let n = 0;
 const row = (name: string, amount: number, more: Partial<OpenMoney> = {}): OpenMoney => ({
@@ -22,6 +22,18 @@ const cost = (date: string, mine: number, more: Partial<PlanCost> = {}): PlanCos
 const money = (open: OpenMoney[], costs: PlanCost[] = []): MyMoney => ({ open, costs, payMinutes: null });
 /** The amounts never break over two lines, so their spaces are of the other kind. */
 const plain = (s: string) => s.replace(/\u00a0/g, ' ');
+
+describe('where a claim is settled', () => {
+  it('on the plan, and a festival on the page for paying or for who has signed up', () => {
+    const at = (id: string, toMe: boolean) => claimPath({ id, eventId: 'e1', toMe });
+    assert.equal(at('ticket-1', true), '/event/e1?fane=penger');
+    assert.equal(at('order-1', false), '/event/e1/pamelding');
+    assert.equal(at('order-1', true), '/event/e1/pameldte');
+    // To send back is the organizer's, to get back is the other one's.
+    assert.equal(at('back-1', false), '/event/e1/pameldte');
+    assert.equal(at('back-1', true), '/event/e1/pamelding');
+  });
+});
 
 describe('what I owe and am owed', () => {
   it('puts the same person in several plans together, the most first, and never evens the two directions out', () => {

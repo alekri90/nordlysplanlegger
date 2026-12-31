@@ -4,7 +4,8 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
 import { thumb } from '@/lib/categories';
-import { questionsLine, type Waiting } from '@/lib/questions';
+import { openSignup } from '@/components/signup/go';
+import { ownPage, questionsLine, type Waiting } from '@/lib/questions';
 import { radius, spacing, useColors } from '@/theme';
 
 /**
@@ -14,10 +15,16 @@ import { radius, spacing, useColors } from '@/theme';
 export function QuestionsCard({ waiting: w, imageUrl, style }: { waiting: Waiting; imageUrl?: string; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
   const { title } = w;
-  const count = `${w.cards.length} spørsmål til deg`;
+  // Signing up, paying, and the organizer's check: straight to it, without a card between.
+  const page = ownPage(w.cards);
+  const count = page ? 'Venter på deg' : `${w.cards.length} spørsmål til deg`;
   const line = questionsLine(w.cards);
   const open = () => router.push(w.eventId ? `/event/${w.eventId}` : `/group/${w.groupId}`);
-  const answer = () => router.push({ pathname: '/svar', params: { ...(w.eventId ? { event: w.eventId } : { group: w.groupId! }), stay: '1' } });
+  const answer = () => {
+    if (page === 'check') return router.push({ pathname: '/event/[id]/pameldte', params: { id: w.eventId! } });
+    if (page) return openSignup({ eventId: w.eventId! });
+    return router.push({ pathname: '/svar', params: { ...(w.eventId ? { event: w.eventId } : { group: w.groupId! }), stay: '1' } });
+  };
 
   return (
     <View style={[{ backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.md, justifyContent: 'space-between' }, style]}>
@@ -36,7 +43,7 @@ export function QuestionsCard({ waiting: w, imageUrl, style }: { waiting: Waitin
         </View>
         <Icon name="chevron-right" size={18} color="textTertiary" />
       </PressableScale>
-      <Button title="Svar" size="sm" fullWidth onPress={answer} accessibilityLabel={`Svar på ${w.cards.length} spørsmål: ${title}`} />
+      <Button title={page === 'pay' ? 'Betal' : page === 'check' ? 'Se hva som venter' : 'Svar'} size="sm" fullWidth onPress={answer} accessibilityLabel={page ? `${line}: ${title}` : `Svar på ${w.cards.length} spørsmål: ${title}`} />
     </View>
   );
 }

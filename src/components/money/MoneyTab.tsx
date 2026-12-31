@@ -6,7 +6,7 @@ import { Button, Card, ErrorState, Icon, SectionHeader, Skeleton, Text } from '@
 import type { useMyMoney } from '@/data/hooks';
 import { hasMoney, kr, overview, type MoneyWith } from '@/lib/myMoney';
 import { radius, spacing } from '@/theme';
-import { Claim, Face, MoneyRow, NoMoney, peopleNote, whenOf } from './parts';
+import { Claim, Face, MoneyRow, NoMoney, openClaim, peopleNote, whenOf } from './parts';
 
 /** «Økonomi» on Meg: what is open now, both ways. What it all has cost, and the rest, is on its own page. */
 export function MoneyTab({ money: { data: m, isError, refetch } }: { money: ReturnType<typeof useMyMoney> }) {
@@ -65,7 +65,7 @@ function Open({ p, toMe }: { p: MoneyWith; toMe: boolean }) {
       amount={`${toMe ? '+' : '−'}${kr(p.amountOre)}`}
       good={toMe}
       label={`${toMe ? `${p.person.name} skylder deg` : `Du skylder ${p.person.name}`} ${kr(p.amountOre)}. ${line}`}
-      onPress={() => (one ? router.push({ pathname: '/event/[id]', params: { id: one.eventId, fane: 'penger' } }) : router.push('/okonomi'))}
+      onPress={() => (one ? openClaim(one) : router.push('/okonomi'))}
       hint={one ? 'Åpner planen' : 'Åpner hele oversikten'}
     />
   );

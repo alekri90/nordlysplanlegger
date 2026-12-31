@@ -2,7 +2,7 @@ import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 
-import { Claim, count, Face, MoneyRow, Months, NoMoney, openEvent, peopleNote, TO_PLAN, whenOf } from '@/components/money/parts';
+import { Claim, count, Face, MoneyRow, Months, NoMoney, openClaim, openEvent, peopleNote, TO_PLAN, whenOf } from '@/components/money/parts';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
 import { Bar, Line, Rows, StatCard, Tile } from '@/components/stats/parts';
@@ -128,7 +128,7 @@ function Side({ title, note, side }: { title: string; note: string; side: OpenSi
             <View key={p.person.id}>
               <MoneyRow leading={<Face person={p.person} />} title={p.person.name} subtitle={`${p.rows.length} planer`} amount={kr(p.amountOre)} />
               {p.rows.map((r) => (
-                <MoneyRow key={r.id} indent title={r.title} subtitle={whenOf(r.date)} amount={kr(r.amountOre)} onPress={() => openEvent(r.eventId)} hint={TO_PLAN} />
+                <MoneyRow key={r.id} indent title={r.title} subtitle={whenOf(r.date)} amount={kr(r.amountOre)} onPress={() => openClaim(r)} hint={TO_PLAN} />
               ))}
             </View>
           )

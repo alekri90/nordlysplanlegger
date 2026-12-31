@@ -2,11 +2,13 @@ import { router } from 'expo-router';
 
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { useToast, type IconName } from '@/components/ui';
-import { useCanGetPush, useSubmitRsvp } from '@/data/hooks';
+import { openSignup } from '@/components/signup/go';
+import { useCanGetPush, useFestival, useSubmitRsvp } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import { formatShort, formatTime } from '@/lib/dates';
 import { firstName, optionsSummary, spontaneousWhen } from '@/lib/eventText';
 import { priceToOrganizer } from '@/lib/payments';
+import { krInText } from '@/lib/price';
 import { daysText, isTrip, lastsDays } from '@/lib/trip';
 
 type Options = {
@@ -30,6 +32,8 @@ export function useInvitationAnswer(e: PlannerEvent, { onAnswered, fromCard }: O
   const interest = e.status === 'draft';
   const trip = isTrip(e);
   const festival = e.activityType === 'festival';
+  // Asked with a price and a time limit: the answer has a page of its own, and the payment follows.
+  const signup = useFestival({ eventId: e.id }, festival && !poll && !interest).data?.signup ?? null;
   // Places are given out once there is a date (as on the server).
   const full = !poll && !interest && !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
   // The waiting list needs notifications: without them the invitation says what to do. And when somebody lays out
@@ -47,9 +51,11 @@ export function useInvitationAnswer(e: PlannerEvent, { onAnswered, fromCard }: O
     ? `Velg dager · ${optionsSummary(e.options.map((o) => o.date))}`
     : interest
       ? 'Dato ikke satt ennå'
+      : signup
+      ? [formatShort(signup.days[0]), `${krInText(signup.priceOre)} per person`].join(' · ')
       : (e.spontaneous && spontaneousWhen(e)) || [e.selectedDate ? (lastsDays(e) ? daysText(e.selectedDate, e.endDate) : formatShort(e.selectedDate)) : null, time].filter(Boolean).join(' · ');
   const yes = poll || festival || (trip && !interest) ? 'Svar' : trip ? 'Bli med' : interest ? 'Jeg er med' : full ? (canWait ? 'Venteliste' : 'Se invitasjonen') : e.spontaneous ? 'Jeg blir med' : 'Bli med';
-  const icon: IconName | undefined = poll || festival ? 'calendar' : full ? (canWait ? 'clock' : undefined) : 'check';
+  const icon: IconName | undefined = signup ? undefined : poll || festival ? 'calendar' : full ? (canWait ? 'clock' : undefined) : 'check';
 
   const params = { token, ...(fromCard ? { tilbake: '1' } : {}) };
   const open = () => router.push({ pathname: '/i/[token]', params });
@@ -70,6 +76,7 @@ export function useInvitationAnswer(e: PlannerEvent, { onAnswered, fromCard }: O
   };
   // A holiday asks for more than a yes: who is coming, and when.
   const accept = () => {
+    if (signup) return openSignup({ eventId: e.id }, fromCard ? '1' : undefined);
     if (trip) return interest ? router.push({ pathname: '/i/[token]/ferie', params }) : open();
     if (poll) return router.push({ pathname: '/i/[token]/respond', params });
     if ((full && !canWait) || mayAsk || festival) return open();

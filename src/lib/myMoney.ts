@@ -121,6 +121,12 @@ export function overview(open: OpenMoney[]): OpenOverview {
   };
 }
 
+/** The page where one claim is settled. A festival's have their own: who has signed up for the organizer, the payment for the others. */
+export function claimPath(r: Pick<OpenMoney, 'id' | 'eventId' | 'toMe'>): string {
+  const mine = r.id.startsWith('order-') ? r.toMe : r.id.startsWith('back-') ? !r.toMe : null;
+  return `/event/${r.eventId}${mine === null ? '?fane=penger' : mine ? '/pameldte' : '/pamelding'}`;
+}
+
 /** Whole kroner: a third of a bill is not a number with decimals in an overview. */
 export const kr = (ore: number) => krInText(Math.round(ore / 100) * 100);
 

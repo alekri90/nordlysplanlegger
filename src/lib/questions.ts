@@ -52,6 +52,9 @@ export function linkCards(eventId: string, kit: Pick<EventKit, 'waiting'> | null
   return onPlan(eventId, (kit?.waiting ?? []).filter((w) => w !== 'rsvp'), waiting);
 }
 
+/** Only one thing waits, and it has a page of its own: a festival's sign-up, its payment, or what the organizer has to check. */
+export const ownPage = (cards: Question[]): 'signup' | 'pay' | 'check' | null => (cards.length === 1 && (cards[0].kind === 'signup' || cards[0].kind === 'pay' || cards[0].kind === 'check') ? cards[0].kind : null);
+
 /** Where the question is asked: a plan, or a gang. */
 const placeOf = (q: Question) => q.eventId ?? q.groupId;
 
@@ -89,7 +92,7 @@ export function questionTitle(q: Question, us: boolean): string {
     case 'pay':
       return us ? 'Betal for plassene deres' : 'Betal for plassen din';
     case 'check':
-      return 'Er pengene kommet?';
+      return 'Påmeldingen venter på deg';
     case 'party':
       return 'Hvor mange blir dere?';
     case 'diet':
@@ -117,11 +120,16 @@ export const questionsLine = (cards: Question[]): string => cards.map((q) => (q.
  * task goes to «Oppgaver», where the question stands on top.
  */
 const ASKING = ['poll', 'missing_reminder', 'question_reminder', 'manual_reminder'];
-/** A festival's pushes to the one who is to sign up or pay: they open «Blir du med?» straight away. */
-const SIGNUP_PUSHES = ['festival_signup', 'festival_reminder', 'festival_deadline', 'festival_nudge'];
+/** A festival's pushes to the one who is to answer or pay: they open «Blir du med?» straight away. */
+const SIGNUP_PUSHES = ['festival_signup', 'festival_reminder', 'festival_nudge', 'festival_paid_for', 'festival_missing', 'festival_wait_answer', 'festival_wait_due', 'festival_seat_free'];
+/** And to the organizer, about money: who has signed up, with what waits on top. */
+const SIGNED_UP_PUSHES = ['festival_paid', 'festival_wait', 'festival_deadline', 'festival_owner_waits', 'festival_wait_late', 'festival_refund_due'];
 
 export function notificationPath(url: string, kind: unknown): string {
-  if (typeof kind === 'string' && SIGNUP_PUSHES.includes(kind) && /^\/event\/[^/?]+$/.test(url)) return `${url}/pamelding`;
+  if (typeof kind === 'string' && /^\/event\/[^/?]+$/.test(url)) {
+    if (SIGNUP_PUSHES.includes(kind)) return `${url}/pamelding`;
+    if (SIGNED_UP_PUSHES.includes(kind)) return `${url}/pameldte`;
+  }
   if (typeof kind !== 'string' || !ASKING.includes(kind) || !/^\/(event|group)\/[^/?]+$/.test(url)) return url;
   return `${url}?svar=1`;
 }

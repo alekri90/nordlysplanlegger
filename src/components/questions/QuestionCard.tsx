@@ -138,8 +138,8 @@ function CheckQuestion({ q, token, moving, onLater }: CardProps) {
     <Page
       q={q}
       token={token}
-      title="Er pengene kommet?"
-      subtitle="Sjekk i Vipps, og bekreft de som har betalt. Da er plassene klare."
+      title="Påmeldingen venter på deg"
+      subtitle="Se i Vipps om pengene er kommet, og svar dem som vil betale senere."
       bar={
         <>
           <Button title="Se påmeldte" variant="ink" loading={moving} onPress={() => router.push({ pathname: '/event/[id]/pameldte', params: { id: q.eventId! } })} />

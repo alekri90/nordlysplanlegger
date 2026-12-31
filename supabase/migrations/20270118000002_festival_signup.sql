@@ -956,7 +956,7 @@ begin
     raise exception 'festival_signup_taken' using errcode = '22023';
   end if;
   insert into notifications (user_id, type, event_id, actor_id, title, body, data)
-  select m.user_id, 'event_updated', p_event_id, auth.uid(), v_name || ' tok tilbake påmeldingen', v_e.title || '. Du skal ikke betale noe nå.', jsonb_build_object('kind', 'festival_signup', 'url', '/event/' || p_event_id)
+  select m.user_id, 'event_updated', p_event_id, auth.uid(), v_name || ' tok tilbake påmeldingen', v_e.title || '. Du skal ikke betale noe nå.', jsonb_build_object('kind', 'festival_taken_back', 'url', '/event/' || p_event_id)
   from event_members m where m.event_id = p_event_id and m.user_id is not null and m.user_id is distinct from auth.uid() and m.status::text <> 'declined';
   delete from event_festival_signup where event_id = p_event_id;
 end $$;
