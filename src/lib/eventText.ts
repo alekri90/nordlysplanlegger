@@ -1,6 +1,7 @@
 import type { DateMode, InviteView, PlannerEvent, TimeHint } from '@/data/types';
 import { addDays, countWeekends, daysBetween, formatDayMonth, formatLong, formatShort, formatTime, today, weekday } from './dates.ts';
 import { clockSpan } from './eventLength.ts';
+import { comingTotal } from './headcount.ts';
 import { formatRange } from './planning.ts';
 import { responseProgress } from './ranking.ts';
 import { isTrip } from './trip.ts';
@@ -59,7 +60,7 @@ export function eventStatusLine(e: PlannerEvent, meId?: string): { text: string;
   }
   if (me?.status === 'waitlisted') return { text: 'Du står på venteliste', tone: 'neutral' };
   if (e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants && me?.status !== 'attending' && me?.role === 'guest') return { text: 'Fullt', tone: 'neutral' };
-  const coming = e.members.filter((m) => m.status === 'attending').length;
+  const coming = comingTotal(e);
   return { text: `${coming} ${coming === 1 ? 'person' : 'personer'}`, tone: 'neutral' };
 }
 

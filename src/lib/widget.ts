@@ -4,6 +4,7 @@ import { activityType } from './activities.ts';
 import { thumb } from './categories.ts';
 import { addDays, daysBetween, formatLong, formatShort, formatTime, parseISODate, toISODate, WEEKDAYS_SHORT, weekday } from './dates.ts';
 import { lengthOf } from './eventLength.ts';
+import { comingTotal } from './headcount.ts';
 import { dayByDay, festivalUntil, LAST_ACT, nowAndNext, showOn, startOf } from './festivalShow.ts';
 import { featuredCards, GATHER_PHOTO } from './tempting.ts';
 
@@ -119,7 +120,6 @@ export function pictureSources(url: string, width = PICTURE_WIDTH): string[] {
 }
 
 const eventUrl = (id: string) => `${APP_URL}event/${id}`;
-const coming = (e: PlannerEvent) => e.members.filter((m) => m.status === 'attending').length;
 
 function midnight(day: string): number {
   const d = parseISODate(day);
@@ -200,7 +200,7 @@ function nextEvent(e: PlannerEvent, at: number, countdownHours: number): WidgetE
     progress,
     timer,
     detail: e.activityTheme ? `${themeLabel}: ${e.activityTheme}` : (e.location?.name ?? null),
-    coming: coming(e),
+    coming: comingTotal(e),
     image: e.coverImageUrl ? widgetPicture(e.coverImageUrl) : null,
     ...(act && { playing: `Nå: ${act.title}` }),
     ...(following && { upNext: `${following.time} ${following.title}` }),
@@ -209,7 +209,7 @@ function nextEvent(e: PlannerEvent, at: number, countdownHours: number): WidgetE
 
 function laterEvent(e: PlannerEvent): WidgetLater {
   const when = e.selectedDate
-    ? [formatShort(e.selectedDate), formatTime(e.startTime), `${coming(e)} kommer`].filter(Boolean).join(' · ')
+    ? [formatShort(e.selectedDate), formatTime(e.startTime), `${comingTotal(e)} kommer`].filter(Boolean).join(' · ')
     : 'Dere finner dag sammen';
   return { id: e.id, title: e.title, url: eventUrl(e.id), when, image: e.coverImageUrl ? widgetPicture(e.coverImageUrl, 200) : null };
 }

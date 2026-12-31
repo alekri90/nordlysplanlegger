@@ -193,6 +193,11 @@ export interface EventMember {
   paysShare?: boolean;
   /** First name of the organizer who set this answer («Satt av Pål»); cleared when they answer themselves. */
   answerSetBy?: string | null;
+  /** Those who come together share this («Hvem kommer»). Null: on their own. */
+  household?: string | null;
+  /** Adults and children they bring, without an invitation of their own: the same on everyone in the household (lib/headcount.ts). */
+  extraAdults?: number;
+  children?: number;
   /** The account that invited them, also when they answer through a link without an account. Null: not known. */
   invitedBy?: string | null;
 }

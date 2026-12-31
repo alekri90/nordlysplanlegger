@@ -3,6 +3,7 @@ import type { PlannerEvent } from '../data/types';
 import { formatTime } from './dates.ts';
 import { lengthOf } from './eventLength.ts';
 import { dayByDay, festivalUntil, LAST_ACT, nowAndNext, showOn, startOf } from './festivalShow.ts';
+import { comingTotal } from './headcount.ts';
 import { widgetPicture } from './widget.ts';
 
 /**
@@ -122,7 +123,7 @@ export function liveProps(e: PlannerEvent, now: number): LiveProps {
   const start = startOf(e) as number;
   const festival = liveShow(e, start, now);
   const first = festival && !festival.show.on ? festival.show.next : null;
-  const coming = e.members.filter((m) => m.status === 'attending').length;
+  const coming = comingTotal(e);
   return {
     eventId: e.id,
     title: e.title,

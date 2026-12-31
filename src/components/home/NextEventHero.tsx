@@ -8,12 +8,14 @@ import { activityType } from '@/lib/activities';
 import { thumb } from '@/lib/categories';
 import { formatLong, formatTime } from '@/lib/dates';
 import { countdown } from '@/lib/eventText';
+import { comingTotal } from '@/lib/headcount';
 import { daysText, lastsDays } from '@/lib/trip';
 import { radius, shadows, spacing } from '@/theme';
 
 /** The next thing you're going to: the photo, when, what, the theme and who's coming. */
 export function NextEventHero({ event: e, onPress }: { event: PlannerEvent; onPress: () => void }) {
   const coming = e.members.filter((m) => m.status === 'attending').map((m) => m.person);
+  const total = comingTotal(e);
   const when = [e.selectedDate ? (lastsDays(e) ? daysText(e.selectedDate, e.endDate) : formatLong(e.selectedDate)) : null, e.startTime ? `kl. ${formatTime(e.startTime)}` : null].filter(Boolean).join(' · ');
   const themeLabel = activityType(e.activityType)?.theme?.label ?? 'Tema';
   const soon = countdown(e.selectedDate);
@@ -23,7 +25,7 @@ export function NextEventHero({ event: e, onPress }: { event: PlannerEvent; onPr
       onPress={onPress}
       scaleTo={0.985}
       accessibilityRole="button"
-      accessibilityLabel={`Neste avtale: ${e.title}. ${when}${coming.length ? `. ${coming.length} kommer` : ''}`}
+      accessibilityLabel={`Neste avtale: ${e.title}. ${when}${coming.length ? `. ${total} kommer` : ''}`}
       style={[{ height: 240, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: '#201A17' }, shadows.md]}
     >
       <Image source={{ uri: thumb(e.coverImageUrl, 900) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} accessibilityIgnoresInvertColors />
@@ -51,7 +53,7 @@ export function NextEventHero({ event: e, onPress }: { event: PlannerEvent; onPr
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <AvatarStack people={coming} size={24} max={4} />
               <Text variant="footnote" style={{ color: 'rgba(255,255,255,0.9)' }}>
-                {coming.length} kommer
+                {total} kommer
               </Text>
             </View>
           ) : null}
