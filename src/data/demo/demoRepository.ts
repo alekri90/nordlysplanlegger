@@ -536,13 +536,10 @@ function seedTacoKit(k: DemoKit) {
   );
 }
 
-/** Households among those who haven't said no, those with someone coming first (mirrors get_event_kit). */
-/** Those who come with me and answer on a link of their own. */
-function demoLinks(e: PlannerEvent, k: DemoKit, me: EventMember | undefined): string[] {
-  const home = me ? k.party.get(me.id)?.household : null;
-  return home ? e.members.filter((x) => !x.userId && x.id !== me!.id && x.status !== 'declined' && k.party.get(x.id)?.household === home).map((x) => x.id) : [];
-}
+/** Those I brought, who answer on a link of their own. */
+const demoLinks = (e: PlannerEvent, k: DemoKit, me: EventMember | undefined): string[] => e.members.filter((x) => !!me && !x.userId && x.status !== 'declined' && k.brought.get(x.id) === me.id).map((x) => x.id);
 
+/** Households among those who haven't said no, those with someone coming first (mirrors get_event_kit). */
 function partyOf(e: PlannerEvent, k: DemoKit, org: boolean) {
   const live = e.members.filter((x) => x.status !== 'declined');
   const key = (id: string) => k.party.get(id)?.household ?? id;
@@ -1914,11 +1911,10 @@ export const demoRepository: Repository = {
     await wait(200);
     const { e, me, org } = kitResolve(ref);
     if (!me && !org) throw new Error('not_member');
-    const { party } = kitOf(e.id);
+    const { party, brought } = kitOf(e.id);
     if ('invited' in who) {
       const m = e.members.find((x) => x.id === who.invited && !x.userId);
-      const home = me ? party.get(me.id)?.household : null;
-      if (!m || !(org || (home && party.get(m.id)?.household === home))) throw new Error('not_found');
+      if (!m || !(org || brought.get(m.id) === me?.id)) throw new Error('not_found');
       return addGuestToEvent(e, m.person.id, m.person.name).token;
     }
     const host = e.members.find((x) => x.id === (who.memberId ?? me?.id));
@@ -1941,6 +1937,7 @@ export const demoRepository: Repository = {
     Object.assign(added, { status: 'attending', respondedAt: now(), invitedBy: host.userId ?? null });
     const together = p.household ? [...party].filter(([, x]) => x.household === p.household).map(([id]) => id) : [host.id];
     for (const id of [...together, added.id]) party.set(id, { ...next });
+    brought.set(added.id, host.id);
     demoRecount(e);
     return token;
   },

@@ -8469,6 +8469,8 @@ console.log('\nSommerfest: påmelding med frist, og alle kan ta med én');
     assert.deepEqual([thea.status, thea.home, thea.extra, kari.extra, kari.names, await taken(ev), await news()], ['attending', kari.home, 0, 0, [], 3, heard]);
     assert.equal(await invite(p.kari, { again: thea.id }), token);
     assert.deepEqual([(await kit(ev, p.kari)).plus_one.links, (await kit(ev, p.vert)).plus_one.links], [[thea.id], []]);
+    assert.equal(await invite(p.vert, { again: thea.id }), token, 'the organizer can send it too');
+    await assert.rejects(invite(p.ola, { again: thea.id }), /not_found/);
     await assert.rejects(invite(p.kari, { name: 'Filip' }), /nobody_along/);
     const seen = (await asAnon(`select get_invite($1) i`, [token]))[0].i;
     assert.deepEqual([seen.my_response.name, seen.my_response.status, seen.claimable], ['Thea', 'attending', true]);
@@ -8483,6 +8485,23 @@ console.log('\nSommerfest: påmelding med frist, og alle kan ta med én');
     await asAnon(`select respond_rsvp($1, false)`, [token]);
     await along(ev, p.kari, ['Filip'], 2);
     assert.deepEqual([(await row(ev, p.kari)).names, await taken(ev)], [['Filip'], 3]);
+  });
+
+  await check('whoever is brought along never gets the link of the one who brought them', async () => {
+    const { ev, tiril } = await make();
+    const byLink = (token, args) => asAnon(`select kit_invite_company(p_name => $2, p_invited => $3, p_token => $1) t`, [token, args.name ?? null, args.again ?? null]).then((r) => r[0].t);
+    await asAnon(`select respond_rsvp($1, true)`, [tiril]);
+    await asAnon(`select kit_set_party(p_event_id => null, p_adults => 2, p_children => 0, p_token => $1, p_names => '{Thea}')`, [tiril]);
+    const thea = await byLink(tiril, { name: 'Thea' });
+    const ids = Object.fromEntries((await q(`select display_name n, id from event_members where event_id = $1 and guest_id is not null`, [ev])).map((r) => [r.n, r.id]));
+    const links = async (t) => (await asAnon(`select get_event_kit(null, $1) k`, [t]))[0].k.plus_one.links;
+    assert.deepEqual([await links(tiril), await links(thea)], [[ids.Thea], []]);
+    assert.equal(await byLink(tiril, { again: ids.Thea }), thea);
+    await assert.rejects(byLink(thea, { again: ids.Tiril }), /not_found/);
+    await assert.rejects(byLink(thea, { again: ids.Thea }), /not_found/);
+    // The one who brought her gets an account that was invited already: she is still theirs.
+    await asUser(p.lise, `select claim_guest_invite($1)`, [tiril]);
+    assert.deepEqual((await kit(ev, p.lise)).plus_one.links, [ids.Thea]);
   });
 
   await check('a yes on a link follows into the account that was invited, with whoever they bring, also after the last day', async () => {

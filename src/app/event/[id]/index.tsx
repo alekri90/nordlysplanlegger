@@ -794,6 +794,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
           declined={e.members.filter((m) => m.status === 'declined').length}
           faces={faces}
           onInvite={inviteHere}
+          onMyCompany={company && heads && kitData.me ? () => setCompanyOf({ memberId: kitData.me! }) : undefined}
           style={{ marginTop: spacing.xl }}
         >
           {guestList}

@@ -5,6 +5,7 @@ import { Button, Card, Choice, Icon, Input, ListRow, Sheet, Text, useToast } fro
 import { useKitActions } from '@/data/hooks';
 import type { EventKit, KitRef } from '@/data/types';
 import { amComing, upperFirst } from '@/lib/eventTasks';
+import { sameFirstName } from '@/lib/festival';
 import { haptics } from '@/lib/haptics';
 import { namesText } from '@/lib/planning';
 import { partyInput, partyOf, withWords } from '@/lib/plusOne';
@@ -42,6 +43,7 @@ export function usePlusOne({ kit, kitRef, plan, by, onDone, first }: Props & { o
   const several = along.length > 1;
   const canBring = along.length > 0 || !!kit.plusOne?.open;
   const typed = clean(name);
+  const others = (kit.party?.people ?? []).filter((p) => p.attending && p.memberId !== kit.me).map((p) => p.name);
 
   const save = async (withThem: boolean) => {
     if (!mine) return;
@@ -113,11 +115,17 @@ export function usePlusOne({ kit, kitRef, plan, by, onDone, first }: Props & { o
           onSubmitEditing={() => void save(true)}
         />
       ) : null}
+      {/* Two who both are invited, and write each other: they would be four. */}
+      {bring && !several && typed && typed !== along[0] && sameFirstName(typed, others) ? (
+        <Text variant="footnote" color="textSecondary" accessibilityLiveRegion="polite">
+          {`${typed} står på lista allerede. Er det samme person, velger du «Bare meg». Ellers telles ${typed} to ganger.`}
+        </Text>
+      ) : null}
     </View>
   );
   return {
     title: 'Tar du med noen?',
-    subtitle: `Alle kan ta med én. Da vet ${by} hvor mange som kommer.`,
+    subtitle: kit.organizer ? 'Alle kan ta med én. Du som arrangerer, kan legge til flere under «Folk».' : `Alle kan ta med én. Da vet ${by} hvor mange som kommer.`,
     fields,
     saving: party.isPending,
     ready: bring !== null,
@@ -128,7 +136,14 @@ export function usePlusOne({ kit, kitRef, plan, by, onDone, first }: Props & { o
 
 /** The question again, from the plan: open while `visible`. */
 export function PlusOneSheet({ visible, onClose, ...props }: Props & { visible: boolean; onClose: () => void }) {
-  return <Opened key={`${visible}`} visible={visible} onClose={onClose} {...props} />;
+  // Starts from what is saved each time it opens, and stays what it was while it slides away.
+  const [was, setWas] = useState(visible);
+  const [turn, setTurn] = useState(0);
+  if (visible !== was) {
+    setWas(visible);
+    if (visible) setTurn(turn + 1);
+  }
+  return <Opened key={turn} visible={visible} onClose={onClose} {...props} />;
 }
 
 function Opened({ visible, onClose, ...props }: Props & { visible: boolean; onClose: () => void }) {
@@ -147,7 +162,7 @@ function Opened({ visible, onClose, ...props }: Props & { visible: boolean; onCl
 }
 
 /** «Du kommer med Thea», on «Folk»: change it, and send her a link of her own. Nothing when one comes alone and nobody more can come. */
-export function MyCompany({ closed, style, ...props }: Props & { /** Over or called off: only to look at. */ closed?: boolean; style?: StyleProp<ViewStyle> }) {
+export function MyCompany({ closed, onMore, style, ...props }: Props & { /** Over or called off: only to look at. */ closed?: boolean; /** The organizer brings as many as they like: a sheet of its own, once the question is answered. */ onMore?: () => void; style?: StyleProp<ViewStyle> }) {
   const { kit, kitRef, plan } = props;
   const [open, setOpen] = useState(false);
   const invite = useCompanyInvite(kitRef, plan);
@@ -175,7 +190,7 @@ export function MyCompany({ closed, style, ...props }: Props & { /** Over or cal
             </Text>
           )
         }
-        onPress={closed ? undefined : () => setOpen(true)}
+        onPress={closed ? undefined : () => (onMore && mine.home.set ? onMore() : setOpen(true))}
       />
       {rows.map((r) => (
         <LinkRow key={r.key} name={r.name} again={r.again} busy={invite.busy === r.name} onPress={r.send} />

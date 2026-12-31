@@ -20,8 +20,8 @@ export function CompanySheet({ event, kit, memberId, onClose }: { event: Planner
   if (memberId && memberId !== last) setLast(memberId);
   const member = event.members.find((m) => m.id === last && m.status === 'attending');
   return (
-    <Sheet visible={!!memberId} onClose={onClose} title={member ? `Hvem kommer ${firstName(member.person.name)} med?` : 'Følge'} scroll>
-      {member ? <People key={member.id} event={event} kit={kit} memberId={member.id} name={firstName(member.person.name)} hasApp={!!member.userId} /> : null}
+    <Sheet visible={!!memberId} onClose={onClose} title={!member ? 'Følge' : member.id === kit.me ? 'Hvem tar du med?' : `Hvem kommer ${firstName(member.person.name)} med?`} scroll>
+      {member ? <People key={member.id} event={event} kit={kit} memberId={member.id} name={member.id === kit.me ? 'deg' : firstName(member.person.name)} hasApp={!!member.userId && member.id !== kit.me} /> : null}
     </Sheet>
   );
 }

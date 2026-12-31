@@ -15,6 +15,10 @@ grant update (signup_until) on public.events to authenticated;
 -- Who comes along without an invitation of their own, as far as they have a name. As party_extra_adults: the same on everybody in a household.
 alter table public.event_members add column party_names text[] not null default '{}' check (cardinality(party_names) <= 60);
 
+-- Whose company somebody was before they got a link of their own (that member's id). Only that one, and the organizer, may have the
+-- link again: a personal link is the whole answer, so those who come together don't get each other's.
+alter table public.event_members add column brought_by uuid;
+
 -- ---------------------------------------------------------------------------
 -- The parts of a plan
 
@@ -269,7 +273,7 @@ begin
   if not counts_heads(v_e) or v_e.status::text in ('cancelled', 'completed') then raise exception 'event_closed' using errcode = '22023'; end if;
   if p_invited is not null then
     select m.guest_id into v_guest from event_members m
-    where m.id = p_invited and m.event_id = v_event and m.guest_id is not null and (v_org or m.household_id = v_me.household_id);
+    where m.id = p_invited and m.event_id = v_event and m.guest_id is not null and (v_org or m.brought_by = v_me.id);
     if v_guest is null then raise exception 'not_found' using errcode = 'P0002'; end if;
     return ensure_guest_invite(v_event, v_guest, coalesce(auth.uid(), v_e.organizer_id));
   end if;
@@ -293,7 +297,7 @@ begin
   perform set_config('planlegger.place_without_push', 'on', true);
   insert into guest_profiles (display_name) values (v_name) returning id into v_guest;
   v_token := ensure_guest_invite(v_event, v_guest, coalesce(auth.uid(), v_e.organizer_id));
-  update event_members set status = 'attending', responded_at = now(), household_id = v_household, party_set_at = now(),
+  update event_members set status = 'attending', responded_at = now(), household_id = v_household, brought_by = v_host.id, party_set_at = now(),
                            party_extra_adults = v_host.party_extra_adults, party_children = v_host.party_children, party_names = v_host.party_names
   where event_id = v_event and guest_id = v_guest;
   perform set_config('planlegger.capacity_bulk', '', true);
@@ -658,9 +662,9 @@ begin
         -- who have said yes (as on the invitation; who hasn't answered stays with the organizer).
         from event_members m where m.event_id = v_event and m.status <> 'declined' and (v_org or m.status = 'attending')), '[]'::jsonb)) end,
     'plus_one', (select case when event_has_part(e, 'plus_one') then jsonb_build_object('open', plus_one_open(e),
-      -- Those who come with me and answer on a link of their own: I can send it to them again.
+      -- Those I brought, who answer on a link of their own: I can send it to them again.
       'links', coalesce((select jsonb_agg(m.id order by m.created_at) from event_members m
-        where m.event_id = v_event and m.guest_id is not null and m.id <> v_me.id and m.household_id = v_me.household_id and m.status <> 'declined'), '[]'::jsonb)) end from events e where e.id = v_event),
+        where m.event_id = v_event and m.guest_id is not null and m.brought_by = v_me.id and m.status <> 'declined'), '[]'::jsonb)) end from events e where e.id = v_event),
     'rides', case when v_in then coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', r.id, 'driver', kit_name(dm), 'mine', r.driver_id = v_me.id, 'seats', r.seats, 'from', r.from_text,
@@ -921,6 +925,10 @@ begin
     perform set_config('planlegger.capacity_bulk', '', true);
     perform set_config('planlegger.place_without_push', '', true);
   end loop;
+  -- Those the guest brought are the account's from here on.
+  update event_members b set brought_by = u.id
+  from event_members g join event_members u on u.event_id = g.event_id and u.user_id = p_user_id
+  where g.guest_id = p_guest_id and b.event_id = g.event_id and b.brought_by = g.id and b.id <> u.id;
 
   -- Where the user already is a member, keep the user's row and drop the guest duplicate.
   delete from event_members m where m.guest_id = p_guest_id

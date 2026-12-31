@@ -8,6 +8,8 @@ import type { DemoParty } from './demoTrip';
 
 /** Activity kits: diets, the list, rides, poker (in memory, per event). */
 export type DemoKit = {
+  /** Whose company somebody was before they got a link of their own: member → member. */
+  brought: Map<string, string>;
   diets: Map<string, string>;
   /** Those who answered «Ingen». */
   noDiet: Set<string>;
@@ -39,7 +41,7 @@ export type DemoBring = {
   dish?: string | null;
 };
 
-export const newKit = (): DemoKit => ({ diets: new Map(), noDiet: new Set(), bring: [], rides: [], poker: new Map(), party: new Map(), tasks: { remind: true, changedAt: null, toldAt: null } });
+export const newKit = (): DemoKit => ({ brought: new Map(), diets: new Map(), noDiet: new Set(), bring: [], rides: [], poker: new Map(), party: new Map(), tasks: { remind: true, changedAt: null, toldAt: null } });
 
 /** Everyone who has it, or a part of it. */
 export const bringShares = (b: DemoBring): [string, number][] => (b.open || (b.amount ?? 1) > 1 ? [...(b.claims ?? new Map())] : b.claimedBy ? [[b.claimedBy, 1]] : []);

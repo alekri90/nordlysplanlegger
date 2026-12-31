@@ -30,13 +30,15 @@ type Props = {
   declined: number;
   faces?: Faces;
   onInvite?: () => void;
+  /** The organizer writes everybody they bring themselves. */
+  onMyCompany?: () => void;
   /** The guest list, below the families: those who can't, and those who haven't answered. */
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
 };
 
 /** «Folk»: who comes and how many they are, what they can't eat, and the guest list. */
-export function People({ kit, kitRef, plan, by, us, families, diet, closed, declined, faces, onInvite, children, style }: Props) {
+export function People({ kit, kitRef, plan, by, us, families, diet, closed, declined, faces, onInvite, onMyCompany, children, style }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const homes = comingHouseholds(kit);
@@ -98,7 +100,7 @@ export function People({ kit, kitRef, plan, by, us, families, diet, closed, decl
         </View>
       ) : null}
 
-      {families ? null : <MyCompany kit={kit} kitRef={kitRef} plan={plan} by={by} closed={closed} />}
+      {families ? null : <MyCompany kit={kit} kitRef={kitRef} plan={plan} by={by} closed={closed} onMore={onMyCompany} />}
 
       {/* Without families the people come first, then what they can't eat. */}
       {families ? null : children}

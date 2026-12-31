@@ -21,6 +21,9 @@ type Props = {
   gamesOn: boolean;
 };
 
+/** Somebody without a name, by who brings them. */
+const COMPANY_OF = 'Følget til ';
+
 /** A quiz in the program («21:30 Quiz») or the games part on: the organizer can draw teams. */
 export const wantsTeams = (details: ActivityDetailsData | null, gamesOn: boolean) =>
   gamesOn || !!details?.program?.some((p) => /quiz/i.test(`${p.title} ${p.text ?? ''}`));
@@ -42,7 +45,7 @@ export function KitTeams({ kit, event, typeId, details, gamesOn }: Props) {
 
   // Those somebody brings play too: by name, or as whose company they are.
   const along: TeamPerson[] = kit.plusOne
-    ? comingHouseholds(kit).flatMap((h) => partyOf(kit, h.members[0].memberId)!.along.map((name, i, all) => ({ name: name ?? `Følget til ${h.members[0].name}${all.length > 1 ? ` (${i + 1})` : ''}`, household: h.id })))
+    ? comingHouseholds(kit).flatMap((h) => partyOf(kit, h.members[0].memberId)!.along.map((name, i, all) => ({ name: name ?? `${COMPANY_OF}${h.members[0].name}${all.length > 1 ? ` (${i + 1})` : ''}`, household: h.id })))
     : [];
   const coming: TeamPerson[] = [...(kit.party?.people ?? []).filter((p) => p.attending).map((p) => ({ id: p.memberId, name: p.name, household: p.household })), ...along];
   const base = details ?? event?.activityDetails ?? {};
@@ -207,7 +210,7 @@ function DrawForm({
   const [extra, setExtra] = useState(
     teams
       .flatMap((t) => t.people)
-      .filter((p) => !p.id && !coming.some((c) => !c.id && c.name === p.name))
+      .filter((p) => !p.id && !p.name.startsWith(COMPANY_OF) && !coming.some((c) => !c.id && c.name === p.name))
       .map((p) => p.name)
       .join(', '),
   );

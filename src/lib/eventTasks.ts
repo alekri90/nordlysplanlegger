@@ -76,7 +76,9 @@ export const amComing = (kit: EventKit): boolean => !!kit.me && !!kit.party?.peo
 /** «Ola og Kari», or «Per». */
 export const householdName = (h: KitHousehold, me?: string | null): string => {
   const here = h.members.filter((m) => m.attending);
-  return namesText((here.length ? here : h.members).map((m) => (m.memberId === me ? 'Du' : m.name)));
+  const mine = (m: { memberId: string }) => Number(m.memberId === me);
+  // Myself first: «Du og Filip», never «Filip og Du».
+  return namesText([...(here.length ? here : h.members)].sort((a, b) => mine(b) - mine(a)).map((m) => (mine(m) ? 'Du' : m.name)));
 };
 
 /** A household has it, or is asked about it: theirs as far as the sharing goes. */
