@@ -4,6 +4,8 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { InviteMore } from '@/components/event/GuestList';
 import { DietSheet } from '@/components/kit/DietSheet';
 import { householdLine, PartySheet, partyTotals } from '@/components/kit/KitParty';
+import { MyCompany } from '@/components/kit/PlusOne';
+import type { PlanWords } from '@/components/kit/useCompanyInvite';
 import { Card, Divider, Icon, ListRow, PressableScale, Tag, Text } from '@/components/ui';
 import type { EventKit, KitHousehold, KitRef } from '@/data/types';
 import { amComing, comingHouseholds, householdName, memberName, missingHouseholds, numberWord, shortNames, thingsPerHousehold, thingsText, upperFirst } from '@/lib/eventTasks';
@@ -15,6 +17,8 @@ import type { Faces } from './TaskBits';
 type Props = {
   kit: EventKit;
   kitRef: KitRef;
+  /** What a message to somebody one brings says about the plan. */
+  plan: PlanWords;
   by: string;
   us: boolean;
   /** Julaften, nyttårsaften: everyone counts in families, with children. */
@@ -32,7 +36,7 @@ type Props = {
 };
 
 /** «Folk»: who comes and how many they are, what they can't eat, and the guest list. */
-export function People({ kit, kitRef, by, us, families, diet, closed, declined, faces, onInvite, children, style }: Props) {
+export function People({ kit, kitRef, plan, by, us, families, diet, closed, declined, faces, onInvite, children, style }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const homes = comingHouseholds(kit);
@@ -93,6 +97,8 @@ export function People({ kit, kitRef, by, us, families, diet, closed, declined, 
           </Card>
         </View>
       ) : null}
+
+      {families ? null : <MyCompany kit={kit} kitRef={kitRef} plan={plan} by={by} closed={closed} />}
 
       {/* Without families the people come first, then what they can't eat. */}
       {families ? null : children}

@@ -4441,7 +4441,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
       ...all('activity_venues', 'INSERT', 'UPDATE', 'DELETE'), ...all('event_locations', 'INSERT', 'UPDATE', 'DELETE'),
       ...all('profile_phones', 'INSERT', 'UPDATE', 'DELETE'), ...all('push_tokens', 'INSERT', 'UPDATE', 'DELETE'),
       ...all('event_date_options', 'INSERT'), ...all('event_images', 'INSERT'), ...all('events', 'DELETE'),
-      'events UPDATE': 'activity_type answer_deadline cancelled_at cover_image_url date_mode deadline_action deadline_handled_at deadline_reminded_at description duration_minutes guests_can_invite max_participants min_participants period_label price_mode price_ore price_paid_to role_places start_time status time_hint title venue_capacity',
+      'events UPDATE': 'activity_type answer_deadline cancelled_at cover_image_url date_mode deadline_action deadline_handled_at deadline_reminded_at description duration_minutes guests_can_invite max_participants min_participants period_label price_mode price_ore price_paid_to role_places signup_until start_time status time_hint title venue_capacity',
       'event_members UPDATE': 'pays_share responded_at status',
       'groups UPDATE': 'description emoji image_url name visibility',
       'profiles UPDATE': 'avatar_url bio discoverability display_name onboarded_at username',
@@ -8318,7 +8318,7 @@ console.log('\nSommerfest: påmelding med frist, og alle kan ta med én');
     assert.equal(await waits(ev, p.kari), null);
     const k = await kit(ev, p.ola);
     const home = k.party.households.find((h) => h.members.some((m) => m.name === 'Kari'));
-    assert.deepEqual([home.adults, home.names, home.set, k.plus_one], [2, ['Thea'], true, { open: true }]);
+    assert.deepEqual([home.adults, home.names, home.set, k.plus_one], [2, ['Thea'], true, { open: true, links: [] }]);
     await answer(ev, p.ola, 'attending');
     await along(ev, p.ola, [], 1);
     assert.equal(await waits(ev, p.ola), null, 'alone is an answer too');
@@ -8367,7 +8367,7 @@ console.log('\nSommerfest: påmelding med frist, og alle kan ta med én');
     await along(ev, p.kari);
     await assert.rejects(along(ev, p.ola), /ikke plass til flere/);
     assert.equal(await waits(ev, p.ola), null, 'and it is not asked about');
-    assert.deepEqual((await kit(ev, p.ola)).plus_one, { open: false });
+    assert.equal((await kit(ev, p.ola)).plus_one.open, false);
     await answer(ev, p.per, 'attending');
     assert.equal((await row(ev, p.per)).status, 'waitlisted');
     await along(ev, p.kari, [], 1);
@@ -8462,6 +8462,7 @@ console.log('\nSommerfest: påmelding med frist, og alle kan ta med én');
     const kari = await row(ev, p.kari);
     assert.deepEqual([thea.status, thea.home, thea.extra, kari.extra, kari.names, await taken(ev), await news()], ['attending', kari.home, 0, 0, [], 3, heard]);
     assert.equal(await invite(p.kari, { again: thea.id }), token);
+    assert.deepEqual([(await kit(ev, p.kari)).plus_one.links, (await kit(ev, p.vert)).plus_one.links], [[thea.id], []]);
     await assert.rejects(invite(p.kari, { name: 'Filip' }), /nobody_along/);
     const seen = (await asAnon(`select get_invite($1) i`, [token]))[0].i;
     assert.deepEqual([seen.my_response.name, seen.my_response.status, seen.claimable], ['Thea', 'attending', true]);

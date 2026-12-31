@@ -50,6 +50,8 @@ import { signupStep } from '@/lib/festivalSignup';
 import { wayIn, wentOnAsGuest } from '@/lib/registerFirst';
 import { priceView } from '@/lib/price';
 import { deadlineText, formatRange } from '@/lib/planning';
+import { SIGNUP_CLOSED, signupClosed, signupNote } from '@/lib/signupUntil';
+import { comingHouseholds } from '@/lib/eventTasks';
 import { isOver } from '@/lib/trip';
 import { useOnce } from '@/lib/useOnce';
 import { useMe } from '@/state/session';
@@ -152,10 +154,14 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
   const over = isOver({ ...e, activityType: invite.activity?.activityType });
   const isDated = !!e.selectedDate && (e.status === 'confirmed' || e.status === 'date_selected' || e.status === 'completed');
 
+  const coming = invite.myResponse?.status === 'attending';
+  // Too late for a yes. «Kan ikke» never is.
+  const closed = isDated && !over && !coming && signupClosed(e);
+
   const pricing = invite.pricing;
   const full = !!pricing?.maxParticipants && (pricing.placesTaken ?? 0) >= pricing.maxParticipants;
   // Full, and a push can't reach them: the waiting list is not for them yet.
-  const wait = useWaitlistGate({ full: full && isDated && !over && !isOrganizer, status: invite.myResponse?.status, organizer: firstName(invite.organizer.name) });
+  const wait = useWaitlistGate({ full: full && isDated && !over && !isOrganizer && !closed, status: invite.myResponse?.status, organizer: firstName(invite.organizer.name) });
   const canWait = full && isDated && !wait.gate;
   const placesLabel = pricing?.maxParticipants
     ? full
@@ -187,13 +193,17 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
     .filter(Boolean)
     .join(' · ');
   const canSeeWho = attendees.length > 0 || (!!activity && role?.status === 'confirmed');
+  const lastDayNote = coming || closed ? null : signupNote(e);
+  // Those somebody brings count too, for those who are on the plan and see them.
+  const along = kitData.data?.party ? Math.max(0, comingHouseholds(kitData.data).reduce((n, h) => n + h.adults + h.children, 0) - attendees.length) : 0;
   // Svarfrist and «blir noe av hvis minst N», under the facts.
   const notes: { icon: IconName; text: string }[] = [
     isPoll && e.answerDeadline ? { icon: 'clock', text: deadlineText(e.answerDeadline) } : null,
+    lastDayNote ? { icon: 'clock', text: lastDayNote } : null,
     e.minParticipants && !over
       ? e.minReached
-        ? { icon: 'check-circle', text: `Det blir noe av – ${attendees.length || e.minParticipants} er med` }
-        : { icon: 'target', text: isPoll ? `Blir noe av hvis minst ${e.minParticipants} kan` : `Blir noe av når ${e.minParticipants} er med (${attendees.length} nå)` }
+        ? { icon: 'check-circle', text: `Det blir noe av – ${attendees.length + along || e.minParticipants} er med` }
+        : { icon: 'target', text: isPoll ? `Blir noe av hvis minst ${e.minParticipants} kan` : `Blir noe av når ${e.minParticipants} er med (${attendees.length + along} nå)` }
       : null,
     festivalQ.data?.setup.table && !vote ? { icon: 'users', text: `Bord: ${tableChoiceText(festivalQ.data.setup.table)}` } : null,
   ].filter((n): n is { icon: IconName; text: string } => !!n);
@@ -207,7 +217,6 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
   const paymentPart = payOn ? <PaymentCard key="payment" kitRef={{ token: invite.token }} /> : null;
   // «Har du lagt ut for noe?» stands first.
   const moneyPart = <>{money.note?.button === 'Svar' ? [expensePart, paymentPart] : [paymentPart, expensePart]}</>;
-  const coming = invite.myResponse?.status === 'attending';
   // Said yes, and nothing more to choose here: the plan comes first.
   const settled = coming && !vote && !changing && !ticketsBooked;
   // Said which days they can: what is left is the organizer's choice.
@@ -407,6 +416,16 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
                 pending={rsvp.isPending}
                 onDecline={declineRsvp}
               />
+            ) : closed ? (
+              <>
+                <Text variant="headline" align="center" style={{ color: '#fff' }}>
+                  {SIGNUP_CLOSED}
+                </Text>
+                <Text variant="footnote" align="center" style={{ color: 'rgba(255,255,255,0.75)', marginBottom: spacing.sm }}>
+                  {declined ? 'Du har sagt at du ikke kan.' : `Spør ${firstName(invite.organizer.name)} om du vil være med likevel.`}
+                </Text>
+                {(me || invite.personal) && !declined ? <Button title="Kan ikke" variant="secondary" onPress={declineRsvp} loading={rsvp.isPending} /> : null}
+              </>
             ) : isDated ? (
               <>
                 {vote ? (
@@ -471,6 +490,7 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
                 kit={kitData.data}
                 kitRef={{ token: invite.token }}
                 type={activityType(invite.activity?.activityType)}
+                plan={{ title: e.title, date: e.selectedDate }}
                 by={firstName(invite.organizer.name)}
                 polls={ownPolls ?? []}
                 attendees={attendees}
@@ -513,6 +533,7 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
         onClose={() => setWhoOpen(false)}
         subtitle={placesLabel ?? undefined}
         role={activity && role?.status === 'confirmed' && role.name ? { label: activity.role.label, name: role.name } : null}
+        along={along}
         coming={attendees.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl, tag: p.organizer ? 'Arrangør' : undefined }))}
       />
 

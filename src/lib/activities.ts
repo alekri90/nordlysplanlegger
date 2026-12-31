@@ -837,6 +837,12 @@ export function kitFields(type: KitActivityType, details: ActivityDetails | null
 /** The list of what to bring and do is on every plan; a holiday can leave it out (event_part_on in the database). */
 export const tasksOn = (type: ActivityType | null, details: ActivityDetails | null | undefined): boolean => (type?.kind === 'kit' && type.kit.blocks ? blockOn(type, details, 'bring') : true);
 
+/** Made of parts, and not a holiday with families: everybody is counted, also those somebody brings (counts_heads in the database). */
+export const countsHeads = (type: ActivityType | null): type is KitActivityType => type?.kind === 'kit' && !!type.kit.blocks && !type.kit.party;
+
+/** What the part is called on this type: «Dagsprogram» on nyttårsaften, «Program» on a sommerfest. */
+export const partLabel = (type: ActivityType | null, id: BlockId): string => (type?.kind === 'kit' ? type.kit.blocks?.find((b) => b.id === id)?.label : undefined) ?? PARTS[id].label;
+
 /** Whether the plan asks about allergies. */
 export const dietOn = (type: ActivityType | null, details: ActivityDetails | null | undefined): boolean => type?.kind === 'kit' && blockOn(type, details, 'diet');
 

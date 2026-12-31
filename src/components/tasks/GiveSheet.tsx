@@ -21,9 +21,11 @@ export function HouseholdLine({ home, me, faces, note, reach }: { home: KitHouse
       <Avatar name={home.members.length > 1 ? householdName(home) : (faces?.get(first.memberId)?.name ?? first.name)} uri={faces?.get(first.memberId)?.avatarUrl} size={40} />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <Text variant="callout">{name}</Text>
-        <Text variant="footnote" color="textSecondary">
-          {note}
-        </Text>
+        {note ? (
+          <Text variant="footnote" color="textSecondary">
+            {note}
+          </Text>
+        ) : null}
         {reach ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Icon name="bell-off" size={12} color="textSecondary" />

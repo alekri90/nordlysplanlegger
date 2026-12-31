@@ -657,7 +657,10 @@ begin
         -- To pick «Kommer sammen med»: the organizer sees everyone invited, the others only those
         -- who have said yes (as on the invitation; who hasn't answered stays with the organizer).
         from event_members m where m.event_id = v_event and m.status <> 'declined' and (v_org or m.status = 'attending')), '[]'::jsonb)) end,
-    'plus_one', (select case when event_has_part(e, 'plus_one') then jsonb_build_object('open', plus_one_open(e)) end from events e where e.id = v_event),
+    'plus_one', (select case when event_has_part(e, 'plus_one') then jsonb_build_object('open', plus_one_open(e),
+      -- Those who come with me and answer on a link of their own: I can send it to them again.
+      'links', coalesce((select jsonb_agg(m.id order by m.created_at) from event_members m
+        where m.event_id = v_event and m.guest_id is not null and m.id <> v_me.id and m.household_id = v_me.household_id and m.status <> 'declined'), '[]'::jsonb)) end from events e where e.id = v_event),
     'rides', case when v_in then coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', r.id, 'driver', kit_name(dm), 'mine', r.driver_id = v_me.id, 'seats', r.seats, 'from', r.from_text,

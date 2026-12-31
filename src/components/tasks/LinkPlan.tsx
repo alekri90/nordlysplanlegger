@@ -4,14 +4,18 @@ import { View } from 'react-native';
 
 import { AddRow } from '@/components/event/AddRow';
 import { AskRow } from '@/components/event/AskRow';
+import type { PlanWords } from '@/components/kit/useCompanyInvite';
 import { WaitingRow } from '@/components/questions/WaitingRow';
 import { Avatar, Card, Divider, PillTabs, Tag, Text } from '@/components/ui';
 import { useFestival } from '@/data/hooks';
 import type { EventKit, KitRef, Poll } from '@/data/types';
-import { dietOn, tasksOn, type ActivityType } from '@/lib/activities';
+import { countsHeads, dietOn, tasksOn, type ActivityType } from '@/lib/activities';
+import { comingHouseholds } from '@/lib/eventTasks';
+import { partyOf, withWords } from '@/lib/plusOne';
 import type { PlanMoney } from '@/lib/planMoney';
 import { gutter, radius, spacing, useColors } from '@/theme';
 
+import { HouseholdLine } from './GiveSheet';
 import { People } from './People';
 import { TaskTab } from './TaskTab';
 import { useTasks } from './useTasks';
@@ -24,6 +28,7 @@ type Props = {
   kit: EventKit | null | undefined;
   kitRef: KitRef;
   type: ActivityType | null;
+  plan: PlanWords;
   /** First name of the one arranging. */
   by: string;
   polls: Poll[];
@@ -44,7 +49,7 @@ export function LinkPanel({ children }: { children: ReactNode }) {
 }
 
 /** On the web link, for those who have said yes: the same tabs as in the app, without an account. */
-export function LinkPlan({ eventId, kit, kitRef, type, by, polls, attendees, closed, startAtTasks, money, children }: Props) {
+export function LinkPlan({ eventId, kit, kitRef, type, plan, by, polls, attendees, closed, startAtTasks, money, children }: Props) {
   const [tab, setTab] = useState<Tab>(startAtTasks ? 'tasks' : 'plan');
   const [adding, setAdding] = useState(false);
   const signup = useFestival(kitRef, type?.id === 'festival').data?.signup;
@@ -80,12 +85,37 @@ export function LinkPlan({ eventId, kit, kitRef, type, by, polls, attendees, clo
         {at === 'money' ? <View style={{ gap: spacing.lg }}>{money.content}</View> : null}
         {at === 'people' ? (
           <>
-            {kit ? <People kit={kit} kitRef={kitRef} by={by} us={tasks.us} families={families} diet={dietOn(type, kit.details)} closed={closed} declined={0} style={{ marginBottom: spacing.xl }} /> : null}
-            {!families || !kit?.party ? <Coming people={attendees} saidYes={!!signup} /> : null}
+            {kit ? <People kit={kit} kitRef={kitRef} plan={plan} by={by} us={tasks.us} families={families} diet={dietOn(type, kit.details)} closed={closed} declined={0} style={{ marginBottom: spacing.xl }} /> : null}
+            {kit?.party && countsHeads(type) ? <ComingWith kit={kit} /> : !families || !kit?.party ? <Coming people={attendees} saidYes={!!signup} /> : null}
           </>
         ) : null}
       </View>
     </LinkPanel>
+  );
+}
+
+/** Everybody counts, also those somebody brings: «Maja», «Med Oskar». */
+function ComingWith({ kit }: { kit: EventKit }) {
+  const homes = comingHouseholds(kit);
+  return (
+    <View style={{ gap: spacing.md }}>
+      <Text variant="headline" accessibilityRole="header">
+        Kommer ({homes.reduce((n, h) => n + h.adults + h.children, 0)})
+      </Text>
+      <Card style={{ paddingVertical: spacing.xs }}>
+        {homes.map((h, i) => {
+          const brings = withWords({ mates: [], along: partyOf(kit, h.members[0].memberId)!.along });
+          return (
+            <View key={h.id}>
+              {i ? <Divider /> : null}
+              <View style={{ flexDirection: 'row', minHeight: 56 }}>
+                <HouseholdLine home={h} me={kit.me} note={brings ? `Med ${brings}` : ''} />
+              </View>
+            </View>
+          );
+        })}
+      </Card>
+    </View>
   );
 }
 

@@ -598,7 +598,7 @@ type KitRow = {
     who?: { household: string; member_id: string; name: string; count: number }[];
     ours?: boolean; our_count?: number; given?: boolean;
   }[];
-  plus_one?: { open: boolean } | null;
+  plus_one?: { open: boolean; links: string[] } | null;
   household?: string | null;
   my_diet_none?: boolean;
   waiting?: TaskNeed[];

@@ -9,6 +9,8 @@ import { EventFacts } from '@/components/event/EventFacts';
 import { useInvitationAnswer } from '@/components/event/useInvitationAnswer';
 import { NO_DIET } from '@/components/kit/DietSheet';
 import { usePartyForm } from '@/components/kit/KitParty';
+import { usePlusOne } from '@/components/kit/PlusOne';
+import type { PlanWords } from '@/components/kit/useCompanyInvite';
 import { kitError } from '@/components/kit/kitShared';
 import { pollError } from '@/components/poll/PollCard';
 import { PollOptionRow } from '@/components/poll/PollOption';
@@ -349,7 +351,7 @@ function ExpensesQuestion(props: CardProps) {
 
 // How many, allergies, and what we are asked to bring --------------------------------------------------------------------
 
-type KitProps = CardProps & { kit: EventKit; kitRef: KitRef; /** First name of the one arranging. */ by: string };
+type KitProps = CardProps & { kit: EventKit; kitRef: KitRef; plan: PlanWords; /** First name of the one arranging. */ by: string };
 
 function KitQuestion(props: CardProps) {
   const { q, token } = props;
@@ -360,8 +362,9 @@ function KitQuestion(props: CardProps) {
   if (kit.data === undefined) return kit.isError ? <ErrorState onRetry={() => void kit.refetch()} /> : <PageSkeleton />;
   if (!kit.data?.me) return <Settled {...props} />;
   const organizer = event?.organizer.name ?? invite?.organizer.name;
-  const all = { ...props, kit: kit.data, kitRef, by: organizer ? firstName(organizer) : 'arrangøren' };
-  if (q.kind === 'party') return <Party {...all} me={kit.data.me} />;
+  const plan = event ?? invite?.event;
+  const all = { ...props, kit: kit.data, kitRef, plan: { title: plan?.title ?? '', date: plan?.selectedDate }, by: organizer ? firstName(organizer) : 'arrangøren' };
+  if (q.kind === 'party') return kit.data.plusOne ? <PlusOne {...all} /> : <Party {...all} me={kit.data.me} />;
   if (q.kind === 'diet') return <Diet {...all} />;
   return <Asked {...all} />;
 }
@@ -379,6 +382,29 @@ function Party({ q, token, moving, onNext, onLater, kit, kitRef, me }: KitProps 
         <>
           <Button title="Neste" variant="ink" loading={saving || moving} onPress={() => void save()} />
           {answered ? null : <Later onLater={onLater} moving={saving || moving} />}
+        </>
+      }
+    >
+      {fields}
+    </Page>
+  );
+}
+
+/** «Tar du med noen?», and then a link of their own to whoever it is. */
+function PlusOne({ q, token, moving, onNext, onLater, kit, kitRef, plan, by }: KitProps) {
+  const [first] = useState(!myHousehold(kit)?.set);
+  const { title, subtitle, fields, ready, saving, primary, skip } = usePlusOne({ kit, kitRef, plan, by, first, onDone: onNext });
+  const working = saving || moving;
+  return (
+    <Page
+      q={q}
+      token={token}
+      title={title}
+      subtitle={subtitle}
+      bar={
+        <>
+          <Button title={primary.title} icon={primary.icon} variant="ink" disabled={!ready} loading={working} onPress={() => void primary.onPress()} />
+          {skip ? <Button title={skip.title} variant="ghost" size="md" disabled={working} onPress={() => skip.onPress()} /> : first ? <Later onLater={onLater} moving={working} /> : null}
         </>
       }
     >

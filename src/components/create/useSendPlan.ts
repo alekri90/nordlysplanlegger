@@ -6,7 +6,8 @@ import { useToast } from '@/components/ui';
 import { repo } from '@/data';
 import { invalidateAll, useCreateEvent, useCreateEventSeries, useCreateFestival, useCreateTrip, useSetActivityDetails } from '@/data/hooks';
 import type { GuestInvite } from '@/data/types';
-import { holidayItems, kitActivity, pollClosesAt, sortProgram } from '@/lib/activities';
+import { fitProgram, holidayItems, kitActivity, pollClosesAt, sortProgram } from '@/lib/activities';
+import { signupUntilFor } from '@/lib/signupUntil';
 import { cleanFields } from '@/components/event/ActivityKit';
 import { periodLabelFor, today } from '@/lib/dates';
 import { sentLength } from '@/lib/eventLength';
@@ -177,12 +178,14 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
       await helpers(result);
       let missing = !!result.incomplete;
       // These are set right after, before a series copies them.
-      if (draft.maxParticipants || draft.guestsCanInvite || draft.price) {
+      const signupUntil = kit?.kit.blocks && draft.blocks.includes('signup') && draft.dateMode === 'fixed' ? signupUntilFor(draft.signupBefore, draft.fixedDate) : null;
+      if (draft.maxParticipants || draft.guestsCanInvite || draft.price || signupUntil) {
         await repo
           .updateEvent(result.eventId, {
             ...(draft.maxParticipants && { maxParticipants: draft.maxParticipants }),
             ...(draft.guestsCanInvite && { guestsCanInvite: true }),
             ...(draft.price && { price: draft.price }),
+            ...(signupUntil && { signupUntil }),
           })
           .catch(() => {
             missing = true;
@@ -206,7 +209,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
         try {
           const holiday = !!kit.kit.blocks;
           const details = holiday
-            ? { fields: cleanFields(draft.activityDetails), blocks: draft.blocks, program: draft.blocks.includes('program') ? sortProgram(draft.program) : [] }
+            ? { fields: cleanFields(draft.activityDetails), blocks: draft.blocks, program: draft.blocks.includes('program') ? sortProgram(fitProgram(kit, draft.program, draft.startTime)) : [] }
             : { fields: cleanFields(draft.activityDetails) };
           await setDetails.mutateAsync({ eventId: result.eventId, type: kit.id, details, bring: !holiday && kit.kit.bring ? draft.bringItems : null });
           // A holiday: the list with categories and amounts, and the menu questions with the invitation.

@@ -537,6 +537,12 @@ function seedTacoKit(k: DemoKit) {
 }
 
 /** Households among those who haven't said no, those with someone coming first (mirrors get_event_kit). */
+/** Those who come with me and answer on a link of their own. */
+function demoLinks(e: PlannerEvent, k: DemoKit, me: EventMember | undefined): string[] {
+  const home = me ? k.party.get(me.id)?.household : null;
+  return home ? e.members.filter((x) => !x.userId && x.id !== me!.id && x.status !== 'declined' && k.party.get(x.id)?.household === home).map((x) => x.id) : [];
+}
+
 function partyOf(e: PlannerEvent, k: DemoKit, org: boolean) {
   const live = e.members.filter((x) => x.status !== 'declined');
   const key = (id: string) => k.party.get(id)?.household ?? id;
@@ -1866,7 +1872,9 @@ export const demoRepository: Repository = {
       })),
       poker: me || org ? [...k.poker].map(([memberId, p]) => ({ memberId, name: kitFirst(e, memberId), buyIns: p.buyIns, cashOutOre: p.cashOutOre })).sort((a, b) => a.name.localeCompare(b.name)) : [],
       party: me || org ? partyOf(e, k, org) : null,
-      plusOne: hasPart(e, 'plus_one') ? { open: plusOneOpen(e) } : null,
+      plusOne: hasPart(e, 'plus_one')
+        ? { open: plusOneOpen(e), links: demoLinks(e, k, me) }
+        : null,
     };
   },
 

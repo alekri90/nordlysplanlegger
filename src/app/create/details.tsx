@@ -5,13 +5,16 @@ import { View } from 'react-native';
 import { KIT_STEPS, StepHeader } from '@/components/create/StepHeader';
 import { BlockToggles } from '@/components/kit/BlockToggles';
 import { PlacesSetting } from '@/components/event/PlacesSetting';
+import { SignupUntil } from '@/components/event/SignupUntil';
 import { KitFieldsForm } from '@/components/kit/KitFieldsForm';
 import { ProgramEditor } from '@/components/kit/ProgramEditor';
 import { BottomBar, Button, Card, Chip, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Text, Toggle } from '@/components/ui';
-import { amountText, BRING_CATEGORIES, kitActivity, kitFields, type BlockId } from '@/lib/activities';
+import { amountText, BRING_CATEGORIES, fitProgram, kitActivity, kitFields, partLabel, type BlockId } from '@/lib/activities';
+import { daysBetween } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { cinemaTitle } from '@/lib/cinema';
 import { describeSharedPrice, formatKr, parseKr } from '@/lib/price';
+import { signupUntilFor } from '@/lib/signupUntil';
 import { useCreateDraft } from '@/state/createDraft';
 import { spacing, useColors } from '@/theme';
 
@@ -32,6 +35,7 @@ export default function CreateDetails() {
   const holiday = !!kit.blocks;
   const on = (id: BlockId) => draft.blocks.includes(id);
   const fields = holiday ? kitFields(type, { blocks: draft.blocks }) : kit.fields;
+  const date = draft.dateMode === 'fixed' ? draft.fixedDate : null;
   const amount = parseKr(priceText);
   const places = type.requiresPlaces ? (draft.maxParticipants ?? type.defaultPlaces) : draft.maxParticipants;
   const step = (d: number) => draft.set({ maxParticipants: Math.min(500, Math.max(2, (places ?? type.defaultPlaces) + d)) });
@@ -87,11 +91,23 @@ export default function CreateDetails() {
             </View>
           ) : null}
 
+          {holiday && on('signup') ? (
+            <Card>
+              {date ? (
+                <SignupUntil date={date} value={signupUntilFor(draft.signupBefore, date)} onChange={(until) => draft.set({ signupBefore: until ? daysBetween(until, date) : null })} />
+              ) : (
+                <Text variant="footnote" color="textSecondary">
+                  Siste dag å melde seg på velger du når datoen er bestemt.
+                </Text>
+              )}
+            </Card>
+          ) : null}
+
           {holiday && on('program') ? (
             <View>
-              <SectionHeader title="Dagsprogram" />
+              <SectionHeader title={partLabel(type, 'program')} />
               <Card>
-                <ProgramEditor value={draft.program} onChange={(program) => draft.set({ program })} />
+                <ProgramEditor value={fitProgram(type, draft.program, draft.startTime)} onChange={(program) => draft.set({ program })} />
               </Card>
             </View>
           ) : null}

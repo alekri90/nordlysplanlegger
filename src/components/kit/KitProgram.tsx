@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { Button, Card, Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import type { ActivityDetailsData, PlannerEvent, ProgramItem } from '@/data/types';
 import { useSetActivityDetails } from '@/data/hooks';
-import { sortProgram } from '@/lib/activities';
+import { activityType, partLabel, sortProgram } from '@/lib/activities';
 import { isKidsPoint, kidsTime, kidsTimePassed } from '@/lib/countdown';
 import { today } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
@@ -48,7 +48,7 @@ function nowIndex(items: ProgramItem[], date: string | null | undefined): number
   return found;
 }
 
-/** «Dagsprogram»: a timeline from the first point to the last, with what is going on now. */
+/** «Program»: a timeline from the first point to the last, with what is going on now. */
 export function KitProgram({ program, date, event, typeId, details, kidsComing = 0 }: Props) {
   const colors = useColors();
   const toast = useToast();
@@ -58,6 +58,7 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
   const now = nowIndex(items, date);
   const canEdit = !!event && !!typeId;
   const newYear = typeId === 'new_year';
+  const label = partLabel(activityType(typeId), 'program');
   // Children are coming and the evening has nothing for them yet: one tap adds their own countdown
   // (while there's still time for it).
   const offerKids = canEdit && newYear && kidsComing > 0 && !items.some(isKidsPoint) && !details?.kidsOffered && !kidsTimePassed(date, items);
@@ -84,10 +85,10 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <Icon name="clock" size={16} color="primary" />
         <Text variant="headline" style={{ flex: 1 }}>
-          Dagsprogram
+          {label}
         </Text>
         {canEdit ? (
-          <PressableScale onPress={() => setEditOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Endre dagsprogrammet">
+          <PressableScale onPress={() => setEditOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Endre ${label.toLowerCase()}met`}>
             <Text variant="footnote" color="primary">
               {items.length ? 'Endre' : 'Legg til'}
             </Text>
@@ -187,7 +188,7 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
       )}
 
       {canEdit ? (
-        <Sheet visible={editOpen} onClose={() => setEditOpen(false)} title="Dagsprogram" subtitle="Alle som er med ser endringen." scroll>
+        <Sheet visible={editOpen} onClose={() => setEditOpen(false)} title={label} subtitle="Alle som er med ser endringen." scroll>
           <EditProgram key={`${editOpen}`} initial={items} event={event!} typeId={typeId!} details={details ?? null} onDone={() => setEditOpen(false)} />
         </Sheet>
       ) : null}

@@ -477,7 +477,7 @@ export interface EventKit {
   /** Adults and children per household; null for someone who hasn't answered (or an old server). */
   party: KitParty | null;
   /** «Alle kan ta med én». Open: they still can, as there is room and time. Null without that part. */
-  plusOne: { open: boolean } | null;
+  plusOne: { open: boolean; /** Those with me who answer on a link of their own (member ids): I can send it again. */ links: string[] } | null;
   /** My household's id. */
   household: string | null;
   /** «Ingen» is an answer about allergies too. */
