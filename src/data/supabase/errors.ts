@@ -37,38 +37,52 @@ const CODES: Record<string, string> = {
 };
 for (const what of ['not_found', 'member_not_found', 'option_not_found', 'poll_not_found', 'request_not_found', 'group_not_found']) CODES[what] = 'Den finnes ikke lenger. Åpne siden på nytt.';
 
+/** Festival. In both the app and the demo, so those who organize and those who are invited read the same. */
+const FESTIVAL: Record<string, string> = {
+  festival_wait_set: 'Du har en avtale om når du betaler. Snakk med arrangøren hvis den må endres.',
+  festival_bound: 'Pengene er sendt, så du er påmeldt. Kan du ikke likevel, snakk med arrangøren.',
+  festival_full: 'Planen har en plassgrense, og det er ikke plass til flere. Spør arrangøren.',
+  festival_no_room: 'Det er ikke nok ledige plasser ved bordene. Spør arrangøren om det kan bli flere.',
+  festival_party_at_table: 'Den personen har plass ved bordet. Snakk med arrangøren hvis plassen skal bort.',
+  festival_too_many: 'Du kan ta med opptil 9 andre',
+  festival_price_changed: 'Prisen er endret siden du åpnet siden. Se over, og svar på nytt.',
+  festival_not_sent: 'Påmeldingen er trukket tilbake. Du får beskjed når den er klar igjen.',
+  festival_booked: 'Billettene er bestilt. Da må arrangøren angre bestillingen først.',
+  festival_signup_taken: 'Noen har allerede betalt for disse dagene. Send pengene tilbake til dem først.',
+  festival_signup_out: 'Du har spurt om andre dager. Endre det du har sendt ut.',
+  festival_order_gone: 'Betalingen er endret siden du åpnet siden. Se over på nytt.',
+  festival_person_gone: 'Noen du har valgt, er ikke med lenger. Se over på nytt.',
+  festival_has_place: 'Noen andre har allerede betalt for den personen',
+  festival_no_seat: 'Den som skulle betale for deg, har endret på det. Svar på nytt.',
+  festival_bad_wait: 'Velg en dag fra i morgen og før festivalen',
+  festival_list_changed: 'Noen har betalt eller falt fra siden du åpnet siden. Se over på nytt.',
+  festival_check_first: 'Sjekk pengene og svar på dem som venter på deg først',
+  festival_seats_short: 'Det er flere påmeldte enn plasser. Velg hvem som ikke får plass.',
+  festival_has_paid: 'De har betalt. Send pengene tilbake først.',
+  festival_no_tables: 'Festivalen er lagt inn uten bord. Endre det under «Endre program og priser» først.',
+  festival_bad_seats: 'Antall plasser stemmer ikke med antall bord',
+  festival_bad_price: 'Skriv hva en plass koster',
+  festival_bad_deadline: 'Velg en frist som er før festivaldagen',
+  festival_bad_days: 'Sjekk dagene. En festival kan vare i opptil 7 dager.',
+  festival_pre_gone: 'Det er ikke vorspiel den dagen lenger',
+  festival_pre_decided: 'Stedet er allerede bestemt',
+  festival_past: 'Velg dager som ikke har vært',
+  festival_: 'Noe er endret i festivalen. Åpne den på nytt.',
+};
+
 /** Something only we understand: a code we have no words for, or English from the database. */
 const technical = (m: string) =>
   /^[a-z0-9]+(_[a-z0-9]+)*$/.test(m) || /violates|constraint|permission denied|syntax error|does not exist|invalid input|null value|could not find|schema cache|\bJ(SON|WT)\b|coerce|database error|unexpected|canceling statement/i.test(m);
 
 export function friendlyError(message: string) {
   if (message in CODES) return CODES[message];
-  if (message.includes('festival_bound')) return 'Du er påmeldt til bord. Kan du ikke likevel, snakk med arrangøren.';
-  if (message.includes('festival_full')) return 'Planen har en plassgrense, og det er ikke plass til flere. Spør arrangøren.';
-  if (message.includes('festival_no_room')) return 'Det er ikke nok ledige plasser. Spør arrangøren om bordet kan utvides.';
-  if (message.includes('festival_party_at_table')) return 'Du har meldt på den personen til bord. Ta vekk navnet der først, eller snakk med arrangøren.';
-  if (message.includes('companion_at_table')) return 'Den personen er påmeldt til bord, og må meldes av der først.';
+  for (const code in FESTIVAL) if (message.includes(code)) return FESTIVAL[code];
   if (message.includes('companion_no_room')) return 'Planen har en plassgrense, og det er ikke plass til flere.';
   if (message.includes('companion_not_coming')) return 'Sett svaret til «Kommer» først';
-  if (message.includes('festival_too_many')) return 'Du kan melde på opptil 9 andre';
-  if (message.includes('festival_price_changed')) return 'Prisen er endret siden du åpnet siden. Se over, og meld deg på igjen.';
-  if (message.includes('festival_deadline')) return 'Fristen for bordet er ute. Spør arrangøren om det er plass.';
-  if (message.includes('festival_not_open')) return 'Det er ikke åpent for påmelding til bord den dagen';
-  if (message.includes('festival_booked')) return 'Bordet er bestilt. Angre bestillingen først.';
+  if (message.includes('rsvp_first')) return 'Si at du kommer først';
   if (message.includes('done_too_many')) return 'Du har huket av så mange som det går an. Ta bort noen først.';
   if (message.includes('interest_too_many')) return 'Du har merket så mange som det går an. Ta bort noen først.';
-  if (message.includes('festival_day_taken')) return 'Noen har meldt seg på bord en av dagene du tar bort. Ta bort bordene den dagen først.';
-  if (message.includes('festival_bad_seats')) return 'Antall plasser stemmer ikke med antall bord';
-  if (message.includes('festival_seats_taken')) return 'Flere har allerede fått plass. Meld av noen først.';
-  if (message.includes('festival_bad_price')) return 'Skriv hva en plass koster';
-  if (message.includes('festival_bad_deadline')) return 'Velg en frist som er før festivaldagen';
-  if (message.includes('festival_bad_days')) return 'Sjekk dagene. En festival kan vare i opptil 7 dager.';
-  if (message.includes('festival_pre_gone')) return 'Det er ikke vorspiel den dagen lenger';
-  if (message.includes('festival_pre_decided')) return 'Stedet er allerede bestemt';
-  if (message.includes('festival_past')) return 'Velg dager som ikke har vært';
-  if (message.includes('festival_')) return 'Noe er endret i festivalen. Åpne den på nytt.';
   if (message.includes('phone_required')) return 'Legg inn mobilnummeret ditt først, så de andre kan Vippse deg';
-  if (message.includes('rsvp_first')) return 'Si at du kommer først';
   if (message.includes('trip_decided')) return 'Ferien er allerede bestemt. Åpne den på nytt.';
   if (message.includes('trip_three_votes')) return 'Du kan velge opptil tre';
   if (message.includes('trip_vote_closed')) return 'Avstemningen er ikke åpen nå';

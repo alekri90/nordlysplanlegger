@@ -84,10 +84,12 @@ const festivalOf = (e: PlannerEvent) => (e.activityType === 'festival' ? (e.acti
 export const startOf = (e: PlannerEvent): number | null => (e.selectedDate && e.startTime ? momentOf(e.selectedDate, e.startTime, !!festivalOf(e)) : null);
 
 /** The days I go: those the gang goes and I haven't said no to. Before I have answered, all of them. */
-export function daysIGo(v: Pick<FestivalView, 'days' | 'setup'>): string[] {
+export function daysIGo(v: Pick<FestivalView, 'days' | 'setup' | 'signup'>): string[] {
+  // «Blir du med?» is answered with yes.
+  if (v.signup?.mine?.seat) return v.signup.days;
   const on = v.setup.decided ?? v.days.map((d) => d.day);
   const said = v.days.filter((d) => on.includes(d.day));
-  const mine = said.filter((d) => d.mine?.acceptedAt || d.mine?.wish === 'want' || d.mine?.wish === 'can');
+  const mine = said.filter((d) => d.mine?.wish === 'want' || d.mine?.wish === 'can');
   return (mine.length ? mine : said.filter((d) => d.mine?.wish !== 'no')).map((d) => d.day);
 }
 

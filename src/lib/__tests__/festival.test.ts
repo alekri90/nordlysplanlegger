@@ -2,82 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { actsText, blankPlan, categoryText, companionName, fillTables, fillText, leadingDay, parseActs, perTable, placedAt, placeFrom, planProblem, readPlan, sameFirstName, seatOre, seatParties, seatsFit, withCompanions, withDays } from '../festival.ts';
+import { actsText, blankPlan, categoryText, companionName, leadingDay, parseActs, placeFrom, planProblem, readPlan, sameFirstName, seatOre, withCompanions, withDays } from '../festival.ts';
 import { festivalPreset, readCatalog } from '../festivalCatalog.ts';
 
 const SOMMERBRIS_2027 = festivalPreset(readCatalog(JSON.parse(readFileSync(new URL('../../../public/data/festivals-v1.json', import.meta.url), 'utf8')))!.festivals.find((f) => f.id === 'sommerbris-2027')!);
 
-const T = { min: 8, max: 10 };
-
-describe('festival: tables', () => {
-  it('fills as many tables as it can, and says how many the next one takes', () => {
-    const cases: [people: number, tables: number, seated: number, waiting: number, missing: number][] = [
-      [0, 0, 0, 0, 8],
-      [7, 0, 0, 7, 1],
-      [8, 1, 8, 0, 0],
-      [10, 1, 10, 0, 0],
-      [11, 1, 10, 1, 5],
-      [15, 1, 10, 5, 1],
-      [16, 2, 16, 0, 0],
-      [20, 2, 20, 0, 0],
-      [21, 2, 20, 1, 3],
-      [23, 2, 20, 3, 1],
-      [24, 3, 24, 0, 0],
-      [31, 3, 30, 1, 1],
-    ];
-    for (const [n, tables, seated, waiting, missing] of cases) {
-      const f = fillTables(n, T);
-      assert.deepEqual([f.tables, f.seated, f.waiting, f.missing], [tables, seated, waiting, missing], `${n}`);
-    }
-    for (let n = 32; n < 200; n++) assert.equal(fillTables(n, T).waiting, 0, `${n}`);
-  });
-
-  it('never makes a table with too few or too many', () => {
-    for (let n = 0; n < 120; n++) {
-      const f = fillTables(n, T);
-      assert.equal(f.seated + f.waiting, n);
-      for (const at of perTable(f.seated, f.tables)) assert.ok(at >= 8 && at <= 10, `${n}: ${at}`);
-      if (f.tables) assert.ok(seatsFit(f.seated, f.tables, T));
-    }
-    assert.deepEqual(perTable(17, 2), [9, 8]);
-  });
-
-  it('works for tables of one size', () => {
-    const f = fillTables(11, { min: 10, max: 10 });
-    assert.deepEqual([f.tables, f.seated, f.waiting, f.missing], [1, 10, 1, 9]);
-  });
-
-  it('says it in words', () => {
-    assert.deepEqual(fillText(5, T), { headline: 'Mangler 3 til første bord', detail: '5 av 8 er bindende påmeldt' });
-    assert.deepEqual(fillText(8, T), { headline: '1 bord kan bestilles', detail: 'Alle 8 får plass, og det er rom til 2 til' });
-    assert.deepEqual(fillText(10, T), { headline: '1 bord kan bestilles', detail: 'Alle 10 får plass, og bordet er fullt' });
-    assert.deepEqual(fillText(20, T), { headline: '2 bord kan bestilles', detail: 'Alle 20 får plass, og bordene er fulle' });
-    assert.deepEqual(fillText(13, T), { headline: '1 bord kan bestilles', detail: '3 får ikke plass ennå. 3 til gir bord nummer 2' });
-  });
-});
-
 describe('festival: those who come along', () => {
-  it('seats people together or not at all, and lets the next who fit have the seats', () => {
-    assert.deepEqual(seatParties([2, 1, 3, 1, 2, 1], 8), [true, true, true, true, false, true]);
-    assert.deepEqual(seatParties([3, 3], 2), [false, false]);
-    assert.deepEqual(seatParties([], 8), []);
-  });
-
-  it('counts who gets a seat at a table that is booked: those who have one keep it', () => {
-    const p = (heads: number, seat = false) => ({ heads, seat });
-    assert.equal(placedAt([p(1), p(1), p(5), p(2)], 8), 7);
-    assert.equal(placedAt([p(2), p(3, true), p(5, true)], 9), 8);
-    assert.equal(placedAt([p(2), p(3, true), p(5, true)], 10), 10);
-  });
-
-  it('says how many wait, also when it is because they are several', () => {
-    // Nine heads, then two together: one table of ten, and both wait.
-    const parties = [...Array(9).fill(1), 2];
-    assert.equal(fillText(11, T).detail, '1 får ikke plass ennå. 5 til gir bord nummer 2');
-    assert.equal(fillText(11, T, parties).detail, '2 får ikke plass ennå. 5 til gir bord nummer 2');
-    assert.equal(fillText(9, T, [2, 7]).detail, 'Alle 9 får plass, og det er rom til 1 til');
-  });
-
   it('tidies names, and sees when two may be the same person', () => {
     assert.equal(companionName('  Kari   Nordmann '), 'Kari Nordmann');
     assert.equal(companionName('x'.repeat(60)).length, 40);

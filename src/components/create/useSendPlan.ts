@@ -25,12 +25,8 @@ import { forgetSentDraft } from '@/state/savedDraft';
 
 type Made = { eventId: string; inviteToken: string; guests: GuestInvite[] };
 
-/** Paid to me: those who owe need somewhere to Vipps. A festival where everyone pays as soon as a table is full can wait: `later`. */
-export function phoneFor(draft: CreateDraft): { ask: boolean; later: boolean } {
-  const picks = draft.festival ? festivalChoices(draft.festival) : null;
-  const now = priceToOrganizer(draft.price);
-  return { ask: now || (!!picks?.collectEarly && !!picks.table), later: !now };
-}
+/** Paid to me: those who owe need somewhere to Vipps. (A festival asks when «Blir du med?» is sent out.) */
+export const asksPhone = (draft: CreateDraft) => priceToOrganizer(draft.price);
 
 /**
  * Sends the plan that is in the create flow, with everything chosen for it: from the last step, and from a plan that was kept

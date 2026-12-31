@@ -5,6 +5,7 @@ import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { readSignup, signupStep, signupWords } from '../../src/lib/festivalSignup.ts';
 
 const MIG = new URL('../migrations/', import.meta.url);
 const db = new PGlite({ extensions: { pg_trgm, pgcrypto } });
@@ -6773,6 +6774,118 @@ console.log('\nFestival: svar, betaling og påmelding, og så bestilles billette
     await make(['Jonas'], [], { plan: { ...plan, noTables: true } });
     await assert.rejects(send(), /festival_no_tables/);
     await assert.rejects(yes('Jonas'), /festival_not_sent/);
+    await drop();
+  });
+
+  await check('money that is owed back is never lost: taken off and not paid after all, or everything started again', async () => {
+    const owed = async () => (await q(`select count(*)::int n from event_festival_seats where event_id = $1 and refund_at is not null and refunded_at is null`, [ev]))[0].n;
+    await make(['Jonas', 'Nora', 'Vilde']);
+    await send();
+    const o = await paid('Jonas', ['Julie']);
+    await asUser(host, `select festival_seat_off($1)`, [(await mine('Jonas')).orders[0].seats.find((s) => s.name === 'Julie').id]);
+    assert.deepEqual([await owed(), (await mine('Jonas')).orders[0].refund_ore], [1, PRICE]);
+    // While it is owed: no new price, not taken back, and Jonas stays on the plan.
+    await assert.rejects(send({ price: 300000 }), /festival_signup_taken/);
+    await assert.rejects(asUser(host, `select festival_take_back($1)`, [ev]), /festival_signup_taken/);
+    await assert.rejects(asUser(host, `select remove_event_member($1)`, [await seat('Jonas')]), /festival_has_paid/);
+    assert.equal(await owed(), 1);
+    // The money never came after all: then there is nothing to send back either.
+    await reply(o, 'missing');
+    const [mineNow] = (await mine('Jonas')).orders;
+    assert.deepEqual([await owed(), mineNow.state, mineNow.missing, mineNow.amount_ore, mineNow.refund_ore], [0, 'unpaid', true, PRICE, 0]);
+    await pay('Jonas');
+    await reply(o, 'confirm');
+    // Everything paid is sent back: the organizer can start again.
+    await asUser(host, `select festival_seat_off($1)`, [(await mine('Jonas')).orders[0].seats[0].id]);
+    await assert.rejects(send({ price: 300000 }), /festival_signup_taken/);
+    await asUser(host, `select festival_refunded($1)`, [o]);
+    await send({ price: 300000 });
+    assert.deepEqual([(await get()).signup.price_ore, (await mine('Jonas')).seat, (await mine('Jonas')).orders], [300000, null, []]);
+    await asUser(host, `select festival_take_back($1)`, [ev]);
+    assert.equal((await get()).signup, null);
+    await drop();
+  });
+
+  await check('a day that is agreed on stands until the organizer says otherwise', async () => {
+    await make(['Nora']);
+    await send();
+    await yes('Nora');
+    const o = await wait('Nora', await dayOf(5));
+    await reply(o, 'wait_yes');
+    await assert.rejects(wait('Nora', await dayOf(6)), /festival_wait_set/);
+    await assert.rejects(wait('Nora', null), /festival_wait_set/);
+    await wait('Nora', await dayOf(5));
+    assert.deepEqual([(await mine('Nora')).orders[0].state, await state()], ['waiting', [2, 2]]);
+    await reply(o, 'wait_no');
+    await wait('Nora', await dayOf(6));
+    assert.equal((await mine('Nora')).orders[0].state, 'asked');
+    await drop();
+  });
+
+  await check('the organizer deletes the account: those who have paid are told what it was, since the plan goes too', async () => {
+    const other = await newUser('vert2@fest.example.com', { display_name: 'Selma Vert', username: 'selmavert' });
+    for (const n of ['Jonas', 'Nora']) { await as(other); await q('select send_friend_request($1)', [id[n]]); await as(id[n]); await q('select send_friend_request($1)', [other]); }
+    await asUser(other, `insert into profile_phones (user_id, phone, discoverable) values ($1, '+4790112244', false)`, [other]);
+    const [{ r }] = await asUser(other, `select create_festival($1, $2) r`, [{ title: 'Borte', category: 'concert', time_hint: 'evening', member_user_ids: [id.Jonas, id.Nora] }, { start_date: FRI, end_date: SAT, plan }]);
+    ev = r.event_id;
+    await send({}, other);
+    await yes('Jonas', ['Julie']);
+    await yes('Nora');
+    await pay('Jonas');
+    await asUser(other, `select delete_my_account()`);
+    assert.equal((await q(`select count(*)::int n from event_festival_orders where event_id = $1`, [ev]))[0].n, 0);
+    const gone = await q(`select user_id, title, body from notifications where data ->> 'kind' = 'festival_gone'`);
+    assert.deepEqual(gone.map((x) => [x.user_id, x.title, plain(x.body)]), [[id.Jonas, 'Borte er borte fra appen', 'Selma har slettet kontoen sin. Du har betalt 4 750 kr. Ta vare på kvitteringen i Vipps, og avtal resten direkte.']]);
+  });
+
+  await check('a plan that is over can’t be joined through the link', async () => {
+    await make([]);
+    await q(`update events set status = 'completed' where id = $1`, [ev]);
+    await assert.rejects(asAnon(`select join_plan($1, 'Snap')`, [open]), /event_closed/);
+    await drop();
+  });
+
+  await check('the steps in the app follow the database: Svar, Betal, Påmeldt', async () => {
+    const at = async (n, closed = false) => { const x = signupStep(readSignup((await get(n)).signup), closed); return x && [x.state, x.step]; };
+    const says = async (n) => { const r = await get(n); return signupWords({ me: r.me, owner: r.owner, organizerName: 'Emma', signup: readSignup(r.signup), days: r.days }); };
+    await make(['Jonas', 'Nora', 'Vilde', 'Oskar', 'Marius'], ['Uten App']);
+    assert.equal(await at('Jonas'), null);
+    await send({ min: 2, max: 3, goal: 1 });
+    assert.deepEqual([await at('Jonas'), (await says('Jonas')).button.label], [['answer', 1], 'Svar']);
+    await yes('Jonas', ['Julie']);
+    assert.deepEqual([await at('Jonas'), (await says('Jonas')).title.replaceAll('\u00a0', ' ')], [['pay', 2], 'Betal 4 750 kr til Emma']);
+    const o = await wait('Jonas', await dayOf(5));
+    assert.deepEqual(await at('Jonas'), ['asked', 2]);
+    await reply(o, 'wait_yes');
+    assert.deepEqual(await at('Jonas'), ['waiting', 2]);
+    await pay('Jonas');
+    assert.deepEqual(await at('Jonas'), ['checking', 2]);
+    await reply(o, 'missing');
+    assert.deepEqual([await at('Jonas'), /har ikke fått pengene/.test((await says('Jonas')).body)], [['pay', 2], true]);
+    assert.deepEqual(await asks('Jonas'), ['pay']);
+    // (The seats were kept because of the day they had agreed on.)
+    await reply(o, 'wait_no');
+    // Nora pays for Vilde, who hasn't answered.
+    await yes('Nora', [], [{ member: await seat('Vilde') }]);
+    assert.deepEqual(await at('Vilde'), ['yes', 1]);
+    await asUser(id.Vilde, `select festival_seat_yes($1)`, [ev]);
+    assert.deepEqual(await at('Vilde'), ['theirs', 2]);
+    const n = await pay('Nora');
+    assert.deepEqual([await at('Vilde'), await at('Nora')], [['held', 2], ['checking', 2]]);
+    await reply(n, 'confirm');
+    assert.deepEqual([await at('Vilde'), await at('Nora')], [['in', 3], ['in', 3]]);
+    await yes('Oskar');
+    await reply(await pay('Oskar'), 'confirm');
+    await decline('Marius');
+    assert.deepEqual(await at('Marius'), ['declined', 1]);
+    // Emma, Nora, Vilde and Oskar have seats, and one table takes three: Oskar is left out.
+    const oskar = (await get()).signup.manage.orders.find((x) => x.payer_name === 'Oskar').id;
+    await book(1, 3, 4, [oskar]);
+    assert.deepEqual([await at('Nora'), await at('Vilde'), await at('Oskar'), await at('Marius')], [['booked', 3], ['booked', 3], ['no_room', 1], ['declined', 1]]);
+    assert.deepEqual([await at('Jonas'), (await says('Jonas')).button], [['full', 1], null]);
+    assert.match(plain((await says('Oskar')).back), /^Du får 2 375 kr tilbake av Emma\./);
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.deepEqual([await at('Nora', true), await at('Jonas', true)], [['over', 3], null]);
     await drop();
   });
 

@@ -58,8 +58,6 @@ function Names({ event, memberId }: { event: PlannerEvent; memberId: string }) {
   const member = event.members.find((m) => m.id === memberId)!;
   const name = firstName(member.person.name);
   const names = v?.parties.find((p) => p.memberId === memberId)?.names ?? [];
-  // A seat is their own binding yes, so a name written here doesn't get one.
-  const atTable = !!v?.days.some((d) => d.people?.some((p) => p.memberId === memberId && p.accepted));
   const save = async (change: { add?: string; remove?: string }, done: string) => {
     haptics.light();
     try {
@@ -77,7 +75,7 @@ function Names({ event, memberId }: { event: PlannerEvent; memberId: string }) {
         {names.length ? `${name} svarer for seg selv og ${namesText(names)}. Trykk på et navn for å ta det vekk.` : 'Legg til kjæresten eller andre som ikke svarer selv. De telles med i planen.'}
         {member.userId ? ` ${name} får beskjed, og kan endre det selv.` : ''}
       </Note>
-      {atTable ? <Note>{`${name} er allerede meldt på bord. De du legger til her, får ikke plass der før ${name} melder dem på selv.`}</Note> : null}
+      {v?.signup ? <Note>{`${name} må betale for dem du legger til, og de er påmeldt når det er gjort.`}</Note> : null}
       {names.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           {names.map((n, i) => (

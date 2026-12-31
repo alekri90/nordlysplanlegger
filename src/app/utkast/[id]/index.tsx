@@ -4,7 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-ro
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { useSendPlan, phoneFor } from '@/components/create/useSendPlan';
+import { asksPhone, useSendPlan } from '@/components/create/useSendPlan';
 import { NoPlanDraft } from '@/components/create/NoPlanDraft';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
 import { confirmDestructive } from '@/components/people/PersonSheet';
@@ -150,7 +150,7 @@ function DraftView({ d, refetch, sending, setSending }: { d: PlanDraft; refetch:
     router.dismissTo('/(tabs)');
   };
 
-  const need = phoneFor(plan);
+  const need = asksPhone(plan);
   return (
     <Screen>
       <Header back="back" />
@@ -230,7 +230,7 @@ function DraftView({ d, refetch, sending, setSending }: { d: PlanDraft; refetch:
             title={trouble ? 'Velg dag' : invited ? `Send invitasjon · ${invited} ${invited === 1 ? 'person' : 'personer'}` : 'Lag invitasjonslenke'}
             loading={sending}
             disabled={unsaved}
-            onPress={() => (trouble ? void open(dayStep(plan)) : need.ask ? phone.ensure(go, 'send', need.later) : void go())}
+            onPress={() => (trouble ? void open(dayStep(plan)) : need ? phone.ensure(go, 'send') : void go())}
           />
         ) : (
           <Text variant="callout" color="textSecondary" align="center">

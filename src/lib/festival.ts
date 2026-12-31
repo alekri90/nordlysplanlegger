@@ -45,7 +45,7 @@ export interface FestivalPlan {
   ageLimit: number | null;
   /** The day the prices and the programme were read, for a ready-made festival. */
   checked: string | null;
-  /** Tickets only: nobody is asked about a table. */
+  /** Tickets only: everybody buys their own, and there is nothing to sign up for. */
   noTables?: true;
   /** The one in Oppdag it was made from (lib/festivalCatalog.ts). */
   festivalId?: string;
@@ -64,7 +64,7 @@ export interface FestivalPreset {
   plan: FestivalPlan;
 }
 
-/** The kind of table the organizer has chosen, so that everyone knows what a seat costs before they answer. */
+/** The kind of table the organizer has chosen, so that everyone knows what a day costs before they answer. */
 export interface FestivalTableChoice {
   category: string | null;
   /** One seat. */
@@ -186,43 +186,6 @@ export function categoryText(c: FestivalCategory, table: FestivalPlan['table']):
 
 // --- Tables ------------------------------------------------------------------
 
-export interface TableFill {
-  /** Tables that can be booked now. */
-  tables: number;
-  /** How many get a seat at them, and how many are left over. */
-  seated: number;
-  waiting: number;
-  /** How many more it takes to fill the next table (0 when everyone has a seat, or there will be no more tables). */
-  missing: number;
-  /** Seats still free at the tables that can be booked. */
-  free: number;
-}
-
-/**
- * So many people at tables of `min` to `max`: everyone together when it adds up, else as many full tables as possible. The
- * number follows the people, unless the organizer will have `most` at the most.
- */
-export function fillTables(people: number, { min, max }: FestivalPlan['table'], most?: number | null): TableFill {
-  const n = Math.max(0, Math.floor(people));
-  const full = Math.min(Math.floor(n / min), most ?? Infinity);
-  if (n > 0 && n <= full * max) {
-    const tables = Math.ceil(n / max);
-    return { tables, seated: n, waiting: 0, missing: 0, free: tables * max - n };
-  }
-  return { tables: full, seated: full * max, waiting: n - full * max, missing: full === most ? 0 : (full + 1) * min - n, free: 0 };
-}
-
-/** The people at each table, as even as possible: 17 at 2 → [9, 8]. */
-export function perTable(people: number, tables: number): number[] {
-  if (tables < 1) return [];
-  const base = Math.floor(people / tables);
-  const more = people % tables;
-  return Array.from({ length: tables }, (_, i) => base + (i < more ? 1 : 0));
-}
-
-/** Can so many seats be booked at so many tables? */
-export const seatsFit = (count: number, tables: number, { min, max }: FestivalPlan['table']) => tables >= 1 && count >= tables * min && count <= tables * max;
-
 // --- Those who come along ------------------------------------------------------
 
 /** So many can one person answer, sign up and pay for, besides themselves. */
@@ -239,46 +202,6 @@ export const sameFirstName = (name: string, among: string[]) => {
   const first = (n: string) => companionName(n).toLowerCase().split(' ')[0];
   return !!first(name) && among.some((n) => first(n) === first(name));
 };
-
-/**
- * Who gets the seats, in the order they signed up: those who signed up together sit together or wait together. When there
- * isn't room for all of them, the next who fit get the seats. The same rule as festival_settle in the database.
- */
-export function seatParties(heads: number[], seats: number): boolean[] {
-  let free = seats;
-  return heads.map((n) => {
-    if (n > free) return false;
-    free -= n;
-    return true;
-  });
-}
-const placedOf = (heads: number[], seats: number) => {
-  const got = seatParties(heads, seats);
-  return heads.reduce((sum, n, i) => sum + (got[i] ? n : 0), 0);
-};
-
-/** At a table being booked: how many of those signed up get a seat. Those who have one keep it. */
-export function placedAt(people: { heads: number; seat: boolean }[], seats: number): number {
-  const seated = people.reduce((sum, p) => sum + (p.seat ? p.heads : 0), 0);
-  return seated + placedOf(people.filter((p) => !p.seat).map((p) => p.heads), seats - seated);
-}
-
-const tablesText = (n: number) => (n === 1 ? '1 bord' : `${n} bord`);
-
-/** Where it stands for one day, in one or two short lines. With `parties`, those who wait because they are several count too. */
-export function fillText(people: number, table: FestivalPlan['table'], parties?: number[], most?: number | null): { headline: string; detail: string | null } {
-  const f = fillTables(people, table, most);
-  if (f.waiting && parties) f.waiting = people - placedOf(parties, f.seated);
-  if (!f.tables) return { headline: `Mangler ${f.missing} til første bord`, detail: `${people} av ${table.min} er bindende påmeldt` };
-  if (f.waiting) {
-    return {
-      headline: `${tablesText(f.tables)} kan bestilles`,
-      detail: f.missing ? `${f.waiting} får ikke plass ennå. ${f.missing} til gir bord nummer ${f.tables + 1}` : `${f.waiting} får ikke plass. Det blir høyst ${tablesText(f.tables)}`,
-    };
-  }
-  const full = f.tables === 1 ? 'bordet er fullt' : 'bordene er fulle';
-  return { headline: `${tablesText(f.tables)} kan bestilles`, detail: f.free ? `Alle ${f.seated} får plass, og det er rom til ${f.free} til` : `Alle ${f.seated} får plass, og ${full}` };
-}
 
 // --- Vorspiel ----------------------------------------------------------------
 
@@ -339,20 +262,18 @@ export function daysText(days: string[], all: string[]): string {
   return names.length ? `${names.slice(0, -1).join(', ')} og ${names[names.length - 1]}` : '';
 }
 
-/** People have two weeks to sign up when nothing else is chosen. */
-export const SIGNUP_DAYS = 14;
-export const SIGNUP_CHOICES = [
+/** How long people get to answer and pay, once the days are decided. */
+export const PAY_CHOICES = [
   { days: 3, label: '3 dager' },
   { days: 7, label: 'En uke' },
   { days: 14, label: 'To uker' },
-  { days: 30, label: 'En måned' },
 ];
 
 /**
- * When people must have signed up once the tables are out: at 20:00 so many days from now, but no later than the evening before.
- * Null when it is too late. The same rule as festival_table_deadline in the database.
+ * When people must have paid: at 20:00 so many days from now, but no later than the evening before the first day, or (when that
+ * is too soon) noon the same day. Null when it is too late. festival_send_out in the database takes nothing later.
  */
-export function tableDeadline(day: string, days: number, now: Date = new Date()): string | null {
+export function payDeadline(day: string, days: number, now: Date = new Date()): string | null {
   const last = parseISODate(addDays(day, -1));
   last.setHours(20, 0, 0, 0);
   if (last.getTime() < now.getTime() + 2 * 3_600_000) {
@@ -362,14 +283,11 @@ export function tableDeadline(day: string, days: number, now: Date = new Date())
   const at = new Date(now);
   at.setDate(at.getDate() + days);
   at.setHours(20, 0, 0, 0);
-  return last > now ? (at < last ? at : last).toISOString() : null;
+  return last.getTime() > now.getTime() + 3_600_000 ? (at < last ? at : last).toISOString() : null;
 }
 
 /** «Kategori 3 · 3 000 kr per person» */
 export const tableChoiceText = (t: Pick<FestivalTableChoice, 'category' | 'priceOre'>) => [t.category, `${formatKr(t.priceOre)} per person`].filter(Boolean).join(' · ');
-
-/** One of the festival's own kinds of table, as the choice for the plan. */
-export const tableChoice = (c: FestivalCategory, table: FestivalPlan['table']): FestivalTableChoice => ({ category: c.name, priceOre: seatOre(c.tableOre, table.min), seatsMin: table.min, seatsMax: table.max });
 
 /** What is missing before a festival of your own can be made. */
 export function planProblem(plan: FestivalPlan): string | null {

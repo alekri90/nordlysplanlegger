@@ -11,7 +11,13 @@
 -- Money is never moved by the app. It is paid with Vipps, person to person, and the two sides say so here.
 
 -- ---------------------------------------------------------------------------
--- What goes
+-- What goes. Nobody had signed up that way when this was written: if somebody has since, stop here instead of losing it.
+do $$
+begin
+  if exists (select 1 from public.event_festival_days) or exists (select 1 from public.event_festival_answers where accepted_at is not null) then
+    raise exception 'Somebody has signed up for a table the old way. Move those to event_festival_orders first.';
+  end if;
+end $$;
 drop trigger event_festival_answers_gone on public.event_festival_answers;
 drop trigger event_members_festival_lock on public.event_members;
 drop trigger event_members_festival_left on public.event_members;
@@ -82,6 +88,8 @@ create table public.event_festival_orders (
   -- «Jeg har betalt», and the organizer's «Pengene er kommet».
   paid_at timestamptz,
   confirmed_at timestamptz,
+  -- «Ikke kommet»: they said it was paid, and the organizer hasn't got it. Until they say something new.
+  missing_at timestamptz,
   -- «Kan jeg betale senere?». The answer is null until the organizer has said yes or no.
   wait_until date,
   wait_note text check (wait_note is null or char_length(wait_note) between 1 and 200),
@@ -161,6 +169,12 @@ create function public.festival_order_bound(o event_festival_orders)
 returns boolean language sql stable security definer set search_path = public as $$
   select not festival_order_own(o) and (o.paid_at is not null or o.confirmed_at is not null
     or (coalesce(o.wait_ok, false) and exists (select 1 from event_festival_signup s where s.event_id = o.event_id and s.booked_at is not null)));
+$$;
+
+-- All that was paid has been sent back.
+create function public.festival_order_settled(p_order uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select not exists (select 1 from event_festival_seats s where s.order_id = p_order and s.refunded_at is null);
 $$;
 
 create function public.festival_order_seats(p_order uuid)
@@ -338,6 +352,14 @@ begin
   end if;
 end $$;
 
+-- Not paid after all: then nothing is owed back for it either. An order that isn't paid never has money to go back, so it can be
+-- taken away without anybody losing any.
+create function public.festival_order_unpaid(p_order uuid)
+returns void language sql security definer set search_path = public as $$
+  delete from event_festival_seats where order_id = p_order and refund_at is not null and refunded_at is null;
+  update event_festival_orders set paid_at = null, confirmed_at = null where id = p_order;
+$$;
+
 -- A seat that whoever chose it doesn't pay for after all: back to those who answered for themselves, otherwise gone.
 create function public.festival_seat_back(p_seat uuid)
 returns void language plpgsql security definer set search_path = public as $$
@@ -504,7 +526,7 @@ language sql stable security definer set search_path = public as $$
   union all
   select m.id, m.user_id, 'pay', o.id, n.seats * o.price_ore::bigint, null
   from s, m join event_festival_orders o on o.payer = m.id cross join lateral (select festival_order_seats(o.id) as seats) n
-  where n.seats > 0 and (festival_order_state(o) = 'waiting' and o.wait_until < s.today or (festival_order_state(o) = 'unpaid' and (s.room is null or s.room >= n.seats)));
+  where n.seats > 0 and (festival_order_state(o) = 'waiting' and (o.wait_until < s.today or o.missing_at is not null) or (festival_order_state(o) = 'unpaid' and (s.room is null or s.room >= n.seats)));
 $$;
 
 -- Registered first, and asked afterwards. Through an open link or a personal one, with or without an account. What it returns is
@@ -523,6 +545,7 @@ begin
   if not found then raise exception 'invite_not_found' using errcode = 'P0002'; end if;
   perform assert_personal_link_open(v_invite);
   if exists (select 1 from events e where e.id = v_invite.event_id and e.status = 'cancelled') then raise exception 'event_cancelled' using errcode = 'P0001'; end if;
+  if exists (select 1 from events e where e.id = v_invite.event_id and e.status = 'completed') then raise exception 'event_closed' using errcode = '22023'; end if;
   if v_uid is not null then
     if v_name = '' then select display_name into v_name from profiles where id = v_uid; end if;
     if v_invite.guest_profile_id is not null then perform merge_guest_into_user(guest_for_link(v_invite), v_uid); end if;
@@ -657,12 +680,12 @@ begin
   if festival_order_own(v_o) or v_o.confirmed_at is not null or (v_o.paid_at is not null) = p_paid then return; end if;
   if not p_paid then
     if v_s.booked_at is not null then raise exception 'festival_booked' using errcode = '22023'; end if;
-    update event_festival_orders set paid_at = null where id = p_order;
+    perform festival_order_unpaid(p_order);
     return;
   end if;
   if p_amount_ore is distinct from v_n * v_o.price_ore::bigint then raise exception 'festival_price_changed' using errcode = '22023'; end if;
   if v_s.booked_at is not null and not festival_order_held(v_o) and festival_held(v_me.event_id) + v_n > v_s.seats then raise exception 'festival_no_room' using errcode = '22023'; end if;
-  update event_festival_orders set paid_at = now() where id = p_order;
+  update event_festival_orders set paid_at = now(), missing_at = null where id = p_order;
   perform festival_tell(festival_owner_member(v_me.event_id), 'festival_paid', festival_person(v_me.id) || ' har betalt ' || kr_text(p_amount_ore) || ' kr',
     case when v_n = 1 then 'For én plass.' else 'For ' || number_word(v_n) || ' plasser.' end || ' Har du fått pengene? Bekreft det i planen, så er plassen klar.');
 end $$;
@@ -683,14 +706,16 @@ begin
   select * into v_o from event_festival_orders where id = p_order and payer = v_me.id;
   if v_o.id is null or festival_order_seats(p_order) = 0 then raise exception 'festival_order_gone' using errcode = '22023'; end if;
   if v_o.paid_at is not null or v_o.confirmed_at is not null then return; end if;
+  if v_o.wait_ok and v_o.wait_until = p_until then return; end if;
+  -- Agreed on: the seat is kept because of it, so only the organizer changes it.
+  if v_o.wait_ok then raise exception 'festival_wait_set' using errcode = '22023'; end if;
   if p_until is null then
-    if v_o.wait_ok then raise exception 'festival_bound' using errcode = '22023'; end if;
     update event_festival_orders set wait_until = null, wait_note = null, wait_asked_at = null, wait_ok = null, wait_told = 0 where id = p_order;
     return;
   end if;
   if v_s.booked_at is not null then raise exception 'festival_booked' using errcode = '22023'; end if;
   if p_until <= (now() at time zone 'Europe/Oslo')::date or p_until >= v_s.days[1] then raise exception 'festival_bad_wait' using errcode = '22023'; end if;
-  if v_o.wait_until = p_until and v_o.wait_note is not distinct from v_note and v_o.wait_ok is distinct from false then return; end if;
+  if v_o.wait_until = p_until and v_o.wait_note is not distinct from v_note and v_o.wait_ok is null then return; end if;
   update event_festival_orders set wait_until = p_until, wait_note = v_note, wait_asked_at = now(), wait_ok = null, wait_told = 0 where id = p_order;
   perform festival_tell(festival_owner_member(v_me.event_id), 'festival_wait', festival_person(v_me.id) || ' spør om å betale ' || festival_date_text(p_until),
     case when v_note is null then '' else '«' || v_note || '» ' end || 'Svar ja eller nei i planen.');
@@ -878,7 +903,7 @@ begin
   if v_old.event_id is not null then
     if v_old.booked_at is not null then raise exception 'festival_booked' using errcode = '22023'; end if;
     v_again := (v_old.days, v_old.price_ore) is distinct from (v_days, p_price_ore) or v_old.category is distinct from v_category;
-    if v_again and exists (select 1 from event_festival_orders o where o.event_id = p_event_id and not festival_order_own(o) and festival_order_held(o)) then
+    if v_again and exists (select 1 from event_festival_orders o where o.event_id = p_event_id and not festival_order_own(o) and festival_order_held(o) and not festival_order_settled(o.id)) then
       raise exception 'festival_signup_taken' using errcode = '22023';
     end if;
     perform festival_decide_core(p_event_id, v_days, auth.uid(), false);
@@ -927,7 +952,7 @@ declare
   v_name text := festival_owner_name(p_event_id);
 begin
   if v_s.booked_at is not null then raise exception 'festival_booked' using errcode = '22023'; end if;
-  if exists (select 1 from event_festival_orders o where o.event_id = p_event_id and (festival_order_bound(o) or (not festival_order_own(o) and o.paid_at is not null))) then
+  if exists (select 1 from event_festival_orders o where o.event_id = p_event_id and not festival_order_own(o) and (o.paid_at is not null or o.confirmed_at is not null) and not festival_order_settled(o.id)) then
     raise exception 'festival_signup_taken' using errcode = '22023';
   end if;
   insert into notifications (user_id, type, event_id, actor_id, title, body, data)
@@ -981,13 +1006,14 @@ begin
   end if;
   if p_answer = 'confirm' then
     if v_o.confirmed_at is not null then return; end if;
-    update event_festival_orders set confirmed_at = now(), paid_at = coalesce(paid_at, now()) where id = p_order;
+    update event_festival_orders set confirmed_at = now(), paid_at = coalesce(paid_at, now()), missing_at = null where id = p_order;
     perform festival_tell_in(p_order);
   elsif p_answer = 'unconfirm' then
     update event_festival_orders set confirmed_at = null where id = p_order and confirmed_at is not null;
   elsif p_answer = 'missing' then
     if v_o.paid_at is null then return; end if;
-    update event_festival_orders set confirmed_at = null, paid_at = null where id = p_order;
+    perform festival_order_unpaid(p_order);
+    update event_festival_orders set missing_at = now() where id = p_order;
     perform festival_tell(v_o.payer, 'festival_missing', v_owner || ' har ikke fått pengene', 'Sjekk i Vipps at de ' || kr_text(v_n * v_o.price_ore::bigint) || ' kronene er sendt, og trykk «Jeg har betalt» på nytt.');
   elsif p_answer in ('wait_yes', 'wait_no') then
     if v_o.wait_until is null or v_o.paid_at is not null then raise exception 'festival_order_gone' using errcode = '22023'; end if;
@@ -1285,7 +1311,7 @@ end $$;
 create function public.festival_order_json(o event_festival_orders)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object('id', o.id, 'state', festival_order_state(o), 'price_ore', o.price_ore, 'amount_ore', festival_order_seats(o.id) * o.price_ore::bigint,
-    'paid_at', o.paid_at, 'confirmed_at', o.confirmed_at, 'wait_until', o.wait_until, 'wait_note', o.wait_note, 'wait_no', o.wait_ok is false,
+    'paid_at', o.paid_at, 'confirmed_at', o.confirmed_at, 'wait_until', o.wait_until, 'wait_note', o.wait_note, 'wait_no', o.wait_ok is false, 'missing', o.missing_at is not null,
     -- Seats that came to nothing: what is still owed for them, and what is paid back.
     'refund_ore', (select count(*) * o.price_ore::bigint from event_festival_seats s where s.order_id = o.id and s.refund_at is not null and s.refunded_at is null),
     'refunded_ore', (select count(*) * o.price_ore::bigint from event_festival_seats s where s.order_id = o.id and s.refunded_at is not null),
@@ -1311,6 +1337,7 @@ begin
     'deadline', v_s.deadline, 'sent_at', v_s.sent_at, 'booked_at', v_s.booked_at, 'tables', v_s.tables, 'seats', v_s.seats,
     'coming', festival_coming(p_event_id), 'held', festival_held(p_event_id),
     'mine', case when p_me.id is not null then jsonb_build_object(
+      'declined', p_me.status::text = 'declined',
       'seat', (select jsonb_build_object('id', s.id, 'order', case when o.payer = p_me.id then o.id end, 'yes', s.yes_at is not null, 'held', festival_order_held(o), 'confirmed', o.confirmed_at is not null,
                  'payer', case when o.payer <> p_me.id then festival_person(o.payer) end)
                from event_festival_seats s join event_festival_orders o on o.id = s.order_id where s.member_id = p_me.id and s.refund_at is null),
@@ -1528,6 +1555,8 @@ begin
   if v_e.status in ('cancelled', 'completed') then raise exception 'event_closed' using errcode = '22023'; end if;
   if v_m.status::text <> 'attending' then raise exception 'companion_not_coming' using errcode = '22023'; end if;
 
+  -- First, as in everything that changes who has a seat.
+  perform 1 from event_festival_signup s where s.event_id = v_m.event_id for update;
   insert into event_festival_members (member_id, event_id) values (v_m.id, v_m.event_id) on conflict (member_id) do nothing;
   select coalesce(party, '{}') into v_old from event_festival_members where member_id = v_m.id for update;
   v_new := v_old;
@@ -1538,7 +1567,6 @@ begin
   if p_add is not null then v_new := festival_names(v_new || p_add); end if;
   if v_new = v_old then return; end if;
 
-  perform 1 from event_festival_signup s where s.event_id = v_m.event_id for update;
   v_before := event_places_taken(v_m.event_id);
   update event_festival_members set party = v_new, updated_at = now() where member_id = v_m.id;
   perform festival_fit_party(v_m.id);
@@ -1614,6 +1642,10 @@ begin
       'table', case when v_s.price_ore is not null then jsonb_build_object('category', v_s.category, 'price_ore', v_s.price_ore, 'seats_min', v_s.seats_min, 'seats_max', v_s.seats_max) end,
       'pre', v_s.pre, 'signup_days', 14, 'max_tables', null, 'collect_early', false),
     'signup', festival_signup_json(v_event, v_me, v_names),
+    -- «Alle som kommer kan invitere»: the open link, for somebody whose own is personal and must not be passed on.
+    'share', case when v_org or (v_e.guests_can_invite and coalesce(v_me.status::text = 'attending', false)) then
+      (select i.token from event_invites i where i.event_id = v_event and i.guest_profile_id is null and i.revoked_at is null and i.created_by = v_e.organizer_id
+         and (i.expires_at is null or i.expires_at > now()) order by i.created_at limit 1) end,
     -- Those who come along with somebody: mine, how many in all, and with whom.
     'party', coalesce((select to_jsonb(f.party) from event_festival_members f where f.member_id = v_me.id), '[]'::jsonb),
     'along', (select coalesce(sum(cardinality(f.party)), 0) from event_festival_members f join event_members m on m.id = f.member_id where f.event_id = v_event and m.status::text = 'attending'),
@@ -1785,6 +1817,14 @@ begin
   update event_festival_orders o set wait_note = null from event_members m where m.id = o.payer and m.user_id = v_uid;
   update event_festival_seats s set name = 'Gjest' from event_members m where m.id = s.host and m.user_id = v_uid and s.name is not null;
   delete from event_festival_members f using event_members m where m.id = f.member_id and m.user_id = v_uid;
+  -- Their own festivals go with them, and with that what the others see they have paid. So they are told what it was.
+  insert into notifications (user_id, type, actor_id, title, body, data)
+  select p.user_id, 'event_cancelled', null, e.title || ' er borte fra appen',
+         festival_owner_name(e.id) || ' har slettet kontoen sin. Du har betalt ' || kr_text(sum(o.price_ore)::bigint) || ' kr. Ta vare på kvitteringen i Vipps, og avtal resten direkte.', jsonb_build_object('kind', 'festival_gone')
+  from events e join event_festival_orders o on o.event_id = e.id join event_festival_seats s on s.order_id = o.id and s.refunded_at is null join event_members p on p.id = o.payer
+  where e.organizer_id = v_uid and p.user_id is not null and p.user_id <> v_uid and (o.paid_at is not null or o.confirmed_at is not null)
+    and coalesce(e.end_date, e.selected_date) >= (now() at time zone e.timezone)::date
+  group by e.id, e.title, p.user_id;
 
   -- Keep the shape of other people's polls, but drop the identity.
   update event_members m set user_id = null, guest_id = null, display_name = 'En gjest'
@@ -2369,7 +2409,7 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- What is only for the functions above
 revoke all on function public.kr_text(bigint), public.festival_order_state(event_festival_orders), public.festival_order_held(event_festival_orders), public.festival_order_own(event_festival_orders),
-  public.festival_order_bound(event_festival_orders), public.festival_order_seats(uuid), public.festival_person(uuid), public.festival_held(uuid), public.festival_coming(uuid), public.festival_owner_name(uuid), public.festival_owner_member(uuid),
+  public.festival_order_bound(event_festival_orders), public.festival_order_settled(uuid), public.festival_order_unpaid(uuid), public.festival_order_seats(uuid), public.festival_person(uuid), public.festival_held(uuid), public.festival_coming(uuid), public.festival_owner_name(uuid), public.festival_owner_member(uuid),
   public.festival_signup_lock(uuid), public.festival_tidy(uuid), public.festival_own_order(uuid), public.festival_tell(uuid, text, text, text), public.festival_fit_party(uuid), public.festival_yes(uuid, text[]),
   public.festival_check_room(uuid, uuid), public.festival_seat_back(uuid), public.festival_seat_out(uuid), public.festival_member_out(uuid), public.festival_signup_needs(uuid), public.festival_decide_core(uuid, date[], uuid, boolean),
   public.festival_tell_in(uuid), public.festival_remind_lines(uuid), public.run_festival_signup(timestamptz), public.festival_order_json(event_festival_orders), public.festival_signup_json(uuid, event_members, boolean),

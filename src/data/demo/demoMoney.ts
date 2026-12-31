@@ -3,6 +3,7 @@ import { priceToOrganizer } from '@/lib/payments';
 import type { Repository } from '../repository';
 import type { EventMember, PlannerEvent } from '../types';
 import type { createDemoCinema } from './demoCinema';
+import type { createDemoFestival } from './demoFestival';
 import type { createDemoPayments } from './demoPayments';
 
 export type DemoMoneyDeps = {
@@ -15,8 +16,8 @@ export type DemoMoneyDeps = {
   expensesOf: (eventId: string) => { paidBy: string; amountOre: number }[];
   settledOf: (eventId: string) => { from: string; to: string; amountOre: number }[];
   weightsOf: (e: PlannerEvent) => Map<string, number>;
-  /** Seats at a festival table. */
-  ticketsOf: (e: PlannerEvent) => { memberId: string; amountOre: number }[];
+  /** What is paid and owed for the seats at a festival. */
+  festival: Pick<ReturnType<typeof createDemoFestival>, 'moneyOf' | 'costsOf'>;
 };
 
 const hasPlace = (m: EventMember) => m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || !!m.isCohost);
@@ -53,6 +54,7 @@ export function createDemoMoney(d: DemoMoneyDeps): Pick<Repository, 'getMyMoney'
     }
     const o = d.payments.openOf(e);
     return [
+      ...d.festival.moneyOf(e, me),
       ...o.claims.filter((p) => !p.confirmedAt).flatMap((p) => row(p.id, 'payment', p.from, p.to, p.amountOre, o.collectedAt, p.paidAt)),
       ...(priceToOrganizer(e.price ?? null) || d.expensesOf(e.id).length ? o.plan.flatMap((p) => row(`plan-${e.id}-${p.from}-${p.to}`, 'plan', p.from, p.to, p.amountOre, null, null)) : []),
     ];
@@ -60,8 +62,8 @@ export function createDemoMoney(d: DemoMoneyDeps): Pick<Repository, 'getMyMoney'
 
   function costOf(e: PlannerEvent, me: EventMember): PlanCost[] {
     const kino = e.activityType === 'cinema' ? d.cinema.booked(e).tickets : [];
-    const tickets = e.activityType === 'cinema' ? kino : d.ticketsOf(e);
-    const ticket = total(tickets.filter((t) => t.memberId === me.id));
+    const fest = d.festival.costsOf(e, me);
+    const ticket = total(kino.filter((t) => t.memberId === me.id)) + fest.mineOre;
     const bought = d.expensesOf(e.id);
     const paid = total(bought.filter((x) => x.paidBy === me.id));
     const owner = e.organizer.id === d.meId();
@@ -78,11 +80,11 @@ export function createDemoMoney(d: DemoMoneyDeps): Pick<Repository, 'getMyMoney'
         date: e.selectedDate,
         category: e.category,
         mineOre: ticket + (me.paysShare !== false && hasPlace(me) ? each : 0) + (units ? Math.round((total(bought) * (weights.get(me.id) ?? 0)) / units) : 0),
-        outOre: paid + (owner ? total(tickets) + (payers && priceToOrganizer(price) ? (price!.mode === 'split' ? price!.amountOre : each * payers) : 0) : 0),
+        outOre: paid + (owner ? total(kino) + fest.outOre + (payers && priceToOrganizer(price) ? (price!.mode === 'split' ? price!.amountOre : each * payers) : 0) : 0),
         backOre:
           total(d.payments.openOf(e).claims.filter((p) => p.to === me.id && p.paidAt)) +
           total(d.settledOf(e.id).filter((s) => s.to === me.id)) +
-          (owner ? total(kino.filter((t) => t.memberId !== me.id && t.paidAt)) : 0),
+          (owner ? total(kino.filter((t) => t.memberId !== me.id && t.paidAt)) + fest.backOre : 0),
       },
     ];
   }
@@ -92,6 +94,11 @@ export function createDemoMoney(d: DemoMoneyDeps): Pick<Repository, 'getMyMoney'
       await d.wait(200);
       const out: MyMoney = { open: [], costs: [], payMinutes: null };
       const plans = d.events().filter((e) => e.status !== 'cancelled' && e.status !== 'draft');
+      // What is paid for one that is called off goes back.
+      for (const e of d.events().filter((x) => x.status === 'cancelled')) {
+        const me = e.members.find((m) => m.userId === d.meId());
+        if (me) out.open.push(...d.festival.moneyOf(e, me));
+      }
       for (const e of plans.sort((a, b) => (a.selectedDate ?? '9999').localeCompare(b.selectedDate ?? '9999'))) {
         const me = e.members.find((m) => m.userId === d.meId());
         if (!me) continue;

@@ -28,6 +28,8 @@ import { usePlanMoney } from '@/components/payments/usePlanMoney';
 import { PhotoViewer } from '@/components/event/PhotoViewer';
 import { useActivityChange } from '@/components/event/ChangeActivity';
 import { prePollIds } from '@/components/kit/FestivalPre';
+import { OrganizeCard } from '@/components/organize/OrganizeCard';
+import { SignupCard } from '@/components/signup/SignupCard';
 import { PollList, type PollActivity } from '@/components/poll/PollCard';
 import { GuestList } from '@/components/event/GuestList';
 import type { Company } from '@/components/event/CompanyRow';
@@ -74,6 +76,7 @@ import { isNoNetwork } from '@/lib/network';
 import { activityType, blockOn, dietOn, isNewerType, kitActivity, roleActivity, tasksOn } from '@/lib/activities';
 import { myHousehold } from '@/lib/eventTasks';
 import { ticketOptions, type TicketCounts } from '@/lib/cinema';
+import { signupStep } from '@/lib/festivalSignup';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
 import { formatRange, minimumNote, namesText } from '@/lib/planning';
@@ -169,7 +172,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [repeatDraft, setRepeatDraft] = useState<EventSeriesInfo | null>(null);
   const updateSeries = useUpdateEventSeries();
-  // A festival: coming costs nothing. The number is asked for when somebody signs up for a table.
+  // A festival: coming costs nothing until «Blir du med?» is sent out, and that has a page of its own.
   const festival = !!kitActivity(e.activityType)?.kit.festival;
   const festivalQ = useFestival({ eventId: e.id }, festival);
   const withThem = new Map(festivalQ.data?.parties.map((p) => [p.memberId, p.names]));
@@ -226,8 +229,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const [joinOpen, setJoinOpen] = useState(false);
   // Without notifications, and someone lays out the money: a number first, so they can be asked for it.
   const payPhone = usePayPhoneFirst({ eventId: e.id }, firstName(e.organizer.name), !isOrganizer);
-  const atTable = !!festivalQ.data?.days.some((d) => d.mine?.acceptedAt);
-  const boundToTable = !!festivalQ.data?.days.some((d) => d.mine?.bound);
+  // «Blir du med?» with a price and a time limit: that is where one answers, and nowhere else.
+  const over = isOver(e) || e.status === 'cancelled' || e.status === 'completed';
+  const signupView = festivalQ.data?.signup ? festivalQ.data : null;
   /** «Kommer»: straight away, or for a cinema trip through the binding sheet. */
   const sayYes = (send: () => void) => (festival ? send() : void payPhone.first(() => (cinemaType ? setJoinOpen(true) : send())));
   // A yes brings the plan's own questions, one card at a time.
@@ -329,7 +333,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
     }
   };
 
-  const showRsvp = !isOrganizer && !!mine && e.activityType !== 'trip' && (e.status === 'confirmed' || e.status === 'date_selected') && !isOver(e);
+  const showRsvp = !isOrganizer && !!mine && e.activityType !== 'trip' && (e.status === 'confirmed' || e.status === 'date_selected') && !isOver(e) && !signupView;
   const waitlist = e.members.filter((m) => m.status === 'waitlisted').sort((a, b) => (a.waitlistedAt ?? '').localeCompare(b.waitlistedAt ?? ''));
   const full = !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
   // Full, and a push can't reach me: what to do first instead of «Sett meg på venteliste».
@@ -616,7 +620,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       </View>
     </Card>
   ) : null;
-  const payPhonePart = !isOrganizer && (mine?.status === 'attending' || mine?.status === 'responded') ? <PayPhoneCard kitRef={{ eventId: e.id }} onlyOwing={festival && !atTable} payee={firstName(e.organizer.name)} style={{ marginTop: spacing.xl }} /> : null;
+  const payPhonePart = !isOrganizer && (mine?.status === 'attending' || mine?.status === 'responded') ? <PayPhoneCard kitRef={{ eventId: e.id }} onlyOwing={festival && !signupStep(signupView?.signup, over)?.back.ore} payee={firstName(e.organizer.name)} style={{ marginTop: spacing.xl }} /> : null;
   const listed = money.list === 'expenses';
   const paymentPart = payOn ? <PaymentCard key="payment" kitRef={kitRef} eventId={e.id} listed={listed} answers={money.answers} style={{ marginTop: spacing.xl }} /> : null;
   const expensePart = splitOn ? <ExpenseCard key="expenses" kitRef={kitRef} startOpen hasPrice={!!e.price} listed={money.list === 'payments'} onUnreached={isDated(e) || isPast ? (r) => showUnreached(r, 'expenses') : undefined} pictures={Object.fromEntries(e.members.map((m) => [m.id, m.person.avatarUrl]))} split={isOrganizer && (trip || kit?.kit.party) ? { event: e, typeId: kit!.id } : null} style={{ marginTop: spacing.xl }} /> : null;
@@ -687,6 +691,11 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
 
   // Above the tabs, on the plan: what somebody has to do something about.
   const moneyRow = money.note && at !== 'money' ? <AskRow title={money.note.text} button={money.note.button} onPress={() => openTab('money')} style={{ marginBottom: spacing.md }} /> : null;
+  const signupPart = signupView && !roleHolder ? (
+    <>
+      {isOwner ? <OrganizeCard v={signupView} event={e} closed={over} style={{ marginBottom: spacing.md }} /> : <SignupCard v={signupView} kitRef={{ eventId: e.id }} closed={over} style={{ marginBottom: spacing.md }} />}
+    </>
+  ) : null;
   const waitingPart = kitData && !isPast ? (
     <>
       <WaitingRow eventId={e.id} kit={kitData} polls={ownPolls} us={tasks.us} onAnswer={() => router.push({ pathname: '/svar', params: { event: e.id, stay: '1' } })} style={{ marginBottom: spacing.md }} />
@@ -849,17 +858,13 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         <Icon name="check-circle" size={22} color="success" />
         <View style={{ flex: 1 }}>
           <Text variant="headline">{ticketsBooked ? 'Billetten din er bestilt' : families && tasks.us ? 'Dere kommer' : 'Du kommer'}</Text>
-          {boundToTable ? (
-            <Text variant="footnote" color="textSecondary">
-              Bindende påmeldt til bord. Snakk med {by} hvis du ikke kan likevel.
-            </Text>
-          ) : families && mineHome?.set ? (
+          {families && mineHome?.set ? (
             <Text variant="footnote" color="textSecondary">
               {householdLine(mineHome)}
             </Text>
           ) : null}
         </View>
-        {ticketsBooked || boundToTable ? null : families ? (
+        {ticketsBooked ? null : families ? (
           <Button title="Endre" accessibilityLabel="Endre svaret" variant="secondary" size="sm" loading={rsvp.isPending} onPress={() => setAnswerOpen(true)} />
         ) : (
           <Button title="Kan ikke likevel" variant="secondary" size="sm" loading={rsvp.isPending} onPress={cantAfterAll} />
@@ -922,7 +927,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       {rolePart}
       {readyPart}
       {gatedPart || rolePart || readyPart ? <View style={{ height: spacing.md }} /> : null}
-      {at === 'plan' && !frame.columns ? <>{moneyRow}{waitingPart}</> : null}
+      {at === 'plan' && !frame.columns ? <>{signupPart}{moneyRow}{waitingPart}</> : null}
     </>
   );
 
@@ -943,7 +948,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
               side={
                 <>
                   {actionsPart ? <View style={{ marginBottom: spacing.md }}><InlineActions>{actionsPart}</InlineActions></View> : null}
-                  {roleHolder ? null : <>{moneyRow}{waitingPart}</>}
+                  {roleHolder ? null : <>{signupPart}{moneyRow}{waitingPart}</>}
                   {factsPart}
                   {againPart}
                   {payPhonePart}
