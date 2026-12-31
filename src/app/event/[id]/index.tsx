@@ -395,14 +395,14 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const coming = e.members.filter((m) => m.status === 'attending').sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'));
   // A festival: those who come with somebody, without an answer of their own, count too.
   const along = festival ? (festivalQ.data?.along ?? 0) : 0;
-  // Said yes is not enough once a price is sent out: a seat comes with the payment.
-  const seats = signupView ? (signupView.signup!.held ? `${signupView.signup!.held} har plass` : 'Påmeldingen er åpen') : null;
+  // Said yes is not enough once a price is sent out: signed up is who the money has come for.
+  const seats = signupView ? (signupView.signup!.signedUp ? `${signupView.signup!.signedUp} påmeldt` : 'Påmeldingen er åpen') : null;
   const placesLabel = e.maxParticipants
     ? full
       ? `Fullt${waitlist.length ? ` · ${waitlist.length} venter` : ''}`
       : `${Math.max(0, e.maxParticipants - (e.placesTaken ?? 0))} av ${e.maxParticipants} plasser ledige`
     : `${coming.length + along} kommer`;
-  const seated = signupView ? new Set((signupView.signup!.people ?? []).filter((p) => p.in && p.memberId).map((p) => p.memberId)) : null;
+  const seated = signupView ? new Set((signupView.signup!.people ?? []).filter((p) => p.signedUp && p.memberId).map((p) => p.memberId)) : null;
   // «Tir 24. november · kl. 19:00»
   const whenLine = [e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatMedium(e.selectedDate)) : (e.periodLabel ?? 'Dato kommer'), time].filter(Boolean).join(' · ');
   const minNote = isPast || e.status === 'cancelled' ? null : minimumNote(e);
@@ -414,7 +414,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const pill = activity ? rolePill(e.activityType, e.activityRole, isOrganizer) : null;
   const roleRequestId = isOrganizer ? e.activityRole?.requestId : null;
   const rolePress = roleRequestId ? () => router.push({ pathname: '/rolle/[id]', params: { id: roleRequestId } }) : undefined;
-  const going = e.status === 'draft' ? e.members.filter((m) => m.status === 'attending' || (trip && m.status === 'responded')) : coming;
+  const going = e.status === 'draft' ? e.members.filter((m) => m.status === 'attending' || (trip && m.status === 'responded')) : seated ? coming.filter((m) => seated.has(m.id)) : coming;
   const free = e.maxParticipants ? Math.max(0, e.maxParticipants - (e.placesTaken ?? 0)) : null;
   const peopleLine =
     e.status === 'draft'
@@ -1123,9 +1123,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         visible={whoOpen}
         onClose={() => setWhoOpen(false)}
         title={seats ?? undefined}
-        subtitle={e.maxParticipants ? placesLabel : signupView ? 'Plassen er klar når den er betalt.' : undefined}
+        subtitle={e.maxParticipants ? placesLabel : signupView ? 'Du er påmeldt når plassen er betalt.' : undefined}
         role={activity && e.activityRole?.status === 'confirmed' && e.activityRole.name ? { label: activity.role.label, name: e.activityRole.name } : null}
-        coming={(seated ? [...coming].sort((a, b) => Number(seated.has(b.id)) - Number(seated.has(a.id))) : coming).map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : seated?.has(m.id) ? 'Har plass' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
+        coming={(seated ? [...coming].sort((a, b) => Number(seated.has(b.id)) - Number(seated.has(a.id))) : coming).map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : seated?.has(m.id) ? 'Påmeldt' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         along={along}
         waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, note: invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         onPressPerson={(id, ev) => fromWho(id, ev, people.onPress)}

@@ -215,7 +215,7 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
   const myDays = e.options.length < 2 ? null : cannot ? `Du kan ${e.options.length - cannot} av ${e.options.length} datoer.` : 'Du kan alle datoene.';
 
   // A festival through a link: a guest registers first, and somebody signed in who isn't on an open plan joins (lib/registerFirst.ts).
-  const way = wayIn({ festival, signedIn: !!me, personal: invite.personal, status: invite.myResponse?.status, onPlan: !!invite.myResponse, wentOn: festival && wentOnAsGuest(invite.token) });
+  const way = wayIn({ festival, signedIn: !!me, personal: invite.personal, status: invite.myResponse?.status, onPlan: !!invite.myResponse, wentOn: festival && wentOnAsGuest(invite.token), asked: ['answer', 'yes'].includes(signupStep(signupView?.signup)?.state ?? '') });
   const enterFestival = (go: () => void) => {
     if (way === 'register') return router.push({ pathname: '/i/[token]/registrer', params: { token: invite.token, ...(fromCard ? { tilbake: String(Number(fromCard) + 1) } : {}) } });
     if (way !== 'join') return go();

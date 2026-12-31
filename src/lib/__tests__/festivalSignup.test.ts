@@ -65,7 +65,7 @@ const mine = (orders: SignupOrder[], patch: Partial<MySignup> = {}): MySignup =>
 const paidBy = (payer: string, patch: Partial<NonNullable<MySignup['seat']>> = {}) => ({ id: 's1', orderId: null, yes: true, held: false, confirmed: false, payer, ...patch });
 const signup = (my: MySignup | null, patch: Partial<FestivalSignup> = {}): FestivalSignup => ({
   days: [FRI], category: 'Kategori 5', priceOre: 237_500, seatsMin: 8, seatsMax: 10, goalTables: 2, deadline: new Date(2027, 0, 18, 20).toISOString(), sentAt: '2027-01-11T19:00:00Z',
-  bookedAt: null, tables: null, seats: null, coming: 14, held: 0, mine: my, people: [], manage: null, ...patch,
+  bookedAt: null, tables: null, seats: null, coming: 14, held: 0, signedUp: 0, mine: my, people: [], manage: null, ...patch,
 });
 const booked = { bookedAt: '2027-01-20T10:00:00Z', tables: 2, seats: 16, held: 16 };
 const view = (s: FestivalSignup, patch: Partial<SignupOf> = {}): SignupOf => ({ me: 'me', owner: false, organizerName: 'Marius', signup: s, days: [{ day: FRI }, { day: SAT }], ...patch });
@@ -301,7 +301,7 @@ describe('the organizer', () => {
     by('ida', 'unpaid', ['Ida']),
   ];
   const missing = (memberId: string, coming: boolean, need: 'signup' | 'yes' = 'signup') => ({ memberId, name: memberId, need, payer: null, app: true, push: true, coming });
-  const s = signup(null, { manage: { orders, missing: [missing('erik', true), missing('marius', false), missing('silje', true, 'yes')] }, people: [{ memberId: null, host: 'erik', name: 'Julie', in: false }] as FestivalSignup['people'] });
+  const s = signup(null, { manage: { orders, missing: [missing('erik', true), missing('marius', false), missing('silje', true, 'yes')] }, people: [{ memberId: null, host: 'erik', name: 'Julie', in: false, signedUp: false, guest: true }] });
 
   it('counts heads, with those only invited beside it', () => {
     assert.deepEqual(missingParties(s).map((m) => [m.memberId, m.names]), [['erik', ['Julie']], ['marius', []]]);

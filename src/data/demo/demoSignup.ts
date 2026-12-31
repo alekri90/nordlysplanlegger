@@ -266,11 +266,11 @@ export function createDemoSignup(d: DemoSignupDeps) {
         const x = seatOf(s, m.id);
         const names = new Map<string, number>();
         return [
-          { memberId: m.id, host: broughtBy.get(m.id) ?? m.id, name: nameOf(e, m.id), in: !!x && held(orderOf(s, x)), guest: !m.userId },
+          { memberId: m.id, host: broughtBy.get(m.id) ?? m.id, name: nameOf(e, m.id), in: !!x && held(orderOf(s, x)), signedUp: !!x && !!orderOf(s, x).confirmedAt, guest: !m.userId },
           ...(m.status === 'attending' ? d.partyOf(m.id) : []).map((name) => {
             const k = (names.get(name) ?? 0) + 1;
             names.set(name, k);
-            return { memberId: null, host: m.id, name, in: k <= heldSeats(s).filter((p) => p.host === m.id && p.name === name).length, guest: true };
+            return { memberId: null, host: m.id, name, in: k <= heldSeats(s).filter((p) => p.host === m.id && p.name === name).length, signedUp: k <= heldSeats(s).filter((p) => p.host === m.id && p.name === name && orderOf(s, p).confirmedAt).length, guest: true };
           }),
         ];
       });
@@ -291,6 +291,7 @@ export function createDemoSignup(d: DemoSignupDeps) {
       seats: s.seats,
       coming: comingCount(e, s),
       held: heldSeats(s).length,
+      signedUp: heldSeats(s).filter((x) => orderOf(s, x).confirmedAt).length,
       mine: me
         ? {
             declined: me.status === 'declined',

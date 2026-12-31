@@ -10,13 +10,13 @@ import { KitFestival } from '@/components/kit/KitFestival';
 import { WaitingRow } from '@/components/questions/WaitingRow';
 import { SignupCard } from '@/components/signup/SignupCard';
 import { WebPushCard } from '@/components/WebPushCard';
-import { BottomBar, Button, Card, Icon, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
+import { BottomBar, Button, Card, Icon, PageSkeleton, PressableScale, Screen, ScreenScroll, Text, type IconName } from '@/components/ui';
 import { useCanGetPush, useEventKit, useFestival, useInvite, usePolls } from '@/data/hooks';
 import { kitActivity } from '@/lib/activities';
 import { APP_STORE_URL, PLAY_STORE_URL } from '@/lib/config';
 import { isSeveral, myHousehold } from '@/lib/eventTasks';
 import { firstName } from '@/lib/eventText';
-import { bound } from '@/lib/festivalSignup';
+import { bound, signupStep, waitsForMe } from '@/lib/festivalSignup';
 import { isIosWeb, openAppStore, whereAmI } from '@/lib/getApp';
 import { getGuestSecret } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
@@ -65,6 +65,9 @@ export default function Done() {
   const festivalQ = useFestival({ token }, festival && attending === '1');
   // Asked with a price: they are on when it is paid, and the card says how far they have come.
   const signup = festivalQ.data?.signup ? festivalQ.data : null;
+  // Still to answer or pay: then nothing here says that it is done.
+  const at = signup ? signupStep(signup.signup) : null;
+  const left = waitsForMe(at);
   const kit = useEventKit({ token: attending === '0' ? null : token });
   const [secret, setSecret] = useState<string | null>(null);
   useEffect(() => {
@@ -83,7 +86,7 @@ export default function Done() {
   const waitlisted = attending === '1' && invite.data?.myResponse?.status === 'waitlisted';
   // «Du får beskjed» only when we know a push reaches them.
   const told = useCanGetPush() === true;
-  const title = waitlisted ? 'Det er fullt' : attending === '0' ? 'Takk for beskjed' : name ? `Takk, ${firstName(name)}!` : 'Takk for svaret!';
+  const title = left ? 'Ett steg igjen' : waitlisted ? 'Det er fullt' : attending === '0' ? 'Takk for beskjed' : name ? `Takk, ${firstName(name)}!` : 'Takk for svaret!';
   // No date yet: «Jeg er med» / «Ikke denne gangen».
   const undecided = invite.data?.event.status === 'draft';
   const body = waitlisted
@@ -108,18 +111,27 @@ export default function Done() {
           ? `Du får beskjed når ${organizer} har låst datoen.`
           : `${organizer} gir beskjed når datoen er satt. Du kan også åpne lenken igjen for å se den.`;
 
+  if (attending === '1' && (invite.isLoading || festivalQ.isLoading)) {
+    return (
+      <Screen>
+        <PageSkeleton />
+      </Screen>
+    );
+  }
   return (
     <Screen>
       <ScreenScroll contentContainerStyle={{ paddingTop: spacing.huge }} bottomInset={140}>
-        <Animated.View style={[{ alignSelf: 'center', width: 80, height: 80, borderRadius: 40, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' }, pop]}>
-          <Icon name="check" size={40} tint="#fff" />
-        </Animated.View>
+        {left ? null : (
+          <Animated.View style={[{ alignSelf: 'center', width: 80, height: 80, borderRadius: 40, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' }, pop]}>
+            <Icon name="check" size={40} tint="#fff" />
+          </Animated.View>
+        )}
         <Animated.View entering={FadeInDown.delay(150).duration(380)}>
           <Text variant="title1" align="center" style={{ marginTop: spacing.xl }} accessibilityRole="header">
             {title}
           </Text>
           <Text variant="body" color="textSecondary" align="center" style={{ marginTop: spacing.sm }}>
-            {body}
+            {left ? (at!.state === 'yes' ? 'Du er med når du har svart.' : 'Du er påmeldt når det er betalt.') : body}
           </Text>
         </Animated.View>
 

@@ -9,7 +9,7 @@ const ANSWERED = ['attending', 'declined', 'waitlisted'];
 /**
  * What happens when somebody presses «Svar» / «Jeg er med» on a festival link.
  * - register: not signed in and not answered yet; open link: not on the plan with this browser's secret; personal link:
- *   still invited or opened. Unless they chose to go on as a guest for this invitation.
+ *   still invited or opened. Asked for the binding answer (`asked`), what they said earlier doesn't count. Unless they chose to go on as a guest for this invitation.
  * - join: signed in, not on an open plan yet: joined without asking.
  * - go: nothing to decide here.
  */
@@ -23,8 +23,11 @@ export function wayIn(p: {
   onPlan: boolean;
   /** I chose «Fortsett uten profil» for this invitation. */
   wentOn: boolean;
+  /** The sign-up is out, and my yes or no to it is what waits. */
+  asked?: boolean;
 }): WayIn {
   if (!p.festival || p.wentOn) return 'go';
+  if (p.asked && !p.signedIn) return 'register';
   if (p.status && ANSWERED.includes(p.status)) return 'go';
   if (p.signedIn) return !p.personal && !p.onPlan ? 'join' : 'go';
   if (p.personal) return !p.status || p.status === 'invited' || p.status === 'opened' ? 'register' : 'go';

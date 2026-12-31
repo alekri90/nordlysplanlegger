@@ -6362,7 +6362,7 @@ console.log('\nFestival: svar, betaling og påmelding, og så bestilles billette
     assert.deepEqual([r.signup.manage, r.signup.mine.pay_to, r.signup.mine.orders, r.signup.mine.seat], [null, null, [], null]);
     const text = JSON.stringify(r);
     for (const word of ['unpaid', '90112233', 'wait_note', 'asked']) assert.ok(!text.includes(word), word);
-    assert.deepEqual(r.signup.people.filter((p) => p.host === r.signup.people.find((x) => x.name === 'Jonas').member).map((p) => [p.name, p.in]), [['Jonas', false], ['Amalie Berg', false]]);
+    assert.deepEqual(r.signup.people.filter((p) => p.host === r.signup.people.find((x) => x.name === 'Jonas').member).map((p) => [p.name, p.in, p.signed_up]), [['Jonas', false, false], ['Amalie Berg', false, false]]);
     const link = (await via(open)).signup;
     assert.deepEqual([link.price_ore, link.coming, link.mine, link.people, link.manage], [PRICE, 10, null, null, null], 'with only the link: what it is, and not who');
     const nobody = await newUser('ingen@fest.example.com', { display_name: 'Ingen Her', username: 'ingenher86' });
@@ -6546,6 +6546,9 @@ console.log('\nFestival: svar, betaling og påmelding, og så bestilles billette
     // With a profile: the seat, and who they came with, follow.
     const me = await newUser('julie@fest.example.com', { display_name: 'Julie Profil', username: 'julie86' });
     assert.ok((await asUser(me, `select claim_guest_invite($1) r`, [t]))[0].r);
+    // They registered on their own link: the page is still there, and knows them.
+    const there = (await asUser(me, `select get_festival(null, $1) r`, [t]))[0].r;
+    assert.deepEqual([there?.signup?.mine?.seat?.payer, !!(await asUser(me, `select get_invite($1) r`, [t]))[0].r], ['Jonas', true]);
     const p = (await get(me)).signup.mine;
     assert.deepEqual([p.seat.payer, p.seat.confirmed, p.brought_by, await asks(me)], ['Jonas', true, 'Jonas', ['signup']]);
     await asUser(me, `select festival_seat_yes($1)`, [ev]);
@@ -6798,7 +6801,14 @@ console.log('\nFestival: svar, betaling og påmelding, og så bestilles billette
     await pay('Jonas');
     await reply(o, 'confirm');
     // Off the list with somebody they brought: both are out and owed, nobody asks them to pay, and they can answer again.
-    await asUser(host, `select festival_order_answer($1, 'confirm')`, [await (async () => { await yes('Nora', ['Oskar']); return pay('Nora'); })()]);
+    await yes('Nora', ['Oskar']);
+    const both = await pay('Nora');
+    // «Jeg har betalt» keeps the seats; signed up is when the organizer has seen the money.
+    const counted = async () => { const s = (await get()).signup; return [s.held, s.signed_up, s.people.filter((x) => ['Nora', 'Oskar'].includes(x.name)).map((x) => [x.in, x.signed_up])]; };
+    const [held, signedUp] = await counted();
+    assert.deepEqual((await counted())[2], [[true, false], [true, false]]);
+    await reply(both, 'confirm');
+    assert.deepEqual(await counted(), [held, signedUp + 2, [[true, true], [true, true]]]);
     await asUser(host, `select festival_seat_off($1)`, [(await mine('Nora')).orders[0].seats.find((s) => s.name === 'Nora').id]);
     const off = await mine('Nora');
     assert.deepEqual([off.declined, off.seat, off.orders[0].refund_ore, (await told('Nora', 'festival_seat_off')).length], [true, null, 2 * PRICE, 1]);

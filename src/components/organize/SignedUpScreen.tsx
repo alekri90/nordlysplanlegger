@@ -10,6 +10,7 @@ import { Hint, Title } from '@/components/signup/Parts';
 import { PersonRow } from '@/components/signup/PersonRow';
 import { guestKey, useSeatInvite, type SeatGuest } from '@/components/signup/useSeatInvite';
 import { Button, Card, Header, Icon, ListRow, PageSkeleton, Screen, ScreenScroll, Sheet, Text, useToast, type IconName } from '@/components/ui';
+import { useSetMemberAnswer } from '@/data/hooks';
 import type { FestivalView, PlannerEvent } from '@/data/types';
 import { daysText } from '@/lib/festival';
 import { dateWord, fillLine, missingParties, placesText, roomLeft, signupCount, tableOf, takenOff, waitsForOwner, type ManagedOrder, type MissingParty, type SignupSeat } from '@/lib/festivalSignup';
@@ -197,8 +198,11 @@ function Actions({ row, s, event, closed, o, then, onCompany, onInvite }: { row:
   const line = (icon: IconName, title: string, subtitle: string | undefined, go: () => void, destructive = false) => <ListRow key={title} icon={icon} title={title} subtitle={subtitle} destructive={destructive} onPress={() => then(go)} />;
   const goes = (memberId: string) => event.members.some((m) => m.id === memberId && m.status === 'attending' && m.role === 'guest');
   const bring = (memberId: string, name: string) => (goes(memberId) && !closed ? line('user-plus', `Legg til en som kommer med ${name}`, undefined, () => onCompany(memberId)) : null);
+  const setAnswer = useSetMemberAnswer();
+  const toast = useToast();
   if ('missing' in row) {
     const m = row.missing;
+    const cannot = () => setAnswer.mutateAsync({ memberId: m.memberId, status: 'declined' }).then(() => toast({ message: `${m.name} står som «kan ikke»`, icon: 'check' }), () => toast({ message: 'Kunne ikke endre svaret', tone: 'error' }));
     const seats = 1 + m.names.length;
     return (
       <View>
@@ -206,6 +210,7 @@ function Actions({ row, s, event, closed, o, then, onCompany, onInvite }: { row:
         {line('clock', 'Har sagt ja, men ikke betalt', 'Du skriver svaret, og de betaler selv.', () => void o.run({ action: 'sign_up', memberId: m.memberId, paid: false }, 'Svaret er skrevet inn'))}
         {m.app ? null : line('send', 'Send lenke', 'Så kan de svare og betale selv.', () => onInvite({ memberId: m.memberId, host: m.memberId, name: m.name }, null))}
         {bring(m.memberId, m.name)}
+        {line('user-minus', 'Kan ikke', 'Telles ikke med, og får ingen påminnelser.', () => void cannot())}
       </View>
     );
   }

@@ -808,7 +808,7 @@ function mergeGuest(guestId: string): { events: number; groups: number } {
     else g.members[idx] = { id: me.id, name: me.name, avatarUrl: me.avatarUrl, username: me.username, memberId: g.members[idx].memberId, role: g.members[idx].role };
     groups++;
   }
-  personalInvites = personalInvites.filter((i) => i.guestId !== guestId);
+  // (Their own link still opens the plan, as on the server: they registered on it.)
   deviceGuestIds = deviceGuestIds.filter((x) => x !== guestId);
   return { events, groups };
 }

@@ -24,6 +24,13 @@ describe('wayIn', () => {
     assert.equal(wayIn({ ...guest, festival: false }), 'go');
   });
 
+  it('asks those who said yes earlier too, when the answer is binding and has a price', () => {
+    assert.equal(wayIn({ ...guest, personal: true, onPlan: true, status: 'attending', asked: true }), 'register');
+    assert.equal(wayIn({ ...guest, onPlan: true, status: 'attending', asked: true }), 'register');
+    assert.equal(wayIn({ ...guest, personal: true, status: 'attending', asked: true, wentOn: true }), 'go');
+    assert.equal(wayIn({ ...guest, personal: true, signedIn: true, onPlan: true, status: 'attending', asked: true }), 'go');
+  });
+
   it('does not loop after «Fortsett uten profil»', () => {
     assert.equal(wayIn({ ...guest, personal: true, status: 'invited', wentOn: true }), 'go');
     assert.equal(wayIn({ ...guest, status: null, wentOn: true }), 'go');

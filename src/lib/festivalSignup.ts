@@ -78,6 +78,8 @@ export interface SignupPerson {
   name: string;
   /** Has a seat that is paid for, or held. */
   in: boolean;
+  /** The money is here. */
+  signedUp: boolean;
   guest: boolean;
 }
 
@@ -111,6 +113,8 @@ export interface FestivalSignup {
   /** Heads: everybody who is coming, and those who have a seat (paid for, or held). */
   coming: number;
   held: number;
+  /** Those the money has come for: fewer than `held`. */
+  signedUp: number;
   /** Null before one is on the plan. */
   mine: MySignup | null;
   people: SignupPerson[] | null;
@@ -143,9 +147,9 @@ type OrderRow = {
 };
 export type SignupRow = {
   days: string[]; category: string | null; price_ore: number; seats_min: number; seats_max: number; goal_tables: number; deadline: string; sent_at: string; booked_at: string | null;
-  tables: number | null; seats: number | null; coming: number; held: number;
+  tables: number | null; seats: number | null; coming: number; held: number; signed_up: number;
   mine: { declined: boolean; seat: { id: string; order: string | null; yes: boolean; held: boolean; confirmed: boolean; payer: string | null } | null; orders: OrderRow[]; brought_by: string | null; pay_to: string | null; phone_known: boolean } | null;
-  people: { member: string | null; host: string; name: string; in: boolean; guest: boolean }[] | null;
+  people: { member: string | null; host: string; name: string; in: boolean; signed_up: boolean; guest: boolean }[] | null;
   manage: { orders: (OrderRow & { payer: string; payer_name: string; app: boolean; own: boolean; phone: string | null })[]; missing: { member: string; name: string; need: 'signup' | 'yes'; payer: string | null; app: boolean; push: boolean; coming: boolean }[] } | null;
 };
 
@@ -183,6 +187,7 @@ export function readSignup(x: SignupRow | null | undefined): FestivalSignup | nu
     seats: x.seats,
     coming: x.coming,
     held: x.held,
+    signedUp: x.signed_up,
     mine: x.mine
       ? {
           declined: x.mine.declined,
@@ -193,7 +198,7 @@ export function readSignup(x: SignupRow | null | undefined): FestivalSignup | nu
           phoneKnown: x.mine.phone_known,
         }
       : null,
-    people: x.people ? x.people.map((p) => ({ memberId: p.member, host: p.host, name: p.name, in: p.in, guest: p.guest })) : null,
+    people: x.people ? x.people.map((p) => ({ memberId: p.member, host: p.host, name: p.name, in: p.in, signedUp: p.signed_up, guest: p.guest })) : null,
     manage: x.manage
       ? {
           orders: x.manage.orders.map((o) => ({ ...readOrder(o), payer: o.payer, payerName: o.payer_name, app: o.app, own: o.own, phone: o.phone })),

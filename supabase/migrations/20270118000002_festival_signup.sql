@@ -1355,6 +1355,8 @@ begin
     'days', to_jsonb(v_s.days), 'category', v_s.category, 'price_ore', v_s.price_ore, 'seats_min', v_s.seats_min, 'seats_max', v_s.seats_max, 'goal_tables', v_s.goal_tables,
     'deadline', v_s.deadline, 'sent_at', v_s.sent_at, 'booked_at', v_s.booked_at, 'tables', v_s.tables, 'seats', v_s.seats,
     'coming', festival_coming(p_event_id), 'held', festival_held(p_event_id),
+    -- Signed up: the money is here. Fewer than 'held', which has those the organizer is to check and those who pay later too.
+    'signed_up', (select count(*) from event_festival_seats s join event_festival_orders o on o.id = s.order_id where s.event_id = p_event_id and s.refund_at is null and o.confirmed_at is not null),
     'mine', case when p_me.id is not null then jsonb_build_object(
       'declined', p_me.status::text = 'declined',
       'seat', (select jsonb_build_object('id', s.id, 'order', case when o.payer = p_me.id then o.id end, 'yes', s.yes_at is not null, 'held', festival_order_held(o), 'confirmed', o.confirmed_at is not null,
@@ -1368,15 +1370,17 @@ begin
       'phone_known', member_pay_phone(p_me.id) is not null) end,
     -- Who has a seat, and nothing about who pays, who hasn't or who has asked to wait.
     'people', case when p_names then coalesce((
-      select jsonb_agg(jsonb_build_object('member', x.member, 'host', x.host, 'name', x.name, 'in', x.held, 'guest', x.guest) order by x.owner desc, x.since, x.host, x.member is null, x.ord)
+      select jsonb_agg(jsonb_build_object('member', x.member, 'host', x.host, 'name', x.name, 'in', x.held, 'signed_up', x.signed_up, 'guest', x.guest) order by x.owner desc, x.since, x.host, x.member is null, x.ord)
       from (
         select m.id as member, coalesce(b.id, m.id) as host, festival_person(m.id) as name, m.user_id is null as guest, coalesce(b.role, m.role)::text = 'organizer' as owner, coalesce(b.created_at, m.created_at) as since, 0::bigint as ord,
-               exists (select 1 from event_festival_seats s join event_festival_orders o on o.id = s.order_id where s.member_id = m.id and s.refund_at is null and festival_order_held(o)) as held
+               exists (select 1 from event_festival_seats s join event_festival_orders o on o.id = s.order_id where s.member_id = m.id and s.refund_at is null and festival_order_held(o)) as held,
+               exists (select 1 from event_festival_seats s join event_festival_orders o on o.id = s.order_id where s.member_id = m.id and s.refund_at is null and o.confirmed_at is not null) as signed_up
         from event_members m left join event_festival_members f on f.member_id = m.id left join event_members b on b.id = f.brought_by and b.status::text = 'attending'
         where m.event_id = p_event_id and (m.status::text = 'attending' or exists (select 1 from event_festival_seats s join event_festival_orders o on o.id = s.order_id where s.member_id = m.id and s.refund_at is null and festival_order_held(o)))
         union all
         select null, m.id, n.name, true, m.role::text = 'organizer', m.created_at, n.ord,
-               n.k <= (select count(*) from event_festival_seats s join event_festival_orders o on o.id = s.order_id where s.host = m.id and s.name = n.name and s.refund_at is null and festival_order_held(o))
+               n.k <= (select count(*) from event_festival_seats s join event_festival_orders o on o.id = s.order_id where s.host = m.id and s.name = n.name and s.refund_at is null and festival_order_held(o)),
+               n.k <= (select count(*) from event_festival_seats s join event_festival_orders o on o.id = s.order_id where s.host = m.id and s.name = n.name and s.refund_at is null and o.confirmed_at is not null)
         from event_festival_members f join event_members m on m.id = f.member_id and m.status::text = 'attending'
              cross join lateral (select u.name, u.ord, row_number() over (partition by u.name order by u.ord) as k from unnest(f.party) with ordinality u(name, ord)) n
         where f.event_id = p_event_id
