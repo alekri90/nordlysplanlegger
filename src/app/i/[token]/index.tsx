@@ -27,12 +27,14 @@ import { usePlanMoney } from '@/components/payments/usePlanMoney';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { asksDays, DayVote } from '@/components/kit/FestivalDays';
 import { prePollIds } from '@/components/kit/FestivalPre';
+import { openSignup } from '@/components/signup/go';
+import { SignupCard } from '@/components/signup/SignupCard';
 import { PollCard } from '@/components/poll/PollCard';
 import { afterLinkAnswer, backToCards } from '@/components/questions/ask';
 import { LinkPlan } from '@/components/tasks/LinkPlan';
 import { TripInvitation } from '@/components/trip/TripInvitation';
 import { Avatar, AvatarStack, Button, Icon, IconButton, LinkedText, PressableScale, Sheet, Skeleton, Tag, Text, useToast, type IconName } from '@/components/ui';
-import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useFestivalActions, useInvite, usePolls, useSubmitRsvp } from '@/data/hooks';
+import { trackInviteOpened, useCanGetPush, useCinema, useCinemaActions, useEventKit, useFestival, useFestivalActions, useInvite, useJoinPlan, usePolls, useSubmitRsvp } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { formatLong, formatMedium } from '@/lib/dates';
 import { isOn, lengthOf } from '@/lib/eventLength';
@@ -44,6 +46,8 @@ import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
 import { ONE_ADULT, ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { readPlan, tableChoiceText } from '@/lib/festival';
+import { signupStep } from '@/lib/festivalSignup';
+import { wayIn, wentOnAsGuest } from '@/lib/registerFirst';
 import { priceView } from '@/lib/price';
 import { deadlineText, formatRange } from '@/lib/planning';
 import { isOver } from '@/lib/trip';
@@ -119,18 +123,18 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
   const joinNext = useRef(false);
   const ticketsBooked = cinema && !!cinemaQ.data?.booked;
 
-  // A festival: coming costs nothing. The number is asked for when somebody signs up for a table.
+  // A festival: coming costs nothing until «Blir du med?» is sent out, and that has a page of its own.
   const festival = !!kitActivity(invite.activity?.activityType)?.kit.festival;
   const festivalQ = useFestival({ token: invite.token }, festival);
   const festivalActions = useFestivalActions({ token: invite.token });
+  const joinPlan = useJoinPlan(invite.token);
   // The days come first: chosen here, and sent along with «Kommer».
   const vote = festivalQ.data && asksDays(festivalQ.data) && invite.myResponse?.status !== 'waitlisted' ? festivalQ.data : null;
   const [wanted, setWanted] = useState<string[]>([]);
-  const atTable = !!festivalQ.data?.days.some((d) => d.mine?.acceptedAt);
+  const signupView = festivalQ.data?.signup ? festivalQ.data : null;
   // Where the vorspiel is stands with the festival.
   const inPlan = prePollIds(festivalQ.data);
   const ownPolls = polls.data?.filter((p) => !inPlan.has(p.id));
-  const boundToTable = !!festivalQ.data?.days.some((d) => d.mine?.bound);
 
   const [secret, setSecret] = useState<string | null>(null);
 
@@ -210,7 +214,14 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
   const cannot = invite.myResponse?.unavailableOptionIds.length ?? 0;
   const myDays = e.options.length < 2 ? null : cannot ? `Du kan ${e.options.length - cannot} av ${e.options.length} datoer.` : 'Du kan alle datoene.';
 
-  const sayYes = () => app.first(() => (cinema ? setJoinOpen(true) : void sendRsvp(true)));
+  // A festival through a link: a guest registers first, and somebody signed in who isn't on an open plan joins (lib/registerFirst.ts).
+  const way = wayIn({ festival, signedIn: !!me, personal: invite.personal, status: invite.myResponse?.status, onPlan: !!invite.myResponse, wentOn: festival && wentOnAsGuest(invite.token), asked: ['answer', 'yes'].includes(signupStep(signupView?.signup)?.state ?? '') });
+  const enterFestival = (go: () => void) => {
+    if (way === 'register') return router.push({ pathname: '/i/[token]/registrer', params: { token: invite.token, ...(fromCard ? { tilbake: String(Number(fromCard) + 1) } : {}) } });
+    if (way !== 'join') return go();
+    joinPlan.mutateAsync().then(go, (err: unknown) => toast({ message: err instanceof Error ? err.message : 'Noe gikk galt', tone: 'error' }));
+  };
+  const sayYes = () => app.first(() => (cinema ? setJoinOpen(true) : festival ? enterFestival(() => void sendRsvp(true)) : void sendRsvp(true)));
   const toDays = () => app.first(() => router.push({ pathname: '/i/[token]/respond', params: { token: invite.token, ...(fromCard ? { tilbake: String(Number(fromCard) + 1) } : {}) } }));
   const lockedIn = ticketsBooked && invite.myResponse?.status === 'attending';
 
@@ -236,7 +247,7 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
       // The box was ticked in the sheet: store that with the ticket type (the member exists from here).
       if (cinema && attending) await cinemaActions.ticket.mutateAsync({ action: 'accept', counts: ticketCounts.current });
       // The days are asked for again on the next page, so an answer that gets lost here (or a waiting list) stops nothing.
-      if (vote && attending && wanted.length) await festivalActions.answer.mutateAsync({ days: Object.fromEntries(wanted.map((d) => [d, 'want' as const])), table: null }).catch(() => null);
+      if (vote && attending && wanted.length) await festivalActions.answer.mutateAsync({ days: Object.fromEntries(wanted.map((d) => [d, 'want' as const])) }).catch(() => null);
       setAsk(null);
       if (!kept) return toast({ message: 'Svaret er sendt, men nummeret ble ikke lagret. Legg det inn her.', tone: 'error' });
       if (backToCards(fromCard)) toast({ message: `${firstName(invite.organizer.name)} har fått svaret ditt`, tone: 'success' });
@@ -252,7 +263,7 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
       {kit ? <ActivityKit type={kit} event={null} token={invite.token} date={e.selectedDate} priceOre={pricing?.price?.mode === 'per_person' ? pricing.price.amountOre : null} /> : null}
       {me ? <EventMessages eventId={e.id} isOrganizer={false} /> : null}
       {ownPolls?.map((p) => <PollCard key={p.id} poll={p} pollRef={{ token: invite.token }} fold />)}
-      {member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} onlyOwing={festival && !atTable} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} /> : null}
+      {member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} onlyOwing={festival && !signupStep(signupView?.signup, over)?.back.ore} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} /> : null}
       {!coming && money.any ? moneyPart : null}
     </>
   );
@@ -335,11 +346,15 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
                 </View>
                 <Button title={isPoll ? 'Se resultater' : 'Til arrangementet'} onPress={() => router.replace(`/event/${e.id}`)} />
               </>
+            ) : over && signupView && signupStep(signupView.signup, over)?.back.ore ? (
+              <SignupCard v={signupView} kitRef={{ token: invite.token }} closed />
             ) : over ? (
               <Text variant="headline" align="center" style={{ color: '#fff' }}>
                 {/* Too late to answer from midnight, but a party that ends at three is not over yet. */}
                 {isOn(e) ? 'Arrangementet pågår nå' : 'Arrangementet er over'}
               </Text>
+            ) : signupView ? (
+              <SignupCard v={signupView} kitRef={{ token: invite.token }} onOpen={() => app.first(() => enterFestival(() => openSignup({ token: invite.token }, fromCard)))} />
             ) : isPoll && responded && !declined ? (
               <>
                 <Text variant="title3" align="center" style={{ color: '#fff' }} accessibilityRole="header">
@@ -403,9 +418,9 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
                 <Text variant="headline" align="center" style={{ color: '#fff', marginBottom: spacing.sm }}>
                   {invite.myResponse?.status === 'attending' ? 'Du kommer 🎉' : invite.myResponse?.status === 'waitlisted' ? 'Du står på venteliste' : invite.myResponse?.status === 'declined' ? 'Du har sagt at du ikke kan' : vote ? 'Er du med?' : 'Kommer du?'}
                 </Text>
-                {lockedIn || boundToTable ? (
+                {lockedIn ? (
                   <Text variant="footnote" align="center" style={{ color: 'rgba(255,255,255,0.75)' }}>
-                    {boundToTable ? `Du er bindende påmeldt til bord. Snakk med ${firstName(invite.organizer.name)} hvis du ikke kan likevel.` : 'Billetten din er bestilt, så påmeldingen er bindende.'}
+                    Billetten din er bestilt, så påmeldingen er bindende.
                   </Text>
                 ) : settled ? (
                   <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -471,7 +486,7 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
           {/* Someone who got a link from a friend: what this is, in one line. */}
           {!me ? (
             <Text variant="caption" align="center" style={{ color: 'rgba(255,255,255,0.65)', marginTop: spacing.xxl }}>
-              Sendt med Samle gjengen. {BRAND.tagline} Du trenger ikke app eller konto for å svare.
+              Sendt med Samle gjengen. {BRAND.tagline} {festival ? 'Du registrerer deg med e-post, og trenger ikke app for å svare.' : 'Du trenger ikke app eller konto for å svare.'}
             </Text>
           ) : null}
         </Animated.View>

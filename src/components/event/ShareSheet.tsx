@@ -3,10 +3,11 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
-import { useInviteLink } from '@/data/hooks';
+import { useFestival, useInviteLink } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
 import { inviteUrl } from '@/lib/config';
 import { inviteTokenOf } from '@/lib/inviteChannel';
+import { signupShareText } from '@/lib/festivalSignup';
 import { eventInviteMessage, LINK_ONLY_CHANNELS, SHARE_CHANNELS, shareTo, type ShareChannel } from '@/lib/share';
 import { spacing, useColors } from '@/theme';
 
@@ -30,14 +31,18 @@ export function ShareSheet({ visible, onClose, event }: Props) {
   const colors = useColors();
   const token = useInviteLink(event, visible);
   const url = inviteUrl(token ?? '');
+  // A festival: they register first. Once the sign-up is out, the text says what it costs and when to pay.
+  const festival = event.activityType === 'festival';
+  const view = useFestival({ eventId: event.id }, visible && festival).data;
+  const message = view?.signup ? signupShareText(event.title, view.signup, view.days.map((d) => d.day), url) : eventInviteMessage(event, url);
   return (
-    <Sheet visible={visible} onClose={onClose} title="Del invitasjonen" subtitle="Gjestene svarer rett i nettleseren – ingen app eller konto.">
+    <Sheet visible={visible} onClose={onClose} title="Del invitasjonen" subtitle={festival ? `De registrerer seg${view?.signup ? ', svarer og betaler' : ' og svarer'} rett i nettleseren, også uten appen.` : 'Gjestene svarer rett i nettleseren – ingen app eller konto.'}>
       {token === null ? (
         <View style={{ height: 160, justifyContent: 'center' }} accessibilityLabel="Henter lenken" accessibilityRole="progressbar">
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : (
-        <ShareGrid url={url} title={event.title} message={eventInviteMessage(event, url)} onDone={onClose} />
+        <ShareGrid url={url} title={event.title} message={message} onDone={onClose} />
       )}
     </Sheet>
   );

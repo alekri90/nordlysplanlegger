@@ -9,8 +9,8 @@ import type { ISODate, ActivityDetailsData, BringEdit, BringGift, BringItemInput
   CinemaAction,
   CinemaView,
   FestivalAnswerInput,
-  FestivalJoined,
   FestivalManage,
+  FestivalNudged,
   FestivalPreAction,
   FestivalSetup,
   FestivalView,
@@ -89,6 +89,7 @@ import type { ISODate, ActivityDetailsData, BringEdit, BringGift, BringItemInput
   DoneMarks,
   InterestStatus,
 } from './types';
+import type { SignupAction } from '@/lib/festivalSignup';
 
 /** What «Alle gangene fremover» on Endre changes for the coming rounds. */
 export interface SeriesBasics {
@@ -366,16 +367,16 @@ export interface Repository {
   createFestival(input: CreateEventInput, festival: FestivalSetup): Promise<{ eventId: string; inviteToken: string; groupId?: string | null; guests: GuestInvite[] }>;
   /** Null when the plan isn't a festival, or isn't yours to see. */
   getFestival(ref: KitRef): Promise<FestivalView | null>;
-  /** Which days, a table or not, and who comes along. After «Kommer», and not binding. */
+  /** Which days, and who comes along. After «Kommer», and not binding. */
   festivalAnswer(ref: KitRef, input: FestivalAnswerInput): Promise<void>;
-  /** «Jeg vil ha plass»: binding, at the price that was shown, for me and those named. Again to change who. */
-  festivalJoin(ref: KitRef, day: ISODate, priceOre: number, companions: string[]): Promise<FestivalJoined>;
+  /** «Blir du med?»: the answer, the payment, and who the seats are for (lib/festivalSignup.ts). */
+  festivalSignup(ref: KitRef, input: SignupAction): Promise<void>;
+  /** «Inviter»: a link of their own for a name somebody brings, who is on the plan from then on. `memberId`: the same link again. */
+  festivalInvite(ref: KitRef, who: { host: string; name: string } | { memberId: string }): Promise<string>;
   /** The organizer writes who somebody comes with, one name at a time. For themselves people use festivalAnswer. */
   festivalCompanion(memberId: string, change: { add?: string; remove?: string }): Promise<void>;
-  /** Off the waiting list. */
-  festivalLeave(ref: KitRef, day: ISODate): Promise<void>;
-  /** The owner: open, close, book, let go, remind. How many got a seat ('book') or a reminder ('remind'), else 0. */
-  festivalManage(eventId: string, input: FestivalManage): Promise<number>;
+  /** The owner: the days, sending out, checking the money, booking. After 'nudge' who was told, else null. */
+  festivalManage(eventId: string, input: FestivalManage): Promise<FestivalNudged | null>;
   /** «Blir du med på vorspiel?» For me and those who come along. Not binding. */
   festivalPreAnswer(ref: KitRef, day: ISODate, coming: boolean): Promise<void>;
   /** The vorspiel itself, for those who organize. */
@@ -405,6 +406,8 @@ export interface Repository {
   getInvite(token: string): Promise<InviteView | null>;
   submitAvailability(token: string, input: GuestResponseInput): Promise<void>;
   submitRsvp(token: string, attending: boolean, name?: string): Promise<void>;
+  /** «Registrer deg»: on the plan with a name (or the account), without an answer yet. */
+  joinPlan(token: string, name?: string): Promise<void>;
   /**
    * Counts an invitation as shared, opened or answered under a channel. Opened and answered use the channel
    * the link came through; shared names the app the organizer used. Numbers only, nothing about who.

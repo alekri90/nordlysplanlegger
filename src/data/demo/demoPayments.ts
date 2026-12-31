@@ -15,10 +15,6 @@ export type DemoPaymentsDeps = {
   weightsOf: (e: PlannerEvent) => Map<string, number>;
   /** Who comes together. */
   householdOf: (e: PlannerEvent, memberId: string) => string;
-  /** Seats at a festival table, owed to the organizer. */
-  ticketsOf: (e: PlannerEvent) => { memberId: string; amountOre: number; count: number }[];
-  /** The organizer lays out for something other than the price. */
-  laysOut: (e: PlannerEvent) => boolean;
   /** A notification reaches them. */
   getsPush: (m: EventMember) => boolean;
   signedIn: () => boolean;
@@ -53,14 +49,12 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
       })),
       expenses: d.expensesOf(e.id),
       price: e.price ?? null,
-      tickets: d.ticketsOf(e),
-      throughOwner: e.activityType === 'festival' && d.ticketsOf(e).length > 0,
       paid: paid.map((r) => ({ from: r.from, to: r.to, amountOre: r.amountOre })),
       splitBy: e.activityDetails?.splitBy,
     });
   };
   const snapshot = (e: PlannerEvent) =>
-    JSON.stringify([e.price ?? null, d.ticketsOf(e), d.expensesOf(e.id), e.members.map((m) => [m.id, m.status, m.paysShare !== false]), [...d.weightsOf(e)]]);
+    JSON.stringify([e.price ?? null, d.expensesOf(e.id), e.members.map((m) => [m.id, m.status, m.paysShare !== false]), [...d.weightsOf(e)]]);
   const phoneOfMember = (e: PlannerEvent, memberId: string) => {
     const m = e.members.find((x) => x.id === memberId);
     return (m?.userId ? d.phoneOf(m.userId) : null) ?? guestPhones.get(memberId) ?? null;
@@ -141,7 +135,7 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
       const { e, me } = r;
       if (!ref.token && !me) return null;
       const owner = d.signedIn() && e.organizer.id === d.meId();
-      const laysOut = e.status !== 'cancelled' && (e.activityType === 'cinema' || d.laysOut(e) || priceToOrganizer(e.price ?? null));
+      const laysOut = e.status !== 'cancelled' && (e.activityType === 'cinema' || priceToOrganizer(e.price ?? null));
       const given = me ? (guestPhones.get(me.id) ?? null) : null;
       const debts = rows.get(e.id) ?? [];
       const told = me ? d.getsPush(me) : d.signedIn() && d.getsPush({ userId: d.meId() } as EventMember);
@@ -185,11 +179,6 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
         if (tell && from?.userId && from.userId !== d.meId())
           d.notify(from.userId, { type: 'event_updated', title: `Du skylder ${p.toName} ${kr(p.amountOre)} kr`, body: `For ${e.title}. Trykk for Vipps-nummeret, og si fra når du har betalt.`, url: `/event/${e.id}` });
       }
-      // Nothing asked for and nothing paid (a table that was not booked after all).
-      if (!keep.length && !tell) {
-        collected.delete(e.id);
-        return 0;
-      }
       collected.set(e.id, { at: collected.get(e.id)?.at ?? d.now(), snapshot: snapshot(e) });
       return plan.length;
   }
@@ -210,5 +199,5 @@ export function createDemoPayments(d: DemoPaymentsDeps) {
     }
   };
 
-  return { ...methods, openOf, seed, sharesExpenses: (e: PlannerEvent) => d.expensesOf(e.id).length > 0, /** Without a message: whoever asks for it says it in their own. */ collectQuietly: (e: PlannerEvent) => void collect(e, d.expensesOf(e.id).length > 0) };
+  return { ...methods, openOf, seed };
 }

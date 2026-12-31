@@ -85,6 +85,8 @@ export type DemoTasksDeps = {
   getsPush: (m: EventMember) => boolean;
   /** An open vote on the plan that none of these has answered. */
   voteWaits: (eventId: string, members: string[]) => boolean;
+  /** Asked with a price and a time limit: that has its own list. */
+  signupOut: (e: PlannerEvent) => boolean;
   findItem: (itemId: string) => { e: PlannerEvent; b: DemoBring };
   setOpen: (itemId: string, open: boolean) => Promise<void>;
   setAmount: (itemId: string, amount: number) => Promise<void>;
@@ -150,7 +152,7 @@ export function createDemoTasks(d: DemoTasksDeps) {
       const coming = m.status === 'attending';
       const needs: TaskNeed[] = [];
       const askedUs = k.bring.some((b) => askedHomes(e, b).has(household));
-      if (isGuest(m) && (m.status === 'invited' || m.status === 'opened') && e.activityType !== 'trip') needs.push('rsvp');
+      if (isGuest(m) && (m.status === 'invited' || m.status === 'opened') && e.activityType !== 'trip' && !d.signupOut(e)) needs.push('rsvp');
       if (partOn(e, 'bring') && (coming ? askedUs : k.bring.some((b) => b.asks?.get(m.id)?.declined === false))) needs.push('asked');
       if (coming && free && !askedUs && household !== hostHouse && !k.bring.some((b) => bringShares(b).some(([x]) => together.includes(x)))) needs.push('tasks');
       if (coming && holiday && !together.some((x) => k.party.get(x)?.set)) needs.push('party');

@@ -36,6 +36,8 @@ type Props = {
   /** Member id → names of those who come with them, without an answer of their own. They count too. */
   along?: Map<string, string[]>;
   onInvite?: () => void;
+  /** A festival with a price sent out: a yes is not a seat yet, so the heading is «Har sagt ja». */
+  saidYes?: boolean;
   /** Those who come stand as families above: one line until it is opened. */
   foldComing?: boolean;
 };
@@ -44,7 +46,7 @@ type Props = {
  * The guest list for the organizer side: one row per person, so there is room for «Gjest», «Får ikke varsler»
  * and «Be om å invitere». Everyone else sees the pictures (GuestList).
  */
-export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, along, onInvite, foldComing }: Props) {
+export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, along, onInvite, saidYes, foldComing }: Props) {
   const g = guestGroups(e.members, true, isTrip(e) && e.status === 'draft');
   const invitedBy = inviters(e, meId);
   const interest = e.status === 'draft';
@@ -134,7 +136,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
   const note = reachNote(e.members.map((m) => reachOf(m, noPush, status)));
   return (
     <View>
-      <Part title={interest ? 'Er med' : 'Kommer'} members={first(g.coming, noPush)} count={g.coming.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} closed={foldComing} />
+      <Part title={interest ? 'Er med' : saidYes ? 'Har sagt ja' : 'Kommer'} members={first(g.coming, noPush)} count={g.coming.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} closed={foldComing} />
       <Part title="Venteliste" members={g.waitlist} row={row} />
       <Part title={interest ? 'Ikke denne gangen' : 'Kan ikke'} members={g.notComing} row={row} />
       <Part title="Har sett, ikke svart" members={first(g.seen, noPush)} row={row} action={pendingAction} />

@@ -90,6 +90,17 @@ async function eventCard(token: string): Promise<Card | null> {
     };
   }
   if (activity?.activity_type === 'festival' && v.event.selected_date) {
+    // Asked with a price and a time limit: that is what it is about now.
+    const signup = (await rpc('get_festival', { p_event_id: null, p_token: token, p_secret: null }).catch(() => null))?.signup;
+    if (signup) {
+      const days: string[] = signup.days;
+      const open = !signup.booked_at && new Date(signup.deadline) > new Date();
+      return {
+        title: `${v.organizer?.name ?? 'Noen'} inviterer deg til ${v.event.title}`,
+        description: `${sentence(days.map(day).join(' og '))} ${kroner(signup.price_ore)} per person. ${signup.booked_at ? 'Billettene er bestilt. Trykk og se planen.' : `Trykk, svar og betal${open ? ` innen ${sentence(day(osloDate(signup.deadline)))}` : '.'} Du trenger ikke appen.`}`,
+        image: moved(v.event.cover_image_url) || FALLBACK_IMAGE,
+      };
+    }
     return {
       title: `${v.organizer?.name ?? 'Noen'} inviterer deg til ${v.event.title}`,
       description: `${v.event.end_date && v.event.end_date > v.event.selected_date ? `${day(v.event.selected_date)} til ${sentence(day(v.event.end_date))}` : sentence(day(v.event.selected_date))} Trykk og si hvilke dager du kan. Du trenger ikke appen.`,
@@ -114,6 +125,9 @@ const MONTHS = ['jan.', 'feb.', 'mars', 'april', 'mai', 'juni', 'juli', 'aug.', 
 const day = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d}. ${MONTHS[m - 1]}`; };
 /** «17. jan.» is already a sentence; «17. mars» gets its full stop. */
 const sentence = (t: string) => (t.endsWith('.') ? t : `${t}.`);
+const kroner = (ore: number) => `${Math.round(ore / 100).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0')} kr`;
+/** A time in the database, as the day it is in Norway. */
+const osloDate = (at: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo' }).format(new Date(at));
 const daysLine = (dates: string[]) => (dates.length <= 3 ? dates.map(day).join(', ') : `${dates.length} datoer fra ${day(dates[0])}`);
 
 /** «Emma spør om du vil være badstumester på Aufguss» – the sauna master link. */

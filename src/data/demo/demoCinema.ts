@@ -184,5 +184,8 @@ export function createDemoCinema(d: DemoCinemaDeps) {
     }),
   });
 
-  return { methods, answering, booked };
+  /** How many come in all (mirrors coming_total). */
+  const total = (e: PlannerEvent) => e.members.reduce((n, m) => n + (m.status === 'attending' ? countTotal(tickets.get(m.id)?.counts ?? ONE_ADULT) : 0), 0);
+
+  return { methods, answering, booked, total };
 }

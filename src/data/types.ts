@@ -1,5 +1,6 @@
 import type { TicketCounts, TicketRow } from '@/lib/cinema';
 import type { FestivalPlan, FestivalTableChoice, FestivalWish } from '@/lib/festival';
+import type { FestivalSignup, OrderAnswer } from '@/lib/festivalSignup';
 import type { PaymentBreakdown, SplitBy } from '@/lib/payments';
 import type { PlanStep } from '@/lib/planSteps';
 import type { Price } from '@/lib/price';
@@ -305,6 +306,8 @@ export interface PlannerEvent {
   /** «Blir noe av hvis minst N er med». */
   minParticipants?: number | null;
   minReached?: boolean;
+  /** How many are coming in all, when the kind of plan keeps count itself (cinema, festival). Read through comingTotal() in lib/headcount.ts. */
+  comingTotal?: number | null;
   /** Last day of an event that lasts several days. */
   endDate?: ISODate | null;
 }
@@ -362,7 +365,7 @@ export type BringCategory = 'food' | 'drink' | 'task' | 'other';
 export type TaskNeed = 'rsvp' | 'asked' | 'tasks' | 'party' | 'polls' | 'diet';
 
 /** What gets a card of its own (lib/questions.ts), beside the votes. «Velg noe å ta med» is not a question. */
-export type QuestionNeed = Exclude<TaskNeed, 'tasks' | 'polls'> | 'expenses';
+export type QuestionNeed = Exclude<TaskNeed, 'tasks' | 'polls'> | 'expenses' | 'signup' | 'pay' | 'check';
 
 /** Everything that waits for my answer (my_questions in the database): per plan, and the votes in my gangs. */
 export interface MyQuestions {
@@ -1201,29 +1204,10 @@ export type CinemaAction =
   | { action: 'paid' | 'unpaid' }
   | { action: 'confirm' | 'unconfirm'; memberId: string };
 
-/** Festival: the tables on offer one day. */
-export interface FestivalTables {
-  category: string | null;
-  /** One seat. */
-  priceOre: number;
-  seatsMin: number;
-  seatsMax: number;
-  deadline: string;
-  /** Null until the owner has booked; then how many tables and seats. */
-  bookedAt: string | null;
-  tables: number | null;
-  seats: number | null;
-}
-
 export interface FestivalPerson {
   memberId: string;
   name: string;
   wish: FestivalWish | null;
-  /** Signed up for the table, which is binding. */
-  accepted: boolean;
-  seat: boolean;
-  /** Those signed up for the table together with them: names, without an answer of their own. */
-  companions: string[];
   /** Those who come along to the festival with them. */
   party: string[];
   /** Comes to the vorspiel, or not. Null: hasn't said. */
@@ -1252,41 +1236,21 @@ export interface FestivalDayView {
   want: number;
   can: number;
   no: number;
-  joined: number;
-  seated: number;
-  mine: {
-    wish: FestivalWish | null;
-    acceptedAt: string | null;
-    /** What my seats cost, those who are with me included. Null: no seat. */
-    seatOre: number | null;
-    /** Who I have signed up besides me. */
-    companions: string[];
-    /** I can't take the yes back myself. */
-    bound: boolean;
-    /** My number on the waiting list, or among those signed up before there is a table. */
-    queue: number | null;
-  } | null;
-  tables: FestivalTables | null;
+  mine: { wish: FestivalWish | null } | null;
   /** Null: no vorspiel that day. */
   pre: FestivalPre | null;
-  /** In the order they signed up. Null through a link, before you are on the plan. */
+  /** Null through a link, before you are on the plan. */
   people: FestivalPerson[] | null;
 }
 
-/** What the organizer chooses about the days and the tables, before the plan is sent or later. */
+/** What the organizer chooses about the days and the kind of table, before the plan is sent or later. */
 export interface FestivalChoices {
   /** The days the gang goes. Null: they vote. */
   decided: ISODate[] | null;
   /** When the vote is over and the days decide themselves. Null: the organizer decides. */
   voteUntil: string | null;
-  /** Put out by themselves on the days that are decided. Null: the organizer puts them out. */
+  /** So that everyone knows what a day costs before they vote. Null: not chosen yet. */
   table: FestivalTableChoice | null;
-  /** So long do people have to sign up, once the tables are out. */
-  signupDays: number;
-  /** Null: as many as they fill. */
-  maxTables: number | null;
-  /** Everyone owes for their seat as soon as the table is full, not first when it is booked. */
-  collectEarly: boolean;
   /** A vorspiel on the days that are decided. */
   pre: boolean;
 }
@@ -1311,9 +1275,6 @@ export interface FestivalView {
   organizerName: string;
   /** The owner only: there is a number to be paid on. */
   payPhone: boolean | null;
-  wantsTable: boolean | null;
-  tableYes: number;
-  tableNo: number;
   attending: number;
   /** «Kommer du sammen med noen?»: those I answer for. */
   party: string[];
@@ -1323,7 +1284,11 @@ export interface FestivalView {
   parties: { memberId: string; name: string; names: string[] }[];
   /** First names of the others on the plan, who answer themselves. */
   onPlan: string[];
+  /** The open link, when I may pass it on. My own may be personal, and must never be shared. */
+  shareToken: string | null;
   setup: FestivalVote;
+  /** «Blir du med?», with a price and a deadline. Null until the organizer has sent it out. */
+  signup: FestivalSignup | null;
   /** All the days of the festival, whichever the gang goes. */
   days: FestivalDayView[];
 }
@@ -1340,27 +1305,34 @@ export interface FestivalSetup {
 
 export interface FestivalAnswerInput {
   days: Record<ISODate, FestivalWish>;
-  /** «Vil du sitte ved bord?» Null leaves it as it is. */
-  table: boolean | null;
   /** «Kommer du sammen med noen?» Left out: as it is. */
   party?: string[];
 }
 
-/** A seat at once, on the waiting list, or signed up before there is a table. */
-export type FestivalJoined = 'seat' | 'queue' | 'joined';
-
 /** The owner's side. */
 export type FestivalManage =
-  /** These are the days. Tables and vorspiel follow, and everyone is told. */
+  /** These are the days, when there is nothing to pay for (tickets only). The vorspiel follows, and everyone is told. */
   | { action: 'decide'; days: ISODate[] }
   /** Only what is named is changed. */
   | { action: 'setup'; choices: Partial<Omit<FestivalChoices, 'decided'>> }
-  /** Again to change it: a new price or category asks everyone again. */
-  | { action: 'open'; day: ISODate; category: string | null; priceOre: number; seatsMin: number; seatsMax: number; deadline: string }
-  | { action: 'close' | 'unbook' | 'remind'; day: ISODate }
-  | { action: 'book'; day: ISODate; tables: number; seats: number }
-  /** With `companion`: only that one of those they signed up. */
-  | { action: 'release'; day: ISODate; memberId: string; companion?: string };
+  /** The days, and «Blir du med?» with the price of all of them for one person. Again to change it. */
+  | ({ action: 'send_out'; days: ISODate[]; goalTables: number; deadline: string } & FestivalTableChoice)
+  | { action: 'take_back' }
+  | { action: 'unbook' }
+  | { action: 'nudge' }
+  /** Somebody who told the organizer themselves. */
+  | { action: 'sign_up'; memberId: string; paid: boolean }
+  | { action: 'answer'; orderId: string; answer: OrderAnswer }
+  | { action: 'seat_off'; seatId: string }
+  | { action: 'refunded'; orderId: string }
+  /** `held`: how many had a seat on the screen. `out`: the payments that get no seat, and their money back. */
+  | { action: 'book'; tables: number; seats: number; held: number; out: string[] };
+
+/** After 'nudge': how many got a push, and who has to be asked with a link instead. */
+export interface FestivalNudged {
+  sent: number;
+  without: string[];
+}
 
 /** The vorspiel, for the organizer and co-hosts. */
 export type FestivalPreAction =

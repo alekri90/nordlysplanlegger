@@ -2,9 +2,11 @@ import { useState } from 'react';
 
 import { useToast } from '@/components/ui';
 import { repo } from '@/data';
+import { useFestival } from '@/data/hooks';
 import type { EventMember, PlannerEvent } from '@/data/types';
 import { inviteUrl } from '@/lib/config';
 import { eventWhenLong, firstName } from '@/lib/eventText';
+import { seatInviteText } from '@/lib/festivalSignup';
 import { followUpMessage } from '@/lib/reach';
 import { eventInviteMessage, shareTo } from '@/lib/share';
 
@@ -25,6 +27,8 @@ export async function memberUrl(event: PlannerEvent, m: EventMember): Promise<st
  */
 export function useMemberLink(event: PlannerEvent) {
   const toast = useToast();
+  const view = useFestival({ eventId: event.id }, event.activityType === 'festival').data;
+  const signup = view?.signup ?? null;
   const [busy, setBusy] = useState<{ id: string; how: 'more' | 'copy' } | null>(null);
 
   /** True when it was shared or copied. */
@@ -33,7 +37,8 @@ export function useMemberLink(event: PlannerEvent) {
     try {
       const url = await memberUrl(event, m);
       if (!url) throw new Error('no link');
-      const message = followUpMessage(event, m, url, eventWhenLong(event)) ?? eventInviteMessage(event, url, firstName(m.person.name));
+      const seat = signup ? (signup.people?.some((p) => p.memberId === m.id && p.signedUp) ? 'in' : 'out') : null;
+      const message = followUpMessage(event, m, url, eventWhenLong(event), seat) ?? (signup ? seatInviteText(event.title, signup.days, view!.days.map((d) => d.day), firstName(m.person.name), null, url) : eventInviteMessage(event, url, firstName(m.person.name)));
       const result = await shareTo(how, { url, title: event.title, message });
       if (result === 'canceled') return false;
       // «Del» on a computer without a share menu copies instead.

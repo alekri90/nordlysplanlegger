@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { canChangeActivity } from '@/lib/activities';
-import { deadlineFor } from '@/lib/planning';
 import { addDays, daysBetween, periodLabelFor, today } from '@/lib/dates';
 import { expenseWeights, sharePercents, type WeightMember } from '@/lib/payments';
 import { dateStatus } from '@/lib/roleRequest';
@@ -42,7 +41,7 @@ import type {
   InterestStatus,
   QuestionNeed,
 } from '../types';
-import { createSeed, DEMO_DONE, DEMO_INTERESTS, FESTIVAL_ID, ME, NEW_YEAR_ID, PEOPLE, TACO_ID, seedFestivalAnswers, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
+import { createSeed, DEMO_DONE, DEMO_INTERESTS, ME, NEW_YEAR_ID, PEOPLE, TACO_ID, seedFestivals, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
 
 /**
  * In-memory implementation used when no backend is configured.
@@ -220,6 +219,7 @@ function presentEvent(e: PlannerEvent): PlannerEvent {
     const p = kitOf(e.id).party.get(m.id);
     return { ...m, person: freshPerson(m.person), household: p?.household ?? null, extraAdults: p?.extraAdults ?? 0, children: p?.children ?? 0 };
   });
+  c.comingTotal = e.activityType === 'cinema' ? cinema.total(e) : e.activityType === 'festival' ? festival.total(e) : null;
   c.activityRole = e.activityType ? demoActivityRole(e, e.organizer.id === meId() || !!e.members.find((m) => m.userId === meId())?.isCohost) : null;
   return c;
 }
@@ -618,6 +618,7 @@ const tasks = createDemoTasks({
   notify: (userId, n) => notify(userId, n),
   getsPush: (m) => demoGetsPush(m),
   voteWaits: (eventId, members) => planning.voteWaits(eventId, members),
+  signupOut: (e) => festival.signupOut(e),
   remindPending: (eventId) => demoRepository.remindPending(eventId),
   findItem: (itemId) => {
     for (const [eventId, k] of kits) {
@@ -629,6 +630,8 @@ const tasks = createDemoTasks({
   setOpen: (itemId, open) => demoRepository.kitBringSetOpen(itemId, open),
   setAmount: (itemId, amount) => demoRepository.kitBringSetAmount(itemId, amount),
 });
+
+const demoPhoneOf = (userId: string) => (userId === meId() && state.signedIn ? demoPhone.phone : `+47 9${String(Math.abs([...userId].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)) % 10000000).padStart(7, '0')}`.replace(/\s/g, ''));
 
 const payments = createDemoPayments({
   wait: async (ms) => {
@@ -645,10 +648,8 @@ const payments = createDemoPayments({
   expensesOf: (eventId) => planning.expensesOf(eventId),
   weightsOf: (e) => weightsOf(e),
   householdOf: (e, memberId) => kitOf(e.id).party.get(memberId)?.household ?? memberId,
-  ticketsOf: (e) => festival.ticketsOf(e),
-  laysOut: (e) => festival.hasTables(e),
   // Me: what I typed in. The others: a made-up number, so the demo shows the Vipps part.
-  phoneOf: (userId) => (userId === meId() ? demoPhone.phone : `+47 9${String(Math.abs([...userId].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)) % 10000000).padStart(7, '0')}`.replace(/\s/g, '')),
+  phoneOf: (userId) => demoPhoneOf(userId),
 });
 
 const cinema = createDemoCinema({
@@ -675,23 +676,26 @@ const festival = createDemoFestival({
   kitResolve: (ref) => kitResolve(ref),
   createEvent: (input) => demoRepository.createEvent(input),
   notify: (userId, n) => notify(userId, n),
-  hasPhone: (userId) => userId !== meId() || !!demoPhone.phone,
-  collect: (e) => payments.collectQuietly(e),
-  shares: (e) => payments.sharesExpenses(e),
+  uid: () => uid('fest'),
+  getsPush: (m) => demoGetsPush(m),
+  phoneOf: (userId) => demoPhoneOf(userId),
+  attend: (e, m) => {
+    if (m.status === 'attending') return;
+    if (demoYes(e, m, true) !== 'attending') throw new Error(friendlyError('festival_full'));
+    Object.assign(m, { status: 'attending', waitlistedAt: null, respondedAt: now(), answerSetBy: null });
+  },
+  addGuest: (e, name) => {
+    const { guestId, token } = addGuestToEvent(e, uid('guest'), name);
+    return { member: e.members.find((m) => m.person.id === guestId)!, token };
+  },
+  linkOf: (e, m) => addGuestToEvent(e, m.person.id, m.person.name).token,
   partyChanged: (e) => demoPromote(e),
   polls: planning.festivalPolls,
 });
 alongOf = festival.along;
 
-{
-  const seeded = state.events.find((e) => e.id === FESTIVAL_ID);
-  // In the middle of the vote: the kind of table is chosen, and the rest follows the days.
-  if (seeded)
-    festival.seed(seeded, {
-      ...seedFestivalAnswers(),
-      choices: { voteUntil: deadlineFor(6, seeded.selectedDate ?? null), table: { category: 'Kategori 3', priceOre: 300_000, seatsMin: 8, seatsMax: 10 }, collectEarly: true, pre: true },
-    });
-}
+// One where I am asked, and one of my own with somebody in every step.
+seedFestivals(state.events, festival.seed);
 
 const trip = createDemoTrip({
   wait: async (ms) => {
@@ -743,7 +747,7 @@ const money = createDemoMoney({
   expensesOf: (eventId) => planning.expensesOf(eventId),
   settledOf: (eventId) => planning.settledOf(eventId),
   weightsOf: (e) => weightsOf(e),
-  ticketsOf: (e) => festival.ticketsOf(e),
+  festival,
 });
 
 // The two plans that have been are asked for: I owe Marius, and at home one has paid, one says so and one hasn't.
@@ -791,7 +795,9 @@ function mergeGuest(guestId: string): { events: number; groups: number } {
   for (const e of state.events) {
     const seat = e.members.find((m) => m.person.id === guestId && !m.userId);
     if (!seat) continue;
-    if (e.members.some((m) => m.userId === me.id)) {
+    const mine = e.members.find((m) => m.userId === me.id);
+    if (mine) {
+      if (e.activityType === 'festival') festival.merged(seat.id, mine.id);
       e.members = e.members.filter((m) => m !== seat);
     } else {
       seat.userId = me.id;
@@ -806,7 +812,7 @@ function mergeGuest(guestId: string): { events: number; groups: number } {
     else g.members[idx] = { id: me.id, name: me.name, avatarUrl: me.avatarUrl, username: me.username, memberId: g.members[idx].memberId, role: g.members[idx].role };
     groups++;
   }
-  personalInvites = personalInvites.filter((i) => i.guestId !== guestId);
+  // (Their own link still opens the plan, as on the server: they registered on it.)
   deviceGuestIds = deviceGuestIds.filter((x) => x !== guestId);
   return { events, groups };
 }
@@ -859,7 +865,7 @@ export const demoRepository: Repository = {
   getPayPhone: payments.getPayPhone,
   getMyMoney: money.getMyMoney,
 
-  /** Mirrors my_questions (20270116000001_ask_for_expenses.sql). */
+  /** Mirrors my_questions (20270118000002_festival_signup.sql). */
   async myQuestions() {
     await wait(120);
     if (!state.signedIn) return { events: [], groups: [] };
@@ -873,8 +879,8 @@ export const demoRepository: Repository = {
         const paid = planning.expensesWait(e, m!.id) ? (['expenses'] as const) : [];
         if (isOver(e)) return { eventId: e.id, title: e.title, needs: [...paid], polls: [] };
         const invited = m!.role === 'guest' && (m!.status === 'invited' || m!.status === 'opened' || !!trip.waitingOn(e)?.some((x) => x.id === m!.id));
-        const missing = tasks.waiting(e, m!.id).filter((n): n is Exclude<QuestionNeed, 'expenses'> => n !== 'rsvp' && cards.includes(n));
-        return { eventId: e.id, title: e.title, needs: [...(invited ? (['rsvp'] as const) : []), ...missing, ...paid], polls: planning.waitingPolls({ eventId: e.id }) };
+        const missing = tasks.waiting(e, m!.id).filter((n): n is Extract<QuestionNeed, typeof n> => n !== 'rsvp' && cards.includes(n));
+        return { eventId: e.id, title: e.title, needs: [...(invited ? (['rsvp'] as const) : []), ...festival.questions(e, m!.id), ...missing, ...paid], polls: planning.waitingPolls({ eventId: e.id }) };
       });
     const gangs = state.groups.filter((g) => userMemberIds(g).includes(meId())).map((g) => ({ groupId: g.id, name: g.name, polls: planning.waitingPolls({ groupId: g.id }) }));
     return { events: events.filter((x) => x.needs.length || x.polls.length), groups: gangs.filter((g) => g.polls.length) };
@@ -1183,7 +1189,9 @@ export const demoRepository: Repository = {
 
   async cancelEvent(eventId) {
     await wait();
-    findEvent(eventId).status = 'cancelled';
+    const e = findEvent(eventId);
+    e.status = 'cancelled';
+    festival.cancelled(e);
     refreshGroupRefs();
   },
 
@@ -1287,8 +1295,9 @@ export const demoRepository: Repository = {
     for (const e of state.events) {
       const was = e.members.find((m) => m.id === memberId);
       if (!was) continue;
-      e.members = e.members.filter((m) => m.id !== memberId);
+      festival.removing(e, memberId);
       festival.left(e, memberId);
+      e.members = e.members.filter((m) => m.id !== memberId);
       if (was.status === 'attending') demoPromote(e);
       demoRecount(e);
     }
@@ -2155,6 +2164,17 @@ export const demoRepository: Repository = {
     m.status = 'responded';
     m.respondedAt = now();
     notify(e.organizer.id, { type: 'response_received', title: `${m.person.name.split(' ')[0]} har svart på ${e.title}`, url: `/event/${e.id}`, actor: m.person });
+  },
+
+  async joinPlan(token, name) {
+    await wait(300);
+    const resolved = resolveToken(token);
+    if (!resolved) throw new Error(friendlyError('invite_not_found'));
+    if (resolved.event.status === 'cancelled') throw new Error(friendlyError('event_cancelled'));
+    if (resolved.event.status === 'completed') throw new Error(friendlyError('event_closed'));
+    seatByLink(token, name);
+    const m = viewerMember(resolved.event, state.signedIn ? null : resolved.guestId);
+    if (m?.status === 'invited') m.status = 'opened';
   },
 
   async recordInviteChannel() {},

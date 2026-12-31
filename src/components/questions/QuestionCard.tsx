@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { openSignup } from '@/components/signup/go';
 import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { EventFacts } from '@/components/event/EventFacts';
 import { useInvitationAnswer } from '@/components/event/useInvitationAnswer';
@@ -15,7 +16,7 @@ import { askedText } from '@/components/tasks/AskedMe';
 import { useTasks } from '@/components/tasks/useTasks';
 import { readSuggestion } from '@/components/trip/SuggestionSheet';
 import { BottomBar, Button, ErrorState, Input, PageSkeleton, PageTitle, PressableScale, ScreenScroll, Text, useToast } from '@/components/ui';
-import { useEvent, useEventExpenses, useEventKit, useExpenseAction, useGroup, useInvite, useKitActions, usePollActions, usePolls } from '@/data/hooks';
+import { useEvent, useEventExpenses, useEventKit, useExpenseAction, useFestival, useGroup, useInvite, useKitActions, usePollActions, usePolls } from '@/data/hooks';
 import type { EventKit, KitRef, PlannerEvent, Poll, PollRef } from '@/data/types';
 import { kitActivity } from '@/lib/activities';
 import { thumb } from '@/lib/categories';
@@ -27,6 +28,7 @@ import { haptics } from '@/lib/haptics';
 import { deadlineText } from '@/lib/planning';
 import { expenseQuestion } from '@/lib/planMoney';
 import { formatKr, priceView } from '@/lib/price';
+import { signupStep, signupWords, waitsForMe } from '@/lib/festivalSignup';
 import type { Question } from '@/lib/questions';
 import { daysText, lastsDays } from '@/lib/trip';
 import { useMe } from '@/state/session';
@@ -45,6 +47,8 @@ export type CardProps = {
 
 /** One question on a page of its own: which plan it is about, the question, and the answer within reach of the thumb. */
 export function QuestionCard(props: CardProps) {
+  if (props.q.kind === 'signup' || props.q.kind === 'pay') return <SignupQuestion {...props} />;
+  if (props.q.kind === 'check') return <CheckQuestion {...props} />;
   if (props.q.kind === 'rsvp') return <InvitationQuestion {...props} />;
   if (props.q.kind === 'poll') return <PollQuestion {...props} />;
   if (props.q.kind === 'expenses') return <ExpensesQuestion {...props} />;
@@ -97,6 +101,53 @@ function About({ q, token }: Pick<CardProps, 'q' | 'token'>) {
 /** Answered by somebody else, or closed, since the cards were laid out. */
 function Settled({ q, token, onNext, moving, text = 'Dette er det svart på.' }: CardProps & { text?: string }) {
   return <Page q={q} token={token} title={text} bar={<Button title="Neste" variant="ink" loading={moving} onPress={() => onNext()} />} />;
+}
+
+// «Blir du med?» and the payment: the same page as on the plan, one tap away ------------------------------------------------
+
+/** Said by the sign-up itself: the title is the step (`Svar` or `Betal`), so one card is enough for both. */
+function SignupQuestion(props: CardProps) {
+  const { q, token, moving, onLater } = props;
+  const kitRef: KitRef = token ? { token } : { eventId: q.eventId };
+  const fest = useFestival(kitRef);
+  if (fest.data === undefined) return fest.isError ? <ErrorState onRetry={() => void fest.refetch()} /> : <PageSkeleton />;
+  const view = fest.data;
+  const words = view ? signupWords(view) : null;
+  // Answered (or no longer asked) since the cards were laid out.
+  if (!view || !words || !waitsForMe(signupStep(view.signup))) return <Settled {...props} />;
+  const pay = q.kind === 'pay';
+  return (
+    <Page
+      q={q}
+      token={token}
+      title={words.title}
+      subtitle={words.body}
+      bar={
+        <>
+          <Button title={pay ? 'Betal' : 'Svar'} variant="ink" loading={moving} onPress={() => openSignup(kitRef, '1')} />
+          <Later onLater={onLater} moving={moving} />
+        </>
+      }
+    />
+  );
+}
+
+/** The organizer: has the money come in? The list of who has paid is on the plan's page. */
+function CheckQuestion({ q, token, moving, onLater }: CardProps) {
+  return (
+    <Page
+      q={q}
+      token={token}
+      title="Påmeldingen venter på deg"
+      subtitle="Se i Vipps om pengene er kommet, og svar dem som vil betale senere."
+      bar={
+        <>
+          <Button title="Se påmeldte" variant="ink" loading={moving} onPress={() => router.push({ pathname: '/event/[id]/pameldte', params: { id: q.eventId! } })} />
+          <Later onLater={onLater} moving={moving} />
+        </>
+      }
+    />
+  );
 }
 
 // «Kommer du?» -----------------------------------------------------------------------------------------------------------

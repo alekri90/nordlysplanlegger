@@ -1,9 +1,9 @@
 /**
- * What the organizer chooses for a festival before the plan is sent: the days or a vote, the kind of table, how many, when people
- * must have signed up, when the money is collected, and a vorspiel. Kept with the draft on the phone, so everything is optional.
+ * What the organizer chooses for a festival before the plan is sent: the days or a vote, the kind of table, and a vorspiel. Kept
+ * with the draft on the phone, so everything is optional.
  */
 import type { FestivalChoices } from '../data/types';
-import { SIGNUP_CHOICES, SIGNUP_DAYS, seatOre, tableDeadline, type FestivalCategory, type FestivalPlan, type FestivalTableChoice } from './festival.ts';
+import { seatOre, type FestivalCategory, type FestivalPlan, type FestivalTableChoice } from './festival.ts';
 import { deadlineFor } from './planning.ts';
 
 /** One of the festival's own kinds of table, or (without a name) a price somebody has typed for the whole table. */
@@ -16,10 +16,6 @@ export interface FestivalPicks {
   voteDays?: number | null;
   /** Null: later. Missing: not chosen yet. */
   kind?: TableKind | null;
-  signupDays?: number;
-  /** Null: as many as they fill. */
-  maxTables?: number | null;
-  collectEarly?: boolean;
   vorspiel?: boolean;
 }
 
@@ -38,26 +34,15 @@ export function kindOf(t: { category: string | null; priceOre: number; seatsMin:
 
 export const kindChoice = (k: TableKind, table: FestivalPlan['table']): FestivalTableChoice => ({ category: k.name, priceOre: seatOre(k.tableOre, table.min), seatsMin: table.min, seatsMax: table.max });
 
-export const sameTable = (a: FestivalTableChoice, b: FestivalTableChoice) => a.category === b.category && a.priceOre === b.priceOre && a.seatsMin === b.seatsMin && a.seatsMax === b.seatsMax;
-
 /**
  * What the sheet comes to. One that isn't touched is exactly what it was, also when the festival's own kinds have changed since:
- * a new name or price asks everyone who has signed up again.
+ * a new name or price asks everyone who has answered again.
  */
 export function nextChoice(old: FestivalTableChoice | null, categories: FestivalCategory[], kind: TableKind | null | undefined, table: FestivalPlan['table']): FestivalTableChoice | null {
   if (!kind) return null;
   const next = kindChoice(kind, table);
   const was = old && kindOf(old, categories);
   return was && was.name === kind.name && was.tableOre === kind.tableOre ? { ...next, category: old.category } : next;
-}
-
-/**
- * With another kind of table chosen: the days that are out already and follow it. Not those that are booked, nor a day that has
- * got tables of its own, nor one it is too late to sign up for. The same as festival_setup_set in the database.
- */
-export function followingDays<D extends { day: string; tables: (FestivalTableChoice & { bookedAt: string | null }) | null }>(days: D[], old: FestivalTableChoice | null, next: FestivalTableChoice | null, now: Date = new Date()): D[] {
-  if (!old || !next || sameTable(old, next)) return [];
-  return days.filter((d) => d.tables && !d.tables.bookedAt && sameTable(d.tables, old) && tableDeadline(d.day, SIGNUP_DAYS, now) !== null);
 }
 
 /**
@@ -85,19 +70,6 @@ export function festivalChoices(f: FestivalPicks & { startDate: string | null; p
     decided,
     voteUntil: decided || voteDays === null ? null : deadlineFor(voteDays, f.startDate, now),
     table: kind ? kindChoice(kind, f.plan.table) : null,
-    signupDays: f.signupDays ?? SIGNUP_DAYS,
-    maxTables: f.maxTables ?? null,
-    collectEarly: !f.plan.noTables && (f.collectEarly ?? true),
     pre: !!f.vorspiel,
   };
-}
-
-/** «Så mange bord dere fyller. To uker på å melde seg på. Pengene kreves inn når et bord er fullt.» */
-export function tableRules(c: Pick<FestivalChoices, 'maxTables' | 'signupDays' | 'collectEarly'>): string {
-  const signup = SIGNUP_CHOICES.find((x) => x.days === c.signupDays)?.label ?? `${c.signupDays} dager`;
-  return [
-    c.maxTables ? `Høyst ${c.maxTables === 1 ? 'ett' : c.maxTables} bord.` : 'Dere tar så mange bord dere fyller.',
-    `${signup} på å melde seg på.`,
-    c.collectEarly ? 'Pengene kreves inn når et bord er fullt.' : 'Pengene kreves inn når du har bestilt.',
-  ].join(' ');
 }

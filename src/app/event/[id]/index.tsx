@@ -28,6 +28,8 @@ import { usePlanMoney } from '@/components/payments/usePlanMoney';
 import { PhotoViewer } from '@/components/event/PhotoViewer';
 import { useActivityChange } from '@/components/event/ChangeActivity';
 import { prePollIds } from '@/components/kit/FestivalPre';
+import { OrganizeCard } from '@/components/organize/OrganizeCard';
+import { SignupCard } from '@/components/signup/SignupCard';
 import { PollList, type PollActivity } from '@/components/poll/PollCard';
 import { GuestList } from '@/components/event/GuestList';
 import type { Company } from '@/components/event/CompanyRow';
@@ -68,13 +70,14 @@ import { ReportForm } from '@/components/people/ReportSheet';
 import { thumb } from '@/lib/categories';
 import { formatLong, formatMedium, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
-import { alongCount, companyNotes } from '@/lib/headcount';
+import { comingTotal, companyNotes } from '@/lib/headcount';
 import { invitedLine, inviters } from '@/lib/inviters';
 import { countdown, firstName, timePart } from '@/lib/eventText';
 import { isNoNetwork } from '@/lib/network';
 import { activityType, blockOn, dietOn, isNewerType, kitActivity, roleActivity, tasksOn } from '@/lib/activities';
 import { myHousehold } from '@/lib/eventTasks';
 import { ticketOptions, type TicketCounts } from '@/lib/cinema';
+import { signupStep } from '@/lib/festivalSignup';
 import { priceView } from '@/lib/price';
 import { repeatSummary } from '@/lib/recurrence';
 import { formatRange, minimumNote, namesText } from '@/lib/planning';
@@ -170,7 +173,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [repeatDraft, setRepeatDraft] = useState<EventSeriesInfo | null>(null);
   const updateSeries = useUpdateEventSeries();
-  // A festival: coming costs nothing. The number is asked for when somebody signs up for a table.
+  // A festival: coming costs nothing until «Blir du med?» is sent out, and that has a page of its own.
   const festival = !!kitActivity(e.activityType)?.kit.festival;
   const festivalQ = useFestival({ eventId: e.id }, festival);
   const withThem = new Map(festivalQ.data?.parties.map((p) => [p.memberId, p.names]));
@@ -227,8 +230,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const [joinOpen, setJoinOpen] = useState(false);
   // Without notifications, and someone lays out the money: a number first, so they can be asked for it.
   const payPhone = usePayPhoneFirst({ eventId: e.id }, firstName(e.organizer.name), !isOrganizer);
-  const atTable = !!festivalQ.data?.days.some((d) => d.mine?.acceptedAt);
-  const boundToTable = !!festivalQ.data?.days.some((d) => d.mine?.bound);
+  // «Blir du med?» with a price and a time limit: that is where one answers, and nowhere else.
+  const over = isOver(e) || e.status === 'cancelled' || e.status === 'completed';
+  const signupView = festivalQ.data?.signup ? festivalQ.data : null;
   /** «Kommer»: straight away, or for a cinema trip through the binding sheet. */
   const sayYes = (send: () => void) => (festival ? send() : void payPhone.first(() => (cinemaType ? setJoinOpen(true) : send())));
   // A yes brings the plan's own questions, one card at a time.
@@ -330,7 +334,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
     }
   };
 
-  const showRsvp = !isOrganizer && !!mine && e.activityType !== 'trip' && (e.status === 'confirmed' || e.status === 'date_selected') && !isOver(e);
+  const showRsvp = !isOrganizer && !!mine && e.activityType !== 'trip' && (e.status === 'confirmed' || e.status === 'date_selected') && !isOver(e) && !signupView;
   const waitlist = e.members.filter((m) => m.status === 'waitlisted').sort((a, b) => (a.waitlistedAt ?? '').localeCompare(b.waitlistedAt ?? ''));
   const full = !!e.maxParticipants && (e.placesTaken ?? 0) >= e.maxParticipants;
   // Full, and a push can't reach me: what to do first instead of «Sett meg på venteliste».
@@ -391,13 +395,16 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const invitedBy = inviters(e, meId);
   const coming = e.members.filter((m) => m.status === 'attending').sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'));
   // A festival: those who come with somebody, without an answer of their own, count too.
-  const along = festival ? (festivalQ.data?.along ?? 0) : alongCount(e);
+  const along = festival ? (festivalQ.data?.along ?? 0) : comingTotal(e) - coming.length;
+  // Said yes is not enough once a price is sent out: signed up is who the money has come for.
+  const seats = signupView ? (signupView.signup!.signedUp ? `${signupView.signup!.signedUp} påmeldt` : 'Påmeldingen er åpen') : null;
   const brings = companyNotes(e);
   const placesLabel = e.maxParticipants
     ? full
       ? `Fullt${waitlist.length ? ` · ${waitlist.length} venter` : ''}`
       : `${Math.max(0, e.maxParticipants - (e.placesTaken ?? 0))} av ${e.maxParticipants} plasser ledige`
     : `${coming.length + along} kommer`;
+  const seated = signupView ? new Set((signupView.signup!.people ?? []).filter((p) => p.signedUp && p.memberId).map((p) => p.memberId)) : null;
   // «Tir 24. november · kl. 19:00»
   const whenLine = [e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatMedium(e.selectedDate)) : (e.periodLabel ?? 'Dato kommer'), time].filter(Boolean).join(' · ');
   const minNote = isPast || e.status === 'cancelled' ? null : minimumNote(e);
@@ -409,7 +416,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const pill = activity ? rolePill(e.activityType, e.activityRole, isOrganizer) : null;
   const roleRequestId = isOrganizer ? e.activityRole?.requestId : null;
   const rolePress = roleRequestId ? () => router.push({ pathname: '/rolle/[id]', params: { id: roleRequestId } }) : undefined;
-  const going = e.status === 'draft' ? e.members.filter((m) => m.status === 'attending' || (trip && m.status === 'responded')) : coming;
+  const going = e.status === 'draft' ? e.members.filter((m) => m.status === 'attending' || (trip && m.status === 'responded')) : seated ? coming.filter((m) => seated.has(m.id)) : coming;
   const free = e.maxParticipants ? Math.max(0, e.maxParticipants - (e.placesTaken ?? 0)) : null;
   const peopleLine =
     e.status === 'draft'
@@ -417,7 +424,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         ? `${going.length} er med${trip ? ' på planleggingen' : ''}`
         : 'Ingen har svart'
       : [
-          going.length ? `${going.length + along} ${isPast ? 'var med' : 'kommer'}` : 'Ingen ja ennå',
+          seats && !isPast ? seats : going.length ? `${going.length + along} ${isPast ? 'var med' : 'kommer'}` : 'Ingen ja ennå',
           isPast || e.status === 'cancelled' ? null : full ? `fullt${waitlist.length ? `, ${waitlist.length} venter` : ''}` : free !== null ? `${free} ${free === 1 ? 'ledig plass' : 'ledige plasser'}` : null,
         ]
           .filter(Boolean)
@@ -618,7 +625,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       </View>
     </Card>
   ) : null;
-  const payPhonePart = !isOrganizer && (mine?.status === 'attending' || mine?.status === 'responded') ? <PayPhoneCard kitRef={{ eventId: e.id }} onlyOwing={festival && !atTable} payee={firstName(e.organizer.name)} style={{ marginTop: spacing.xl }} /> : null;
+  const payPhonePart = !isOrganizer && (mine?.status === 'attending' || mine?.status === 'responded') ? <PayPhoneCard kitRef={{ eventId: e.id }} onlyOwing={festival && !signupStep(signupView?.signup, over)?.back.ore} payee={firstName(e.organizer.name)} style={{ marginTop: spacing.xl }} /> : null;
   const listed = money.list === 'expenses';
   const paymentPart = payOn ? <PaymentCard key="payment" kitRef={kitRef} eventId={e.id} listed={listed} answers={money.answers} style={{ marginTop: spacing.xl }} /> : null;
   const expensePart = splitOn ? <ExpenseCard key="expenses" kitRef={kitRef} startOpen hasPrice={!!e.price} listed={money.list === 'payments'} onUnreached={isDated(e) || isPast ? (r) => showUnreached(r, 'expenses') : undefined} pictures={Object.fromEntries(e.members.map((m) => [m.id, m.person.avatarUrl]))} split={isOrganizer && (trip || kit?.kit.party) ? { event: e, typeId: kit!.id } : null} style={{ marginTop: spacing.xl }} /> : null;
@@ -689,6 +696,11 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
 
   // Above the tabs, on the plan: what somebody has to do something about.
   const moneyRow = money.note && at !== 'money' ? <AskRow title={money.note.text} button={money.note.button} onPress={() => openTab('money')} style={{ marginBottom: spacing.md }} /> : null;
+  const signupPart = signupView && !roleHolder ? (
+    <>
+      {isOwner ? <OrganizeCard v={signupView} event={e} closed={over} style={{ marginBottom: spacing.md }} /> : <SignupCard v={signupView} kitRef={{ eventId: e.id }} closed={over} style={{ marginBottom: spacing.md }} />}
+    </>
+  ) : null;
   const waitingPart = kitData && !isPast ? (
     <>
       <WaitingRow eventId={e.id} kit={kitData} polls={ownPolls} us={tasks.us} onAnswer={() => router.push({ pathname: '/svar', params: { event: e.id, stay: '1' } })} style={{ marginBottom: spacing.md }} />
@@ -735,17 +747,18 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       meId={meId}
       status={peopleStatus.data}
       noPush={noPush}
-      pendingAction={<RemindButton event={e} onUnreached={showUnreached} />}
+      pendingAction={signupView ? (isOwner ? <Button title="Se påmeldte" size="sm" variant="secondary" onPress={() => router.push({ pathname: '/event/[id]/pameldte', params: { id: e.id } })} /> : null) : <RemindButton event={e} onUnreached={showUnreached} />}
       onPressMember={people.onPress}
       onPressNoPush={(m) => setTelling(m.id)}
       onLongPressMember={people.onLongPress}
       canHold={people.canHold}
       along={withThem}
+      saidYes={!!signupView}
       onInvite={families ? undefined : inviteHere}
       foldComing={families}
     />
   ) : (
-    <GuestList event={e} meId={meId} interest={e.status === 'draft'} along={withThem} onPressMember={people.onPress} onInvite={families ? undefined : inviteHere} hideComing={families} />
+    <GuestList event={e} meId={meId} interest={e.status === 'draft'} saidYes={!!signupView} along={withThem} onPressMember={people.onPress} onInvite={families ? undefined : inviteHere} hideComing={families} />
   );
   const peoplePart = (
     <>
@@ -851,17 +864,13 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         <Icon name="check-circle" size={22} color="success" />
         <View style={{ flex: 1 }}>
           <Text variant="headline">{ticketsBooked ? 'Billetten din er bestilt' : families && tasks.us ? 'Dere kommer' : 'Du kommer'}</Text>
-          {boundToTable ? (
-            <Text variant="footnote" color="textSecondary">
-              Bindende påmeldt til bord. Snakk med {by} hvis du ikke kan likevel.
-            </Text>
-          ) : families && mineHome?.set ? (
+          {families && mineHome?.set ? (
             <Text variant="footnote" color="textSecondary">
               {householdLine(mineHome)}
             </Text>
           ) : null}
         </View>
-        {ticketsBooked || boundToTable ? null : families ? (
+        {ticketsBooked ? null : families ? (
           <Button title="Endre" accessibilityLabel="Endre svaret" variant="secondary" size="sm" loading={rsvp.isPending} onPress={() => setAnswerOpen(true)} />
         ) : (
           <Button title="Kan ikke likevel" variant="secondary" size="sm" loading={rsvp.isPending} onPress={cantAfterAll} />
@@ -924,7 +933,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       {rolePart}
       {readyPart}
       {gatedPart || rolePart || readyPart ? <View style={{ height: spacing.md }} /> : null}
-      {at === 'plan' && !frame.columns ? <>{moneyRow}{waitingPart}</> : null}
+      {at === 'plan' && !frame.columns ? <>{signupPart}{moneyRow}{waitingPart}</> : null}
     </>
   );
 
@@ -945,7 +954,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
               side={
                 <>
                   {actionsPart ? <View style={{ marginBottom: spacing.md }}><InlineActions>{actionsPart}</InlineActions></View> : null}
-                  {roleHolder ? null : <>{moneyRow}{waitingPart}</>}
+                  {roleHolder ? null : <>{signupPart}{moneyRow}{waitingPart}</>}
                   {factsPart}
                   {againPart}
                   {payPhonePart}
@@ -1115,9 +1124,10 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       <AttendeesSheet
         visible={whoOpen}
         onClose={() => setWhoOpen(false)}
-        subtitle={e.maxParticipants ? placesLabel : undefined}
+        title={seats ?? undefined}
+        subtitle={e.maxParticipants ? placesLabel : signupView ? 'Du er påmeldt når plassen er betalt.' : along && !brings.size && !withThem.size ? 'Regnet med dem noen har med seg.' : undefined}
         role={activity && e.activityRole?.status === 'confirmed' && e.activityRole.name ? { label: activity.role.label, name: e.activityRole.name } : null}
-        coming={coming.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : (brings.get(m.id) ?? invitedLine(invitedBy.get(m.id))), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
+        coming={(seated ? [...coming].sort((a, b) => Number(seated.has(b.id)) - Number(seated.has(a.id))) : coming).map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : seated?.has(m.id) ? 'Påmeldt' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : (brings.get(m.id) ?? invitedLine(invitedBy.get(m.id))), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         along={along}
         waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, note: invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         onPressPerson={(id, ev) => fromWho(id, ev, people.onPress)}

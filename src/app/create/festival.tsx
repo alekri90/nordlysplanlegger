@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { StepHeader, TRIP_CREATE_STEPS } from '@/components/create/StepHeader';
 import { CategoryFields, ProgramFields, SeatsFields } from '@/components/festival/PlanFields';
 import { FestivalPicker } from '@/components/festival/FestivalPicker';
-import { Chips, DayChips, KindFields, RulesFields } from '@/components/festival/ChoiceFields';
+import { Chips, DayChips, KindFields } from '@/components/festival/ChoiceFields';
 import { ProgramList } from '@/components/festival/PlanViews';
 import { DaysPicker } from '@/components/trip/DaysPicker';
 import { BottomBar, Button, Card, Chip, Icon, Input, PageTitle, Screen, ScreenScroll, Text } from '@/components/ui';
@@ -181,7 +181,6 @@ export default function CreateFestival() {
                 <KindFields key={f.presetId ?? 'own'} categories={f.plan.categories} table={f.plan.table} value={kind} onChange={(x) => set({ kind: x })} later />
               </View>
             ) : null}
-            {tables && kind ? <RulesFields value={choices} onChange={(patch) => set(patch)} /> : null}
           </Card>
 
           {dated ? (

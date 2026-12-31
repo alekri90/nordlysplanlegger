@@ -30,8 +30,8 @@ function households<M extends Member>(members: M[]): { first: M; brings: Company
 /** Those who come along with somebody, without an answer of their own. */
 export const alongCount = (e: { members: Member[] }): number => households(e.members).reduce((n, h) => n + h.brings.adults + h.brings.children, 0);
 
-/** Everybody who is coming. What «N kommer» says, everywhere. */
-export const comingTotal = (e: { members: Member[] }): number => e.members.filter((m) => m.status === 'attending').length + alongCount(e);
+/** Everybody who is coming. What «N kommer» says, everywhere. Cinema and festival are counted by the database (coming_total): tickets, and signed up. */
+export const comingTotal = (e: { members: Member[]; comingTotal?: number | null }): number => e.comingTotal ?? e.members.filter((m) => m.status === 'attending').length + alongCount(e);
 
 /** For the list of who is coming: «Med 1 voksen og 2 barn», by member. */
 export function companyNotes(e: { members: (Member & { id: string })[] }): Map<string, string> {

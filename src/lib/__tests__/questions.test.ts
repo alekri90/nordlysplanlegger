@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { MyQuestions } from '../../data/types.ts';
-import { cardsAfter, linkCards, myCards, notificationPath, questionsLine, stepOf, waitingOnHome, waitingTitle, type Question } from '../questions.ts';
+import { cardsAfter, linkCards, myCards, notificationPath, ownPage, questionsLine, questionTitle, stepOf, waitingOnHome, waitingTitle, type Question } from '../questions.ts';
 
 const keys = (cards: Question[]) => cards.map((c) => c.key);
 const none = new Set<string>();
@@ -91,6 +91,69 @@ describe('the cards on Hjem', () => {
     assert.equal(questionsLine(nyttar.cards), 'Hvor mange blir dere? · Hva skal vi ha til dessert? · Film? · Har du allergier? · Kan du ta med noe?');
     assert.equal(questionsLine(padel.cards), 'Ferien venter på svar fra deg');
     assert.equal(questionsLine(gjengen.cards), 'Hva gjør vi neste gang?');
+  });
+});
+
+describe('a festival: one question instead of three', () => {
+  const fest: MyQuestions = {
+    events: [
+      { eventId: 'fest', title: 'Sommerbris', needs: ['rsvp', 'party', 'signup', 'diet'], polls: [{ id: 'dag', question: 'Hvilken dag?' }] },
+      { eventId: 'betal', title: 'Betal', needs: ['pay', 'rsvp'], polls: [] },
+      { eventId: 'sjekk', title: 'Sjekk', needs: ['check'], polls: [] },
+    ],
+    groups: [],
+  };
+
+  it('signup and pay come first, and drop the invitation and the head count', () => {
+    assert.deepEqual(keys(myCards(fest, { eventId: 'fest' })), ['signup:fest', 'poll:dag', 'diet:fest']);
+    assert.deepEqual(keys(myCards(fest, { eventId: 'betal' })), ['pay:betal']);
+  });
+
+  it('the organizer is asked to check the money, first on the plan', () => {
+    assert.deepEqual(keys(myCards(fest, { eventId: 'sjekk' })), ['check:sjekk']);
+  });
+
+  it('titles say what to do, for one or for several', () => {
+    const [signup, , diet] = myCards(fest, { eventId: 'fest' });
+    assert.equal(waitingTitle([signup], false), 'Blir du med på festivalen?');
+    assert.equal(waitingTitle([signup], true), 'Blir dere med på festivalen?');
+    assert.equal(questionTitle(myCards(fest, { eventId: 'betal' })[0], false), 'Betal for plassen din');
+    assert.equal(questionTitle(myCards(fest, { eventId: 'betal' })[0], true), 'Betal for plassene deres');
+    assert.equal(questionTitle(myCards(fest, { eventId: 'sjekk' })[0], false), 'Påmeldingen venter på deg');
+    assert.equal(questionTitle(diet, false), 'Har du allergier?');
+  });
+
+  it('the Hjem card for a festival asks for the sign-up, and the question stays until it is answered', () => {
+    assert.deepEqual(waitingOnHome(fest, []).map((w) => [w.title, w.cards.map((c) => c.kind)]), [
+      ['Sommerbris', ['signup', 'poll', 'diet']],
+      ['Betal', ['pay']],
+      ['Sjekk', ['check']],
+    ]);
+    assert.equal(questionsLine(waitingOnHome(fest, [])[0].cards), 'Blir du med på festivalen? · Hvilken dag? · Har du allergier?');
+  });
+
+  it('a sign-up push opens the sign-up page of the plan', () => {
+    assert.equal(notificationPath('/event/1', 'festival_signup'), '/event/1/pamelding');
+    assert.equal(notificationPath('/event/1', 'festival_reminder'), '/event/1/pamelding');
+    assert.equal(notificationPath('/event/1', 'festival_wait_due'), '/event/1/pamelding');
+    // The time limit is out, somebody has paid: to the organizer.
+    assert.equal(notificationPath('/event/1', 'festival_deadline'), '/event/1/pameldte');
+    assert.equal(notificationPath('/event/1', 'festival_paid'), '/event/1/pameldte');
+    assert.equal(notificationPath('/event/1', 'festival_taken_back'), '/event/1');
+    assert.equal(notificationPath('/event/1', 'festival_booked'), '/event/1');
+    assert.equal(notificationPath('/event/1', 'festival_owner_waits'), '/event/1/pameldte');
+  });
+});
+
+describe('one thing, with a page of its own', () => {
+  const of = (needs: string[], polls: { id: string; question: string }[] = []) => ownPage(myCards({ events: [{ eventId: 'fest', title: 'Fest', needs, polls }], groups: [] } as MyQuestions));
+  it('goes straight there; with more to answer, one card at a time', () => {
+    assert.equal(of(['rsvp', 'signup']), 'signup');
+    assert.equal(of(['pay']), 'pay');
+    assert.equal(of(['check']), 'check');
+    assert.equal(of(['rsvp']), null);
+    assert.equal(of(['pay'], [{ id: 'mat', question: 'Hva spiser vi?' }]), null);
+    assert.equal(of(['pay', 'expenses']), null);
   });
 });
 

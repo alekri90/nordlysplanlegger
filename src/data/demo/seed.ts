@@ -1,10 +1,12 @@
 import { defaultCoverFor, unsplash } from '@/lib/categories';
 import { addDays, monthKey, monthName, today, weekday } from '@/lib/dates';
 import { upcomingNow } from '@/data/festivals';
-import type { FestivalWish } from '@/lib/festival';
+import { blankPlan, payDeadline, readPlan, seatOre, type FestivalTableChoice, type FestivalWish } from '@/lib/festival';
+import type { SignupOrder, SignupOther } from '@/lib/festivalSignup';
 import { festivalPreset } from '@/lib/festivalCatalog';
 import { defaultWeeks, likelyDays, mondayOfWeek, suggestDeadline, tripYears } from '@/lib/trip';
 import type { AppNotification, Discoverability, EventMember, Group, GroupMember, Person, PlannerEvent, Profile, RoleRequest } from '../types';
+import type { createDemoFestival } from './demoFestival';
 import type { DemoParty, DemoTrip, DemoTripAnswer } from './demoTrip';
 
 /**
@@ -116,19 +118,73 @@ export const FERIE_ID = 'ev-ferie';
 export const TACO_ID = 'ev-taco';
 /** «Kreta»: decided, the organizer's own. */
 export const KRETA_ID = 'ev-kreta';
-/** A festival Marius is planning: they are voting over the days. */
-export const FESTIVAL_ID = 'ev-festival';
+/** A festival Marius plans: the day is chosen, and I am asked if I come. */
+const FESTIVAL_ID = 'ev-festival';
+/** One of my own, sent out: somebody is in every step on the way to a seat. */
+const MY_FESTIVAL_ID = 'ev-festival-min';
 
-/** Who can when, and who wants a table. Jonas answers for two. */
-export function seedFestivalAnswers() {
-  const id = (p: Person) => `${FESTIVAL_ID}-m-${p.id}`;
+/** What has happened in the two festivals: who can when, and what they have answered and paid. */
+export function seedFestivals(events: PlannerEvent[], seed: ReturnType<typeof createDemoFestival>['seed']) {
   const w = (...list: FestivalWish[]) => list;
-  const keen = [PEOPLE.marius, PEOPLE.jonas, PEOPLE.maja, PEOPLE.henrik, PEOPLE.sofie, PEOPLE.andreas];
-  return {
-    wishes: Object.fromEntries([...keen.map((p, i) => [id(p), i % 3 ? w('want', 'can') : w('want', 'no')]), [id(PEOPLE.thea), w('want', 'can')], [id(PEOPLE.ida), w('can', 'want')], [id(PEOPLE.erik), w('no', 'can')]]) as Record<string, FestivalWish[]>,
-    table: Object.fromEntries([...keen.map((p) => [id(p), true]), [id(PEOPLE.thea), true], [id(PEOPLE.erik), false]]) as Record<string, boolean>,
-    party: { [id(PEOPLE.jonas)]: ['Silje'] } as Record<string, string[]>,
-  };
+  const send = (e: PlannerEvent, table: FestivalTableChoice) => ({ action: 'send_out' as const, days: [e.selectedDate!], goalTables: 2, deadline: payDeadline(e.selectedDate!, 7) ?? new Date(Date.now() + 7 * 86_400_000).toISOString(), ...table });
+  const people = (e: PlannerEvent) => (p: Person) => e.members.find((m) => m.userId === p.id)!;
+
+  const theirs = events.find((e) => e.id === FESTIVAL_ID);
+  if (theirs) {
+    const at = people(theirs);
+    const plan = readPlan(theirs.activityDetails?.festival);
+    const kind = plan?.categories[plan.categories.length - 1];
+    const table: FestivalTableChoice = { category: kind?.name ?? null, priceOre: seatOre(kind?.tableOre ?? 2_400_000, plan?.table.min ?? 8), seatsMin: plan?.table.min ?? 8, seatsMax: plan?.table.max ?? 10 };
+    seed(theirs, {
+      choices: { table, pre: true },
+      wishes: Object.fromEntries([PEOPLE.marius, PEOPLE.jonas, PEOPLE.maja, PEOPLE.henrik, PEOPLE.sofie, PEOPLE.andreas, PEOPLE.thea].map((p, i) => [at(p).id, i % 3 ? w('want', 'can') : w('want', 'no')])),
+      party: { [at(PEOPLE.jonas).id]: ['Silje'] },
+      then: ({ sendOut, act, manage, view, decide }) => {
+        sendOut(theirs, send(theirs, table), false, decide);
+        for (const p of [PEOPLE.jonas, PEOPLE.maja, PEOPLE.henrik, PEOPLE.sofie]) {
+          const m = at(p);
+          act(theirs, m, { action: 'set', priceOre: table.priceOre, names: p === PEOPLE.jonas ? ['Silje'] : [], others: null });
+          const o = view(theirs, m, true, true)!.mine!.orders[0];
+          if (p !== PEOPLE.sofie) act(theirs, m, { action: 'pay', orderId: o.id, paid: true, amountOre: o.amountOre });
+          if (p !== PEOPLE.sofie && p !== PEOPLE.henrik) manage(theirs, { action: 'answer', orderId: o.id, answer: 'confirm' });
+        }
+      },
+    });
+  }
+
+  const mine = events.find((e) => e.id === MY_FESTIVAL_ID);
+  if (!mine) return;
+  const at = people(mine);
+  const table: FestivalTableChoice = { category: 'Langbord', priceOre: 180_000, seatsMin: 8, seatsMax: 10 };
+  seed(mine, {
+    choices: { table, pre: false },
+    wishes: Object.fromEntries(mine.members.filter((m) => m.status === 'attending').map((m) => [m.id, w('want', 'can')])),
+    party: { [at(PEOPLE.emma).id]: ['Filip'], [at(PEOPLE.jonas).id]: ['Silje'], [at(PEOPLE.erik).id]: ['Julie'] },
+    then: ({ sendOut, act, manage, view, decide }) => {
+      sendOut(mine, send(mine, table), false, decide);
+      const set = (p: Person, names: string[] = [], others: SignupOther[] | null = null) => {
+        act(mine, at(p), { action: 'set', priceOre: table.priceOre, names, others });
+        return view(mine, at(p), true, true)!.mine!.orders[0];
+      };
+      const pay = (p: Person, o: SignupOrder) => act(mine, at(p), { action: 'pay', orderId: o.id, paid: true, amountOre: o.amountOre });
+      const jonas = set(PEOPLE.jonas, ['Silje']);
+      const maja = set(PEOPLE.maja, [], [{ memberId: at(PEOPLE.sofie).id }]);
+      for (const [p, o] of [[PEOPLE.jonas, jonas], [PEOPLE.maja, maja]] as const) {
+        pay(p, o);
+        manage(mine, { action: 'answer', orderId: o.id, answer: 'confirm' });
+      }
+      act(mine, at(PEOPLE.sofie), { action: 'yes' });
+      pay(PEOPLE.henrik, set(PEOPLE.henrik));
+      const later = (p: Person, days: number, note: string) => {
+        const o = set(p);
+        act(mine, at(p), { action: 'wait', orderId: o.id, until: addDays(today(), days), note });
+        return o;
+      };
+      later(PEOPLE.andreas, 12, 'Får lønn den 12.');
+      manage(mine, { action: 'answer', orderId: later(PEOPLE.thea, 10, '').id, answer: 'wait_yes' });
+      set(PEOPLE.ida);
+    },
+  });
 }
 
 /** The holiday year worth planning for, the weeks to choose between, and a Saturday-to-Saturday week 28 next summer. */
@@ -718,6 +774,49 @@ export function createSeed(): DemoState {
       ]
     : [];
 
+  // --- One of my own, made up ----------------------------------------------------------------
+  const pier = nextWeekday(t, 4, 60);
+  const mineToo: PlannerEvent = {
+    id: MY_FESTIVAL_ID,
+    title: 'Bryggefesten',
+    category: 'concert',
+    coverImageUrl: defaultCoverFor('Festival', 'concert', 'festival'),
+    status: 'confirmed',
+    dateMode: 'fixed',
+    organizer: ME,
+    groupId: null,
+    periodLabel: monthName(monthKey(pier)),
+    timeHint: 'exact',
+    startTime: '15:00',
+    selectedDate: pier,
+    endDate: addDays(pier, 1),
+    location: { name: 'Fiskebrygga, Kristiansand' },
+    options: [],
+    members: [
+      member(MY_FESTIVAL_ID, ME, 'attending', { organizer: true }),
+      ...[P.jonas, P.maja, P.sofie, P.henrik, P.andreas, P.thea, P.ida, P.erik].map((p) => member(MY_FESTIVAL_ID, p, 'attending')),
+      ...[P.nora, P.marius].map((p) => member(MY_FESTIVAL_ID, p, 'invited')),
+    ],
+    inviteToken: 'brygge-demo',
+    photos: [],
+    createdAt: iso(60 * 24 * 9),
+    lockedAt: iso(60 * 24 * 9),
+    activityType: 'festival',
+    activityDetails: {
+      festival: {
+        ...blankPlan(pier, addDays(pier, 1)),
+        days: [
+          { date: pier, acts: [{ title: 'Havnebandet', time: '18:00' }, { title: 'DJ Måke', time: '21:00' }] },
+          { date: addDays(pier, 1), acts: [{ title: 'Skjærgårdskoret', time: '17:00' }] },
+        ],
+        categories: [{ name: 'Langbord', tableOre: 1_440_000 }],
+        included: ['Skalldyrfat', 'To flasker vin per bord'],
+        ageLimit: 20,
+      },
+    },
+    guestsCanInvite: true,
+  };
+
   const ref = (e: PlannerEvent) => ({ id: e.id, title: e.title, date: e.selectedDate ?? null, status: e.status });
 
   const groups: Group[] = [
@@ -876,7 +975,7 @@ export function createSeed(): DemoState {
     signedIn: false,
     me: { ...ME },
     friendships: seedFriendships(),
-    events: [padel, aufguss, nyttar, taco, badstu, poker, middag, pokerPast, familyPast, ferie, kreta, ...festival],
+    events: [padel, aufguss, nyttar, taco, badstu, poker, middag, pokerPast, familyPast, ferie, kreta, ...festival, mineToo],
     groups,
     notifications,
     guestName: null,

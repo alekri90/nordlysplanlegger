@@ -89,6 +89,7 @@ type EventRow = {
   locked_at: string | null;
   max_participants: number | null;
   places_taken: number | null;
+  coming_total: number | null;
   guests_can_invite: boolean;
   spontaneous: boolean;
   price_ore: number | null;
@@ -157,7 +158,7 @@ type EventRow = {
 // relationship check in supabase/tests/db.test.mjs).
 const EVENT_SELECT = `
   id, title, category, cover_image_url, status, date_mode, group_id, period_label, time_hint,
-  start_time, duration_minutes, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, guests_can_invite, spontaneous,
+  start_time, duration_minutes, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, coming_total, guests_can_invite, spontaneous,
   price_ore, price_mode, price_paid_to, paying_places, non_paying_places, activity_type, role_places, venue_capacity, activity_role, activity_theme, activity_details,
   answer_deadline, deadline_action, min_participants, min_reached_at, end_date, series_period_start,
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
@@ -341,6 +342,7 @@ function toEvent(r: EventRow): PlannerEvent {
     })),
     maxParticipants: r.max_participants,
     placesTaken: r.places_taken,
+    comingTotal: r.coming_total,
     guestsCanInvite: r.guests_can_invite,
     price: r.price_ore !== null && r.price_mode ? { mode: r.price_mode, amountOre: r.price_ore, paidTo: r.price_paid_to ?? null } : null,
     payingPlaces: r.paying_places,
@@ -1657,6 +1659,14 @@ export const supabaseRepository: Repository = {
     if (data?.guest_secret) await setGuestSecret(data.guest_secret);
     if (name) await setGuestName(name);
     void this.recordInviteChannel(token, 'answered');
+  },
+
+  async joinPlan(token, name) {
+    const secret = await getGuestSecret();
+    const { data, error } = await getSupabase().rpc('join_plan', { p_token: token, p_name: name ?? null, p_guest_secret: secret });
+    fail(error);
+    if (data?.guest_secret) await setGuestSecret(data.guest_secret);
+    if (name) await setGuestName(name);
   },
 
   async recordInviteChannel(token, kind, channel) {

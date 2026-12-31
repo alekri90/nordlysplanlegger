@@ -6,6 +6,7 @@ import { AddRow } from '@/components/event/AddRow';
 import { AskRow } from '@/components/event/AskRow';
 import { WaitingRow } from '@/components/questions/WaitingRow';
 import { Avatar, Card, Divider, PillTabs, Tag, Text } from '@/components/ui';
+import { useFestival } from '@/data/hooks';
 import type { EventKit, KitRef, Poll } from '@/data/types';
 import { dietOn, tasksOn, type ActivityType } from '@/lib/activities';
 import type { PlanMoney } from '@/lib/planMoney';
@@ -46,6 +47,7 @@ export function LinkPanel({ children }: { children: ReactNode }) {
 export function LinkPlan({ eventId, kit, kitRef, type, by, polls, attendees, closed, startAtTasks, money, children }: Props) {
   const [tab, setTab] = useState<Tab>(startAtTasks ? 'tasks' : 'plan');
   const [adding, setAdding] = useState(false);
+  const signup = useFestival(kitRef, type?.id === 'festival').data?.signup;
   const tasks = useTasks(kit, kitRef, by);
   const showTasks = !!kit?.bring.length && tasksOn(type, kit.details);
   const showMoney = money.any || (tab === 'money' && money.canLayOut);
@@ -79,7 +81,7 @@ export function LinkPlan({ eventId, kit, kitRef, type, by, polls, attendees, clo
         {at === 'people' ? (
           <>
             {kit ? <People kit={kit} kitRef={kitRef} by={by} us={tasks.us} families={families} diet={dietOn(type, kit.details)} closed={closed} declined={0} style={{ marginBottom: spacing.xl }} /> : null}
-            {!families || !kit?.party ? <Coming people={attendees} /> : null}
+            {!families || !kit?.party ? <Coming people={attendees} saidYes={!!signup} /> : null}
           </>
         ) : null}
       </View>
@@ -87,11 +89,11 @@ export function LinkPlan({ eventId, kit, kitRef, type, by, polls, attendees, clo
   );
 }
 
-function Coming({ people }: { people: Attendee[] }) {
+function Coming({ people, saidYes }: { people: Attendee[]; /** A yes is not a seat at a festival until it is paid. */ saidYes: boolean }) {
   return (
     <View style={{ gap: spacing.md }}>
       <Text variant="headline" accessibilityRole="header">
-        Kommer ({people.length})
+        {saidYes ? 'Har sagt ja' : 'Kommer'} ({people.length})
       </Text>
       {people.length ? (
         <Card style={{ paddingVertical: spacing.xs }}>

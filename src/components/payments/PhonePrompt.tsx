@@ -132,8 +132,7 @@ export function PhoneForm({ onDone, onLater, reason }: { onDone: () => void; onL
   );
 }
 
-/** `optional`: «Senere» goes on without a number. */
-type Pending = { next: () => void; action: PhoneGateAction; optional?: boolean };
+type Pending = { next: () => void; action: PhoneGateAction };
 
 /**
  * Before getting paid (a price paid to you, an expense, «Krev inn», booking Kino): the number is
@@ -145,23 +144,18 @@ export function usePhoneRequired() {
   const toast = useToast();
   const [pending, setPending] = useState<null | Pending>(null);
   const has = !!myPhone.data?.phone;
-  const ensure = (next: () => void, action: PhoneGateAction, optional = false) => (has ? next() : setPending({ next, action, optional }));
+  const ensure = (next: () => void, action: PhoneGateAction) => (has ? next() : setPending({ next, action }));
   const leave = () => {
     if (!pending) return;
     toast({ message: PHONE_GATE_NOT_DONE[pending.action], tone: 'default', icon: 'info' });
     setPending(null);
   };
-  const later = () => {
-    if (!pending?.optional) return leave();
-    setPending(null);
-    pending.next();
-  };
   const element = (
-    <Sheet visible={!!pending} onClose={leave} scroll title="Hvor skal de Vippse?" subtitle={pending?.optional ? 'Legg inn mobilnummeret ditt nå, eller senere.' : 'Legg inn mobilnummeret ditt først.'}>
+    <Sheet visible={!!pending} onClose={leave} scroll title="Hvor skal de Vippse?" subtitle="Legg inn mobilnummeret ditt først.">
       <PhoneForm
         key={`${!!pending}`}
         reason="De som skylder deg penger, ser nummeret ditt, så de kan Vippse deg."
-        onLater={later}
+        onLater={leave}
         onDone={() => {
           const next = pending?.next;
           setPending(null);

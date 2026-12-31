@@ -71,7 +71,7 @@ function festivalPreview(d: PreviewDraft, f: NonNullable<PreviewDraft['festival'
     details: d.details.trim() || null,
     notes: [
       decided ? null : `De velger hvilke dager de vil${voteUntil ? `, innen ${formatDeadline(voteUntil)}` : ''}`,
-      f.plan.noTables ? null : table ? `Bord: ${tableChoiceText(table)}` : 'De sier om de vil ha plass ved bord',
+      f.plan.noTables ? null : table ? `Bord: ${tableChoiceText(table)}` : 'Svar og betal når dagene er satt, så har de plass ved bord',
       pre ? 'Vorspiel først' : null,
       f.plan.ageLimit ? `${f.plan.ageLimit}-årsgrense` : null,
     ].filter((n): n is string => !!n),

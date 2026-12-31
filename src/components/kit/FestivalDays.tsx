@@ -1,19 +1,23 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { CheckRow, Heading, Note } from '@/components/festival/Bits';
 import { TellFriends } from '@/components/festival/Interest';
-import { Chips, DayChips, KindFields } from '@/components/festival/ChoiceFields';
+import { Chips, DayChips } from '@/components/festival/ChoiceFields';
 import { ActsLine, Bullet } from '@/components/festival/PlanViews';
 import { Button, Card, Chip, Divider, Icon, ListRow, PressableScale, Sheet, Tag, Text } from '@/components/ui';
 import type { useFestivalActions } from '@/data/hooks';
 import type { FestivalDayView, FestivalManage, FestivalView, PlannerEvent } from '@/data/types';
 import { today } from '@/lib/dates';
 import { ableCount, allDaysLabel, dayName, daysText, dayTitle, FESTIVAL_WISHES, tableChoiceText, withCompanions, type FestivalPlan, type FestivalWish } from '@/lib/festival';
-import { kindChoice, VOTE_CHOICES, type TableKind } from '@/lib/festivalChoices';
+import { VOTE_CHOICES } from '@/lib/festivalChoices';
 import { deadlineFor, formatDeadline, namesText } from '@/lib/planning';
+import { krInText } from '@/lib/price';
 import { useFestivalBox } from '@/state/festivalBox';
 import { radius, spacing, useColors } from '@/theme';
+
+import { TableForm } from './FestivalSheets';
 
 export type FestivalActions = ReturnType<typeof useFestivalActions>;
 export type FestivalRun = (work: () => Promise<unknown>, done?: string | ((r: unknown) => string)) => Promise<boolean>;
@@ -24,8 +28,8 @@ export function wishLine(d: Pick<FestivalDayView, 'want' | 'can' | 'no'>): strin
 }
 
 /** What the sheet over the box is about. */
-type BoxSheet = 'settings' | 'decide' | 'vote';
-const SHEET_TITLES: Record<BoxSheet, string> = { settings: 'Innstillinger', decide: 'Hvilke dager skal dere?', vote: 'Når må de ha stemt?' };
+type BoxSheet = 'settings' | 'decide' | 'vote' | 'table';
+const SHEET_TITLES: Record<BoxSheet, string> = { settings: 'Innstillinger', decide: 'Hvilke dager skal dere?', vote: 'Når må de ha stemt?', table: 'Hva slags bord?' };
 
 const voteOpen = (v: FestivalView) => !v.setup.decided && !!v.setup.voteUntil && new Date(v.setup.voteUntil) > new Date();
 
@@ -76,7 +80,7 @@ export function DayVote({ v, plan, picked, onChange }: { v: FestivalView; plan: 
         );
       })}
       {row('all', all, () => onChange(all ? [] : days), allDaysLabel(days), v.setup.whole ? <Note>{`${v.setup.whole} vil være med alle dagene`}</Note> : null)}
-      {v.setup.table ? <Bullet icon="users" text={`Bord: ${tableChoiceText(v.setup.table)}. Du velger etterpå om du vil ha plass.`} /> : null}
+      {v.setup.table ? <Bullet icon="users" text={`Bord til alle: ${tableChoiceText(v.setup.table)}. Du bekrefter og betaler når dagen er bestemt.`} /> : null}
     </Card>
   );
 }
@@ -84,6 +88,7 @@ export function DayVote({ v, plan, picked, onChange }: { v: FestivalView; plan: 
 type Props = {
   v: FestivalView;
   plan: FestivalPlan | null;
+  /** Everyone sits at a table, which is paid for once the days are decided. */
   tables: boolean;
   actions: FestivalActions;
   run: FestivalRun;
@@ -100,7 +105,6 @@ type Props = {
 export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes, tell }: Props) {
   // Shown at once; gone when the answer is back from the server.
   const [wishes, setWishes] = useState<Record<string, FestivalWish>>({});
-  const [table, setTable] = useState<boolean | null>(null);
   // Behind the gear, and remembered on this phone.
   const box = useFestivalBox();
   const names = box.names ?? v.organizer;
@@ -117,20 +121,19 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
   const owner = v.owner && !!event;
   const many = v.meAttending && v.party.length > 0;
   const we = many ? 'dere' : 'du';
-  const wants = table ?? v.wantsTable;
   const known = v.days.some((d) => d.people?.some((p) => p.wish));
   const answers = v.meAttending || !!sayYes;
   const wishOf = (d: FestivalDayView) => wishes[d.day] ?? d.mine?.wish ?? null;
   // One tap for all of them: every day there is, or every day the gang goes.
   const several = decided ?? all;
   const whole = v.days.every((d) => !several.includes(d.day) || wishOf(d) === 'want' || (!!decided && wishOf(d) === 'can'));
-  // With tables put out, the answer is to sign up (or not) for those.
-  const asksTable = tables && !v.days.some((d) => d.tables);
+  // With tables, the days, the price and the time limit go out together.
+  const toSendOut = () => router.push({ pathname: '/event/[id]/send-ut', params: { id: event!.id } });
   const voteOver = !decided && !!s.voteUntil && !voteOpen(v);
   // What there is to set. Without any of it there is no gear.
   const canHide = !one && known;
   const canWiden = !one && !!decided && decided.length < all.length;
-  const ownerSets = owner && !one;
+  const ownerSets = owner && (!one || tables);
   const gear = !compact && (canHide || canWiden || ownerSets || !!tell);
 
   const answer = async (days: Record<string, FestivalWish>) => {
@@ -139,7 +142,7 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
     await run(
       async () => {
         if (first) await sayYes!();
-        await actions.answer.mutateAsync({ days, table: null }).catch((e) => {
+        await actions.answer.mutateAsync({ days }).catch((e) => {
           // Nobody can choose days from the waiting list.
           throw first ? new Error('Planen er full, så du står på venteliste nå.') : e;
         });
@@ -147,11 +150,6 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
       first ? 'Du er med!' : undefined,
     );
     setWishes((w) => Object.fromEntries(Object.entries(w).filter(([day]) => !(day in days))));
-  };
-  const answerTable = async (yes: boolean) => {
-    setTable(yes);
-    await run(() => actions.answer.mutateAsync({ days: {}, table: yes }));
-    setTable(null);
   };
   const manage = (input: FestivalManage, done: string) => run(() => actions.manage.mutateAsync({ eventId: event!.id, input }), done);
   const silent = event && !decided ? event.members.filter((m) => m.status === 'attending' && m.id !== v.me && !v.days.some((d) => d.people?.some((p) => p.memberId === m.id && p.wish))).map((m) => m.person.name.split(' ')[0] || 'Gjest') : [];
@@ -176,7 +174,7 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
         />
         {note ? <Note>{note}</Note> : null}
         {!decided && s.voteUntil ? (
-          <Note>{voteOver ? (owner ? 'Avstemningen er over, men det er ikke bestemt. Velg dag.' : `Avstemningen er over. ${v.organizerName} velger dag.`) : `Avstemningen er åpen til ${formatDeadline(s.voteUntil)}. Da velges dagene de fleste vil.`}</Note>
+          <Note>{voteOver ? (owner ? 'Avstemningen er over, men det er ikke bestemt. Velg dag.' : `Avstemningen er over. ${v.organizerName} velger dag.`) : `Avstemningen er åpen til ${formatDeadline(s.voteUntil)}. ${tables ? `Da velger ${owner ? 'du' : v.organizerName} dag${owner ? '' : ', og du bekrefter at du blir med'}.` : 'Da velges dagene de fleste vil.'}`}</Note>
         ) : null}
       </View>
 
@@ -240,27 +238,20 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
       ) : null}
       {!compact && !decided && s.whole > 1 ? <Note>{`${s.whole} vil være med ${allDaysLabel(all).toLowerCase()}.`}</Note> : null}
 
-      {asksTable ? (
-        <>
-          {one ? null : <Divider />}
-          <View style={{ gap: spacing.sm }}>
-            <Text variant="callout">Vil {we} ha plass ved et bord?</Text>
-            {s.table ? <Note>{tableChoiceText(s.table)}</Note> : null}
-            {v.meAttending ? (
-              <Chips>
-                <Chip label="Ja" selected={wants === true} onPress={() => (wants === true ? undefined : void answerTable(true))} accessibilityHint="Plass ved bord" />
-                <Chip label="Nei, vanlig billett" selected={wants === false} onPress={() => (wants === false ? undefined : void answerTable(false))} accessibilityHint="Ikke plass ved bord" />
-              </Chips>
-            ) : null}
-            {!compact && (v.tableYes || v.tableNo) ? <Note>{[v.tableYes ? `${v.tableYes} vil ha bord` : null, v.tableNo ? `${v.tableNo} tar vanlig billett` : null].filter(Boolean).join(' · ')}</Note> : null}
-            {compact ? <Note>Dette er ikke bindende. Du melder deg på når {decided ? `${v.organizerName} har lagt ut bord` : 'dagen er bestemt'}.</Note> : null}
-          </View>
-        </>
+      {tables && s.table ? (
+        <View>
+          <Text variant="callout">{krInText(s.table.priceOre)} per person</Text>
+          <Note>{[s.table.category, 'med plass ved bord', decided ? `${owner ? 'du' : v.organizerName} har ikke sendt ut påmeldingen ennå` : 'du bekrefter og betaler når dagen er bestemt'].filter(Boolean).join(' · ').replace(/^./, (c) => c.toUpperCase())}</Note>
+        </View>
       ) : null}
 
       {!compact && silent.length ? <Note>Har ikke valgt dag: {silent.join(', ')}</Note> : null}
 
-      {owner && !decided ? <Button title="Bestem dag" icon="check" variant={s.voters ? 'ink' : 'secondary'} size="md" onPress={() => setSheet('decide')} /> : null}
+      {owner && tables && (decided || one) ? (
+        <Button title="Send ut påmelding" icon="send" variant="ink" size="md" onPress={toSendOut} />
+      ) : owner && !decided ? (
+        <Button title="Bestem dag" icon="check" variant={s.voters ? 'ink' : 'secondary'} size="md" onPress={() => (tables ? toSendOut() : setSheet('decide'))} />
+      ) : null}
       {gear || owner ? (
         <Sheet visible={!!sheet} onClose={() => setSheet(null)} scroll title={SHEET_TITLES[last]}>
           {last === 'settings' ? (
@@ -269,9 +260,10 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
               {canWiden ? <CheckRow title="Vis alle dagene" note="Også dem dere ikke skal på" checked={every} onChange={(on) => box.set({ everyDay: on })} /> : null}
               {tell ? <TellFriends item={tell} /> : null}
               {ownerSets && (canHide || canWiden || tell) ? <Divider /> : null}
-              {ownerSets ? (
+              {ownerSets && tables ? <ListRow icon="users" title="Hva slags bord" subtitle={s.table ? tableChoiceText(s.table) : 'Ikke valgt ennå'} chevron onPress={() => setSheet('table')} /> : null}
+              {ownerSets && !one ? (
                 decided ? (
-                  <ListRow icon="calendar" title="Endre dagene" subtitle={`Dere skal ${daysText(decided, all)}`} chevron onPress={() => setSheet('decide')} />
+                  tables ? null : <ListRow icon="calendar" title="Endre dagene" subtitle={`Dere skal ${daysText(decided, all)}`} chevron onPress={() => setSheet('decide')} />
                 ) : (
                   <ListRow icon="clock" title="Frist for å stemme" subtitle={!s.voteUntil ? 'Ingen frist' : voteOver ? 'Fristen er ute' : formatDeadline(s.voteUntil).replace(/^./, (c) => c.toUpperCase())} chevron onPress={() => setSheet('vote')} />
                 )
@@ -281,17 +273,15 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
             <DecideForm
               key={`decide·${!!sheet}`}
               v={v}
-              plan={plan}
-              tables={tables}
               loading={actions.manage.isPending}
-              onSave={async (days, kind) => {
-                const chosen = plan && kind ? kindChoice(kind, plan.table) : null;
-                if (chosen && !(await run(() => actions.manage.mutateAsync({ eventId: event!.id, input: { action: 'setup', choices: { table: chosen } } })))) return;
+              onSave={async (days) => {
                 if (await manage({ action: 'decide', days }, `Det blir ${daysText(days, all)}`)) setSheet(null);
               }}
             />
+          ) : last === 'table' ? (
+            plan ? <TableForm key={`table·${!!sheet}`} now={s.table} plan={plan} loading={actions.manage.isPending} onSave={async (table) => (await manage({ action: 'setup', choices: { table } }, 'Lagret')) && setSheet(null)} /> : null
           ) : (
-            <VoteForm key={`vote·${!!sheet}`} first={all[0]} until={s.voteUntil} loading={actions.manage.isPending} onSave={async (voteUntil) => (await manage({ action: 'setup', choices: { voteUntil } }, 'Lagret')) && setSheet(null)} />
+            <VoteForm key={`vote·${!!sheet}`} first={all[0]} until={s.voteUntil} itself={!tables} loading={actions.manage.isPending} onSave={async (voteUntil) => (await manage({ action: 'setup', choices: { voteUntil } }, 'Lagret')) && setSheet(null)} />
           )}
         </Sheet>
       ) : null}
@@ -299,13 +289,11 @@ export function DaysCard({ v, plan, tables, actions, run, event, compact, sayYes
   );
 }
 
-/** The owner says which days it is. What the vote points to is chosen beforehand, and what follows is said. */
-function DecideForm({ v, plan, tables, loading, onSave }: { v: FestivalView; plan: FestivalPlan | null; tables: boolean; loading: boolean; onSave: (days: string[], kind: TableKind | null) => void }) {
+/** The owner says which days it is, where everyone buys their own ticket. What the vote points to is chosen beforehand. */
+function DecideForm({ v, loading, onSave }: { v: FestivalView; loading: boolean; onSave: (days: string[]) => void }) {
   const s = v.setup;
   const all = v.days.map((d) => d.day);
   const [days, setDays] = useState<string[]>(s.decided ?? s.leading ?? []);
-  const asks = tables && !s.table && !!plan?.categories.length && !v.days.some((d) => d.tables);
-  const [kind, setKind] = useState<TableKind | null | undefined>(plan?.categories.length === 1 ? { name: plan.categories[0].name, tableOre: plan.categories[0].tableOre } : null);
   const same = !!s.decided && days.join() === s.decided.join();
   const cannot = v.days.filter((d) => days.includes(d.day)).flatMap((d) => (d.people ?? []).filter((p) => p.wish === 'no').map((p) => p.name));
   return (
@@ -320,26 +308,18 @@ function DecideForm({ v, plan, tables, loading, onSave }: { v: FestivalView; pla
           ))}
         </View>
       ) : null}
-      {asks ? (
-        <View style={{ gap: spacing.sm }}>
-          <Text variant="headline">Hva slags bord?</Text>
-          <Note>Prisen er per person. Bordene legges ut med en gang.</Note>
-          <KindFields categories={plan!.categories} table={plan!.table} value={kind} onChange={setKind} later />
-        </View>
-      ) : null}
       {days.length ? (
         <View style={{ gap: spacing.sm }}>
           <Bullet icon="info" text={`Alle får beskjed om at det blir ${daysText(days, all)}.${cannot.length ? ` ${namesText([...new Set(cannot)])} har sagt at de ikke kan.` : ''}`} />
-          {tables && s.table ? <Bullet icon="users" text={`Bordene legges ut: ${tableChoiceText(s.table)}. De har ${s.signupDays} dager på å melde seg på.`} /> : null}
           {s.pre ? <Bullet icon="check" text="Vorspiel blir lagt til på dagene dere velger." /> : null}
         </View>
       ) : null}
-      <Button variant="ink" icon="check" title={!days.length ? 'Velg dag' : asks && kind === undefined ? 'Skriv hva bordet koster' : `Det blir ${daysText(days, all)}`} disabled={!days.length || same || (asks && kind === undefined)} loading={loading} onPress={() => onSave(days, asks ? (kind ?? null) : null)} />
+      <Button variant="ink" icon="check" title={!days.length ? 'Velg dag' : `Det blir ${daysText(days, all)}`} disabled={!days.length || same} loading={loading} onPress={() => onSave(days)} />
     </View>
   );
 }
 
-function VoteForm({ first, until, loading, onSave }: { first: string; until: string | null; loading: boolean; onSave: (until: string | null) => void }) {
+function VoteForm({ first, until, itself, loading, onSave }: { first: string; until: string | null; /** What most want is decided by itself: there is nothing to pay for. */ itself: boolean; loading: boolean; onSave: (until: string | null) => void }) {
   const choices = VOTE_CHOICES.map((c) => ({ ...c, at: deadlineFor(c.days, first) })).filter((c, i, list) => c.at && list.findIndex((x) => x.at === c.at) === i);
   const [at, setAt] = useState<string | null>(until && new Date(until) > new Date() ? until : (choices[0]?.at ?? null));
   return (
@@ -350,7 +330,7 @@ function VoteForm({ first, until, loading, onSave }: { first: string; until: str
         ))}
         <Chip label="Ingen frist" selected={at === null} onPress={() => setAt(null)} />
       </Chips>
-      <Note>{at ? `Avstemningen er åpen til ${formatDeadline(at)}. Da velges dagene de fleste vil, og alle får beskjed. Du kan også velge før.` : 'Du velger dag når du ser hva de har svart.'}</Note>
+      <Note>{at ? `Avstemningen er åpen til ${formatDeadline(at)}. ${itself ? 'Da velges dagene de fleste vil, og alle får beskjed.' : 'Da får du beskjed om hva det ble, og velger dag.'} Du kan også velge før.` : 'Du velger dag når du ser hva de har svart.'}</Note>
       <Button variant="ink" title="Lagre" loading={loading} onPress={() => onSave(at)} />
     </View>
   );

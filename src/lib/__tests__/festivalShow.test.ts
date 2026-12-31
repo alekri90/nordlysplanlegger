@@ -93,7 +93,7 @@ describe('Who plays now at a festival', () => {
 
   it('the days I go: decided, and not said no to', () => {
     const view = (decided: string[] | null, ...mine: (string | null)[]) =>
-      ({ setup: { decided }, days: [FRI, SAT, SUN].map((day, i) => ({ day, mine: mine[i] ? { wish: mine[i], acceptedAt: null } : null })) }) as unknown as FestivalView;
+      ({ setup: { decided }, days: [FRI, SAT, SUN].map((day, i) => ({ day, mine: mine[i] ? { wish: mine[i] } : null })) }) as unknown as FestivalView;
     assert.deepEqual(daysIGo(view([FRI, SAT], 'no', 'want')), [SAT]);
     assert.deepEqual(daysIGo(view([FRI, SAT], 'can', 'want', 'want')), [FRI, SAT]);
     assert.deepEqual(daysIGo(view([FRI, SAT])), [FRI, SAT], 'not answered');

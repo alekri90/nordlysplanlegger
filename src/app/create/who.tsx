@@ -10,7 +10,7 @@ import { usePhoneRequired } from '@/components/payments/PhonePrompt';
 import { PriceSetting } from '@/components/event/PriceSetting';
 import { InviteTiming, datesInvitedNow } from '@/components/create/InviteTiming';
 import { ACTIVITY_STEPS, KIT_STEPS, TRIP_CREATE_STEPS, StepHeader } from '@/components/create/StepHeader';
-import { phoneFor, useSendPlan } from '@/components/create/useSendPlan';
+import { asksPhone, useSendPlan } from '@/components/create/useSendPlan';
 import { GroupPickList } from '@/components/people/GroupPickList';
 import { PeoplePicker } from '@/components/people/PeoplePicker';
 import { PersonRow } from '@/components/people/PersonRow';
@@ -250,7 +250,7 @@ export default function CreateWho() {
   const otherGroups = groupList.filter((g) => g.id !== selectedGroup?.id);
   // A kept plan: who is on it so far, by name. A helper may not know them all.
   const inPlan = kept?.people.filter((p) => !groupMembers.some((m) => m.id === p.id)) ?? [];
-  const phoneNeed = phoneFor(draft);
+  const phoneNeed = asksPhone(draft);
   const selectedInGroup = groupMembers.filter((m) => selected.has(m.id)).length;
 
   return (
@@ -496,7 +496,7 @@ export default function CreateWho() {
             icon={draft.clearance ? 'arrow-right' : 'send'}
             loading={sending}
             disabled={!draft.title.trim()}
-            onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && phoneNeed.ask ? phone.ensure(send, 'send', phoneNeed.later) : send())}
+            onPress={draft.clearance ? () => router.push('/create/clear') : () => (signedIn && phoneNeed ? phone.ensure(send, 'send') : send())}
           />
         )}
         {!helping && canKeep(draft, !!type) ? (

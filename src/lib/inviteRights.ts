@@ -66,7 +66,7 @@ export function seatsHeading(e: PlannerEvent, along = 0): string {
   if (e.status !== 'confirmed' && e.status !== 'date_selected') {
     return e.maxParticipants ? `Plass til ${e.maxParticipants}` : 'Ingen plassgrense';
   }
-  const coming = comingCount(e) + along;
+  const coming = e.comingTotal ?? comingCount(e) + along;
   if (e.maxParticipants) {
     const max = e.maxParticipants;
     const free = Math.max(0, max - (e.placesTaken ?? 0));

@@ -7,6 +7,8 @@ import type { EventKit, MyQuestions, Poll, QuestionNeed } from '../data/types.ts
  */
 export type Question = { key: string; kind: QuestionNeed | 'poll'; eventId: string | null; groupId: string | null; pollId: string | null; /** What the vote is about, where it is known. */ question?: string };
 
+/** A festival's sign-up, payment and the organizer's check come first: they replace the invitation and the head count. */
+const FIRST: QuestionNeed[] = ['signup', 'pay', 'check'];
 /** The invitation first, then how many we are, the votes, allergies, what we are asked to bring, and last what we have paid for. */
 const BEFORE_POLLS: QuestionNeed[] = ['rsvp', 'party'];
 const AFTER_POLLS: QuestionNeed[] = ['diet', 'asked', 'expenses'];
@@ -16,7 +18,9 @@ const pollCard = ({ id, question }: Asked, eventId: string | null, groupId: stri
 
 function onPlan(eventId: string, needs: string[], polls: Asked[]): Question[] {
   const has = (kinds: QuestionNeed[]) => kinds.filter((k) => needs.includes(k)).map((kind): Question => ({ key: `${kind}:${eventId}`, kind, eventId, groupId: null, pollId: null }));
-  return [...has(BEFORE_POLLS), ...polls.map((p) => pollCard(p, eventId, null)), ...has(AFTER_POLLS)];
+  // One question instead of three: «Blir du med?» already asks who is coming and whether it is a yes.
+  const signup = needs.includes('signup') || needs.includes('pay');
+  return [...has(FIRST), ...(signup ? [] : has(BEFORE_POLLS)), ...polls.map((p) => pollCard(p, eventId, null)), ...has(AFTER_POLLS)];
 }
 
 /** Only one plan's or one gang's, or all of them. */
@@ -47,6 +51,9 @@ export function linkCards(eventId: string, kit: Pick<EventKit, 'waiting'> | null
   const waiting = (polls ?? []).filter((p) => p.waits).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return onPlan(eventId, (kit?.waiting ?? []).filter((w) => w !== 'rsvp'), waiting);
 }
+
+/** Only one thing waits, and it has a page of its own: a festival's sign-up, its payment, or what the organizer has to check. */
+export const ownPage = (cards: Question[]): 'signup' | 'pay' | 'check' | null => (cards.length === 1 && (cards[0].kind === 'signup' || cards[0].kind === 'pay' || cards[0].kind === 'check') ? cards[0].kind : null);
 
 /** Where the question is asked: a plan, or a gang. */
 const placeOf = (q: Question) => q.eventId ?? q.groupId;
@@ -80,6 +87,12 @@ export function questionTitle(q: Question, us: boolean): string {
   switch (q.kind) {
     case 'poll':
       return q.question ?? 'En avstemning venter på deg';
+    case 'signup':
+      return `Blir ${you} med på festivalen?`;
+    case 'pay':
+      return us ? 'Betal for plassene deres' : 'Betal for plassen din';
+    case 'check':
+      return 'Påmeldingen venter på deg';
     case 'party':
       return 'Hvor mange blir dere?';
     case 'diet':
@@ -107,8 +120,16 @@ export const questionsLine = (cards: Question[]): string => cards.map((q) => (q.
  * task goes to «Oppgaver», where the question stands on top.
  */
 const ASKING = ['poll', 'missing_reminder', 'question_reminder', 'manual_reminder'];
+/** A festival's pushes to the one who is to answer or pay: they open «Blir du med?» straight away. */
+const SIGNUP_PUSHES = ['festival_signup', 'festival_reminder', 'festival_nudge', 'festival_paid_for', 'festival_missing', 'festival_wait_answer', 'festival_wait_due', 'festival_seat_free'];
+/** And to the organizer, about money: who has signed up, with what waits on top. */
+const SIGNED_UP_PUSHES = ['festival_paid', 'festival_wait', 'festival_deadline', 'festival_owner_waits', 'festival_wait_late', 'festival_refund_due'];
 
 export function notificationPath(url: string, kind: unknown): string {
+  if (typeof kind === 'string' && /^\/event\/[^/?]+$/.test(url)) {
+    if (SIGNUP_PUSHES.includes(kind)) return `${url}/pamelding`;
+    if (SIGNED_UP_PUSHES.includes(kind)) return `${url}/pameldte`;
+  }
   if (typeof kind !== 'string' || !ASKING.includes(kind) || !/^\/(event|group)\/[^/?]+$/.test(url)) return url;
   return `${url}?svar=1`;
 }

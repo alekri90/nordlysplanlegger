@@ -5,6 +5,7 @@ import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { firstPicks, payables, readSignup, signupDraft, signupStep, signupWords } from '../../src/lib/festivalSignup.ts';
 
 const MIG = new URL('../migrations/', import.meta.url);
 const db = new PGlite({ extensions: { pg_trgm, pgcrypto } });
@@ -2111,6 +2112,9 @@ console.log('\nKino: flere billetter på én påmelding');
     assert.deepEqual((await cinema(mor)).mine.counts, { adult: 0, reduced: 0, child: 1 });
     assert.equal((await cinema(mor)).mine.ticket_type, 'child');
     await asUser(mor, `select cinema_ticket($1, 'counts', $2)`, [ev, { counts: { adult: 1, child: 1 } }]);
+    // «N kommer»: the neighbours' five tickets are five people, and the mother's two are two.
+    const [{ n, yes }] = await asUser(mor, `select coming_total(e) n, (select count(*)::int from event_members m where m.event_id = e.id and m.status = 'attending') yes from events e where e.id = $1`, [ev]);
+    assert.equal(n, yes + 4 + 1);
   });
 
   await check('booking: the amount is the sum, and the push says how many tickets', async () => {
@@ -4279,7 +4283,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
     const files = ['api/preview.ts', ...readdirSync(new URL('src/data/supabase/', root)).filter((f) => f.endsWith('.ts')).map((f) => `src/data/supabase/${f}`)];
     const source = files.map((f) => readFileSync(new URL(f, root), 'utf8')).join('\n');
     const policies = (await q(`select coalesce(qual, '') || ' ' || coalesce(with_check, '') e from pg_policies`)).map((r) => r.e).join('\n');
-    const columns = ['places_taken', 'paying_places', 'non_paying_places', 'activity_role']; // computed columns in EVENT_SELECT
+    const columns = ['places_taken', 'coming_total', 'paying_places', 'non_paying_places', 'activity_role']; // computed columns in EVENT_SELECT
     const inTriggers = ['event_answers_ended']; // called as the client in event_members_direct_write
     const open = await q(`select p.proname name, has_function_privilege('anon', p.oid, 'execute') anon from pg_proc p
       where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.prosecdef and p.prorettype <> 'trigger'::regtype
@@ -6029,7 +6033,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
   });
 }
 
-console.log('\nFestival: dager, bindende påmelding til bord, venteliste og betaling');
+console.log('\nFestival: dager og svar');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
   const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
@@ -6040,19 +6044,11 @@ console.log('\nFestival: dager, bindende påmelding til bord, venteliste og beta
   for (const u of users) { await as(host); await q('select send_friend_request($1)', [u]); await as(u); await q('select send_friend_request($1)', [host]); }
   const plan = { days: [{ date: FRI, acts: [{ time: '', title: 'Et band' }] }, { date: SAT, acts: [] }], table: { min: 8, max: 10 } };
   const payload = { title: 'Festival 2087', category: 'concert', time_hint: 'exact', start_time: '15:00', member_user_ids: users, guest_names: ['Gjest Uten App'] };
-  let ev, guest, pub, secret;
-  const deadline = (await q(`select (now() + interval '10 days')::text d`))[0].d;
+  let ev, guest, pub;
   const get = async (u) => (await asUser(u, `select get_festival($1) r`, [ev]))[0].r;
-  const byGuest = async () => (await asAnon(`select get_festival(null, $1) r`, [guest]))[0].r;
   const day = (r, d) => r.days.find((x) => x.day === d);
   const rsvp = (u, s) => asUser(u, `update event_members set status = $3, responded_at = now() where event_id = $1 and user_id = $2`, [ev, u, s]);
   const answer = (u, days, table = null) => asUser(u, `select festival_answer($1, null, null, $2, $3)`, [ev, days, table]);
-  const join = async (u, d, price = 350000) => (await asUser(u, `select festival_join($1, null, null, $2, $3) r`, [ev, d, price]))[0].r;
-  const open = (d, price = 350000, u = host, category = 'Kategori 1') => asUser(u, `select festival_open($1, $2, $3, $4, 8, 10, $5)`, [ev, d, category, price, deadline]);
-  const book = async (d, tables, seats, u = host) => (await asUser(u, `select festival_book($1, $2, $3, $4) r`, [ev, d, tables, seats]))[0].r;
-  const seat = async (u) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0]?.id;
-  const owes = async (id) => (await q(`select sum(amount_ore)::int n from event_payments where event_id = $1 and from_member = $2 and paid_at is null`, [ev, id]))[0].n;
-  const told = async (u, kind) => (await q(`select title, body from notifications where event_id = $1 and user_id = $2 and data ->> 'kind' = $3 order by created_at desc`, [ev, u, kind]));
 
   await check('is made in one go: the days, the place and the plan', async () => {
     const make = (over) => asUser(host, `select create_festival($1, $2) r`, [payload, { start_date: FRI, end_date: SAT, place: 'Odderøya', plan, ...over }]);
@@ -6107,186 +6103,6 @@ console.log('\nFestival: dager, bindende påmelding til bord, venteliste og beta
     assert.equal(await get(nobody), null);
   });
 
-  await check('only the owner opens a table, and those it concerns are told', async () => {
-    await assert.rejects(open(FRI, 350000, users[0]), /not_allowed/);
-    await assert.rejects(asUser(host, `select festival_open($1, $2, null, 350000, 8, 10, now() - interval '1 hour')`, [ev, FRI]), /festival_bad_deadline/);
-    await assert.rejects(asUser(host, `select festival_open($1, $2, null, 350000, 10, 8, $3)`, [ev, FRI, deadline]), /festival_bad_seats/);
-    await assert.rejects(open('2087-06-20'), /festival_bad_days/);
-    await assert.rejects(join(users[0], FRI), /festival_not_open/);
-    await open(FRI);
-    assert.match((await told(users[0], 'festival_open'))[0].title, /^Bord fredag: 3500 kr per person$/);
-    assert.equal((await told(users[9], 'festival_open')).length, 0, 'can’t that day');
-    assert.equal((await told(users[10], 'festival_open')).length, 0, 'no table');
-  });
-
-  await check('a yes is binding, at the price that was shown', async () => {
-    await assert.rejects(join(users[0], FRI, 300000), /festival_price_changed/);
-    assert.equal(await join(users[0], FRI), 'joined');
-    assert.equal(await join(users[0], FRI), 'joined', 'twice is once');
-    assert.match((await told(host, 'festival_joined'))[0].body, /Mangler 7 til første bord/);
-    await assert.rejects(rsvp(users[0], 'declined'), /festival_bound/);
-    await assert.rejects(answer(users[0], { [FRI]: 'no' }), /festival_bound/);
-    await assert.rejects(answer(users[0], {}, false), /festival_bound/, 'signed up for a table, and an ordinary ticket');
-    await assert.rejects(asUser(users[0], `select festival_leave($1, null, null, $2)`, [ev, FRI]), /festival_bound/);
-    assert.equal(await owes(await seat(users[0])), null, 'nothing to pay before there is a table');
-    await rsvp(users[1], 'declined');
-    await rsvp(users[1], 'attending');
-  });
-
-  await check('a new price asks everyone again; a new deadline does not', async () => {
-    await asUser(host, `select festival_open($1, $2, 'Kategori 1', 350000, 8, 10, $3::timestamptz + interval '1 day')`, [ev, FRI, deadline]);
-    assert.ok(day(await get(users[0]), FRI).mine.accepted_at);
-    await open(FRI, 325000, host, 'Kategori 2');
-    const mine = day(await get(users[0]), FRI).mine;
-    assert.deepEqual([mine.accepted_at, mine.wish], [null, 'want']);
-    assert.match((await told(users[0], 'festival_changed'))[0].body, /ikke bindende påmeldt lenger/);
-    await open(FRI, 350000);
-  });
-
-  await check('a guest without the app goes all the way through the link', async () => {
-    const [{ r }] = await asAnon(`select respond_rsvp($1, true) r`, [guest]);
-    secret = r.guest_secret;
-    await asAnon(`select festival_answer(null, $1, null, $2, true)`, [guest, { [FRI]: 'want', [SAT]: 'want' }]);
-    assert.equal((await asAnon(`select festival_join(null, $1, null, $2, 350000) r`, [guest, FRI]))[0].r, 'joined');
-    const g = await byGuest();
-    assert.deepEqual([g.me_attending, g.owner, !!day(g, FRI).mine.accepted_at, day(g, FRI).people.length], [true, false, true, 12]);
-    await assert.rejects(asAnon(`select respond_rsvp($1, false)`, [guest]), /festival_bound/);
-    assert.equal((await asAnon(`select event_pay_phone(null, $1) r`, [guest]))[0].r.needed, true, 'leaves a number, for the money');
-  });
-
-  await check('those who haven’t signed up are reminded, once a day', async () => {
-    assert.equal((await asUser(host, `select festival_remind($1, $2) r`, [ev, FRI]))[0].r, 9);
-    assert.equal((await asUser(host, `select festival_remind($1, $2) r`, [ev, FRI]))[0].r, 0);
-    await assert.rejects(asUser(users[0], `select festival_remind($1, $2)`, [ev, FRI]), /not_allowed/);
-  });
-
-  await check('the owner books: a number first, tables that add up, and only by the owner', async () => {
-    for (const u of users.slice(0, 9)) await join(u, FRI);
-    assert.equal(day(await get(host), FRI).joined, 10);
-    await assert.rejects(book(FRI, 1, 8), /phone_required/);
-    assert.equal((await get(host)).pay_phone, false);
-    await asUser(host, `insert into profile_phones (user_id, phone, discoverable) values ($1, '+4791234567', false)`, [host]);
-    await assert.rejects(book(FRI, 1, 8, users[0]), /not_allowed/);
-    await assert.rejects(book(FRI, 1, 7), /festival_bad_seats/);
-    await assert.rejects(book(FRI, 1, 11), /festival_bad_seats/);
-    await assert.rejects(book(FRI, 2, 12), /festival_bad_seats/);
-  });
-
-  await check('eight seats: the first eight in line owe for theirs, the rest wait and owe nothing', async () => {
-    assert.equal(await book(FRI, 1, 8), 8);
-    const r = await get(host);
-    assert.deepEqual([day(r, FRI).seated, day(r, FRI).joined], [8, 10]);
-    // The guest signed up first (after the price was changed), then the friends in turn.
-    assert.equal(await owes((await byGuest()).me), 350000);
-    assert.equal(await owes(await seat(users[0])), 350000);
-    assert.equal(await owes(await seat(users[7])), null);
-    const phoneOf = async (u) => (await asUser(u, `select event_pay_phone($1) r`, [ev]))[0].r;
-    assert.deepEqual([(await phoneOf(users[0])).owes, (await phoneOf(users[7])).owes], [true, false]);
-    assert.deepEqual([day(await get(users[7]), FRI).mine.queue, day(await get(users[8]), FRI).mine.queue], [1, 2]);
-    assert.match((await told(users[0], 'festival_seat'))[0].body, /Du skylder Alex 3500 kr/);
-    assert.equal((await told(users[0], 'payment_due')).length, 0, 'one message, not two');
-    assert.match((await told(users[7], 'festival_queue'))[0].body, /skylder ingenting/);
-    const claims = await q(`select count(*)::int n, sum(amount_ore)::int s from event_payments where event_id = $1`, [ev]);
-    assert.deepEqual(Object.values(claims[0]), [8, 8 * 350000]);
-  });
-
-  await check('on the waiting list you may leave; «2 til» gives the next in line their seats', async () => {
-    await asUser(users[7], `select festival_leave($1, null, null, $2)`, [ev, FRI]);
-    assert.equal(await join(users[7], FRI), 'queue', 'back in line, last');
-    assert.equal(day(await get(users[8]), FRI).mine.queue, 1);
-    assert.equal(await book(FRI, 1, 10), 2);
-    assert.equal(await owes(await seat(users[8])), 350000);
-    await assert.rejects(book(FRI, 1, 8), /festival_seats_taken/);
-    await assert.rejects(open(FRI, 100000), /festival_booked/);
-    await assert.rejects(asUser(host, `select festival_close($1, $2)`, [ev, FRI]), /festival_booked/);
-  });
-
-  await check('both days come to one sum', async () => {
-    await open(SAT, 237500, host, 'Kategori 5');
-    for (const u of users.slice(0, 8)) await join(u, SAT, 237500);
-    assert.equal(await book(SAT, 1, 8), 8);
-    assert.equal(await owes(await seat(users[0])), 587500);
-    assert.equal((await q(`select adults n from event_tickets where member_id = $1`, [await seat(users[0])]))[0].n, 2);
-    assert.equal(await owes(await seat(users[8])), 350000, 'Friday only');
-  });
-
-  await check('full: one more waits. The owner lets somebody go: the seat and the bill pass on, and what was paid is owed back', async () => {
-    assert.equal(await join(users[9], FRI), 'queue');
-    const gone = await seat(users[0]);
-    const [{ id }] = await q(`select id from event_payments where event_id = $1 and from_member = $2`, [ev, gone]);
-    await asUser(users[0], `select event_payment($1, 'paid', $2)`, [ev, { payment_id: id }]);
-    await assert.rejects(asUser(users[1], `select festival_release($1, $2, $3)`, [ev, FRI, gone]), /not_allowed/);
-    await asUser(host, `select festival_release($1, $2, $3)`, [ev, FRI, gone]);
-    assert.ok(day(await get(users[9]), FRI).mine.seat_ore);
-    assert.equal(await owes(await seat(users[9])), 350000);
-    assert.equal(day(await get(host), FRI).seated, 10);
-    const back = await q(`select amount_ore::int n, from_member f from event_payments where event_id = $1 and to_member = $2`, [ev, gone]);
-    assert.deepEqual(back, [{ n: 350000, f: await seat(host) }], 'the organizer owes Friday back, not one of the others');
-    assert.equal((await q(`select count(*)::int n from event_payments where event_id = $1 and $2 not in (from_member, to_member)`, [ev, await seat(host)]))[0].n, 0, 'nobody pays another guest');
-  });
-
-  await check('taken off the plan by the organizer: the next in line gets the seat', async () => {
-    assert.equal(await join(users[10], FRI), 'queue');
-    const id = await seat(users[1]);
-    await asUser(host, `select remove_event_member($1)`, [id]);
-    assert.ok(day(await get(users[10]), FRI).mine.seat_ore);
-    const [t] = await q(`select count(*)::int n from event_tickets where event_id = $1`, [ev]);
-    const [a] = await q(`select count(distinct member_id)::int n from event_festival_answers where event_id = $1 and seat_ore is not null`, [ev]);
-    assert.equal(t.n, a.n);
-    assert.equal(day(await get(host), SAT).seated, 7);
-  });
-
-  await check('a booked table with a free seat: the others can be told. A full one: nothing to remind about', async () => {
-    assert.ok((await asUser(host, `select festival_remind($1, $2) r`, [ev, SAT]))[0].r > 0);
-    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1 and data ->> 'day' = $2 and body like '%Bordet er bestilt, og én plass er ledig.'`, [ev, SAT]))[0].n > 0, true);
-    await assert.rejects(asUser(host, `select festival_remind($1, $2)`, [ev, FRI]), /festival_not_open/);
-  });
-
-  await check('a mistake: unbooked, nobody owes for that day, and everyone is still signed up', async () => {
-    await asUser(host, `select festival_unbook($1, $2)`, [ev, SAT]);
-    const r = day(await get(host), SAT);
-    assert.deepEqual([r.seated, r.joined, r.tables.booked_at], [0, 7, null]);
-    assert.equal(await owes(await seat(users[2])), 350000);
-    await assert.rejects(rsvp(users[2], 'declined'), /festival_bound/);
-    await asUser(host, `select festival_close($1, $2)`, [ev, SAT]);
-    assert.equal(day(await get(host), SAT).joined, 0);
-    assert.match((await told(users[2], 'festival_closed'))[0].title, /ikke bord lørdag/);
-  });
-
-  await check('a guest who makes a profile keeps the answers, the seat and what is paid, also when already invited', async () => {
-    const g = (await byGuest()).me;
-    const [{ id }] = await q(`select id from event_payments where event_id = $1 and from_member = $2`, [ev, g]);
-    await asAnon(`select event_payment(null, 'paid', $1, $2)`, [{ payment_id: id }, guest]);
-    const me = await newUser('festgjest@example.com', { display_name: 'Gjest Uten App', username: 'gjestfest' });
-    await q(`insert into event_members (event_id, user_id, display_name) values ($1, $2, 'Gjest')`, [ev, me]);
-    const claimed = secret ? await asUser(me, `select claim_guest_identity($1) r`, [secret]) : await asUser(me, `select claim_guest_invite($1) r`, [guest]);
-    assert.ok(claimed[0].r);
-    const r = await get(me);
-    assert.deepEqual([r.me_attending, day(r, FRI).mine.seat_ore, day(r, SAT).mine.wish, r.wants_table], [true, 350000, 'want', true]);
-    assert.equal(day(r, FRI).seated, 10);
-    const rows = await q(`select amount_ore::int n, paid_at is not null p from event_payments where event_id = $1 and from_member = $2`, [ev, r.me]);
-    assert.deepEqual(rows, [{ n: 350000, p: true }]);
-  });
-
-  await check('an account that is deleted: the booked seat stays without a name, the rest goes', async () => {
-    const id = await seat(users[3]);
-    await answer(users[3], { [SAT]: 'want' });
-    await asUser(users[3], `select delete_my_account()`);
-    assert.equal((await q(`select display_name n from event_members where id = $1`, [id]))[0].n, 'En gjest');
-    assert.deepEqual((await q(`select day::text d from event_festival_answers where member_id = $1`, [id])).map((x) => x.d), [FRI]);
-  });
-
-  await check('nobody bound for good: a week after a deadline that led to nothing, you can leave', async () => {
-    await open(SAT, 237500);
-    await join(users[4], SAT, 237500);
-    await q(`update event_festival_days set deadline = now() - interval '3 days' where event_id = $1 and day = $2`, [ev, SAT]);
-    await assert.rejects(join(users[5], SAT, 237500), /festival_deadline/);
-    await assert.rejects(asUser(users[4], `select festival_leave($1, null, null, $2)`, [ev, SAT]), /festival_bound/);
-    await q(`update event_festival_days set deadline = now() - interval '8 days' where event_id = $1 and day = $2`, [ev, SAT]);
-    await asUser(users[4], `select festival_leave($1, null, null, $2)`, [ev, SAT]);
-    assert.equal(day(await get(users[4]), SAT).mine.accepted_at, null);
-  });
-
   await check('stays a festival, and is not over until its last day is', async () => {
     await assert.rejects(asUser(host, `select change_activity($1, 'sauna', '{}', 'sauna')`, [ev]), /type_locked/);
     const status = async () => (await q(`select status::text s from events where id = $1`, [ev]))[0].s;
@@ -6296,22 +6112,22 @@ console.log('\nFestival: dager, bindende påmelding til bord, venteliste og beta
     await q(`update events set selected_date = current_date - 5, end_date = current_date - 4 where id = $1`, [ev]);
     await q(`select generate_nudges()`);
     assert.equal(await status(), 'completed');
-    await assert.rejects(join(users[5], FRI), /event_closed/);
+    await assert.rejects(answer(users[5], { [FRI]: 'want' }), /event_closed/);
   });
 
   await check('the tables are shut, and a festival can be deleted with everything in it', async () => {
-    for (const t of ['event_festival_days', 'event_festival_answers', 'event_festival_members']) await assert.rejects(asUser(host, `select * from ${t}`), /permission denied/, t);
-    for (const f of [`festival_settle('${ev}', '${FRI}', null)`, `festival_charge('${ev}', null)`, `festival_mine('${ev}')`]) await assert.rejects(asUser(host, `select ${f}`), /permission denied/, f);
+    for (const t of ['event_festival_setup', 'event_festival_answers', 'event_festival_members']) await assert.rejects(asUser(host, `select * from ${t}`), /permission denied/, t);
+    for (const f of [`festival_mine('${ev}')`, `festival_setup_lock('${ev}')`]) await assert.rejects(asUser(host, `select ${f}`), /permission denied/, f);
     await q(`delete from events where id = $1`, [ev]);
     assert.equal((await q(`select count(*)::int n from event_festival_answers where event_id = $1`, [ev]))[0].n, 0);
   });
 }
 
-console.log('\nFestival: den som kommer sammen med noen, svarer, melder på og betaler for alle');
+console.log('\nFestival: den som kommer sammen med noen');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
   const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
-  const FRI = '2088-06-11', SAT = '2088-06-12', PRICE = 350000;
+  const FRI = '2088-06-11', SAT = '2088-06-12';
   const host = await newUser('parhost@example.com', { display_name: 'Vert Par', username: 'vertpar' });
   await q(`insert into profile_phones (user_id, phone, discoverable) values ($1, '+4798765432', false)`, [host]);
   const users = [];
@@ -6319,19 +6135,12 @@ console.log('\nFestival: den som kommer sammen med noen, svarer, melder på og b
   for (const u of users) { await as(host); await q('select send_friend_request($1)', [u]); await as(u); await q('select send_friend_request($1)', [host]); }
   const plan = { days: [{ date: FRI, acts: [] }, { date: SAT, acts: [] }], table: { min: 8, max: 10 } };
   const [{ r: made }] = await asUser(host, `select create_festival($1, $2) r`, [{ title: 'Parfestival', category: 'concert', time_hint: 'evening', member_user_ids: users, guest_names: ['Android Venn'] }, { start_date: FRI, end_date: SAT, plan }]);
-  const ev = made.event_id, guest = made.guests[0].token;
-  const deadline = (await q(`select (now() + interval '10 days')::text d`))[0].d;
+  const ev = made.event_id;
   const get = async (u) => (await asUser(u, `select get_festival($1) r`, [ev]))[0].r;
   const day = (r, d) => r.days.find((x) => x.day === d);
   const party = (u, names) => asUser(u, `select festival_answer(p_event_id => $1, p_party => $2)`, [ev, names]);
   const answer = (u, days, table = null) => asUser(u, `select festival_answer($1, null, null, $2, $3)`, [ev, days, table]);
-  const join = async (u, d, names = [], price = PRICE) => (await asUser(u, `select festival_join(p_event_id => $1, p_day => $2, p_price_ore => $3, p_companions => $4) r`, [ev, d, price, names]))[0].r;
-  const open = (d, price = PRICE) => asUser(host, `select festival_open($1, $2, 'Kategori 1', $3, 8, 10, $4)`, [ev, d, price, deadline]);
-  const book = async (d, tables, seats) => (await asUser(host, `select festival_book($1, $2, $3, $4) r`, [ev, d, tables, seats]))[0].r;
   const seat = async (u) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0].id;
-  const owes = async (id) => (await q(`select sum(amount_ore)::int n from event_payments where event_id = $1 and from_member = $2 and paid_at is null`, [ev, id]))[0].n;
-  const told = async (u, kind) => q(`select title, body from notifications where event_id = $1 and user_id = $2 and data ->> 'kind' = $3 order by created_at desc, id`, [ev, u, kind]);
-  const nums = (r, d) => [day(r, d).joined, day(r, d).seated];
   for (const u of users) await asUser(u, `update event_members set status = 'attending', responded_at = now() where event_id = $1 and user_id = $2`, [ev, u]);
 
   await check('names count everywhere, and are only shown to those on the plan', async () => {
@@ -6354,153 +6163,6 @@ console.log('\nFestival: den som kommer sammen med noen, svarer, melder på og b
     assert.deepEqual([(await get(users[2])).wants_table, (await get(users[2])).table_yes], [null, 3]);
     await answer(users[2], {}, true);
     assert.deepEqual([(await get(users[2])).party, (await get(users[2])).table_yes], [['Ida'], 5]);
-  });
-
-  await check('the app from before: one function of each name, and its yes is for one', async () => {
-    const n = await q(`select proname, count(*)::int n from pg_proc where proname in ('festival_answer', 'festival_join', 'festival_release') group by 1 order by 1`);
-    assert.deepEqual(n.map((x) => x.n), [1, 1, 1]);
-    await open(FRI);
-    assert.equal((await asUser(users[2], `select festival_join(p_event_id => $1, p_token => null, p_secret => null, p_day => $2, p_price_ore => $3) r`, [ev, FRI, PRICE]))[0].r, 'joined');
-    const r = await get(users[2]);
-    assert.deepEqual([day(r, FRI).mine.companions, day(r, FRI).joined, r.party], [[], 1, ['Ida']]);
-    await asUser(users[2], `select festival_answer(p_event_id => $1, p_token => null, p_secret => null, p_days => $2, p_table => null)`, [ev, { [SAT]: 'can' }]);
-    assert.deepEqual((await get(users[2])).party, ['Ida']);
-    await asUser(host, `select festival_release(p_event_id => $1, p_day => $2, p_member_id => $3)`, [ev, FRI, await seat(users[2])]);
-    assert.deepEqual(nums(await get(host), FRI), [0, 0]);
-  });
-
-  await check('one yes for two: binding for both, fewer is refused, and another name is fine', async () => {
-    await assert.rejects(join(users[0], FRI, ['Kari Nordmann'], 100), /festival_price_changed/);
-    assert.equal(await join(users[0], FRI, ['Kari Nordmann']), 'joined');
-    assert.deepEqual(nums(await get(host), FRI), [2, 0]);
-    const [n] = await told(host, 'festival_joined');
-    assert.deepEqual([n.title, n.body], ['Par1 og Kari Nordmann er med på bord fredag', 'Mangler 6 til første bord.']);
-    await assert.rejects(join(users[0], FRI, []), /festival_bound/);
-    await assert.rejects(asUser(users[0], `select festival_leave($1, null, null, $2)`, [ev, FRI]), /festival_bound/);
-    await assert.rejects(party(users[0], ['Per']), /festival_party_at_table/);
-    await join(users[0], FRI, ['Per']);
-    assert.deepEqual(day(await get(users[0]), FRI).mine.companions, ['Per']);
-    await party(users[0], ['Per']);
-    assert.equal((await told(host, 'festival_joined')).length, 2, 'another name is not news');
-  });
-
-  await check('somebody who answers themselves can be signed up without being counted twice among those who can', async () => {
-    await join(users[1], FRI, ['Par9', 'Ny Venn']);
-    const r = await get(users[1]);
-    assert.deepEqual([day(r, FRI).mine.companions, r.party], [['Par9', 'Ny Venn'], ['Ny Venn']]);
-    await asUser(host, `select festival_release($1, $2, $3, 'Ny Venn')`, [ev, FRI, await seat(users[1])]);
-    assert.match((await told(users[1], 'festival_released'))[0].title, /^Ny Venn er meldt av bordet fredag$/);
-    assert.match((await told(users[1], 'festival_released'))[0].body, /Du er fortsatt påmeldt/);
-    assert.deepEqual(nums(await get(host), FRI), [4, 0]);
-  });
-
-  await check('more people after the yes: to the end of the line', async () => {
-    for (const u of users.slice(2, 5)) await join(u, FRI);
-    // Par1 (2), Par2 (2), Par3, Par4, Par5: seven. Par2 becomes three, and stands last.
-    await join(users[1], FRI, ['Par9', 'Ny Venn']);
-    await join(users[5], FRI);
-    const order = day(await get(host), FRI).people.filter((p) => p.accepted).map((p) => p.name);
-    assert.deepEqual(order, ['Par1', 'Par3', 'Par4', 'Par5', 'Par2', 'Par6']);
-    assert.deepEqual(nums(await get(host), FRI), [9, 0]);
-  });
-
-  await check('together or not at all: three don’t fit in two seats, those behind them do, and the rest is empty', async () => {
-    // Eight seats: Par1+1, Par3, Par4, Par5 = 5, Par2+2 = 8, then Par6 waits.
-    assert.equal(await book(FRI, 1, 8), 8);
-    assert.equal(await owes(await seat(users[0])), 2 * PRICE);
-    assert.equal(await owes(await seat(users[1])), 3 * PRICE);
-    assert.match((await told(users[1], 'festival_seat'))[0].title, /^Dere har plass ved bordet fredag/);
-    assert.match((await told(users[1], 'festival_seat'))[0].body, /Du skylder Vert 10500 kr for 3 plasser/);
-    assert.equal((await q(`select adults n from event_tickets where member_id = $1`, [await seat(users[1])]))[0].n, 3);
-    await asUser(host, `select festival_unbook($1, $2)`, [ev, FRI]);
-    // Par6 takes two along (three), and Par7 comes after: with ten seats, eight are taken, so the three wait and the one gets a seat.
-    await join(users[5], FRI, ['A', 'B']);
-    await join(users[6], FRI);
-    assert.equal(await book(FRI, 1, 10), 9);
-    const r = await get(host);
-    assert.deepEqual(nums(r, FRI), [12, 9]);
-    assert.deepEqual(day(r, FRI).people.filter((p) => p.accepted && !p.seat).map((p) => p.name), ['Par6']);
-    assert.match((await told(users[5], 'festival_queue'))[0].body, /Det var ikke plass til alle 3\. Dere skylder ingenting nå/);
-    assert.equal(await owes(await seat(users[5])), null);
-    await assert.rejects(book(FRI, 1, 8), /festival_seats_taken/);
-  });
-
-  await check('at the table: one more when there is a seat, not when there isn’t', async () => {
-    await assert.rejects(join(users[0], FRI, ['Per', 'X', 'Y']), /festival_no_room/);
-    assert.equal(await join(users[0], FRI, ['Per', 'X']), 'seat');
-    assert.deepEqual(nums(await get(host), FRI), [13, 10]);
-    assert.equal(await owes(await seat(users[0])), 3 * PRICE);
-    await assert.rejects(join(users[2], FRI, ['Z']), /festival_no_room/);
-    assert.match((await told(host, 'festival_joined'))[0].body, /Fikk en ledig plass\. Par1 skylder deg 10500 kr/);
-  });
-
-  await check('one of them is let go after it is paid: exactly one seat is owed back, and those who wait get what they fit in', async () => {
-    const id = await seat(users[0]);
-    const [{ id: pay }] = await q(`select id from event_payments where event_id = $1 and from_member = $2`, [ev, id]);
-    await asUser(users[0], `select event_payment($1, 'paid', $2)`, [ev, { payment_id: pay }]);
-    await asUser(host, `select festival_release($1, $2, $3, 'X')`, [ev, FRI, id]);
-    assert.deepEqual(await q(`select amount_ore::int n, from_member f from event_payments where event_id = $1 and to_member = $2`, [ev, id]), [{ n: PRICE, f: await seat(host) }]);
-    assert.deepEqual([nums(await get(host), FRI), day(await get(users[5]), FRI).mine.seat_ore], [[12, 9], null]);
-    // The three who wait become one, and get the seat.
-    assert.equal(await join(users[5], FRI, []), 'seat');
-    assert.equal(await owes(await seat(users[5])), PRICE);
-    assert.deepEqual(nums(await get(host), FRI), [10, 10]);
-  });
-
-  await check('a new price asks all of them again', async () => {
-    await open(SAT);
-    await join(users[7], SAT, ['En', 'To']);
-    await open(SAT, 325000);
-    const r = await get(users[7]);
-    assert.deepEqual([day(r, SAT).joined, day(r, SAT).mine.companions, day(r, SAT).mine.accepted_at], [0, [], null]);
-  });
-
-  await check('without the app: a guest signs up two through the link', async () => {
-    await asAnon(`select respond_rsvp($1, true)`, [guest]);
-    await asAnon(`select festival_answer(p_token => $1, p_days => $2, p_table => true, p_party => $3)`, [guest, { [SAT]: 'want' }, ['Kjæreste']]);
-    assert.equal((await asAnon(`select festival_join(p_token => $1, p_day => $2, p_price_ore => 325000, p_companions => $3) r`, [guest, SAT, ['Kjæreste']]))[0].r, 'joined');
-    const [{ r }] = await asAnon(`select get_festival(null, $1) r`, [guest]);
-    assert.deepEqual([day(r, SAT).joined, day(r, SAT).mine.companions, r.party], [2, ['Kjæreste'], ['Kjæreste']]);
-  });
-
-  await check('ten people both days at the highest price', async () => {
-    await open(SAT, 10000000);
-    const nine = Array.from({ length: 9 }, (_, i) => `Venn ${i + 1}`);
-    await join(users[8], SAT, nine, 10000000);
-    assert.equal(await book(SAT, 1, 10), 10);
-    assert.equal(await owes(await seat(users[8])), 100000000);
-    assert.equal((await q(`select adults n from event_tickets where member_id = $1`, [await seat(users[8])]))[0].n, 10);
-  });
-
-  await check('a guest who signed up two and then makes a profile keeps both, also when already on the plan', async () => {
-    const [{ r: p2 }] = await asUser(host, `select create_festival($1, $2) r`, [{ title: 'Profilfestival', category: 'concert', time_hint: 'evening', member_user_ids: [], guest_names: ['Ny', 'Invitert', 'Dobbel'] }, { start_date: FRI, end_date: FRI, plan }]);
-    const pe = p2.event_id;
-    const view = async (u) => (await asUser(u, `select get_festival($1) r`, [pe]))[0].r;
-    const money = async (id) => [(await q(`select sum(amount_ore)::int n from event_payments where event_id = $1 and from_member = $2`, [pe, id]))[0].n, (await q(`select adults n from event_tickets where member_id = $1`, [id]))[0]?.n];
-    await asUser(host, `select festival_open($1, $2, 'Kategori 1', $3, 8, 10, $4)`, [pe, FRI, PRICE, deadline]);
-    const nyUser = await newUser('parny@example.com', { display_name: 'Ny Profil', username: 'parny' });
-    const invited = await newUser('parinv@example.com', { display_name: 'Invitert Profil', username: 'parinv' });
-    const both = await newUser('pardobbel@example.com', { display_name: 'Dobbel Profil', username: 'pardobbel' });
-    // Both of these were on the plan with an account before they opened the link: one had only answered about a table, one had signed up alone.
-    for (const u of [invited, both]) await q(`insert into event_members (event_id, user_id, role, status, responded_at) values ($1, $2, 'guest', 'attending', now())`, [pe, u]);
-    await asUser(invited, `select festival_answer($1, null, null, '{}', true)`, [pe]);
-    await asUser(both, `select festival_join(p_event_id => $1, p_day => $2, p_price_ore => $3, p_companions => '{}')`, [pe, FRI, PRICE]);
-    for (const g of p2.guests) {
-      await asAnon(`select respond_rsvp($1, true)`, [g.token]);
-      await asAnon(`select festival_answer(p_token => $1, p_days => $2, p_party => $3)`, [g.token, { [FRI]: 'want' }, ['Kjæreste']]);
-      await asAnon(`select festival_join(p_token => $1, p_day => $2, p_price_ore => $3, p_companions => $4)`, [g.token, FRI, PRICE, ['Kjæreste']]);
-    }
-    await asUser(host, `select festival_book($1, $2, 1, 8)`, [pe, FRI]);
-    assert.deepEqual(nums(await view(host), FRI), [7, 7]);
-    const claim = async (u, i) => { assert.ok((await asUser(u, `select claim_guest_invite($1) r`, [p2.guests[i].token]))[0].r); return view(u); };
-    for (const [u, i, people] of [[nyUser, 0, 7], [invited, 1, 7], [both, 2, 6]]) {
-      const r = await claim(u, i);
-      const m = day(r, FRI).mine;
-      assert.deepEqual([m.companions, m.seat_ore, r.party, r.wants_table], [['Kjæreste'], 2 * PRICE, ['Kjæreste'], true], `guest ${i}`);
-      assert.deepEqual(nums(r, FRI), [people, people], `guest ${i}`);
-      assert.deepEqual(await money(r.me), [2 * PRICE, 2], `guest ${i}`);
-    }
-    await q(`delete from events where id = $1`, [pe]);
   });
 
   await check('a plan with a limit: those who come along take places too', async () => {
@@ -6566,14 +6228,8 @@ console.log('\nFestival: den som kommer sammen med noen, svarer, melder på og b
     await add(users[1], a, 'Fra Medarrangør');
     assert.deepEqual(await names(a), ['Fra Medarrangør']);
 
-    // A table is their own binding yes: nobody is signed up or owes anything by this, and one who is can't be taken away.
-    await asUser(host, `select festival_open($1, $2, 'Kategori 1', $3, 8, 10, $4)`, [pe, FRI, PRICE, deadline]);
-    await add(host, a, 'Kari');
-    assert.equal((await q(`select count(*)::int n from event_festival_answers where event_id = $1 and accepted_at is not null`, [pe]))[0].n, 0);
-    assert.equal((await q(`select count(*)::int n from event_payments where event_id = $1`, [pe]))[0].n, 0);
-    await asUser(users[0], `select festival_join(p_event_id => $1, p_day => $2, p_price_ore => $3, p_companions => $4)`, [pe, FRI, PRICE, ['Kari']]);
-    await assert.rejects(take(host, a, 'Kari'), /companion_at_table/);
     await take(host, a, 'Fra Medarrangør');
+    await add(host, a, 'Kari');
 
     // Nine, and the limit of the plan.
     for (let i = 1; i <= 8; i++) await add(host, a, `Venn ${i}`);
@@ -6601,13 +6257,717 @@ console.log('\nFestival: den som kommer sammen med noen, svarer, melder på og b
     await q(`delete from events where id = $1`, [plain.event_id]);
   });
 
-  await check('an account that is deleted: the names go, the seats stay counted', async () => {
-    const id = await seat(users[1]);
-    await asUser(users[1], `select delete_my_account()`);
-    assert.deepEqual((await q(`select companions c, seat_ore n from event_festival_answers where member_id = $1`, [id]))[0], { c: ['Gjest', 'Gjest'], n: 3 * PRICE });
-    assert.equal((await q(`select count(*)::int n from event_festival_members where member_id = $1`, [id]))[0].n, 0);
-    assert.deepEqual(nums(await get(host), FRI), [10, 10]);
-    for (const f of [`festival_seated('${ev}', '${FRI}')`, `festival_names('{A}')`, `festival_places('${ev}', 1)`]) await assert.rejects(asUser(host, `select ${f}`), /permission denied/, f);
+}
+
+console.log('\nFestival: svar, betaling og påmelding, og så bestilles billettene');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const FRI = '2086-06-14', SAT = '2086-06-15', PRICE = 237500;
+  const plain = (s) => s?.replaceAll('\u00a0', ' ');
+  const host = await newUser('emma@fest.example.com', { display_name: 'Emma Vert', username: 'emmavert' });
+  const names = ['Jonas', 'Nora', 'Vilde', 'Oskar', 'Marius', 'Thea', 'Sofie', 'Erik', 'Ida', 'Lars', 'Maja', 'Henrik'];
+  const id = {};
+  for (const n of names) id[n] = await newUser(`${n.toLowerCase()}@fest.example.com`, { display_name: `${n} Fest`, username: `${n.toLowerCase()}fest86` });
+  const everyone = names.map((n) => id[n]);
+  for (const u of everyone) { await as(host); await q('select send_friend_request($1)', [u]); await as(u); await q('select send_friend_request($1)', [host]); }
+  const plan = { days: [FRI, SAT].map((date) => ({ date, acts: [] })), table: { min: 8, max: 10 } };
+  const at = async (days, time) => (await q(`select ((((now() at time zone 'Europe/Oslo')::date + $1::int) + $2::time) at time zone 'Europe/Oslo')::text t`, [days, time]))[0].t;
+  const dayOf = async (days) => (await q(`select ((now() at time zone 'Europe/Oslo')::date + $1::int)::text d`, [days]))[0].d;
+  const deadline = await at(10, '20:00');
+  let ev, links, open, deleted;
+  const make = async (people = names, guests = [], over = {}) => {
+    const [{ r }] = await asUser(host, `select create_festival($1, $2) r`, [{ title: 'Bordfestival', category: 'concert', time_hint: 'evening', member_user_ids: people.map((n) => id[n]), guest_names: guests }, { start_date: FRI, end_date: SAT, plan, ...over }]);
+    ev = r.event_id; open = r.invite_token; links = Object.fromEntries(r.guests.map((g, i) => [guests[i], g.token]));
+    return r;
+  };
+  const send = (over = {}, u = host) => { const o = { days: [FRI], category: 'Kategori 5', price: PRICE, min: 8, max: 10, goal: 2, deadline, ...over }; return asUser(u, `select festival_send_out($1, $2, $3, $4, $5, $6, $7, $8)`, [ev, o.days, o.category, o.price, o.min, o.max, o.goal, o.deadline]); };
+  const get = async (who = host) => (await asUser(id[who] ?? who, `select get_festival($1) r`, [ev]))[0].r;
+  const via = async (token, secret = null) => (await asAnon(`select get_festival(null, $1, $2) r`, [token, secret]))[0].r;
+  const come = async (...people) => { for (const n of people) await asUser(id[n], `update event_members set status = 'attending', responded_at = now() where event_id = $1 and user_id = $2`, [ev, id[n]]); };
+  const decline = (n) => asUser(id[n], `update event_members set status = 'declined', responded_at = now() where event_id = $1 and user_id = $2`, [ev, id[n]]);
+  const seat = async (n) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, id[n] ?? n]))[0]?.id;
+  const yes = (n, party = [], others = null, price = PRICE) => asUser(id[n], `select festival_signup_set(p_event_id => $1, p_price_ore => $2, p_names => $3, p_others => $4)`, [ev, price, party, others && JSON.stringify(others)]);
+  const mine = async (n) => (await get(n)).signup.mine;
+  const unpaid = async (n) => (await mine(n)).orders.find((o) => ['unpaid', 'asked', 'waiting'].includes(o.state));
+  const pay = async (n, paid = true) => { const o = paid ? await unpaid(n) : (await mine(n)).orders.find((x) => x.state === 'paid'); await asUser(id[n], `select festival_order_pay(p_order => $1, p_paid => $2, p_amount_ore => $3, p_event_id => $4)`, [o.id, paid, o.amount_ore, ev]); return o.id; };
+  const wait = async (n, until, note = null) => { const o = await unpaid(n); await asUser(id[n], `select festival_order_wait(p_order => $1, p_until => $2, p_note => $3, p_event_id => $4)`, [o.id, until, note, ev]); return o.id; };
+  const reply = (order, a, u = host) => asUser(u, `select festival_order_answer($1, $2)`, [order, a]);
+  const paid = async (n, party = []) => { await yes(n, party); const o = await pay(n); await reply(o, 'confirm'); return o; };
+  const told = async (who, kind = null) => (await q(`select title, body, type from notifications where event_id = $1 and user_id = $2 and ($3::text is null or data ->> 'kind' = $3) order by created_at desc, id`, [ev, id[who] ?? who, kind])).map((x) => ({ ...x, title: plain(x.title), body: plain(x.body) }));
+  const forget = () => q(`delete from notifications where event_id = $1`, [ev]);
+  const asks = async (u) => ((await asUser(id[u] ?? u, `select my_questions() r`))[0].r.events.find((e) => e.event_id === ev)?.needs ?? []);
+  const book = (tables, seats, held, out = [], u = host) => asUser(u, `select festival_book_seats($1, $2, $3, $4, $5)`, [ev, tables, seats, held, out]);
+  const cron = async (t) => { await as(null); await q(`select run_festival_signup($1)`, [t]); assert.deepEqual(await q(`select message from cron_errors where step = 'run_festival_signup'`), []); };
+  const money = async (u) => (await asUser(id[u] ?? u, `select get_my_money() r`))[0].r;
+  const drop = () => q(`delete from events where id = $1`, [ev]);
+  const state = async () => { const s = (await get()).signup; return [s.coming, s.held]; };
+
+  await check('sent out by the owner, with a number to pay to, a price, tables that add up and a time limit', async () => {
+    await make(names, ['Uten App', 'Gjest To']);
+    await come('Jonas', 'Nora', 'Vilde', 'Oskar', 'Marius', 'Thea');
+    await asUser(id.Oskar, `select festival_answer(p_event_id => $1, p_days => $2)`, [ev, { [FRI]: 'no', [SAT]: 'want' }]);
+    await asUser(host, `select festival_answer(p_event_id => $1, p_days => $2, p_party => $3)`, [ev, { [FRI]: 'want' }, ['Filip']]);
+    await assert.rejects(send({}, id.Jonas), /not_allowed/);
+    await assert.rejects(asAnon(`select festival_send_out($1, '{}', null, 1, 1, 1, 1, now())`, [ev]), /permission denied/);
+    await assert.rejects(send(), /phone_required/);
+    await asUser(host, `insert into profile_phones (user_id, phone, discoverable) values ($1, '+4790112233', false)`, [host]);
+    await assert.rejects(send({ price: 5 }), /festival_bad_price/);
+    await assert.rejects(send({ min: 10, max: 8 }), /festival_bad_seats/);
+    await assert.rejects(send({ goal: 0 }), /festival_bad_seats/);
+    await assert.rejects(send({ days: [] }), /festival_bad_days/);
+    await assert.rejects(send({ days: ['2086-06-20'] }), /festival_bad_days/);
+    await assert.rejects(send({ deadline: await at(-1, '12:00') }), /festival_bad_deadline/);
+    await assert.rejects(send({ deadline: '2086-06-14T18:00:00Z' }), /festival_bad_deadline/);
+    assert.equal((await get()).signup, null);
+    await forget();
+    await send();
+    const r = await get();
+    assert.deepEqual([r.setup.decided, r.signup.days, r.signup.category, r.signup.price_ore, r.signup.goal_tables, r.signup.booked_at], [[FRI], [FRI], 'Kategori 5', PRICE, 2, null]);
+    assert.deepEqual(Object.values((await q(`select selected_date::text a, end_date::text b from events where id = $1`, [ev]))[0]), [FRI, FRI]);
+    // The organizer goes, with the one they bring, and owes nobody anything.
+    assert.deepEqual([r.signup.coming, r.signup.held, r.signup.mine.orders[0].state, r.signup.mine.orders[0].seats.map((s) => s.name)], [8, 2, 'confirmed', ['Emma', 'Filip']]);
+  });
+
+  await check('everybody hears it once: what day, what it costs and until when', async () => {
+    const until = plain((await q(`select festival_date_text(($1::timestamptz at time zone 'Europe/Oslo')::date) t`, [deadline]))[0].t);
+    assert.deepEqual(await told('Jonas'), [{ title: 'Det blir fredag 14. juni 🎪', body: `Bordfestival. Blir du med? 2 375 kr per person. Svar og betal innen ${until}.`, type: 'date_locked' }]);
+    assert.match((await told('Oskar'))[0].body, /^Bordfestival\. Du sa at du ikke kan da\. Har det endret seg\? 2 375 kr/);
+    assert.equal((await told('Lars')).length, 1, 'invited, and has never answered');
+    assert.equal((await told(host)).length, 0);
+    assert.deepEqual([await asks('Jonas'), await asks('Lars'), await asks(host)], [['signup'], ['rsvp', 'signup'], []]);
+  });
+
+  await check('apps from before see a festival without tables', async () => {
+    const r = await get('Jonas');
+    assert.deepEqual([r.days.map((d) => d.tables), r.setup.signup_days, r.setup.max_tables, r.setup.collect_early, r.days[0].mine], [[null, null], 14, null, false, null]);
+    assert.deepEqual([r.days[0].joined, r.days[0].seated], [0, 0]);
+  });
+
+  await check('«Vi blir med»: one answer for me and those I bring, at the price that was shown, and nobody is signed up yet', async () => {
+    await assert.rejects(yes('Jonas', ['Ida'], null, 100), /festival_price_changed/);
+    await yes('Jonas', [' Amalie  Berg ', 'Selma']);
+    const m = await mine('Jonas');
+    assert.deepEqual([m.orders.length, m.orders[0].state, m.orders[0].amount_ore, m.orders[0].seats.map((s) => [s.name, s.yes])], [1, 'unpaid', 3 * PRICE, [['Jonas', true], ['Amalie Berg', true], ['Selma', true]]]);
+    assert.deepEqual([m.seat.held, m.seat.confirmed, m.pay_to, m.phone_known], [false, false, '+4790112233', false]);
+    assert.deepEqual([await state(), await asks('Jonas')], [[10, 2], ['pay']]);
+    // Once more, with one fewer: not paid, so it is free to change.
+    await yes('Jonas', ['Amalie Berg']);
+    assert.equal((await unpaid('Jonas')).amount_ore, 2 * PRICE);
+    // Invited and never answered: «Kommer» and the table in one go.
+    await yes('Lars');
+    assert.equal((await q(`select status::text s from event_members where id = $1`, [await seat('Lars')]))[0].s, 'attending');
+    assert.deepEqual(await asks('Lars'), ['pay']);
+  });
+
+  await check('nobody else sees who hasn’t paid, or the number', async () => {
+    const r = await get('Nora');
+    assert.deepEqual([r.signup.manage, r.signup.mine.pay_to, r.signup.mine.orders, r.signup.mine.seat], [null, null, [], null]);
+    const text = JSON.stringify(r);
+    for (const word of ['unpaid', '90112233', 'wait_note', 'asked']) assert.ok(!text.includes(word), word);
+    assert.deepEqual(r.signup.people.filter((p) => p.host === r.signup.people.find((x) => x.name === 'Jonas').member).map((p) => [p.name, p.in, p.signed_up]), [['Jonas', false, false], ['Amalie Berg', false, false]]);
+    const link = (await via(open)).signup;
+    assert.deepEqual([link.price_ore, link.coming, link.mine, link.people, link.manage], [PRICE, 10, null, null, null], 'with only the link: what it is, and not who');
+    const nobody = await newUser('ingen@fest.example.com', { display_name: 'Ingen Her', username: 'ingenher86' });
+    assert.equal(await get(nobody), null);
+  });
+
+  await check('«Jeg har betalt» keeps the seats, and the organizer’s «Pengene er kommet» signs them up', async () => {
+    await forget();
+    const o = await pay('Jonas');
+    assert.deepEqual([await state(), (await mine('Jonas')).seat.held, await asks('Jonas'), await asks(host)], [[10, 4], true, [], ['check']]);
+    assert.deepEqual((await told(host)).map((x) => [x.title, x.body]), [['Jonas har betalt 4 750 kr', 'Bordfestival. For to plasser. Har du fått pengene? Bekreft det i planen, så er plassen klar.']]);
+    await pay('Jonas', false);
+    assert.deepEqual([await state(), await asks('Jonas')], [[10, 2], ['pay']]);
+    await assert.rejects(asUser(id.Jonas, `select festival_order_pay(p_order => $1, p_paid => true, p_amount_ore => 1, p_event_id => $2)`, [o, ev]), /festival_price_changed/);
+    await assert.rejects(asUser(id.Nora, `select festival_order_pay(p_order => $1, p_paid => true, p_amount_ore => $3, p_event_id => $2)`, [o, ev, 2 * PRICE]), /festival_order_gone/, 'somebody else’s');
+    await pay('Jonas');
+    for (const u of [id.Jonas, id.Nora]) await assert.rejects(reply(o, 'confirm', u), /not_allowed/);
+    await forget();
+    await reply(o, 'confirm');
+    await reply(o, 'confirm');
+    assert.deepEqual((await told('Jonas')).map((x) => [x.title, x.body]), [['Dere er påmeldt 🎪', 'Bordfestival. Emma har fått 4 750 kr for to plasser.']]);
+    assert.deepEqual([(await mine('Jonas')).seat.confirmed, (await mine('Jonas')).pay_to, await asks(host)], [true, null, []]);
+  });
+
+  await check('paid is binding: neither «Kan ikke» nor one fewer. Another name, and one more to pay for, is fine', async () => {
+    await assert.rejects(decline('Jonas'), /festival_bound/);
+    await assert.rejects(yes('Jonas', []), /festival_party_at_table/);
+    await assert.rejects(asUser(id.Jonas, `select festival_answer(p_event_id => $1, p_party => '{}')`, [ev]), /festival_party_at_table/);
+    const s = (await mine('Jonas')).orders[0].seats.find((x) => x.name === 'Amalie Berg');
+    await asUser(id.Jonas, `select festival_seat_name(p_seat => $1, p_name => $2, p_event_id => $3)`, [s.id, 'Julie', ev]);
+    assert.deepEqual([(await get('Jonas')).party, (await mine('Jonas')).orders[0].seats.map((x) => x.name)], [['Julie'], ['Jonas', 'Julie']]);
+    await yes('Jonas', ['Julie', 'Selma']);
+    const m = await mine('Jonas');
+    assert.deepEqual(m.orders.map((o) => [o.state, o.amount_ore]), [['confirmed', 2 * PRICE], ['unpaid', PRICE]]);
+    assert.deepEqual([await asks('Jonas'), m.pay_to], [['pay'], '+4790112233']);
+    await yes('Jonas', ['Julie']);
+    assert.equal((await mine('Jonas')).orders.length, 1, 'not paid: gone again');
+    await decline('Lars');
+    assert.deepEqual(await state(), [9, 4]);
+  });
+
+  await check('«Jeg betaler for flere»: those on the plan, and those they bring', async () => {
+    await yes('Vilde', ['Henning']);
+    await forget();
+    await yes('Nora', [], [{ member: await seat('Marius') }, { member: await seat('Vilde') }, { host: await seat('Vilde'), name: 'Henning' }, { member: await seat('Ida') }]);
+    const o = await unpaid('Nora');
+    assert.deepEqual([o.amount_ore, o.seats.map((s) => [s.name, s.yes])], [5 * PRICE, [['Nora', true], ['Vilde', true], ['Henning', true], ['Marius', false], ['Ida', false]]]);
+    assert.deepEqual((await told('Marius')).map((x) => [x.title, x.body]), [['Nora betaler for deg', 'Bordfestival. Bekreft at du blir med. Plassen er din når pengene er kommet fram.']]);
+    assert.deepEqual([(await mine('Vilde')).seat.payer, (await mine('Vilde')).orders.length, await asks('Vilde'), await asks('Marius')], ['Nora', 0, [], ['signup']]);
+    // Marius says yes, and pays nothing.
+    await asUser(id.Marius, `select festival_seat_yes($1)`, [ev]);
+    assert.deepEqual([await asks('Marius'), (await mine('Marius')).seat.yes, (await mine('Marius')).orders], [[], true, []]);
+    // Ida isn't coming.
+    await forget();
+    await decline('Ida');
+    assert.deepEqual([(await unpaid('Nora')).amount_ore, (await told('Nora')).map((x) => [x.title, x.body])], [4 * PRICE, [['Ida kan ikke likevel', 'Bordfestival. Du trenger ikke betale for Ida.']]]);
+    // Chosen, but nobody has paid: whoever wants to pay for themselves does.
+    await yes('Vilde', ['Henning']);
+    assert.deepEqual([(await unpaid('Nora')).amount_ore, (await unpaid('Vilde')).amount_ore], [3 * PRICE, PRICE], 'Henning is still with Nora until Vilde is chosen away');
+    await yes('Nora', [], [{ member: await seat('Marius') }]);
+    assert.deepEqual([(await unpaid('Nora')).amount_ore, (await unpaid('Vilde')).amount_ore], [2 * PRICE, 2 * PRICE]);
+    await yes('Nora', [], []);
+    assert.deepEqual([(await unpaid('Nora')).amount_ore, (await unpaid('Marius')).amount_ore], [PRICE, PRICE], 'back to those who said yes');
+    await yes('Nora', [], [{ member: await seat('Marius') }]);
+    // Somebody who has a seat can't be paid for twice.
+    await assert.rejects(yes('Vilde', ['Henning'], [{ member: await seat('Jonas') }]), /festival_has_place/);
+    await assert.rejects(yes('Vilde', ['Henning'], [{ member: await seat('Ida') }]), /festival_person_gone/);
+    await assert.rejects(yes('Vilde', ['Henning'], [{ host: await seat('Jonas'), name: 'Ukjent' }]), /festival_person_gone/);
+  });
+
+  await check('paid for by somebody else and can’t after all: the one who paid chooses who gets the seat', async () => {
+    await reply(await pay('Nora'), 'confirm');
+    assert.deepEqual((await told('Marius', 'festival_in')).map((x) => [x.title, x.body]), [['Du er påmeldt 🎪', 'Bordfestival. Nora har betalt for deg.']]);
+    const before = await state();
+    await decline('Marius');
+    assert.deepEqual(await state(), before, 'the seat is still kept');
+    assert.match((await told('Nora', 'festival_seat_free'))[0].body, /Plassen du har betalt for, er ledig\. Skriv hvem som får den\./);
+    const free = (await mine('Nora')).orders[0].seats.find((s) => !s.name);
+    await asUser(id.Nora, `select festival_seat_name(p_seat => $1, p_member => $2, p_event_id => $3)`, [free.id, await seat('Thea'), ev]);
+    assert.deepEqual([await asks('Thea'), (await told('Thea', 'festival_paid_for'))[0].title], [['signup'], 'Nora har en plass til deg']);
+    await asUser(id.Thea, `select festival_seat_yes($1)`, [ev]);
+    assert.deepEqual([(await mine('Thea')).seat.confirmed, await asks('Thea')], [true, []]);
+  });
+
+  await check('«Kan jeg betale senere?»: a date and a word, and the organizer says yes or no', async () => {
+    await yes('Sofie');
+    await forget();
+    await assert.rejects(wait('Sofie', await dayOf(0)), /festival_bad_wait/);
+    await assert.rejects(wait('Sofie', FRI), /festival_bad_wait/);
+    const day = await dayOf(20);
+    const o = await wait('Sofie', day, 'Lønn den 20.');
+    const said = plain((await q(`select festival_date_text($1::date) t`, [day]))[0].t);
+    assert.deepEqual((await told(host)).map((x) => [x.title, x.body]), [[`Sofie spør om å betale ${said}`, 'Bordfestival. «Lønn den 20.» Svar ja eller nei i planen.']]);
+    assert.deepEqual([(await unpaid('Sofie')).state, await asks('Sofie'), await asks(host), (await mine('Sofie')).seat.held], ['asked', [], ['check'], false]);
+    assert.ok(!JSON.stringify(await get('Nora')).includes('Lønn'), 'only the two of them');
+    const [h0] = [(await state())[1]];
+    await reply(o, 'wait_yes');
+    assert.deepEqual([(await state())[1], (await unpaid('Sofie')).state, (await mine('Sofie')).seat.held, (await mine('Sofie')).seat.confirmed, await asks(host)], [h0 + 1, 'waiting', true, false, []]);
+    assert.deepEqual((await told('Sofie')).map((x) => [x.title, x.body]), [[`Emma sa ja: betal ${said}`, 'Bordfestival. Plassen er holdt av til deg.']]);
+    // On the day, and the day after.
+    await forget();
+    await cron(await at(19, '12:00'));
+    assert.equal((await told('Sofie', 'festival_wait_due')).length, 0);
+    await cron(await at(20, '12:00'));
+    await cron(await at(20, '13:00'));
+    assert.deepEqual((await told('Sofie', 'festival_wait_due')).map((x) => x.title), ['I dag skulle du betale Emma 2 375 kr']);
+    assert.equal((await told(host, 'festival_wait_late')).length, 0);
+    await cron(await at(21, '12:00'));
+    await cron(await at(22, '12:00'));
+    assert.deepEqual([(await told('Sofie', 'festival_wait_due')).length, (await told(host, 'festival_wait_late')).map((x) => x.title)], [2, ['Sofie har ikke betalt ennå']]);
+    await reply(await pay('Sofie'), 'confirm');
+    // No, and then they pay after all. And «det er ikke kommet».
+    await yes('Erik');
+    const e = await wait('Erik', day);
+    await forget();
+    await reply(e, 'wait_no');
+    assert.match((await told('Erik'))[0].title, /^Emma kan ikke vente på pengene$/);
+    assert.deepEqual([(await unpaid('Erik')).state, (await unpaid('Erik')).wait_no, await asks('Erik')], ['unpaid', true, ['pay']]);
+    await pay('Erik');
+    await forget();
+    await reply(e, 'missing');
+    assert.deepEqual((await told('Erik')).map((x) => [x.title, x.body]), [['Emma har ikke fått pengene', 'Bordfestival. Sjekk i Vipps at de 2 375 kronene er sendt, og trykk «Jeg har betalt» på nytt.']]);
+    assert.deepEqual([(await unpaid('Erik')).state, await asks('Erik')], ['unpaid', ['pay']]);
+    await decline('Erik');
+  });
+
+  await check('without the app, through a personal link: answers, brings somebody, pays and is signed up', async () => {
+    const t = links['Uten App'];
+    assert.equal((await via(t)).signup.price_ore, PRICE);
+    await asAnon(`select join_plan($1)`, [t]);
+    assert.deepEqual([(await via(t)).signup.mine.seat, (await get()).signup.manage.missing.find((x) => x.name === 'Uten').need], [null, 'signup']);
+    await asAnon(`select festival_signup_set(p_token => $1, p_price_ore => $2, p_names => $3)`, [t, PRICE, ['Kjæresten']]);
+    let m = (await via(t)).signup.mine;
+    assert.deepEqual([m.orders[0].amount_ore, m.orders[0].state, m.pay_to], [2 * PRICE, 'unpaid', '+4790112233']);
+    await asAnon(`select festival_order_wait(p_order => $1, p_until => $2, p_token => $3)`, [m.orders[0].id, await dayOf(5), t]);
+    await asAnon(`select festival_order_wait(p_order => $1, p_token => $2)`, [m.orders[0].id, t]);
+    await asAnon(`select festival_order_pay(p_order => $1, p_paid => true, p_amount_ore => $2, p_token => $3)`, [m.orders[0].id, 2 * PRICE, t]);
+    await reply(m.orders[0].id, 'confirm');
+    m = (await via(t)).signup.mine;
+    assert.deepEqual([m.seat.held, m.seat.confirmed, m.orders[0].state], [true, true, 'confirmed']);
+    await assert.rejects(asAnon(`select respond_rsvp($1, false)`, [t]), /festival_bound/);
+  });
+
+  await check('without the app, through the shared link: registered first, recognised by the secret, and then the same steps', async () => {
+    await assert.rejects(asAnon(`select join_plan($1)`, [open]), /name_required/);
+    const [{ r }] = await asAnon(`select join_plan($1, 'Snap Venn') r`, [open]);
+    assert.ok(r.guest_secret);
+    const again = (await asAnon(`select join_plan($1, 'Snap Venn', $2) r`, [open, r.guest_secret]))[0].r;
+    assert.equal(again.member_id, r.member_id, 'the same person');
+    const before = (await state())[0];
+    assert.equal((await q(`select status::text s from event_members where id = $1`, [r.member_id]))[0].s, 'opened', 'registered, and has not answered');
+    assert.deepEqual([(await via(open)).signup.mine, (await via(open, r.guest_secret)).signup.mine.orders], [null, []]);
+    await assert.rejects(asAnon(`select festival_signup_set(p_token => $1, p_price_ore => $2)`, [open, PRICE]), /rsvp_first/, 'without the secret');
+    await asAnon(`select festival_signup_set(p_token => $1, p_secret => $2, p_price_ore => $3)`, [open, r.guest_secret, PRICE]);
+    const owing = (await via(open, r.guest_secret)).signup.mine, o = owing.orders[0];
+    assert.equal(owing.pay_to, '+4790112233', 'without a profile too: where to send the money');
+    // Asked to register now that there is a price: the same seat, with the answer and the order as they are.
+    const back = (await asAnon(`select join_plan($1, 'Snap Venn', $2) r`, [open, r.guest_secret]))[0].r;
+    assert.deepEqual([back.member_id, (await via(open, r.guest_secret)).signup.mine.orders[0].id, (await q(`select status::text s from event_members where id = $1`, [r.member_id]))[0].s], [r.member_id, o.id, 'attending']);
+    await asAnon(`select festival_order_pay(p_order => $1, p_paid => true, p_amount_ore => $2, p_token => $3, p_secret => $4)`, [o.id, PRICE, open, r.guest_secret]);
+    await reply(o.id, 'confirm');
+    assert.deepEqual([(await via(open, r.guest_secret)).signup.mine.seat.confirmed, (await state())[0]], [true, before + 1]);
+    // An account through the same link is on the plan as itself, and only once.
+    const me = await newUser('lenke@fest.example.com', { display_name: 'Lenke Konto', username: 'lenke86' });
+    const a = (await asUser(me, `select join_plan($1) r`, [open]))[0].r, b = (await asUser(me, `select join_plan($1) r`, [open]))[0].r;
+    assert.deepEqual([a.member_id, a.guest_secret], [b.member_id, null]);
+    assert.equal(a.member_id, await seat(me));
+    await asUser(host, `select remove_event_member($1)`, [a.member_id]);
+  });
+
+  await check('«Inviter»: a name somebody brings gets a link, keeps the seat that is paid, and is one of them', async () => {
+    const [before, h] = [await state(), await seat('Jonas')];
+    await forget();
+    await assert.rejects(asUser(id.Nora, `select festival_invite_companion($1, 'Julie', null, $2)`, [h, ev]), /not_allowed/);
+    await assert.rejects(asUser(id.Jonas, `select festival_invite_companion($1, 'Ukjent', null, $2)`, [h, ev]), /festival_person_gone/);
+    const [{ t }] = await asUser(id.Jonas, `select festival_invite_companion($1, 'Julie', null, $2) t`, [h, ev]);
+    assert.deepEqual([await state(), (await told(host)).length, (await get('Jonas')).party], [before, 0, []], 'as many as before, and no news');
+    const j = (await via(t)).signup.mine;
+    assert.deepEqual([j.seat.payer, j.seat.confirmed, j.seat.yes, j.brought_by, j.orders], ['Jonas', true, false, 'Jonas', []]);
+    const people = (await get('Nora')).signup.people;
+    const julie = people.find((p) => p.name === 'Julie');
+    assert.deepEqual([julie.host, julie.in, julie.guest], [h, true, true], 'still shown with Jonas');
+    assert.equal((await asUser(id.Jonas, `select festival_invite_companion(p_member => $1, p_event_id => $2) t`, [julie.member, ev]))[0].t, t, 'the same link again');
+    await assert.rejects(asUser(id.Nora, `select festival_invite_companion(p_member => $1, p_event_id => $2) t`, [julie.member, ev]), /festival_person_gone/);
+    // With a profile: the seat, and who they came with, follow.
+    const me = await newUser('julie@fest.example.com', { display_name: 'Julie Profil', username: 'julie86' });
+    assert.ok((await asUser(me, `select claim_guest_invite($1) r`, [t]))[0].r);
+    // They registered on their own link: the page is still there, and knows them.
+    const there = (await asUser(me, `select get_festival(null, $1) r`, [t]))[0].r;
+    assert.deepEqual([there?.signup?.mine?.seat?.payer, !!(await asUser(me, `select get_invite($1) r`, [t]))[0].r], ['Jonas', true]);
+    const p = (await get(me)).signup.mine;
+    assert.deepEqual([p.seat.payer, p.seat.confirmed, p.brought_by, await asks(me)], ['Jonas', true, 'Jonas', ['signup']]);
+    await asUser(me, `select festival_seat_yes($1)`, [ev]);
+    assert.deepEqual([await state(), await asks(me)], [before, []]);
+    // The organizer can do it for anybody.
+    const vilde = await seat('Vilde');
+    assert.ok((await asUser(host, `select festival_invite_companion($1, 'Henning', null, $2) t`, [vilde, ev]))[0].t);
+    const v = (await mine('Vilde')).orders[0];
+    assert.deepEqual([v.amount_ore, v.seats.map((s) => [s.name, s.yes, s.app])], [2 * PRICE, [['Vilde', true, true], ['Henning', false, false]]], 'not paid yet: still Vilde’s to pay');
+  });
+
+  await check('the organizer signs up somebody without the app, takes one seat away, and sees all of it', async () => {
+    const [{ id: g }] = await q(`select m.id from event_members m where m.event_id = $1 and m.display_name = 'Gjest To'`, [ev]);
+    await assert.rejects(asUser(id.Jonas, `select festival_sign_up($1, true)`, [g]), /not_allowed/);
+    await asUser(host, `select festival_companion($1, 'Venn')`, [g]).catch(() => {});
+    await asUser(host, `select festival_sign_up($1, false)`, [g]);
+    assert.deepEqual((await get()).signup.manage.orders.find((o) => o.payer === g).state, 'unpaid');
+    await asUser(host, `select festival_sign_up($1, true)`, [g]);
+    const o = (await get()).signup.manage.orders.find((x) => x.payer === g);
+    assert.deepEqual([o.state, o.payer_name, o.app, o.phone], ['confirmed', 'Gjest', false, null]);
+    // Taken off again: they are owed the money, and can't be removed before they have it.
+    await asUser(host, `select festival_seat_off($1)`, [o.seats[0].id]);
+    const after = (await get()).signup.manage.orders.find((x) => x.payer === g);
+    assert.deepEqual([after.refund_ore, after.refund_why, after.seats], [PRICE, 'out', []]);
+    // Not coming, then: nobody counts them or asks them to pay.
+    assert.deepEqual([(await q(`select status::text s from event_members where id = $1`, [g]))[0].s, (await get()).signup.manage.missing.some((x) => x.member === g)], ['declined', false]);
+    await assert.rejects(asUser(host, `select remove_event_member($1)`, [g]), /festival_has_paid/);
+    assert.equal((await asAnon(`select event_pay_phone(null, $1) r`, [links['Gjest To']]))[0].r.needed, true, 'a number to send it back to');
+    await assert.rejects(asUser(id.Jonas, `select festival_refunded($1)`, [o.id]), /not_allowed/);
+    await asUser(host, `select festival_refunded($1)`, [o.id]);
+    assert.deepEqual([(await get()).signup.manage.orders.find((x) => x.payer === g).refunded_ore, (await asAnon(`select event_pay_phone(null, $1) r`, [links['Gjest To']]))[0].r.needed], [PRICE, false]);
+    await asUser(host, `select remove_event_member($1)`, [g]);
+  });
+
+  await check('booked: only what the organizer has seen, with everything that waits answered', async () => {
+    const [, held] = await state();
+    // Emma, Filip, Jonas, Julie, Nora, Thea, Sofie, Uten + Kjæresten, Snap.
+    assert.equal(held, 10);
+    await assert.rejects(book(1, 10, held, [], id.Jonas), /not_allowed/);
+    await assert.rejects(book(1, 10, held - 1), /festival_list_changed/);
+    await assert.rejects(book(1, 7, held), /festival_bad_seats/);
+    await assert.rejects(book(2, 12, held), /festival_bad_seats/);
+    await assert.rejects(book(1, 8, held), /festival_seats_short/);
+    const v = await pay('Vilde');
+    await assert.rejects(book(1, 10, held + 2), /festival_check_first/);
+    await reply(v, 'confirm');
+    await yes('Maja');
+    // Twelve have paid, and one table holds ten: Vilde and Henning don't get a seat, and get their money back.
+    await forget();
+    await book(1, 10, 12, [v]);
+    const s = (await get()).signup;
+    assert.deepEqual([s.held, s.tables, s.seats, !!s.booked_at], [10, 1, 10, true]);
+    assert.deepEqual((await told('Vilde')).map((x) => [x.title, x.body]), [['Det ble ikke plass ved bordet', 'Bordfestival. Du får 4 750 kr tilbake av Emma.']]);
+    assert.deepEqual((await told('Jonas')).map((x) => [x.title, x.body]), [['Billettene er bestilt 🎪', 'Bordfestival. Du har plass ved bordet fredag 14. juni.']]);
+    assert.deepEqual((await told('Maja')).map((x) => [x.title, x.body]), [['Bordene er bestilt, og de er fulle', 'Bordfestival. Du hadde ikke betalt, så du fikk ikke plass. Du skal ikke betale noe.']]);
+    assert.deepEqual([(await mine('Vilde')).orders[0].refund_ore, (await mine('Vilde')).orders[0].refund_why, (await mine('Maja')).orders, await asks('Maja'), await asks('Vilde')], [2 * PRICE, 'no_room', [], [], []]);
+    await assert.rejects(yes('Maja'), /festival_no_room/);
+    await assert.rejects(send({ goal: 3 }), /festival_booked/);
+    await assert.rejects(asUser(host, `select festival_take_back($1)`, [ev]), /festival_booked/);
+  });
+
+  await check('what is owed and paid shows under my money, on both sides', async () => {
+    const find = async (u, kind) => (await money(u)).open.filter((x) => x.event_id === ev && x.id.startsWith(kind));
+    const [mineBack] = await find('Vilde', 'back');
+    const [hers] = await find(host, 'back');
+    assert.deepEqual([mineBack.amount_ore, mineBack.to_me, hers.amount_ore, hers.to_me], [2 * PRICE, true, 2 * PRICE, false]);
+    assert.equal((await find('Jonas', 'order')).length, 0, 'settled');
+    const row = (await money('Jonas')).costs.find((p) => p.event_id === ev);
+    assert.deepEqual([row.mine_ore, row.out_ore], [2 * PRICE, 0]);
+    const own = (await money(host)).costs.find((p) => p.event_id === ev);
+    // Ten seats, two of them the organizer’s own; what the others have paid has come in.
+    assert.deepEqual([own.mine_ore, own.out_ore, own.back_ore], [2 * PRICE, 10 * PRICE, 8 * PRICE]);
+  });
+
+  await check('a mistake: not booked after all, and those who were left out have their seats again. Then two tables', async () => {
+    await forget();
+    await asUser(host, `select festival_unbook($1)`, [ev]);
+    assert.deepEqual([await state(), (await mine('Vilde')).seat.confirmed], [[14, 12], true]);
+    assert.match((await told('Jonas'))[0].title, /ikke bestilt likevel/);
+    await yes('Maja');
+    await yes('Henrik');
+    await forget();
+    await book(2, 16, 12);
+    assert.deepEqual((await told('Maja')).map((x) => [x.title, x.body]), [['Billettene er bestilt, og fire plasser er igjen', 'Bordfestival. Betal nå hvis du vil ha plass.']]);
+    // First come, first served while there are seats.
+    await reply(await pay('Maja'), 'confirm');
+    assert.deepEqual([await state(), await asks('Henrik')], [[15, 13], ['pay']]);
+    await assert.rejects(yes('Lars', ['En', 'To', 'Tre']), /festival_no_room/);
+    await book(2, 20, 13);
+    assert.equal((await get()).signup.seats, 20);
+    await assert.rejects(asUser(id.Maja, `select festival_order_pay(p_order => $1, p_paid => false, p_event_id => $2)`, [(await mine('Maja')).orders[0].id, ev]).then(() => decline('Maja')), /festival_bound/);
+  });
+
+  await check('called off: everybody who has paid gets it back, and the organizer can tick it off afterwards', async () => {
+    await forget();
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.match((await told('Jonas'))[0].body, /Du får 4 750 kr tilbake av Emma\./);
+    assert.ok(!/tilbake/.test((await told('Henrik'))[0]?.body ?? ''));
+    const orders = (await get()).signup.manage.orders;
+    assert.ok(orders.every((o) => o.refund_ore > 0 || o.refunded_ore > 0), 'nothing else is left');
+    const o = orders.find((x) => x.payer_name === 'Jonas');
+    assert.deepEqual([o.refund_ore, o.refund_why], [2 * PRICE, 'cancelled']);
+    assert.ok((await money('Jonas')).open.some((x) => x.id === `back-${o.id}` && x.to_me));
+    await assert.rejects(yes('Henrik'), /event_closed/);
+    await forget();
+    await asUser(host, `select festival_refunded($1)`, [o.id]);
+    assert.deepEqual((await told('Jonas')).map((x) => x.title), ['Emma har sendt deg 4 750 kr']);
+    assert.ok(!(await money('Jonas')).open.some((x) => x.id === `back-${o.id}`));
+    await drop();
+    assert.equal((await q(`select count(*)::int n from event_festival_seats where event_id = $1`, [ev]))[0].n, 0);
+  });
+
+  await check('reminders: three days before, the day before and on the day, to those who have something left to do', async () => {
+    await make(['Jonas', 'Nora', 'Vilde', 'Oskar'], ['Uten App']);
+    await come('Jonas', 'Nora', 'Vilde');
+    await send();
+    await paid('Jonas');
+    await yes('Nora', [], [{ member: await seat('Vilde') }]);
+    await forget();
+    await cron(await at(6, '12:00'));
+    await cron(await at(7, '08:00'));
+    assert.equal((await told('Nora')).length, 0, 'not yet, and not early in the morning');
+    await cron(await at(7, '12:00'));
+    await cron(await at(7, '15:00'));
+    const until = plain((await q(`select festival_date_text(($1::timestamptz at time zone 'Europe/Oslo')::date) t`, [deadline]))[0].t);
+    assert.deepEqual((await told('Nora')).map((x) => [x.title, x.body, x.type]), [['Husk å betale Emma 4 750 kr', `Bordfestival. Plassen er din når pengene er kommet fram. Fristen er ${until}.`, 'reminder_respond']]);
+    assert.deepEqual([(await told('Vilde'))[0].title, (await told('Oskar'))[0].title, (await told('Jonas')).length], ['Nora betaler for deg. Blir du med?', 'Blir du med? Bordfestival', 0]);
+    await cron(await at(8, '12:00'));
+    assert.equal((await told('Nora')).length, 1);
+    await cron(await at(9, '12:00'));
+    await cron(await at(10, '12:00'));
+    assert.equal((await told('Nora')).length, 3);
+    // No other message about the same.
+    await q(`select run_question_reminders($1)`, [await at(9, '12:00')]);
+    assert.equal((await told('Oskar')).length, 3);
+    await cron(await at(11, '12:00'));
+    await cron(await at(12, '12:00'));
+    assert.deepEqual((await told(host, 'festival_deadline')).map((x) => [x.title, x.body]), [['Fristen er ute: 2 av 4 har plass', 'Bordfestival. Tre mangler. Purr, eller bestill for dem som er klare.']]);
+    // «Purr»: not twice the same day.
+    await forget();
+    const [{ r: one }] = await asUser(host, `select festival_nudge($1) r`, [ev]);
+    const [{ r: two }] = await asUser(host, `select festival_nudge($1) r`, [ev]);
+    assert.deepEqual([one.sent, two.sent, one.without.length > 0], [3, 0, true]);
+    await assert.rejects(asUser(id.Jonas, `select festival_nudge($1)`, [ev]), /not_allowed/);
+    // The organizer hears about what waits for them.
+    await pay('Nora');
+    await forget();
+    await cron(await at(1, '19:00'));
+    await cron(await at(2, '12:00'));
+    assert.deepEqual((await told(host, 'festival_owner_waits')).map((x) => x.title), ['Én venter på svar fra deg']);
+    await cron(await at(3, '19:30'));
+    assert.equal((await told(host, 'festival_owner_waits')).length, 2);
+  });
+
+  await check('changed: the aim and the time limit always, the price and the day only while nobody has a seat', async () => {
+    await forget();
+    await send({ goal: 3 });
+    assert.equal((await told('Oskar')).length, 0);
+    await send({ goal: 3, deadline: await at(12, '20:00') });
+    assert.match((await told('Oskar'))[0].title, /^Ny frist: /);
+    await assert.rejects(send({ price: 300000 }), /festival_signup_taken/);
+    await assert.rejects(send({ days: [SAT] }), /festival_signup_taken/);
+    await assert.rejects(asUser(host, `select festival_decide($1, $2)`, [ev, [SAT]]), /festival_signup_out/);
+    await assert.rejects(asUser(host, `select festival_take_back($1)`, [ev]), /festival_signup_taken/);
+    await drop();
+    await make(['Jonas', 'Nora']);
+    await come('Jonas');
+    await send();
+    await yes('Jonas', ['Selma']);
+    await forget();
+    await send({ price: 300000, days: [FRI, SAT], category: 'Kategori 1' });
+    assert.deepEqual([(await told('Jonas'))[0].title, (await mine('Jonas')).orders, await asks('Jonas'), (await get('Jonas')).party], ['Endret: Det blir hele helga 🎪', [], ['signup'], ['Selma']]);
+    assert.deepEqual([(await mine(host)).orders[0].price_ore, (await get()).signup.days], [300000, [FRI, SAT]]);
+    await forget();
+    await asUser(host, `select festival_take_back($1)`, [ev]);
+    assert.deepEqual([(await get()).signup, (await told('Jonas'))[0].body, await asks('Jonas')], [null, 'Bordfestival. Du skal ikke betale noe nå.', []]);
+    await drop();
+  });
+
+  await check('a guest who makes a profile keeps what is paid, also with an answer of their own from before', async () => {
+    await make([], ['Ny', 'Dobbel', 'Betalt To']);
+    await send();
+    for (const g of ['Ny', 'Dobbel', 'Betalt To']) {
+      await asAnon(`select festival_signup_set(p_token => $1, p_price_ore => $2, p_names => $3)`, [links[g], PRICE, ['Kjæreste']]).catch(async () => {
+        await asAnon(`select join_plan($1)`, [links[g]]);
+        await asAnon(`select festival_signup_set(p_token => $1, p_price_ore => $2, p_names => $3)`, [links[g], PRICE, ['Kjæreste']]);
+      });
+      const o = (await via(links[g])).signup.mine.orders[0];
+      await asAnon(`select festival_order_pay(p_order => $1, p_paid => true, p_amount_ore => $2, p_token => $3)`, [o.id, 2 * PRICE, links[g]]);
+      await reply(o.id, 'confirm');
+    }
+    const [ny, dobbel, to] = [await newUser('ny86@example.com', { display_name: 'Ny Konto', username: 'ny86' }), await newUser('dobbel86@example.com', { display_name: 'Dobbel Konto', username: 'dobbel86' }), await newUser('to86@example.com', { display_name: 'To Konto', username: 'to86' })];
+    // One was on the plan already and had said yes without paying, and one had paid as well.
+    for (const u of [dobbel, to]) { await asUser(u, `select join_plan($1)`, [open]); await asUser(u, `select festival_signup_set(p_event_id => $1, p_price_ore => $2)`, [ev, PRICE]); }
+    const extra = (await get(to)).signup.mine.orders[0];
+    await asUser(to, `select festival_order_pay(p_order => $1, p_paid => true, p_amount_ore => $2, p_event_id => $3)`, [extra.id, PRICE, ev]);
+    assert.deepEqual(await state(), [9, 8]);
+    for (const [u, g] of [[ny, 'Ny'], [dobbel, 'Dobbel'], [to, 'Betalt To']]) {
+      assert.ok((await asUser(u, `select claim_guest_invite($1) r`, [links[g]]))[0].r, g);
+      const r = await get(u);
+      assert.deepEqual([r.party, r.signup.mine.seat.held, r.signup.mine.orders.some((o) => o.state === 'confirmed')], [['Kjæreste'], true, true], g);
+    }
+    deleted = ny;
+    // The one who had paid twice has one seat, and is owed the other.
+    const orders = (await get(to)).signup.mine.orders;
+    assert.equal(orders.reduce((n, o) => n + o.refund_ore, 0), PRICE);
+    assert.equal(orders.flatMap((o) => o.seats).filter((s) => s.member).length, 1);
+    assert.deepEqual(await state(), [7, 7]);
+  });
+
+  await check('an account that is deleted: what is paid stays, without names', async () => {
+    const me = { id: await seat(deleted) };
+    await asUser(deleted, `select delete_my_account()`);
+    const o = (await get()).signup.manage.orders.find((x) => x.payer === me.id);
+    assert.deepEqual([o.state, o.seats.map((s) => s.name)], ['confirmed', ['En gjest', 'Gjest']]);
+    assert.equal((await state())[1], 7);
+    await drop();
+  });
+
+  await check('a plan with a limit, and no tables: said, and nothing is half done', async () => {
+    await make(['Jonas', 'Nora']);
+    await send();
+    await asUser(host, `update events set max_participants = 3 where id = $1`, [ev]);
+    await yes('Jonas');
+    await assert.rejects(yes('Nora', ['En']), /festival_full/);
+    assert.deepEqual([await state(), (await mine('Nora')).orders], [[2, 1], []]);
+    await drop();
+    await make(['Jonas'], [], { plan: { ...plan, noTables: true } });
+    await assert.rejects(send(), /festival_no_tables/);
+    await assert.rejects(yes('Jonas'), /festival_not_sent/);
+    await drop();
+  });
+
+  await check('money that is owed back is never lost: taken off and not paid after all, or everything started again', async () => {
+    const owed = async () => (await q(`select count(*)::int n from event_festival_seats where event_id = $1 and refund_at is not null and refunded_at is null`, [ev]))[0].n;
+    await make(['Jonas', 'Nora', 'Vilde']);
+    await send();
+    const o = await paid('Jonas', ['Julie']);
+    await asUser(host, `select festival_seat_off($1)`, [(await mine('Jonas')).orders[0].seats.find((s) => s.name === 'Julie').id]);
+    assert.deepEqual([await owed(), (await mine('Jonas')).orders[0].refund_ore], [1, PRICE]);
+    // While it is owed: no new price, not taken back, and Jonas stays on the plan.
+    await assert.rejects(send({ price: 300000 }), /festival_signup_taken/);
+    await assert.rejects(asUser(host, `select festival_take_back($1)`, [ev]), /festival_signup_taken/);
+    await assert.rejects(asUser(host, `select remove_event_member($1)`, [await seat('Jonas')]), /festival_has_paid/);
+    assert.equal(await owed(), 1);
+    // The money never came after all: then there is nothing to send back either.
+    await reply(o, 'missing');
+    const [mineNow] = (await mine('Jonas')).orders;
+    assert.deepEqual([await owed(), mineNow.state, mineNow.missing, mineNow.amount_ore, mineNow.refund_ore], [0, 'unpaid', true, PRICE, 0]);
+    await pay('Jonas');
+    await reply(o, 'confirm');
+    // Off the list with somebody they brought: both are out and owed, nobody asks them to pay, and they can answer again.
+    await yes('Nora', ['Oskar']);
+    const both = await pay('Nora');
+    // «Jeg har betalt» keeps the seats; signed up is when the organizer has seen the money.
+    const counted = async () => { const s = (await get()).signup; assert.equal((await asUser(host, `select coming_total(e) n from events e where e.id = $1`, [ev]))[0].n, s.signed_up, 'on the widget: signed up'); return [s.held, s.signed_up, s.people.filter((x) => ['Nora', 'Oskar'].includes(x.name)).map((x) => [x.in, x.signed_up])]; };
+    const [held, signedUp] = await counted();
+    assert.deepEqual((await counted())[2], [[true, false], [true, false]]);
+    await reply(both, 'confirm');
+    assert.deepEqual(await counted(), [held, signedUp + 2, [[true, true], [true, true]]]);
+    await asUser(host, `select festival_seat_off($1)`, [(await mine('Nora')).orders[0].seats.find((s) => s.name === 'Nora').id]);
+    const off = await mine('Nora');
+    assert.deepEqual([off.declined, off.seat, off.orders[0].refund_ore, (await told('Nora', 'festival_seat_off')).length], [true, null, 2 * PRICE, 1]);
+    assert.equal((await get()).signup.manage.missing.some((m) => m.name === 'Nora'), false);
+    await yes('Nora');
+    assert.deepEqual([(await mine('Nora')).declined, (await mine('Nora')).orders.find((x) => x.state === 'unpaid').amount_ore], [false, PRICE]);
+    await asUser(host, `select festival_refunded($1)`, [off.orders[0].id]);
+    // Everything paid is sent back: the organizer can start again.
+    await asUser(host, `select festival_seat_off($1)`, [(await mine('Jonas')).orders[0].seats[0].id]);
+    await assert.rejects(send({ price: 300000 }), /festival_signup_taken/);
+    await asUser(host, `select festival_refunded($1)`, [o]);
+    await send({ price: 300000 });
+    assert.deepEqual([(await get()).signup.price_ore, (await mine('Jonas')).seat, (await mine('Jonas')).orders], [300000, null, []]);
+    await asUser(host, `select festival_take_back($1)`, [ev]);
+    assert.equal((await get()).signup, null);
+    await drop();
+  });
+
+  await check('a day that is agreed on stands until the organizer says otherwise', async () => {
+    await make(['Nora']);
+    await send();
+    await yes('Nora');
+    const o = await wait('Nora', await dayOf(5));
+    await reply(o, 'wait_yes');
+    await assert.rejects(wait('Nora', await dayOf(6)), /festival_wait_set/);
+    await assert.rejects(wait('Nora', null), /festival_wait_set/);
+    await wait('Nora', await dayOf(5));
+    assert.deepEqual([(await mine('Nora')).orders[0].state, await state()], ['waiting', [2, 2]]);
+    await reply(o, 'wait_no');
+    await wait('Nora', await dayOf(6));
+    assert.equal((await mine('Nora')).orders[0].state, 'asked');
+    await drop();
+  });
+
+  await check('the organizer deletes the account: those who have paid are told what it was, since the plan goes too', async () => {
+    const other = await newUser('vert2@fest.example.com', { display_name: 'Selma Vert', username: 'selmavert' });
+    for (const n of ['Jonas', 'Nora']) { await as(other); await q('select send_friend_request($1)', [id[n]]); await as(id[n]); await q('select send_friend_request($1)', [other]); }
+    await asUser(other, `insert into profile_phones (user_id, phone, discoverable) values ($1, '+4790112244', false)`, [other]);
+    const [{ r }] = await asUser(other, `select create_festival($1, $2) r`, [{ title: 'Borte', category: 'concert', time_hint: 'evening', member_user_ids: [id.Jonas, id.Nora] }, { start_date: FRI, end_date: SAT, plan }]);
+    ev = r.event_id;
+    await send({}, other);
+    await yes('Jonas', ['Julie']);
+    await yes('Nora');
+    await pay('Jonas');
+    await asUser(other, `select delete_my_account()`);
+    assert.equal((await q(`select count(*)::int n from event_festival_orders where event_id = $1`, [ev]))[0].n, 0);
+    const gone = await q(`select user_id, title, body from notifications where data ->> 'kind' = 'festival_gone'`);
+    assert.deepEqual(gone.map((x) => [x.user_id, x.title, plain(x.body)]), [[id.Jonas, 'Borte er borte fra appen', 'Selma har slettet kontoen sin. Du har betalt 4 750 kr. Ta vare på kvitteringen i Vipps, og avtal resten direkte.']]);
+  });
+
+  await check('a plan that is over can’t be joined through the link', async () => {
+    await make([]);
+    await q(`update events set status = 'completed' where id = $1`, [ev]);
+    await assert.rejects(asAnon(`select join_plan($1, 'Snap')`, [open]), /event_closed/);
+    await drop();
+  });
+
+  await check('the steps in the app follow the database: Svar, Betal, Påmeldt', async () => {
+    const at = async (n, closed = false) => { const x = signupStep(readSignup((await get(n)).signup), closed); return x && [x.state, x.step]; };
+    const says = async (n) => { const r = await get(n); return signupWords({ me: r.me, owner: r.owner, organizerName: 'Emma', signup: readSignup(r.signup), days: r.days }); };
+    await make(['Jonas', 'Nora', 'Vilde', 'Oskar', 'Marius'], ['Uten App']);
+    assert.equal(await at('Jonas'), null);
+    await send({ min: 2, max: 3, goal: 1 });
+    assert.deepEqual([await at('Jonas'), (await says('Jonas')).button.label], [['answer', 1], 'Svar']);
+    await yes('Jonas', ['Julie']);
+    assert.deepEqual([await at('Jonas'), (await says('Jonas')).title.replaceAll('\u00a0', ' ')], [['pay', 2], 'Betal 4 750 kr til Emma']);
+    const o = await wait('Jonas', await dayOf(5));
+    assert.deepEqual(await at('Jonas'), ['asked', 2]);
+    await reply(o, 'wait_yes');
+    assert.deepEqual(await at('Jonas'), ['waiting', 2]);
+    await pay('Jonas');
+    assert.deepEqual(await at('Jonas'), ['checking', 2]);
+    await reply(o, 'missing');
+    assert.deepEqual([await at('Jonas'), /har ikke fått pengene/.test((await says('Jonas')).body)], [['pay', 2], true]);
+    assert.deepEqual(await asks('Jonas'), ['pay']);
+    // (The seats were kept because of the day they had agreed on.)
+    await reply(o, 'wait_no');
+    // Nora pays for Vilde, who hasn't answered.
+    await yes('Nora', [], [{ member: await seat('Vilde') }]);
+    assert.deepEqual(await at('Vilde'), ['yes', 1]);
+    await asUser(id.Vilde, `select festival_seat_yes($1)`, [ev]);
+    assert.deepEqual(await at('Vilde'), ['theirs', 2]);
+    const n = await pay('Nora');
+    assert.deepEqual([await at('Vilde'), await at('Nora')], [['held', 2], ['checking', 2]]);
+    await reply(n, 'confirm');
+    assert.deepEqual([await at('Vilde'), await at('Nora')], [['in', 3], ['in', 3]]);
+    await yes('Oskar');
+    await reply(await pay('Oskar'), 'confirm');
+    await decline('Marius');
+    assert.deepEqual(await at('Marius'), ['declined', 1]);
+    // Emma, Nora, Vilde and Oskar have seats, and one table takes three: Oskar is left out.
+    const oskar = (await get()).signup.manage.orders.find((x) => x.payer_name === 'Oskar').id;
+    await book(1, 3, 4, [oskar]);
+    assert.deepEqual([await at('Nora'), await at('Vilde'), await at('Oskar'), await at('Marius')], [['booked', 3], ['booked', 3], ['no_room', 1], ['declined', 1]]);
+    assert.deepEqual([await at('Jonas'), (await says('Jonas')).button], [['full', 1], null]);
+    assert.match(plain((await says('Oskar')).back), /^Du får 2 375 kr tilbake av Emma\./);
+    await asUser(host, `update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.deepEqual([await at('Nora', true), await at('Jonas', true)], [['over', 3], null]);
+    await drop();
+  });
+
+  await check('what the answer page adds up to, is what the payment says', async () => {
+    await make(['Jonas', 'Nora', 'Vilde', 'Marius'], ['Uten App']);
+    await come('Jonas', 'Nora', 'Vilde', 'Marius');
+    await asUser(id.Nora, `select festival_answer(p_event_id => $1, p_party => $2)`, [ev, ['Silje', 'Per']]);
+    await send({ min: 2, max: 10, goal: 1 });
+    const view = async (n) => { const r = await get(n); return { me: r.me, owner: r.owner, meAttending: r.me_attending, party: r.party ?? [], signup: readSignup(r.signup) }; };
+    const people = async (n) => { const v = await view(n); return payables(v.signup, v.me); };
+    // As the app sends it. Gives what it said, and what there is to pay afterwards.
+    const say = async (n, party, picked) => {
+      const x = signupDraft(await view(n), party, picked), { input } = x;
+      const before = (await get()).signup.coming;
+      await yes(n, input.names, input.others.map((o) => ('memberId' in o ? { member: o.memberId } : o)), input.priceOre);
+      const o = await unpaid(n);
+      return [x.seats, x.amountOre, o ? o.seats.length : 0, o ? Number(o.amount_ore) : 0, (await get()).signup.coming - before - x.more];
+    };
+    const same = (n) => [n, n * PRICE, n, n * PRICE, 0];
+    assert.deepEqual(await say('Jonas', ['Julie', 'Filip'], []), same(3));
+    // One of them gets a link, and answers for herself: still Jonas' to pay, and still ticked.
+    await asUser(id.Jonas, `select festival_invite_companion(p_host => $1, p_name => 'Julie', p_event_id => $2)`, [await seat('Jonas'), ev]);
+    const { signup, me } = await view('Jonas');
+    assert.deepEqual(firstPicks(signup, me).map((p) => [p.name, p.mine]), [['Julie', true]]);
+    assert.deepEqual(await say('Jonas', ['Filip'], firstPicks(signup, me)), same(3));
+    // Somebody Nora brings, and Vilde.
+    const pick = async (n, ...who) => (await people(n)).filter((p) => who.includes(p.name));
+    assert.deepEqual(await say('Jonas', ['Filip'], await pick('Jonas', 'Julie', 'Silje', 'Vilde')), same(5));
+    // Not Vilde after all, and nobody else is touched.
+    assert.deepEqual(await say('Jonas', ['Filip'], await pick('Jonas', 'Julie', 'Silje')), same(4));
+    assert.deepEqual((await people('Jonas')).filter((p) => p.mine).map((p) => p.name).sort(), ['Julie', 'Silje']);
+    // Paid. Then one more of his own, and Marius: only those two are new.
+    await reply(await pay('Jonas'), 'confirm');
+    assert.deepEqual(await say('Jonas', ['Filip', 'Sara'], await pick('Jonas', 'Marius')), same(2));
+    assert.deepEqual(await say('Jonas', ['Filip', 'Sara'], []), same(1));
+    // Nora, whose Silje is paid for: herself and Per.
+    assert.deepEqual(await say('Nora', ['Silje', 'Per'], []), same(2));
+    // The names I bring are never sent as somebody else's.
+    await assert.rejects(yes('Nora', ['Silje', 'Per'], [{ host: await seat('Nora'), name: 'Per' }]), /festival_person_gone/);
+    // The organizer pays nothing.
+    const h = await view(host);
+    assert.deepEqual([signupDraft(h, ['Ola'], []).amountOre, h.owner], [0, true]);
+    await drop();
+  });
+
+  await check('what was there before is gone everywhere, and the rest is shut', async () => {
+    const gone = ['festival_open', 'festival_close', 'festival_book', 'festival_remind', 'festival_release', 'festival_join', 'festival_leave', 'festival_settle', 'festival_charge', 'festival_seated', 'festival_put_out', 'festival_collects', 'festival_ready_seats', 'festival_fill_text', 'festival_table_deadline', 'event_festival_days'];
+    const all = await q(`select proname n, prosrc s from pg_proc where pronamespace = 'public'::regnamespace`);
+    for (const g of gone) assert.deepEqual(all.filter((f) => f.n === g || new RegExp(`\\b${g}\\b`).test(f.s)).map((f) => f.n), [], g);
+    for (const t of ['event_festival_signup', 'event_festival_orders', 'event_festival_seats']) await assert.rejects(asUser(host, `select * from ${t}`), /permission denied/, t);
+    const x = '00000000-0000-0000-0000-000000000000';
+    for (const f of [`festival_held('${x}')`, `festival_yes('${x}', null)`, `festival_seat_out('${x}')`, `festival_signup_needs('${x}')`, `festival_signup_json('${x}', null, true)`, `run_festival_signup()`, `festival_tell('${x}', 'a', 'b', 'c')`, `festival_decide_core('${x}', '{}', null, true)`, `festival_remind_lines('${x}')`])
+      for (const as of [(s) => asUser(host, s), asAnon]) await assert.rejects(as(`select ${f}`), /permission denied/, f);
+    for (const f of [`festival_order_answer('${x}', 'confirm')`, `festival_book_seats('${x}', 1, 1, 1)`, `festival_seat_off('${x}')`, `festival_refunded('${x}')`, `festival_unbook('${x}')`, `festival_nudge('${x}')`, `festival_take_back('${x}')`, `festival_sign_up('${x}')`]) await assert.rejects(asAnon(`select ${f}`), /permission denied/, f);
   });
 }
 
@@ -6815,7 +7175,7 @@ console.log('\nFestival: vorspiel, med sted nå eller senere');
   });
 }
 
-console.log('\nFestival: stemme på dager, velge bord før planen sendes, og oppgjør tidlig');
+console.log('\nFestival: stemme på dager');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
   const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
@@ -6830,20 +7190,13 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
   const make = async (setup, over = {}, guests = []) =>
     (await asUser(host, `select create_festival($1, $2) r`, [{ title: 'Valgfestival', category: 'concert', time_hint: 'evening', member_user_ids: users, guest_names: guests }, { start_date: FRI, end_date: SUN, plan, ...(setup ? { setup } : {}), ...over }]))[0].r;
   const get = async (ev, u) => (await asUser(u, `select get_festival($1) r`, [ev]))[0].r;
-  const day = (r, d) => r.days.find((x) => x.day === d);
   const come = async (ev, us) => { for (const u of us) await asUser(u, `update event_members set status = 'attending', responded_at = now() where event_id = $1 and user_id = $2`, [ev, u]); };
   const answer = (ev, u, days, table = null, party = null) => asUser(u, `select festival_answer(p_event_id => $1, p_days => $2, p_table => $3, p_party => $4)`, [ev, days, table, party]);
-  const join = async (ev, u, d, names = [], price = PRICE) => (await asUser(u, `select festival_join(p_event_id => $1, p_day => $2, p_price_ore => $3, p_companions => $4) r`, [ev, d, price, names]))[0].r;
   const decide = (ev, days, u = host) => asUser(u, `select festival_decide($1, $2)`, [ev, days]);
   const setup = (ev, input, u = host) => asUser(u, `select festival_setup_set($1, $2)`, [ev, input]);
   const cron = async (at) => { await as(null); await q(`select run_festival_votes($1)`, [at]); };
   const told = async (ev, u, kind) => q(`select title, body, type from notifications where event_id = $1 and user_id = $2 and ($3::text is null or data ->> 'kind' = $3) order by created_at desc, id`, [ev, u, kind ?? null]);
-  const seat = async (ev, u) => (await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0].id;
-  const owes = async (ev, u) => (await q(`select sum(amount_ore)::int n from event_payments where event_id = $1 and from_member = $2 and paid_at is null`, [ev, await seat(ev, u)]))[0].n;
-  const back = async (ev, u) => (await q(`select sum(amount_ore)::int n from event_payments where event_id = $1 and to_member = $2`, [ev, await seat(ev, u)]))[0].n;
-  const pay = async (ev, u) => asUser(u, `select event_payment($1, 'paid', $2)`, [ev, { payment_id: (await q(`select id from event_payments where event_id = $1 and from_member = $2`, [ev, await seat(ev, u)]))[0].id }]);
   const dates = async (ev) => Object.values((await q(`select selected_date::text a, end_date::text b from events where id = $1`, [ev]))[0]);
-  const tables = async (ev) => (await q(`select day::text d from event_festival_days where event_id = $1 order by 1`, [ev])).map((x) => x.d);
   const pres = async (ev) => (await q(`select day::text d from event_festival_pre where event_id = $1 order by 1`, [ev])).map((x) => x.d);
   const forget = (ev) => q(`delete from notifications where event_id = $1`, [ev]);
   const drop = (ev) => q(`delete from events where id = $1`, [ev]);
@@ -6859,28 +7212,28 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     assert.deepEqual(r.setup, { decided: null, vote_until: null, leading: null, voters: 0, whole: 0, table: null, signup_days: 14, max_tables: null, pre: false, collect_early: false });
     assert.deepEqual(r.days.map((d) => d.day), [FRI, SAT, SUN]);
     await cron(await at(30, '12:00'));
-    assert.deepEqual([await tables(ev), await dates(ev)], [[], [FRI, SUN]]);
+    assert.deepEqual(await dates(ev), [FRI, SUN]);
     // The owner can still decide, and choose the tables, afterwards.
     await setup(ev, { table });
-    assert.deepEqual(await tables(ev), [], 'the days are not decided');
     await decide(ev, [SUN, SAT, SAT]);
-    assert.deepEqual([await tables(ev), await dates(ev), (await get(ev, host)).setup.decided], [[SAT, SUN], [SAT, SUN], [SAT, SUN]]);
+    assert.deepEqual([await dates(ev), (await get(ev, host)).setup.decided, (await get(ev, host)).setup.table], [[SAT, SUN], [SAT, SUN], table]);
     assert.deepEqual((await get(ev, host)).days.map((d) => d.day), [FRI, SAT, SUN], 'all the days are still there');
     await drop(ev);
   });
 
   let ev;
-  await check('chosen before it is sent: the vote and its deadline, the table and what it costs, and nothing is put out yet', async () => {
+  await check('chosen before it is sent: the vote and its deadline, the table and what it costs', async () => {
     await assert.rejects(make({ vote_until: await at(-1, '12:00') }), /festival_bad_deadline/);
     await assert.rejects(make({ vote_until: '2090-07-01T12:00:00Z' }), /festival_bad_deadline/);
     await assert.rejects(make({ table: { ...table, price_ore: 5 } }), /festival_bad_price/);
     await assert.rejects(make({ table: { ...table, seats_max: 4 } }), /festival_bad_seats/);
     await assert.rejects(make({ decided: ['2090-06-20'] }), /festival_bad_days/);
-    const made = await make({ decided: null, vote_until: until, table, signup_days: 7, max_tables: null, collect_early: false, pre: true }, {}, ['Android Venn']);
+    // (With what an app from before sends along.)
+    const made = await make({ decided: null, vote_until: until, table, signup_days: 7, max_tables: null, collect_early: true, pre: true }, {}, ['Android Venn']);
     ev = made.event_id;
     const [{ r }] = await asAnon(`select get_festival(null, $1) r`, [made.invite_token]);
-    assert.deepEqual([r.setup.decided, r.setup.leading, r.setup.table, r.setup.signup_days, r.setup.max_tables, r.setup.pre], [null, null, table, 7, null, true], 'also for somebody with only the link');
-    assert.deepEqual([await tables(ev), await pres(ev), await dates(ev)], [[], [], [FRI, SUN]]);
+    assert.deepEqual([r.setup.decided, r.setup.leading, r.setup.table, r.setup.pre, r.signup], [null, null, table, true, null], 'also for somebody with only the link');
+    assert.deepEqual([await pres(ev), await dates(ev)], [[], [FRI, SUN]]);
     // Without the app: which days, in the same go as the answer.
     await asAnon(`select respond_rsvp($1, true)`, [made.guests[0].token]);
     await asAnon(`select festival_answer(p_token => $1, p_days => $2)`, [made.guests[0].token, { [FRI]: 'want', [SAT]: 'want', [SUN]: 'want' }]);
@@ -6898,6 +7251,10 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     // Four heads who only want Sunday, and can on Saturday: of seven, five want Sunday.
     await answer(ev, users[2], { [SUN]: 'want', [SAT]: 'can' }, null, ['A', 'B', 'C']);
     assert.deepEqual([await lead(), (await get(ev, users[0])).setup.voters], [[SUN], 7]);
+    // «N kommer» in the lists and on the widget: the same as on the plan, with those who come along.
+    const all = await get(ev, host);
+    assert.ok(all.along >= 3);
+    assert.equal((await asUser(users[0], `select coming_total(e) n from events e where e.id = $1`, [ev]))[0].n, all.attending + all.along);
     // Nobody has more than half: the day most can.
     await answer(ev, users[2], { [SUN]: 'can', [SAT]: 'can' });
     assert.deepEqual(await lead(), [SAT]);
@@ -6926,27 +7283,40 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     assert.deepEqual([n.title, n.body, n.type, more.length], ['Hvilke dager vil du? Valgfestival', 'Avstemningen er ferdig i morgen kl. 18:00. Trykk på dagene du vil.', 'reminder_respond', 0]);
     assert.equal((await told(ev, users[8])).length, 1, 'invited, and hasn’t answered at all');
     assert.equal((await told(ev, users[0])).length, 0, 'has answered');
-    assert.deepEqual([await tables(ev), (await get(ev, host)).setup.decided], [[], null]);
+    assert.equal((await get(ev, host)).setup.decided, null);
   });
 
-  await check('the vote is over: the days, the tables, the vorspiel and the dates follow, and everyone is told once', async () => {
+  await check('the vote is over: only the owner is told, once, and nothing goes out before they have chosen', async () => {
     await forget(ev);
     await answer(ev, users[4], { [SAT]: 'no' });
     await cron(await at(3, '18:05'));
     await cron(await at(3, '19:05'));
+    assert.deepEqual((await told(ev, host)).map((x) => [x.title, x.body]), [['Avstemningen er ferdig: lørdag 10. juni', 'Valgfestival. Velg dag i planen. De andre får ikke beskjed før du har gjort det.']]);
+    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1`, [ev]))[0].n, 1);
     const r = await get(ev, host);
-    assert.deepEqual([r.setup.decided, r.setup.leading, await tables(ev), await pres(ev), await dates(ev)], [[SAT], null, [SAT], [SAT], [SAT, SAT]]);
-    const t = day(r, SAT).tables;
-    assert.deepEqual([t.category, t.price_ore, t.seats_min, t.seats_max, t.booked_at], ['Kategori 1', PRICE, 8, 10, null]);
-    const [week] = await q(`select ((((now() at time zone 'Europe/Oslo')::date + 7) + time '20:00') at time zone 'Europe/Oslo') = $1::timestamptz ok`, [t.deadline]);
-    assert.ok(week.ok, 'a week to sign up');
+    assert.deepEqual([r.setup.decided, r.setup.leading, await pres(ev), await dates(ev)], [null, [SAT], [], [FRI, SUN]]);
+  });
+
+  await check('tickets only: there is nothing to pay for, so the vote decides by itself', async () => {
+    const { event_id: own } = await make({ vote_until: until, table }, { plan: { ...plan, noTables: true } });
+    await come(own, users.slice(0, 1));
+    await answer(own, users[0], { [SAT]: 'want' });
+    await cron(await at(3, '18:05'));
+    assert.deepEqual([(await get(own, host)).setup.decided, (await told(own, host, 'festival_decided')).length], [[SAT], 1]);
+    await drop(own);
+  });
+
+  await check('the owner chooses: the days, the vorspiel and the dates follow, and everyone else is told once', async () => {
+    await forget(ev);
+    await decide(ev, [SAT]);
+    const r = await get(ev, host);
+    assert.deepEqual([r.setup.decided, r.setup.leading, await pres(ev), await dates(ev)], [[SAT], null, [SAT], [SAT, SAT]]);
     const [n, ...more] = await told(ev, users[0]);
     assert.deepEqual([n.title, n.type, more.length], ['Det blir lørdag 10. juni 🎪', 'date_locked', 0]);
-    assert.match(n.body, /^Valgfestival\. Bord koster 3500 kr per person\. Meld deg på innen \d+\. [a-z]+ om du vil ha plass\. Det er bindende\.$/);
-    assert.equal((await told(ev, users[2]))[0].body, 'Valgfestival. Se hvem som blir med.', 'wants no table');
+    assert.equal(n.body, 'Valgfestival. Se hvem som blir med.');
     assert.equal((await told(ev, users[4]))[0].body, 'Valgfestival. Du har sagt at du ikke kan da. Si fra hvis det har endret seg.');
     assert.equal((await told(ev, users[8]))[0].body, 'Valgfestival. Blir du med?');
-    assert.equal((await told(ev, host)).length, 1, 'nobody did it by hand, so the owner hears too');
+    assert.equal((await told(ev, host)).length, 0);
     assert.equal((await q(`select count(*)::int n from cron_errors where step = 'run_festival_votes'`))[0].n, 0);
     // The reminder the day before is for the day they go.
     await forget(ev);
@@ -6956,25 +7326,15 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     assert.ok((await told(ev, users[0])).length > 0);
   });
 
-  await check('another day too: still answered, and its tables make it one of theirs', async () => {
-    await forget(ev);
-    await answer(ev, users[5], { [FRI]: 'want' });
-    await asUser(host, `select festival_open($1, $2, 'Kategori 1', $3, 8, 10, $4)`, [ev, FRI, PRICE, await at(10, '12:00')]);
-    assert.deepEqual([(await get(ev, host)).setup.decided, await dates(ev), await pres(ev)], [[FRI, SAT], [FRI, SAT], [FRI, SAT]]);
-    assert.match((await told(ev, users[5]))[0].title, /^Bord fredag/);
-  });
-
-  await check('changed by the owner: never past somebody who has signed up, and an empty day just goes', async () => {
+  await check('changed by the owner: told again, and the vorspiel of a day that goes, goes with it', async () => {
     await assert.rejects(decide(ev, [SAT], users[0]), /not_allowed/);
     await assert.rejects(decide(ev, []), /festival_bad_days/);
     await assert.rejects(decide(ev, ['2090-06-12']), /festival_bad_days/);
-    await join(ev, users[0], SAT);
-    await assert.rejects(decide(ev, [SUN]), /festival_day_taken/);
-    assert.deepEqual([await tables(ev), await pres(ev)], [[FRI, SAT], [FRI, SAT]], 'nothing is half done');
+    await decide(ev, [FRI, SAT]);
     await asUser(host, `select festival_pre_set($1, $2, '13:00', 'Hos Valg1', null)`, [ev, FRI]);
     await forget(ev);
     await decide(ev, [SAT, SUN]);
-    assert.deepEqual([await tables(ev), await pres(ev), await dates(ev)], [[SAT, SUN], [SAT, SUN], [SAT, SUN]]);
+    assert.deepEqual([await pres(ev), await dates(ev)], [[SAT, SUN], [SAT, SUN]]);
     assert.deepEqual((await told(ev, users[5])).map((x) => x.title).sort(), ['Det blir ikke vorspiel fredag', 'Endret: Det blir lørdag og søndag 🎪']);
     assert.deepEqual((await told(ev, users[1])).map((x) => x.title), ['Endret: Det blir lørdag og søndag 🎪'], 'could not on Friday');
     assert.equal((await told(ev, host)).length, 0);
@@ -7003,236 +7363,23 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     await cron(await at(5, '18:05'));
     assert.equal((await told(ev, host))[0].body, 'Avstemningen ble uavgjort. Se hvem som kan når, og velg dag.');
     await decide(ev, [FRI]);
-    assert.deepEqual(await tables(ev), [FRI]);
     assert.equal((await told(ev, users[0]))[0].title, 'Det blir fredag 9. juni 🎪');
     await cron(await at(6, '18:05'));
     assert.deepEqual((await get(ev, host)).setup.decided, [FRI]);
     await drop(ev);
   });
 
-  await check('tables the owner put out during the vote are kept by it', async () => {
-    ({ event_id: ev } = await make({ vote_until: until, table }));
-    await come(ev, users.slice(0, 3));
-    for (const u of users.slice(0, 2)) await answer(ev, u, { [SAT]: 'want' });
-    await asUser(host, `select festival_open($1, $2, 'Kategori 2', 200000, 8, 10, $3)`, [ev, FRI, await at(10, '12:00')]);
-    assert.equal((await get(ev, host)).setup.decided, null, 'the vote goes on');
-    await join(ev, users[2], FRI, [], 200000);
-    await cron(await at(3, '18:05'));
-    assert.deepEqual([(await get(ev, host)).setup.decided, await tables(ev)], [[FRI, SAT], [FRI, SAT]]);
-    assert.equal(day(await get(ev, host), FRI).tables.price_ore, 200000);
-    await drop(ev);
-  });
-
-  await check('the days already decided: the tables are out when the plan is sent, and one day is nothing to vote on', async () => {
-    const made = await make({ decided: [SAT, FRI], vote_until: until, table, pre: true }, {}, ['Android Venn']);
-    ev = made.event_id;
-    assert.deepEqual([await tables(ev), await pres(ev), await dates(ev), (await get(ev, host)).setup.vote_until], [[FRI, SAT], [FRI, SAT], [FRI, SAT], null]);
-    await asAnon(`select respond_rsvp($1, true)`, [made.guests[0].token]);
-    assert.equal((await asAnon(`select festival_join(p_token => $1, p_day => $2, p_price_ore => $3, p_companions => '{}') r`, [made.guests[0].token, SAT, PRICE]))[0].r, 'joined');
+  await check('the days already decided when the plan is sent, and one day is nothing to vote on', async () => {
+    ev = (await make({ decided: [SAT, FRI], vote_until: until, table, pre: true })).event_id;
+    assert.deepEqual([await pres(ev), await dates(ev), (await get(ev, host)).setup.vote_until, (await get(ev, host)).signup], [[FRI, SAT], [FRI, SAT], null, null]);
     await drop(ev);
     ({ event_id: ev } = await make({ vote_until: until, table }, { end_date: FRI }));
-    assert.deepEqual([(await get(ev, host)).setup.decided, await tables(ev)], [[FRI], [FRI]]);
-    await drop(ev);
-    // Tickets only, and a festival that is so soon that there is no time to sign up: no tables, and nothing fails.
-    ({ event_id: ev } = await make({ decided: [SAT], table }, { plan: { ...plan, noTables: true } }));
-    assert.deepEqual(await tables(ev), []);
-    await drop(ev);
-    const today = (await q(`select (now() at time zone 'Europe/Oslo')::date::text d`))[0].d;
-    ({ event_id: ev } = await make({ decided: [today], table }, { start_date: today, end_date: today }));
-    assert.ok((await tables(ev)).length <= 1);
-    await drop(ev);
-  });
-
-  await check('so long there is to sign up: never past the evening before, and no tables when it is too late', async () => {
-    const line = async (d, days, at) => (await q(`select (festival_table_deadline($1, 'Europe/Oslo', $2, $3) at time zone 'Europe/Oslo')::text t`, [d, days, at]))[0].t;
-    assert.equal(await line(SAT, 14, '2090-05-01T10:00:00Z'), '2090-05-15 20:00:00');
-    assert.equal(await line(SAT, 14, '2090-06-05T10:00:00Z'), '2090-06-09 20:00:00');
-    assert.equal(await line(SAT, 14, '2090-06-09T17:00:00Z'), '2090-06-10 12:00:00', 'the evening before: until noon');
-    assert.equal(await line(SAT, 14, '2090-06-10T11:00:00Z'), null);
-  });
-
-  await check('as many tables as they fill, or no more than the owner will have', async () => {
-    const text = async (n, max = null) => (await q(`select festival_fill_text($1, 8, 10, $2) t`, [n, max]))[0].t;
-    assert.deepEqual([await text(5), await text(10), await text(17), await text(20)], ['Mangler 3 til første bord.', 'Alle 10 får plass. Du kan bestille 1 bord.', 'Alle 17 får plass. Du kan bestille 2 bord.', 'Alle 20 får plass. Du kan bestille 2 bord.']);
-    assert.deepEqual([await text(12), await text(12, 1), await text(24, 2), await text(20, 2), await text(12, 3)],
-      ['Mangler 4 til bord nummer 2.', 'Dere er 12, og det er satt til høyst 1 bord. 2 får ikke plass.', 'Dere er 24, og det er satt til høyst 2 bord. 4 får ikke plass.', 'Alle 20 får plass. Du kan bestille 2 bord.', 'Mangler 4 til bord nummer 2.']);
-    const ready = async (n, max = null) => (await q(`select festival_ready_seats($1, 8, 10, $2) t`, [n, max]))[0].t;
-    assert.deepEqual([await ready(7), await ready(8), await ready(12), await ready(16), await ready(23), await ready(23, 1)], [0, 8, 10, 16, 20, 10]);
-    ({ event_id: ev } = await make({ decided: [SAT], table, max_tables: 1 }));
-    await setup(ev, { max_tables: null });
-    assert.equal((await get(ev, host)).setup.max_tables, null, 'taken away again');
-    await setup(ev, { max_tables: 3 });
-    assert.equal((await get(ev, host)).setup.max_tables, 3);
-    await drop(ev);
-  });
-
-  await check('money early: nothing before the table is full and there is a number, then everyone at it owes', async () => {
-    ({ event_id: ev } = await make({ decided: [SAT], table, collect_early: true }));
-    await come(ev, users);
-    for (const u of users.slice(0, 5)) await join(ev, u, SAT);
-    assert.equal(await join(ev, users[5], SAT, ['Kari', 'Per']), 'joined', 'eight, but no number to pay to');
-    assert.deepEqual([(await get(ev, host)).setup.collect_early, (await get(ev, users[0])).setup.collect_early, day(await get(ev, host), SAT).seated], [true, false, 0]);
-    await forget(ev);
-    await asUser(host, `insert into profile_phones (user_id, phone, discoverable) values ($1, '+4790000001', false)`, [host]);
-    await setup(ev, { collect_early: true });
-    const r = await get(ev, users[0]);
-    assert.deepEqual([r.setup.collect_early, day(r, SAT).joined, day(r, SAT).seated, day(r, SAT).mine.seat_ore, day(r, SAT).tables.booked_at], [true, 8, 8, PRICE, null]);
-    assert.deepEqual([await owes(ev, users[0]), await owes(ev, users[5])], [PRICE, 3 * PRICE]);
-    const [n, ...more] = await told(ev, users[5]);
-    assert.deepEqual([n.title, n.body, more.length], ['Dere har plass ved bordet lørdag 🎪', 'Valgfestival. Bordet er fullt. Du skylder Vert 10500 kr for 3 plasser. Trykk for Vipps-nummeret.', 0]);
-    // Two more fill it, and hear it at once. The one after waits for another table.
-    assert.deepEqual([await join(ev, users[6], SAT), await join(ev, users[7], SAT), await join(ev, users[8], SAT)], ['seat', 'seat', 'joined']);
-    assert.equal(await owes(ev, users[8]), null);
-    assert.match((await told(ev, host, 'festival_joined')).find((x) => x.title.startsWith('Valg7')).body, /^Alle 9 får plass\. Du kan bestille 1 bord\. Pengene kreves inn nå\.$/);
-    await assert.rejects(join(ev, users[0], SAT, ['Ny']), /festival_no_room/);
-    await assert.rejects(asUser(users[0], `select festival_leave($1, null, null, $2)`, [ev, SAT]), /festival_bound/);
-  });
-
-  await check('booked afterwards: those at the table hear that it is, nobody owes twice, and unbooked they keep their seats', async () => {
-    await forget(ev);
-    await pay(ev, users[0]);
-    assert.equal((await asUser(host, `select festival_book($1, $2, 1, 10) r`, [ev, SAT]))[0].r, 0);
-    assert.deepEqual((await told(ev, users[0])).map((x) => [x.title, x.body]), [['Bordet lørdag er bestilt 🎪', 'Valgfestival. Du har plass.']]);
-    assert.match((await told(ev, users[8]))[0].title, /venteliste/);
-    assert.deepEqual([await owes(ev, users[0]), await owes(ev, users[1])], [null, PRICE]);
-    await asUser(host, `select festival_unbook($1, $2)`, [ev, SAT]);
-    assert.equal(day(await get(ev, host), SAT).seated, 10);
-    assert.match((await told(ev, users[1], 'festival_unbooked'))[0].body, /Plassen din står/);
-    assert.equal(await owes(ev, users[1]), PRICE);
-  });
-
-  await check('one is let go: the next in line gets the seat and the bill, and what was paid is owed back', async () => {
-    await asUser(host, `select festival_release($1, $2, $3)`, [ev, SAT, await seat(ev, users[0])]);
-    assert.deepEqual([await back(ev, users[0]), await owes(ev, users[8]), day(await get(ev, host), SAT).seated], [PRICE, PRICE, 10]);
-  });
-
-  await check('a new price after somebody has paid: everyone is asked again, and gets the money back', async () => {
-    await pay(ev, users[1]);
-    await forget(ev);
-    await asUser(host, `select festival_open($1, $2, 'Kategori 2', 300000, 8, 10, $3)`, [ev, SAT, await at(10, '12:00')]);
-    const r = await get(ev, users[1]);
-    assert.deepEqual([day(r, SAT).seated, day(r, SAT).joined, await back(ev, users[1]), await owes(ev, users[2])], [0, 0, PRICE, null]);
-    assert.match((await told(ev, users[1], 'festival_changed'))[0].body, /Har du betalt, ser du i planen hva du har til gode/);
-    // Again, at the new price: what is paid counts, and only the difference is owed back.
-    for (const u of users.slice(1, 9)) await join(ev, u, SAT, [], 300000);
-    assert.deepEqual([await back(ev, users[1]), await owes(ev, users[1]), await owes(ev, users[2])], [50000, null, 300000]);
-    await forget(ev);
-    await asUser(host, `select festival_close($1, $2)`, [ev, SAT]);
-    assert.deepEqual([await back(ev, users[1]), await owes(ev, users[2])], [PRICE, null]);
-    assert.match((await told(ev, users[2], 'festival_closed'))[0].body, /Du skylder ikke noe for plassen lenger/);
-    await drop(ev);
-  });
-
-  await check('another kind of table: the days that are out follow and ask again, but not one that is booked or has its own', async () => {
-    ({ event_id: ev } = await make({ decided: [FRI, SAT, SUN], table: { ...table, seats_min: 2, seats_max: 4 }, collect_early: true }));
-    await come(ev, users.slice(0, 3));
-    for (const u of users.slice(0, 2)) for (const d of [FRI, SAT]) await join(ev, u, d);
-    await asUser(host, `select festival_book($1, $2, 1, 4)`, [ev, FRI]);
-    await asUser(host, `select festival_open($1, $2, 'Ståbord', 100000, 2, 4, $3)`, [ev, SUN, await at(10, '12:00')]);
-    assert.equal(await owes(ev, users[0]), 2 * PRICE);
-    const deadline = async (d) => (await q(`select deadline::text t from event_festival_days where event_id = $1 and day = $2`, [ev, d]))[0].t;
-    const before = await deadline(SAT);
-    await forget(ev);
-    const next = { category: 'Kategori 2', price_ore: 300000, seats_min: 2, seats_max: 4 };
-    // The same again, as the sheet sends it, is no change.
-    await setup(ev, { table: { ...table, seats_min: 2, seats_max: 4 }, max_tables: null });
-    assert.deepEqual([(await told(ev, users[0])).length, day(await get(ev, host), SAT).joined], [0, 2]);
-    await setup(ev, { table: next });
-    const r = await get(ev, users[0]);
-    assert.deepEqual([FRI, SAT, SUN].map((d) => [day(r, d).tables.price_ore, day(r, d).joined]), [[PRICE, 2], [300000, 0], [100000, 0]]);
-    assert.deepEqual([await deadline(SAT), await owes(ev, users[0])], [before, PRICE]);
-    assert.deepEqual((await told(ev, users[0])).map((x) => x.title), ['Bordet lørdag er endret: 3000 kr per person']);
-    assert.equal((await told(ev, users[2])).length, 0, 'had not signed up');
-    // More seats at the same price, or only the rules: nobody is asked again. Past the deadline there is a new one.
-    for (const u of users.slice(0, 3)) await join(ev, u, SAT, [], 300000);
-    await setup(ev, { max_tables: 2, signup_days: 3, collect_early: true });
-    assert.equal(day(await get(ev, host), SAT).joined, 3);
-    await setup(ev, { table: { ...next, seats_max: 5 } });
-    assert.deepEqual([day(await get(ev, host), SAT).tables.seats_max, day(await get(ev, host), SAT).joined], [5, 3]);
-    await q(`update event_festival_days set deadline = now() - interval '1 hour' where event_id = $1 and day = $2`, [ev, SAT]);
-    await setup(ev, { table: { ...next, price_ore: 310000, seats_max: 5 } });
-    assert.ok((await q(`select deadline > now() ok from event_festival_days where event_id = $1 and day = $2`, [ev, SAT]))[0].ok);
-    // «Vi velger senere»: what is out stays.
-    await setup(ev, { table: null });
-    assert.equal(day(await get(ev, host), SAT).tables.price_ore, 310000);
-    await drop(ev);
-  });
-
-  await check('with shared expenses the seat and the sum are two messages, and only one says what is owed', async () => {
-    ({ event_id: ev } = await make({ decided: [SAT], table: { ...table, seats_min: 2, seats_max: 4 }, collect_early: true }));
-    await come(ev, users.slice(0, 2));
-    await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Drikke', 40000)`, [ev, await seat(ev, host)]);
-    await join(ev, users[0], SAT);
-    await forget(ev);
-    await join(ev, users[1], SAT);
-    const got = (await told(ev, users[0])).map((x) => [x.title, x.body]).sort();
-    assert.equal(got.length, 2);
-    assert.match(got[0][0], /^Du har plass ved bordet lørdag/);
-    assert.equal(got[0][1], 'Valgfestival. Bordet er fullt.');
-    assert.match(got[1][0], /[Dd]u skylder Vert \d+/);
-    await drop(ev);
-  });
-
-  await check('a new price on a day where nobody has a seat: they hear it, and shared expenses are not asked for yet', async () => {
-    ({ event_id: ev } = await make({ decided: [FRI, SAT], table: { ...table, seats_min: 2, seats_max: 4 }, collect_early: true }));
-    await come(ev, users.slice(0, 3));
-    for (const u of users.slice(0, 2)) await join(ev, u, FRI);
-    await asUser(host, `select festival_book($1, $2, 1, 4)`, [ev, FRI]);
-    await join(ev, users[0], SAT);
-    await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Drikke', 40000)`, [ev, await seat(ev, host)]);
-    await forget(ev);
-    const money = () => q(`select from_member::text f, to_member::text t, amount_ore from event_payments where event_id = $1 order by 1, 2`, [ev]);
-    const before = await money();
-    await asUser(host, `select festival_open($1, $2, 'Kategori 2', 300000, 2, 4, $3)`, [ev, SAT, await at(10, '12:00')]);
-    assert.deepEqual((await told(ev, users[0])).map((x) => x.title), ['Bordet lørdag er endret: 3000 kr per person']);
-    assert.deepEqual([(await told(ev, users[1])).length, await money()], [0, before]);
-    // With seats to give back the money is worked out again.
-    for (const u of users.slice(0, 2)) await join(ev, u, SAT, [], 300000);
-    const both = await money();
-    await asUser(host, `select festival_open($1, $2, 'Kategori 3', 250000, 2, 4, $3)`, [ev, SAT, await at(10, '12:00')]);
-    assert.notDeepEqual(await money(), both);
-    await drop(ev);
-  });
-
-  await check('at most one table: the rest wait, the owner hears it, and one more table lets them in', async () => {
-    ({ event_id: ev } = await make({ decided: [SAT], table, collect_early: true, max_tables: 1 }));
-    await come(ev, users);
-    for (const u of users.slice(0, 9)) await join(ev, u, SAT, users.indexOf(u) === 8 ? ['En', 'To', 'Tre', 'Fire', 'Fem', 'Seks', 'Sju'] : []);
-    // Eight at the table; the last eight don't fit in the two seats that are left.
-    assert.deepEqual([day(await get(ev, host), SAT).joined, day(await get(ev, host), SAT).seated], [16, 8]);
-    assert.match((await told(ev, host, 'festival_joined'))[0].body, /^Dere er 16, og det er satt til høyst 1 bord\. 6 får ikke plass\.$/);
-    await setup(ev, { max_tables: 2 });
-    assert.equal(day(await get(ev, host), SAT).seated, 16);
-    await drop(ev);
-    // Booked for eight, and eight more wait: enough for another table.
-    ({ event_id: ev } = await make({ decided: [SAT], table }));
-    await come(ev, users);
-    for (const u of users.slice(0, 8)) await join(ev, u, SAT);
-    await asUser(host, `select festival_book($1, $2, 1, 8)`, [ev, SAT]);
-    await join(ev, users[8], SAT, ['En', 'To', 'Tre', 'Fire', 'Fem', 'Seks']);
-    assert.match((await told(ev, host, 'festival_joined'))[0].body, /står på venteliste\.$/);
-    await join(ev, users[9], SAT);
-    assert.match((await told(ev, host, 'festival_joined'))[0].body, /står på venteliste\. Nå er de nok til ett bord til\.$/);
-  });
-
-  await check('a seat that is owed for before anything is booked binds no longer than the yes: a week after the deadline', async () => {
-    await drop(ev);
-    ({ event_id: ev } = await make({ decided: [SAT], table: { ...table, seats_min: 2, seats_max: 4 }, collect_early: true }));
-    await come(ev, users.slice(0, 3));
-    for (const u of users.slice(0, 3)) await join(ev, u, SAT);
-    await q(`update event_festival_days set deadline = now() - interval '3 days' where event_id = $1`, [ev]);
-    await assert.rejects(asUser(users[0], `select festival_leave($1, null, null, $2)`, [ev, SAT]), /festival_bound/);
-    await q(`update event_festival_days set deadline = now() - interval '8 days' where event_id = $1`, [ev]);
-    await asUser(users[0], `select festival_leave($1, null, null, $2)`, [ev, SAT]);
-    assert.deepEqual([await owes(ev, users[0]), await owes(ev, users[1]), day(await get(ev, host), SAT).seated], [null, PRICE, 2]);
-    // The same through «Kan ikke» to the whole festival.
-    await asUser(users[1], `update event_members set status = 'declined' where event_id = $1 and user_id = $2`, [ev, users[1]]);
-    assert.equal(await owes(ev, users[1]), null);
+    assert.deepEqual((await get(ev, host)).setup.decided, [FRI]);
   });
 
   await check('what is chosen is shut to others, and goes with the plan', async () => {
     await assert.rejects(asUser(host, `select * from event_festival_setup`), /permission denied/);
-    for (const f of [`festival_decide_core('${ev}', '{${SAT}}', null)`, `festival_setup_lock('${ev}')`, `festival_put_out('${ev}')`, `festival_pre_drop('${ev}', '${SAT}')`, `run_festival_votes()`, `festival_vote_result(e) from events e`, `festival_setup(e) from events e`, `festival_collects(e) from events e`])
+    for (const f of [`festival_decide_core('${ev}', '{${SAT}}', null)`, `festival_setup_lock('${ev}')`, `festival_pre_drop('${ev}', '${SAT}')`, `run_festival_votes()`, `festival_vote_result(e) from events e`, `festival_setup(e) from events e`])
       await assert.rejects(asUser(host, `select ${f}`), /permission denied/, f);
     await assert.rejects(asAnon(`select festival_decide('${ev}', '{${SAT}}')`), /permission denied/);
     await assert.rejects(asAnon(`select festival_setup_set('${ev}', '{}')`), /permission denied/);

@@ -10,6 +10,7 @@ import { firstEventInput, nextEventInput, okDates, type ClearanceInviteMode } fr
 import { periodLabelFor } from '@/lib/dates';
 import { withGangPlans } from '@/lib/gangPlans';
 import { parseInviteChannel, rememberInviteChannel } from '@/lib/inviteChannel';
+import type { SignupAction } from '@/lib/festivalSignup';
 import type { Price } from '@/lib/price';
 import type { BringEdit, BringGift, CatalogInterest, DoneMarks, InterestStatus, FestivalAnswerInput, FestivalManage, FestivalPreAction, FestivalSetup, BringItemInput, PartyInput, TripAnswerInput, TripDecision, TripJoinInput, TripLinkInput, TripMoveAction, TripSetup, TripSuggestAction, CategoryId, CinemaAction, PaymentAction, CreatePollInput, ExpenseAction, OptionDetail, PollRef, ReactionEmoji, ActivityDetailsData, KitRef, AddMembersInput, CreateClearanceInput, CreateEventInput, CreateGroupInput, DateClearance, Group, SavePlanDraftInput, EventPatch, GuestInvite, GroupPatch, GroupRole, MyPhone, NotificationPreferences, PlannerEvent, ReportInput, Venue } from './types';
 
@@ -514,6 +515,12 @@ export function useSubmitRsvp(token: string) {
     mutationFn: ({ attending, name }: { attending: boolean; name?: string }) => repo.submitRsvp(token, attending, name),
     onSuccess: () => invalidateAll(qc),
   });
+}
+
+/** «Registrer deg» through a link: on the plan, and asked afterwards. */
+export function useJoinPlan(token: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (name?: string) => repo.joinPlan(token, name), onSuccess: () => invalidateAll(qc) });
 }
 
 export function useCreateGroup() {
@@ -1120,8 +1127,8 @@ export function useFestivalActions(ref: KitRef) {
   return {
     answer: useMutation({ mutationFn: (input: FestivalAnswerInput) => repo.festivalAnswer(ref, input), onSettled: (_r, _e, input) => (input.party ? all() : done()) }),
     companion: useMutation({ mutationFn: ({ memberId, ...change }: { memberId: string; add?: string; remove?: string }) => repo.festivalCompanion(memberId, change), onSettled: all }),
-    join: useMutation({ mutationFn: ({ day, priceOre, companions }: { day: string; priceOre: number; companions: string[] }) => repo.festivalJoin(ref, day, priceOre, companions), onSettled: all }),
-    leave: useMutation({ mutationFn: (day: string) => repo.festivalLeave(ref, day), onSettled: all }),
+    signup: useMutation({ mutationFn: (input: SignupAction) => repo.festivalSignup(ref, input), onSettled: all }),
+    invite: useMutation({ mutationFn: (who: { host: string; name: string } | { memberId: string }) => repo.festivalInvite(ref, who), onSettled: all }),
     manage: useMutation({ mutationFn: ({ eventId, input }: { eventId: string; input: FestivalManage }) => repo.festivalManage(eventId, input), onSettled: all }),
     preAnswer: useMutation({ mutationFn: ({ day, coming }: { day: string; coming: boolean }) => repo.festivalPreAnswer(ref, day, coming), onSettled: done }),
     pre: useMutation({ mutationFn: ({ eventId, input }: { eventId: string; input: FestivalPreAction }) => repo.festivalPre(eventId, input), onSettled: () => Promise.all([done(), qc.invalidateQueries({ queryKey: ['polls'] })]) }),
