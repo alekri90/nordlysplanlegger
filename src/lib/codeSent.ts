@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
  */
 const KEY = 'auth.codeSent';
 const MINUTES = 30;
-type Screen = 'login' | 'signup';
+type Screen = 'login' | 'signup' | 'link';
 
 const store = () => {
   try {
@@ -18,9 +18,10 @@ const store = () => {
   }
 };
 
-export function rememberCodeSent(screen: Screen, email: string) {
+/** `token`: the invitation a link sign-up came from, so a code for one invitation doesn't open another one. */
+export function rememberCodeSent(screen: Screen, email: string, token?: string) {
   try {
-    store()?.setItem(KEY, JSON.stringify({ screen, email, at: Date.now() }));
+    store()?.setItem(KEY, JSON.stringify({ screen, email, token: token ?? null, at: Date.now() }));
   } catch {}
 }
 
@@ -31,13 +32,13 @@ export function forgetCodeSent() {
 }
 
 // The page was opened somewhere else than on these screens: signing in starts from the beginning.
-if (Platform.OS === 'web' && typeof window !== 'undefined' && !/^\/(auth-otp|signup)\b/.test(window.location?.pathname ?? '')) forgetCodeSent();
+if (Platform.OS === 'web' && typeof window !== 'undefined' && !/^\/(auth-otp|signup|i\/[^/]+\/registrer)\b/.test(window.location?.pathname ?? '')) forgetCodeSent();
 
 /** The e-mail a code was sent to from this screen, just now. */
-export function codeSentTo(screen: Screen): string | null {
+export function codeSentTo(screen: Screen, token?: string): string | null {
   try {
-    const saved = JSON.parse(store()?.getItem(KEY) ?? 'null') as { screen: Screen; email: string; at: number } | null;
-    return saved?.screen === screen && typeof saved.email === 'string' && Date.now() - saved.at < MINUTES * 60_000 ? saved.email : null;
+    const saved = JSON.parse(store()?.getItem(KEY) ?? 'null') as { screen: Screen; email: string; token?: string | null; at: number } | null;
+    return saved?.screen === screen && (saved.token ?? null) === (token ?? null) && typeof saved.email === 'string' && Date.now() - saved.at < MINUTES * 60_000 ? saved.email : null;
   } catch {
     return null;
   }

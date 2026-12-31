@@ -7,6 +7,8 @@ import type { EventKit, MyQuestions, Poll, QuestionNeed } from '../data/types.ts
  */
 export type Question = { key: string; kind: QuestionNeed | 'poll'; eventId: string | null; groupId: string | null; pollId: string | null; /** What the vote is about, where it is known. */ question?: string };
 
+/** A festival's sign-up, payment and the organizer's check come first: they replace the invitation and the head count. */
+const FIRST: QuestionNeed[] = ['signup', 'pay', 'check'];
 /** The invitation first, then how many we are, the votes, allergies, what we are asked to bring, and last what we have paid for. */
 const BEFORE_POLLS: QuestionNeed[] = ['rsvp', 'party'];
 const AFTER_POLLS: QuestionNeed[] = ['diet', 'asked', 'expenses'];
@@ -16,7 +18,9 @@ const pollCard = ({ id, question }: Asked, eventId: string | null, groupId: stri
 
 function onPlan(eventId: string, needs: string[], polls: Asked[]): Question[] {
   const has = (kinds: QuestionNeed[]) => kinds.filter((k) => needs.includes(k)).map((kind): Question => ({ key: `${kind}:${eventId}`, kind, eventId, groupId: null, pollId: null }));
-  return [...has(BEFORE_POLLS), ...polls.map((p) => pollCard(p, eventId, null)), ...has(AFTER_POLLS)];
+  // One question instead of three: «Blir du med?» already asks who is coming and whether it is a yes.
+  const signup = needs.includes('signup') || needs.includes('pay');
+  return [...has(FIRST), ...(signup ? [] : has(BEFORE_POLLS)), ...polls.map((p) => pollCard(p, eventId, null)), ...has(AFTER_POLLS)];
 }
 
 /** Only one plan's or one gang's, or all of them. */
@@ -80,6 +84,12 @@ export function questionTitle(q: Question, us: boolean): string {
   switch (q.kind) {
     case 'poll':
       return q.question ?? 'En avstemning venter på deg';
+    case 'signup':
+      return `Blir ${you} med på festivalen?`;
+    case 'pay':
+      return us ? 'Betal for plassene deres' : 'Betal for plassen din';
+    case 'check':
+      return 'Er pengene kommet?';
     case 'party':
       return 'Hvor mange blir dere?';
     case 'diet':
@@ -107,8 +117,11 @@ export const questionsLine = (cards: Question[]): string => cards.map((q) => (q.
  * task goes to «Oppgaver», where the question stands on top.
  */
 const ASKING = ['poll', 'missing_reminder', 'question_reminder', 'manual_reminder'];
+/** A festival's pushes to the one who is to sign up or pay: they open «Blir du med?» straight away. */
+const SIGNUP_PUSHES = ['festival_signup', 'festival_reminder', 'festival_deadline', 'festival_nudge'];
 
 export function notificationPath(url: string, kind: unknown): string {
+  if (typeof kind === 'string' && SIGNUP_PUSHES.includes(kind) && /^\/event\/[^/?]+$/.test(url)) return `${url}/pamelding`;
   if (typeof kind !== 'string' || !ASKING.includes(kind) || !/^\/(event|group)\/[^/?]+$/.test(url)) return url;
   return `${url}?svar=1`;
 }

@@ -81,7 +81,7 @@ describe('the invitation preview, before sending', () => {
     assert.equal(p.when, 'Fre 11.–lør 12. jun · fra kl. 15:00');
     assert.equal(p.place, 'Odderøya, Kristiansand');
     assert.match(p.notes[0], /^De velger hvilke dager de vil, innen .* kl\. \d\d:00$/);
-    assert.deepEqual(p.notes.slice(1), ['De sier om de vil ha plass ved bord', '20-årsgrense']);
+    assert.deepEqual(p.notes.slice(1), ['Svar og betal når dagene er satt, så har de plass ved bord', '20-årsgrense']);
     assert.equal(p.ask, 'yesno');
     const without = invitePreview({ ...base, festival: { presetId: null, startDate: from, endDate: to, plan: { ...SOMMERBRIS_2027.plan, noTables: true, ageLimit: null } } }, 'Kari');
     assert.match(without.notes.join('|'), /^De velger hvilke dager de vil[^|]*$/);

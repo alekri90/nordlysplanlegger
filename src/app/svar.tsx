@@ -59,7 +59,8 @@ export default function Answers() {
 
   const finish = (cards: Question[], all: boolean, declined: ReadonlySet<string | null>) => {
     // The answer to an invitation has said so itself.
-    if (all && cards.some((c) => c.kind !== 'rsvp')) toast({ message: nothingLeft() ? 'Takk! Da har du svart på alt.' : 'Takk for svaret!', tone: 'success' });
+    // The sign-up page says its own words: a card that opens it is not answered here.
+    if (all && cards.some((c) => c.kind !== 'rsvp' && c.kind !== 'signup' && c.kind !== 'pay' && c.kind !== 'check')) toast({ message: nothingLeft() ? 'Takk! Da har du svart på alt.' : 'Takk for svaret!', tone: 'success' });
     const plans = [...new Set(cards.map((c) => c.eventId))];
     const plan = plans.length === 1 && plans[0] && !declined.has(plans[0]) ? queryClient.getQueryData<PlannerEvent>(keys.event(plans[0])) : null;
     // Clean and finished: that is where one wants to be. Put off: back to what one was doing.

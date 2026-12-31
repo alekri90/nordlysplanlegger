@@ -13,7 +13,7 @@ const saidNo = new Set<string>();
 const inAppBrowser = () => typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent);
 
 /** Straight from the tap, or the browser stops it. */
-function openInApp(token: string) {
+export function openInApp(token: string) {
   const url = inviteInApp(token);
   if (!/Android/i.test(navigator.userAgent) || !inAppBrowser()) {
     window.location.href = url;

@@ -190,4 +190,11 @@ describe('the message with the link fits the answer', () => {
     assert.doesNotMatch(followUpMessage(event({ activityType: 'festival' }), nora, url, null)!, /har plass/);
     assert.equal(followUpMessage(event({ status: 'draft', selectedDate: null }), nora, url, null), null);
   });
+
+  it('once the sign-up is out, the words are about paying: a seat comes when it is paid', () => {
+    const text = followUpMessage(event({ activityType: 'festival' }), nora, url, null, true)!;
+    assert.match(text, /Svar og betal/);
+    assert.match(text, /påmeldt/);
+    assert.equal(followUpMessage(event({ activityType: 'festival' }), { ...nora, status: 'declined' }, url, null, true), null);
+  });
 });
