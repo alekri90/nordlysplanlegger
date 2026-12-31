@@ -70,6 +70,7 @@ import { ReportForm } from '@/components/people/ReportSheet';
 import { thumb } from '@/lib/categories';
 import { formatLong, formatMedium, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
+import { comingTotal, companyNotes } from '@/lib/headcount';
 import { invitedLine, inviters } from '@/lib/inviters';
 import { countdown, firstName, timePart } from '@/lib/eventText';
 import { isNoNetwork } from '@/lib/network';
@@ -394,9 +395,10 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const invitedBy = inviters(e, meId);
   const coming = e.members.filter((m) => m.status === 'attending').sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'));
   // A festival: those who come with somebody, without an answer of their own, count too.
-  const along = festival ? (festivalQ.data?.along ?? 0) : 0;
+  const along = festival ? (festivalQ.data?.along ?? 0) : comingTotal(e) - coming.length;
   // Said yes is not enough once a price is sent out: signed up is who the money has come for.
   const seats = signupView ? (signupView.signup!.signedUp ? `${signupView.signup!.signedUp} påmeldt` : 'Påmeldingen er åpen') : null;
+  const brings = companyNotes(e);
   const placesLabel = e.maxParticipants
     ? full
       ? `Fullt${waitlist.length ? ` · ${waitlist.length} venter` : ''}`
@@ -1123,9 +1125,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         visible={whoOpen}
         onClose={() => setWhoOpen(false)}
         title={seats ?? undefined}
-        subtitle={e.maxParticipants ? placesLabel : signupView ? 'Du er påmeldt når plassen er betalt.' : undefined}
+        subtitle={e.maxParticipants ? placesLabel : signupView ? 'Du er påmeldt når plassen er betalt.' : along && !brings.size && !withThem.size ? 'Regnet med dem noen har med seg.' : undefined}
         role={activity && e.activityRole?.status === 'confirmed' && e.activityRole.name ? { label: activity.role.label, name: e.activityRole.name } : null}
-        coming={(seated ? [...coming].sort((a, b) => Number(seated.has(b.id)) - Number(seated.has(a.id))) : coming).map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : seated?.has(m.id) ? 'Påmeldt' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
+        coming={(seated ? [...coming].sort((a, b) => Number(seated.has(b.id)) - Number(seated.has(a.id))) : coming).map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : seated?.has(m.id) ? 'Påmeldt' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : (brings.get(m.id) ?? invitedLine(invitedBy.get(m.id))), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         along={along}
         waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, note: invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         onPressPerson={(id, ev) => fromWho(id, ev, people.onPress)}

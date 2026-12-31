@@ -1,10 +1,10 @@
 import type { PlannerEvent } from '../data/types';
 // Relative with .ts so the unit tests (plain Node) can load this file too.
-import { thumb } from './categories.ts';
 import { formatTime } from './dates.ts';
 import { lengthOf } from './eventLength.ts';
 import { dayByDay, festivalUntil, LAST_ACT, nowAndNext, showOn, startOf } from './festivalShow.ts';
-import { PICTURE_WIDTH } from './widget.ts';
+import { comingTotal } from './headcount.ts';
+import { widgetPicture } from './widget.ts';
 
 /**
  * The Live Activity on the day (src/widgets/EventLiveActivity.tsx): the lock screen and the Dynamic
@@ -123,7 +123,7 @@ export function liveProps(e: PlannerEvent, now: number): LiveProps {
   const start = startOf(e) as number;
   const festival = liveShow(e, start, now);
   const first = festival && !festival.show.on ? festival.show.next : null;
-  const coming = e.members.filter((m) => m.status === 'attending').length;
+  const coming = comingTotal(e);
   return {
     eventId: e.id,
     title: e.title,
@@ -134,7 +134,7 @@ export function liveProps(e: PlannerEvent, now: number): LiveProps {
     coming: coming === 1 ? '1 kommer' : `${coming} kommer`,
     changes: festival?.changes ?? start,
     show: festival?.show ?? null,
-    image: e.coverImageUrl ? thumb(e.coverImageUrl, PICTURE_WIDTH) : null,
+    image: e.coverImageUrl ? widgetPicture(e.coverImageUrl) : null,
   };
 }
 

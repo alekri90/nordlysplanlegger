@@ -52,6 +52,8 @@ let queue: Promise<void> = Promise.resolve();
 /** The one this app started: for which plan and start, and what it shows. */
 type Saved = { eventId: string; start: number; activityId: string; key: string; from?: number; upSince?: number; /** Seen gone before iOS would take it: swiped away. */ away?: boolean };
 const SAVED_KEY = 'nordlys.liveActivity.current';
+/** Saved instead of what it shows when the picture couldn't be fetched, so the next sync tries again. */
+const NO_PICTURE = 'no picture';
 
 async function readSaved(): Promise<Saved | null> {
   try {
@@ -95,8 +97,9 @@ async function sync(userId: string | null, events: PlannerEvent[], enabled: bool
   const staleAt = new Date(props.changes);
   if (current) {
     if (key !== saved?.key) {
-      await current.update({ ...props, image: await localImage(props.image) }, staleAt);
-      await writeSaved({ ...(saved as Saved), key, from: props.from, away: undefined });
+      const image = await localImage(props.image);
+      await current.update({ ...props, image }, staleAt);
+      await writeSaved({ ...(saved as Saved), key: image || !props.image ? key : NO_PICTURE, from: props.from, away: undefined });
     } else if (saved?.away) {
       await writeSaved({ ...saved, away: undefined });
     }
@@ -111,8 +114,9 @@ async function sync(userId: string | null, events: PlannerEvent[], enabled: bool
   // iOS only lets the app start one while it's in front.
   if (!front) return;
   try {
-    const activity = EventLiveActivity.start({ ...props, image: await localImage(props.image) }, `${APP_URL}event/${props.eventId}`, staleAt);
-    await writeSaved({ eventId: props.eventId, start: props.start, activityId: activity.getId(), key, from: props.from, upSince: now });
+    const image = await localImage(props.image);
+    const activity = EventLiveActivity.start({ ...props, image }, `${APP_URL}event/${props.eventId}`, staleAt);
+    await writeSaved({ eventId: props.eventId, start: props.start, activityId: activity.getId(), key: image || !props.image ? key : NO_PICTURE, from: props.from, upSince: now });
   } catch {
     // Live Activities turned off for the app in iOS settings, or too many running.
   }

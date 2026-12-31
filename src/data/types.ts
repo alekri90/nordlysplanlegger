@@ -194,6 +194,11 @@ export interface EventMember {
   paysShare?: boolean;
   /** First name of the organizer who set this answer («Satt av Pål»); cleared when they answer themselves. */
   answerSetBy?: string | null;
+  /** Those who come together share this («Hvem kommer»). Null: on their own. */
+  household?: string | null;
+  /** Adults and children they bring, without an invitation of their own: the same on everyone in the household (lib/headcount.ts). */
+  extraAdults?: number;
+  children?: number;
   /** The account that invited them, also when they answer through a link without an account. Null: not known. */
   invitedBy?: string | null;
 }
@@ -301,6 +306,8 @@ export interface PlannerEvent {
   /** «Blir noe av hvis minst N er med». */
   minParticipants?: number | null;
   minReached?: boolean;
+  /** How many are coming in all, when the kind of plan keeps count itself (cinema, festival). Read through comingTotal() in lib/headcount.ts. */
+  comingTotal?: number | null;
   /** Last day of an event that lasts several days. */
   endDate?: ISODate | null;
 }

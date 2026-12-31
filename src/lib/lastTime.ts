@@ -1,4 +1,5 @@
 import { formatDayMonth } from './dates.ts';
+import { comingTotal } from './headcount.ts';
 
 /** What a finished event looked like, as far as «Sist gang» on the group page needs it. */
 export interface LastTimeSource {
@@ -6,7 +7,7 @@ export interface LastTimeSource {
   status: string;
   selectedDate?: string | null;
   location?: { name: string } | null;
-  members: { status: string }[];
+  members: Parameters<typeof comingTotal>[0]['members'];
 }
 
 /**
@@ -16,7 +17,7 @@ export interface LastTimeSource {
  */
 export function lastTimeLine(e: LastTimeSource | null | undefined): { title: string; meta: string } | null {
   if (!e || e.status !== 'completed' || !e.selectedDate) return null;
-  const came = e.members.filter((m) => m.status === 'attending').length;
+  const came = comingTotal(e);
   if (!came) return null;
   const meta = [formatDayMonth(e.selectedDate), e.location?.name || null, `${came} var med`].filter(Boolean).join(' · ');
   return { title: e.title, meta };

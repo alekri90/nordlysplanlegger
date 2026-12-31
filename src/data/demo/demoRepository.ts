@@ -215,7 +215,11 @@ function freshPerson<T extends Person>(p: T): T {
 function presentEvent(e: PlannerEvent): PlannerEvent {
   const c = clone(e);
   c.organizer = freshPerson(c.organizer);
-  c.members = c.members.map((m) => ({ ...m, person: freshPerson(m.person) }));
+  c.members = c.members.map((m) => {
+    const p = kitOf(e.id).party.get(m.id);
+    return { ...m, person: freshPerson(m.person), household: p?.household ?? null, extraAdults: p?.extraAdults ?? 0, children: p?.children ?? 0 };
+  });
+  c.comingTotal = e.activityType === 'cinema' ? cinema.total(e) : e.activityType === 'festival' ? festival.total(e) : null;
   c.activityRole = e.activityType ? demoActivityRole(e, e.organizer.id === meId() || !!e.members.find((m) => m.userId === meId())?.isCohost) : null;
   return c;
 }

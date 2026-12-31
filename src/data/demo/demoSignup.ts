@@ -672,6 +672,11 @@ export function createDemoSignup(d: DemoSignupDeps) {
     moneyOf,
     costsOf,
     has: (e: PlannerEvent) => signups.has(e.id),
+    /** Seats the money has come for. Null: nothing is sent out. */
+    signedUp: (e: PlannerEvent) => {
+      const s = signups.get(e.id);
+      return s ? heldSeats(s).filter((x) => orderOf(s, x).confirmedAt).length : null;
+    },
     booked: (e: PlannerEvent) => !!signups.get(e.id)?.bookedAt,
     /** The organizer writes down who comes along with somebody. */
     fit: (e: PlannerEvent, memberId: string, names: string[]) =>

@@ -89,6 +89,7 @@ type EventRow = {
   locked_at: string | null;
   max_participants: number | null;
   places_taken: number | null;
+  coming_total: number | null;
   guests_can_invite: boolean;
   spontaneous: boolean;
   price_ore: number | null;
@@ -123,6 +124,9 @@ type EventRow = {
     pays_share: boolean;
     answer_set_by: string | null;
     invited_by: string | null;
+    household_id: string | null;
+    party_extra_adults: number;
+    party_children: number;
     profile: ProfileRow | null;
     availability: { date_option_id: string; status: string }[];
   }[];
@@ -154,13 +158,13 @@ type EventRow = {
 // relationship check in supabase/tests/db.test.mjs).
 const EVENT_SELECT = `
   id, title, category, cover_image_url, status, date_mode, group_id, period_label, time_hint,
-  start_time, duration_minutes, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, guests_can_invite, spontaneous,
+  start_time, duration_minutes, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, coming_total, guests_can_invite, spontaneous,
   price_ore, price_mode, price_paid_to, paying_places, non_paying_places, activity_type, role_places, venue_capacity, activity_role, activity_theme, activity_details,
   answer_deadline, deadline_action, min_participants, min_reached_at, end_date, series_period_start,
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
   location:event_locations(name, address, details_pending),
   options:event_date_options!event_date_options_event_id_fkey(id, date, start_time, end_date),
-  members:event_members!event_members_event_id_fkey(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by, invited_by,
+  members:event_members!event_members_event_id_fkey(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by, invited_by, household_id, party_extra_adults, party_children,
     profile:profiles(id, display_name, avatar_url, username),
     availability:event_availability(date_option_id, status)),
   invites:event_invites(token, revoked_at, guest_profile_id, created_by),
@@ -332,9 +336,13 @@ function toEvent(r: EventRow): PlannerEvent {
       paysShare: m.pays_share,
       answerSetBy: m.answer_set_by,
       invitedBy: m.invited_by,
+      household: m.household_id,
+      extraAdults: m.party_extra_adults,
+      children: m.party_children,
     })),
     maxParticipants: r.max_participants,
     placesTaken: r.places_taken,
+    comingTotal: r.coming_total,
     guestsCanInvite: r.guests_can_invite,
     price: r.price_ore !== null && r.price_mode ? { mode: r.price_mode, amountOre: r.price_ore, paidTo: r.price_paid_to ?? null } : null,
     payingPlaces: r.paying_places,

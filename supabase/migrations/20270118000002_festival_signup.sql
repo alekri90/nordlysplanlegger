@@ -2430,6 +2430,25 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
+-- «N kommer» in all, for the kinds of plan that keep those who come along in a place of their own: tickets for the cinema,
+-- and names or paid seats for a festival. Null for the rest, where the app counts the households (src/lib/headcount.ts).
+create function public.coming_total(e events)
+returns int language sql stable security definer set search_path = public as $$
+  select case
+    when e.activity_type = 'cinema' then
+      (select coalesce(sum(coalesce(t.adults + t.reduced + t.children, 1)), 0)::int from event_members m left join event_tickets t on t.member_id = m.id
+       where m.event_id = e.id and m.status::text = 'attending')
+    when e.activity_type = 'festival' and exists (select 1 from event_festival_signup s where s.event_id = e.id) then
+      (select count(*)::int from event_festival_seats s join event_festival_orders o on o.id = s.order_id where s.event_id = e.id and s.refund_at is null and o.confirmed_at is not null)
+    when e.activity_type = 'festival' then
+      (select coalesce(sum(1 + coalesce(cardinality(f.party), 0)), 0)::int from event_members m left join event_festival_members f on f.member_id = m.id
+       where m.event_id = e.id and m.status::text = 'attending')
+  end;
+$$;
+revoke all on function public.coming_total(events) from public;
+grant execute on function public.coming_total(events) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
 -- What is only for the functions above
 revoke all on function public.kr_text(bigint), public.festival_order_state(event_festival_orders), public.festival_order_held(event_festival_orders), public.festival_order_own(event_festival_orders),
   public.festival_order_bound(event_festival_orders), public.festival_order_settled(uuid), public.festival_order_unpaid(uuid), public.festival_order_seats(uuid), public.festival_person(uuid), public.festival_held(uuid), public.festival_coming(uuid), public.festival_owner_name(uuid), public.festival_owner_member(uuid),

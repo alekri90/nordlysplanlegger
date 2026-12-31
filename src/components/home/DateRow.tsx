@@ -5,12 +5,13 @@ import { PressableScale, Text } from '@/components/ui';
 import type { PlannerEvent } from '@/data/types';
 import { thumb } from '@/lib/categories';
 import { formatShort, formatTime } from '@/lib/dates';
+import { comingTotal } from '@/lib/headcount';
 import { radius, spacing, useColors } from '@/theme';
 
 /** Like «Deretter» on the widget: the picture, the name and «Ons 16. des · 19:30 · 2 kommer». */
 export function DateRow({ event: e, onPress, detail: override }: { event: PlannerEvent; onPress: () => void; /** Instead of «Ons 16. des · 19:30 · 2 kommer». */ detail?: string }) {
   const colors = useColors();
-  const coming = e.members.filter((m) => m.status === 'attending').length;
+  const coming = comingTotal(e);
   const detail =
     override ??
     (e.selectedDate ? [formatShort(e.selectedDate), e.startTime ? formatTime(e.startTime) : null, `${coming} kommer`].filter(Boolean).join(' · ') : 'Dere finner dag sammen');

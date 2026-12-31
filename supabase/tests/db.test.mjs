@@ -2112,6 +2112,9 @@ console.log('\nKino: flere billetter på én påmelding');
     assert.deepEqual((await cinema(mor)).mine.counts, { adult: 0, reduced: 0, child: 1 });
     assert.equal((await cinema(mor)).mine.ticket_type, 'child');
     await asUser(mor, `select cinema_ticket($1, 'counts', $2)`, [ev, { counts: { adult: 1, child: 1 } }]);
+    // «N kommer»: the neighbours' five tickets are five people, and the mother's two are two.
+    const [{ n, yes }] = await asUser(mor, `select coming_total(e) n, (select count(*)::int from event_members m where m.event_id = e.id and m.status = 'attending') yes from events e where e.id = $1`, [ev]);
+    assert.equal(n, yes + 4 + 1);
   });
 
   await check('booking: the amount is the sum, and the push says how many tickets', async () => {
@@ -4280,7 +4283,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
     const files = ['api/preview.ts', ...readdirSync(new URL('src/data/supabase/', root)).filter((f) => f.endsWith('.ts')).map((f) => `src/data/supabase/${f}`)];
     const source = files.map((f) => readFileSync(new URL(f, root), 'utf8')).join('\n');
     const policies = (await q(`select coalesce(qual, '') || ' ' || coalesce(with_check, '') e from pg_policies`)).map((r) => r.e).join('\n');
-    const columns = ['places_taken', 'paying_places', 'non_paying_places', 'activity_role']; // computed columns in EVENT_SELECT
+    const columns = ['places_taken', 'coming_total', 'paying_places', 'non_paying_places', 'activity_role']; // computed columns in EVENT_SELECT
     const inTriggers = ['event_answers_ended']; // called as the client in event_members_direct_write
     const open = await q(`select p.proname name, has_function_privilege('anon', p.oid, 'execute') anon from pg_proc p
       where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.prosecdef and p.prorettype <> 'trigger'::regtype
@@ -6808,7 +6811,7 @@ console.log('\nFestival: svar, betaling og påmelding, og så bestilles billette
     await yes('Nora', ['Oskar']);
     const both = await pay('Nora');
     // «Jeg har betalt» keeps the seats; signed up is when the organizer has seen the money.
-    const counted = async () => { const s = (await get()).signup; return [s.held, s.signed_up, s.people.filter((x) => ['Nora', 'Oskar'].includes(x.name)).map((x) => [x.in, x.signed_up])]; };
+    const counted = async () => { const s = (await get()).signup; assert.equal((await asUser(host, `select coming_total(e) n from events e where e.id = $1`, [ev]))[0].n, s.signed_up, 'on the widget: signed up'); return [s.held, s.signed_up, s.people.filter((x) => ['Nora', 'Oskar'].includes(x.name)).map((x) => [x.in, x.signed_up])]; };
     const [held, signedUp] = await counted();
     assert.deepEqual((await counted())[2], [[true, false], [true, false]]);
     await reply(both, 'confirm');
@@ -7248,6 +7251,10 @@ console.log('\nFestival: stemme på dager');
     // Four heads who only want Sunday, and can on Saturday: of seven, five want Sunday.
     await answer(ev, users[2], { [SUN]: 'want', [SAT]: 'can' }, null, ['A', 'B', 'C']);
     assert.deepEqual([await lead(), (await get(ev, users[0])).setup.voters], [[SUN], 7]);
+    // «N kommer» in the lists and on the widget: the same as on the plan, with those who come along.
+    const all = await get(ev, host);
+    assert.ok(all.along >= 3);
+    assert.equal((await asUser(users[0], `select coming_total(e) n from events e where e.id = $1`, [ev]))[0].n, all.attending + all.along);
     // Nobody has more than half: the day most can.
     await answer(ev, users[2], { [SUN]: 'can', [SAT]: 'can' });
     assert.deepEqual(await lead(), [SAT]);
