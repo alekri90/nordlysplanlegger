@@ -6,38 +6,40 @@ import type { SignupAction } from '@/lib/festivalSignup';
 import { useSession } from '@/state/session';
 
 /**
- * Everything the sign-up pages can do: the answer, the payment and the rest, with one error message for all of them. The data is
- * refetched by the hooks, so the page is derived from it again: nothing is copied here.
+ * Everything the sign-up pages can do, with one way to say that it went wrong. The data is fetched again by the hooks, and the page
+ * is made from it: nothing is copied here. `onDone`: what waited for this person is done.
  */
-export function useSignupDo(kitRef: KitRef, organizer: string, { onDone }: { /** After what waited is done: the words to say. */ onDone?: (message: string) => void } = {}) {
+export function useSignupDo(kitRef: KitRef, organizer: string, onDone: (message: string) => void) {
   const toast = useToast();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { signup } = useFestivalActions(kitRef);
   const rsvpEvent = useSetRsvp(kitRef.eventId ?? '');
   const rsvpLink = useSubmitRsvp(kitRef.token ?? '');
+  const busy = signup.isPending || rsvpEvent.isPending || rsvpLink.isPending;
 
   const fail = (e: unknown) => toast({ message: e instanceof Error ? e.message : 'Noe gikk galt. Prøv igjen.', tone: 'error' });
+  const say = (message: string) => toast({ message, icon: 'info' });
 
-  /** True when it went through. `done`: what waited is answered, so the words are said. */
+  /** True when it went through. `done`: with that, nothing waits for them any more. */
   const run = async (input: SignupAction, done?: string): Promise<boolean> => {
+    if (busy) return false;
     try {
       await signup.mutateAsync(input);
-      if (done) onDone?.(done);
-      return true;
     } catch (e) {
       fail(e);
       return false;
     }
+    if (done) onDone(done);
+    return true;
   };
 
   /** «Kan ikke»: asked first, since the organizer is told at once. */
   const decline = () =>
     confirmDecline(organizer, signedIn, () => {
-      const send = kitRef.token ? rsvpLink.mutateAsync({ attending: false }) : rsvpEvent.mutateAsync(false);
-      void send
-        .then(() => onDone?.(`${organizer} har fått svaret ditt`))
-        .catch(fail);
+      const sent = kitRef.token ? rsvpLink.mutateAsync({ attending: false }) : rsvpEvent.mutateAsync(false);
+      void sent.then(() => onDone(`${organizer} har fått svaret ditt`), fail);
     });
 
-  return { run, decline, busy: signup.isPending || rsvpEvent.isPending || rsvpLink.isPending, fail, toast };
+  return { run, decline, say, busy, signedIn };
 }
+export type SignupDo = ReturnType<typeof useSignupDo>;

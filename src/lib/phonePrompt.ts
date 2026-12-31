@@ -8,6 +8,8 @@ export const PHONE_GATE_NOT_DONE = {
   expense: 'Utlegget er ikke lagt til. Vi trenger mobilnummeret ditt for at de som skylder deg kan Vippse deg.',
   book: 'Bestillingen er ikke lagret. Vi trenger mobilnummeret ditt for at de som skylder deg kan Vippse deg.',
   collect: 'Ingen er bedt om å betale ennå. Vi trenger mobilnummeret ditt for at de kan Vippse deg.',
+  festival: 'Spørsmålet er ikke sendt ut. Vi trenger mobilnummeret ditt for at de andre kan Vippse deg for plassen sin.',
+  refund: 'Nummeret er ikke lagt inn, så arrangøren vet ikke hvor pengene skal.',
 } as const;
 
 export type PhoneGateAction = keyof typeof PHONE_GATE_NOT_DONE;

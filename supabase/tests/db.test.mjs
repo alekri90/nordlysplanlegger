@@ -5,7 +5,7 @@ import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { readSignup, signupStep, signupWords } from '../../src/lib/festivalSignup.ts';
+import { firstPicks, payables, readSignup, signupDraft, signupStep, signupWords } from '../../src/lib/festivalSignup.ts';
 
 const MIG = new URL('../migrations/', import.meta.url);
 const db = new PGlite({ extensions: { pg_trgm, pgcrypto } });
@@ -6886,6 +6886,48 @@ console.log('\nFestival: svar, betaling og påmelding, og så bestilles billette
     assert.match(plain((await says('Oskar')).back), /^Du får 2 375 kr tilbake av Emma\./);
     await asUser(host, `update events set status = 'cancelled' where id = $1`, [ev]);
     assert.deepEqual([await at('Nora', true), await at('Jonas', true)], [['over', 3], null]);
+    await drop();
+  });
+
+  await check('what the answer page adds up to, is what the payment says', async () => {
+    await make(['Jonas', 'Nora', 'Vilde', 'Marius'], ['Uten App']);
+    await come('Jonas', 'Nora', 'Vilde', 'Marius');
+    await asUser(id.Nora, `select festival_answer(p_event_id => $1, p_party => $2)`, [ev, ['Silje', 'Per']]);
+    await send({ min: 2, max: 10, goal: 1 });
+    const view = async (n) => { const r = await get(n); return { me: r.me, owner: r.owner, meAttending: r.me_attending, party: r.party ?? [], signup: readSignup(r.signup) }; };
+    const people = async (n) => { const v = await view(n); return payables(v.signup, v.me); };
+    // As the app sends it. Gives what it said, and what there is to pay afterwards.
+    const say = async (n, party, picked) => {
+      const x = signupDraft(await view(n), party, picked), { input } = x;
+      const before = (await get()).signup.coming;
+      await yes(n, input.names, input.others.map((o) => ('memberId' in o ? { member: o.memberId } : o)), input.priceOre);
+      const o = await unpaid(n);
+      return [x.seats, x.amountOre, o ? o.seats.length : 0, o ? Number(o.amount_ore) : 0, (await get()).signup.coming - before - x.more];
+    };
+    const same = (n) => [n, n * PRICE, n, n * PRICE, 0];
+    assert.deepEqual(await say('Jonas', ['Julie', 'Filip'], []), same(3));
+    // One of them gets a link, and answers for herself: still Jonas' to pay, and still ticked.
+    await asUser(id.Jonas, `select festival_invite_companion(p_host => $1, p_name => 'Julie', p_event_id => $2)`, [await seat('Jonas'), ev]);
+    const { signup, me } = await view('Jonas');
+    assert.deepEqual(firstPicks(signup, me).map((p) => [p.name, p.mine]), [['Julie', true]]);
+    assert.deepEqual(await say('Jonas', ['Filip'], firstPicks(signup, me)), same(3));
+    // Somebody Nora brings, and Vilde.
+    const pick = async (n, ...who) => (await people(n)).filter((p) => who.includes(p.name));
+    assert.deepEqual(await say('Jonas', ['Filip'], await pick('Jonas', 'Julie', 'Silje', 'Vilde')), same(5));
+    // Not Vilde after all, and nobody else is touched.
+    assert.deepEqual(await say('Jonas', ['Filip'], await pick('Jonas', 'Julie', 'Silje')), same(4));
+    assert.deepEqual((await people('Jonas')).filter((p) => p.mine).map((p) => p.name).sort(), ['Julie', 'Silje']);
+    // Paid. Then one more of his own, and Marius: only those two are new.
+    await reply(await pay('Jonas'), 'confirm');
+    assert.deepEqual(await say('Jonas', ['Filip', 'Sara'], await pick('Jonas', 'Marius')), same(2));
+    assert.deepEqual(await say('Jonas', ['Filip', 'Sara'], []), same(1));
+    // Nora, whose Silje is paid for: herself and Per.
+    assert.deepEqual(await say('Nora', ['Silje', 'Per'], []), same(2));
+    // The names I bring are never sent as somebody else's.
+    await assert.rejects(yes('Nora', ['Silje', 'Per'], [{ host: await seat('Nora'), name: 'Per' }]), /festival_person_gone/);
+    // The organizer pays nothing.
+    const h = await view(host);
+    assert.deepEqual([signupDraft(h, ['Ola'], []).amountOre, h.owner], [0, true]);
     await drop();
   });
 

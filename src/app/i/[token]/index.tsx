@@ -346,6 +346,8 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
                 </View>
                 <Button title={isPoll ? 'Se resultater' : 'Til arrangementet'} onPress={() => router.replace(`/event/${e.id}`)} />
               </>
+            ) : over && signupView && signupStep(signupView.signup, over)?.back.ore ? (
+              <SignupCard v={signupView} kitRef={{ token: invite.token }} closed />
             ) : over ? (
               <Text variant="headline" align="center" style={{ color: '#fff' }}>
                 {/* Too late to answer from midnight, but a party that ends at three is not over yet. */}

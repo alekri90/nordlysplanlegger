@@ -1,51 +1,48 @@
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
 
-import { backToCards } from '@/components/questions/ask';
 import { Missing } from '@/components/Missing';
+import { backToCards } from '@/components/questions/ask';
 import { EmptyState, Header, PageSkeleton, Screen, useToast } from '@/components/ui';
 import { useEvent, useEventKit, useFestival, useInvite } from '@/data/hooks';
 import type { KitRef } from '@/data/types';
-import { readPlan } from '@/lib/festival';
-import { heldOrder, signupStep, signupWords } from '@/lib/festivalSignup';
-import { useSession } from '@/state/session';
-import { spacing } from '@/theme';
+import { daysText, includedText, readPlan } from '@/lib/festival';
+import { roomLeft, signupStep, signupWords } from '@/lib/festivalSignup';
+import { isOver } from '@/lib/trip';
+import { gutter, spacing } from '@/theme';
 
 import { AnswerPage } from './AnswerPage';
-import { DonePage, PickSheet } from './DonePage';
-import { YesPage, PayPage } from './PayPage';
+import { DonePage } from './DonePage';
+import type { SignupPlan } from './Parts';
+import { PayPage, YesPage } from './PayPage';
 import { Steps } from './Steps';
 import { useSeatInvite } from './useSeatInvite';
 import { useSignupDo } from './useSignupDo';
 
 /**
- * «Blir du med?», the payment, and that one is in: a page of its own. Which page it is comes from the step (signupStep), so the
- * page is the same whether one came from a plan, a link or a question card. `tilbake`: from a question card, so many pages back
- * when what waited is done.
+ * «Blir du med?» → the payment → signed up. A page of its own, the same from the app and through a link. Which part it shows follows
+ * from the step (signupStep), so it is always the next thing to do. `tilbake`: from a question card, so many pages back when it is done.
  */
-export function SignupScreen({ kitRef, tilbake }: { kitRef: KitRef; /** From a question card: so many pages back when it is answered. */ tilbake?: string }) {
+export function SignupScreen({ kitRef, tilbake }: { kitRef: KitRef; tilbake?: string }) {
   const toast = useToast();
   const q = useFestival(kitRef);
   const kit = useEventKit(kitRef);
   const event = useEvent(kitRef.token ? undefined : (kitRef.eventId ?? undefined)).data;
   const invite = useInvite(kitRef.token ?? undefined).data;
-  const signedIn = useSession((s) => s.status === 'signedIn');
   const [editing, setEditing] = useState(false);
-  const [pick, setPick] = useState<string | null>(null);
   const v = q.data;
-  const title = event?.title ?? invite?.event.title ?? '';
-  const organizer = v?.organizerName ?? '';
-  const plan = readPlan(kit.data?.details?.festival);
+  const e = event ?? invite?.event;
+  const all = v?.days.map((x) => x.day) ?? [];
 
-  // What waited is done: a toast, and back to the cards when we came from there.
-  const finish = (message: string) => {
+  const d = useSignupDo(kitRef, v?.organizerName ?? '', (message) => {
+    setEditing(false);
     toast({ message, tone: 'success' });
-    if (tilbake) backToCards(tilbake);
-  };
-  const d = useSignupDo(kitRef, organizer, { onDone: finish });
-  const seatInvite = useSeatInvite(kitRef, { title, signup: v?.signup ?? null, all: v?.days.map((x) => x.day) ?? [] });
+    backToCards(tilbake);
+  });
+  const seatInvite = useSeatInvite(kitRef, { title: e?.title ?? '', signup: v?.signup ?? null, all });
 
-  if (q.isLoading || (q.isPending && !q.isError)) {
+  if (!v) {
+    if (q.isError || q.isSuccess) return <Missing query={q} title="Fant ikke påmeldingen" body="Den kan være trukket tilbake." />;
     return (
       <Screen>
         <Header />
@@ -53,50 +50,42 @@ export function SignupScreen({ kitRef, tilbake }: { kitRef: KitRef; /** From a q
       </Screen>
     );
   }
-  if (!v) return <Missing query={q} title="Fant ikke påmeldingen" body="Den kan være trukket tilbake." />;
-  // Through a link, before the plan has us: the page where we register comes first.
-  if (kitRef.token && v.signup && !v.signup.mine) return <Redirect href={{ pathname: '/i/[token]/registrer', params: { token: kitRef.token } }} />;
-
   const s = v.signup;
-  const at = signupStep(s);
-  const words = signupWords(v);
+  // Through a link, before they are on the plan: they register first.
+  if (kitRef.token && s && !s.mine) return <Redirect href={{ pathname: '/i/[token]/registrer', params: { token: kitRef.token, ...(tilbake ? { tilbake } : {}) } }} />;
+
+  const over = !!e && (isOver({ ...e, activityType: 'festival' }) || e.status === 'cancelled');
+  const at = signupStep(s, over);
+  const words = signupWords(v, { closed: over });
   if (!s || !at || !words) {
     return (
       <Screen>
         <Header />
-        <EmptyState icon="calendar" title="Ingenting å svare på nå" body="Påmeldingen er ikke sendt ut, eller den er over." />
+        <EmptyState icon="calendar" title={over ? 'Festivalen er over' : 'Ingenting å svare på nå'} body={over ? 'Det er ikke mer å gjøre her.' : 'Du får beskjed når dagen er bestemt.'} />
       </Screen>
     );
   }
 
-  // The page for the step, and «Endre» while nothing is held: then the answer comes again.
-  const held = !!at.order && heldOrder(at.order);
-  const answering = at.state === 'answer' || at.state === 'declined' || (editing && (at.state === 'theirs' || at.state === 'pay' || at.state === 'asked') && !held);
-  const done = at.state === 'in' || at.state === 'booked';
-  const token = kitRef.token ?? null;
+  const plan: SignupPlan = { title: e?.title ?? '', when: daysText(s.days, all), image: e?.coverImageUrl || null, included: includedText(readPlan(kit.data?.details?.festival)) };
+  // «Endre», «Bli med likevel», «Jeg betaler selv»: the answer again. Never on top of a payment that is being checked.
+  const again = editing && at.state !== 'checking' && at.state !== 'over' && roomLeft(s) !== 0;
+  const answering = at.state === 'answer' || again;
+  const paying = at.state === 'pay' || at.state === 'asked' || at.state === 'waiting' || at.state === 'checking';
+  const stop = () => setEditing(false);
 
   return (
     <Screen>
-      <Header />
-      <Steps step={at.step} done={done} style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xs }} />
+      <Header onBack={again ? stop : undefined} />
+      <Steps step={answering ? 1 : at.step} done={!answering && (at.state === 'in' || at.state === 'booked')} style={{ paddingHorizontal: gutter, marginTop: spacing.xs }} />
       {answering ? (
-        <AnswerPage
-          v={v}
-          s={s}
-          plan={plan}
-          title={title}
-          heading={at.state === 'answer' ? words.title : 'Blir du med likevel?'}
-          d={d}
-          onSaved={() => setEditing(false)}
-        />
+        <AnswerPage v={v} s={s} plan={plan} again={at.state !== 'answer' && at.state !== 'declined'} d={d} onSaved={stop} />
       ) : at.state === 'yes' ? (
-        <YesPage words={words} title={title} d={d} />
-      ) : at.state === 'pay' || at.state === 'asked' || at.state === 'waiting' || at.state === 'checking' ? (
-        <PayPage v={v} s={s} at={at} words={words} title={title} d={d} invite={seatInvite} onEdit={() => setEditing(true)} />
+        <YesPage v={v} s={s} plan={plan} d={d} />
+      ) : paying ? (
+        <PayPage key={at.order!.id} v={v} s={s} at={at} words={words} plan={plan} d={d} invite={seatInvite} onEdit={() => setEditing(true)} />
       ) : (
-        <DonePage v={v} at={at} words={words} title={title} d={d} invite={seatInvite} signedIn={signedIn} token={token} onEdit={() => setEditing(true)} onPick={setPick} />
+        <DonePage v={v} s={s} at={at} words={words} plan={plan} kitRef={kitRef} d={d} invite={seatInvite} onEdit={() => setEditing(true)} />
       )}
-      <PickSheet visible={!!pick} v={v} seatId={pick} d={d} onClose={() => setPick(null)} onDone={() => setPick(null)} />
     </Screen>
   );
 }

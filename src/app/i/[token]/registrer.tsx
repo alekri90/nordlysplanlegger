@@ -25,7 +25,7 @@ import { kitActivity } from '@/lib/activities';
 import { setWentOnAsGuest, usernameWithSuffix } from '@/lib/registerFirst';
 import { usernameFromName } from '@/lib/username';
 import { useIsSignedIn, useMe } from '@/state/session';
-import { spacing, useColors } from '@/theme';
+import { spacing } from '@/theme';
 
 const OTP_MIN = 6;
 const OTP_MAX = 8;
@@ -46,7 +46,6 @@ export default function Register() {
 }
 
 function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; view: FestivalView | null; refresh: () => Promise<{ data?: InviteView | null }>; tilbake?: string }) {
-  const colors = useColors();
   const toast = useToast();
   const me = useMe();
   const signedIn = useIsSignedIn();
@@ -116,6 +115,12 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
     }
   };
 
+  /** On the plan: to the answer, with everything fetched again first, or that page would send them back here. */
+  const onwards = async () => {
+    await queryClient.invalidateQueries();
+    router.replace(view?.signup ? { pathname: '/i/[token]/pamelding', params: { token, ...(tilbake ? { tilbake } : {}) } } : { pathname: '/i/[token]', params: { token } });
+  };
+
   // Signed in: the seat is claimed (a personal link, or an earlier answer on this phone) and, on an open link, joined.
   // Claim first, so an earlier guest answer is never made into a second seat.
   const finish = async () => {
@@ -124,13 +129,11 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
     setFinishError(null);
     try {
       await repo.claimGuest({ inviteToken: token });
-      queryClient.invalidateQueries();
       const fresh = await refresh();
       const onPlan = !!fresh.data?.myResponse;
       if (!personal && !onPlan) await repo.joinPlan(token);
       forgetCodeSent();
-      queryClient.invalidateQueries();
-      router.replace(view?.signup ? { pathname: '/i/[token]/pamelding', params: { token, ...(tilbake ? { tilbake } : {}) } } : { pathname: '/i/[token]', params: { token } });
+      await onwards();
     } catch (e) {
       setFinishError(isNoNetwork(e) ? NO_NETWORK : e instanceof Error ? e.message : 'Noe gikk galt. Prøv igjen.');
     } finally {
@@ -159,13 +162,13 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
   // «Fortsett uten profil»: only the name. On an open link they are joined as a guest; on a personal link they are
   // already on the plan. Either way it is remembered for this invitation, so the way in doesn't come back here.
   const goOn = async () => {
+    if (!name.trim()) return toast({ message: 'Skriv navnet ditt først.', icon: 'info' });
     setBusy(true);
     try {
       if (!personal) await repo.joinPlan(token, name.trim());
       else await setGuestName(name.trim());
       setWentOnAsGuest(token);
-      queryClient.invalidateQueries();
-      router.replace({ pathname: '/i/[token]', params: { token } });
+      await onwards();
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Noe gikk galt', tone: 'error' });
     } finally {
@@ -181,11 +184,17 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
         .catch((e) => toast({ message: e instanceof Error ? e.message : 'Noe gikk galt', tone: 'error' }));
     });
 
+  const toForm = () => {
+    forgetCodeSent();
+    setCodeError(null);
+    setFinishError(null);
+    setStage('form');
+  };
   const back = () => (router.canGoBack() ? router.back() : router.replace({ pathname: '/i/[token]', params: { token } }));
 
   return (
     <Screen>
-      <Header back="back" onBack={stage === 'code' ? () => setStage('form') : back} />
+      <Header back="back" onBack={stage === 'code' ? toForm : back} />
       <ScreenScroll bottomInset={130}>
         <Animated.View entering={FadeIn.duration(260)} style={{ gap: spacing.md }}>
           {invite.event.coverImageUrl ? <Image source={{ uri: invite.event.coverImageUrl }} style={{ width: '100%', height: 120, borderRadius: 16 }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : null}
@@ -194,10 +203,10 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
               {invite.event.title}
             </Text>
             <Text variant="footnote" color="textSecondary">
-              {[when, `${organizer} vil ha deg med`].filter(Boolean).join(' · ')}
+              {[when?.replace(/^./, (c) => c.toUpperCase()), `${organizer} vil ha deg med`].filter(Boolean).join(' · ')}
             </Text>
           </View>
-          <Steps step={stage === 'code' ? 2 : 1} labels={['Registrer deg', 'Svar', 'Ferdig']} />
+          <Steps step={1} labels={['Registrer deg', 'Svar', view?.signup ? 'Betal' : 'Ferdig']} />
         </Animated.View>
 
         {stage === 'form' ? (
@@ -219,12 +228,12 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
               <Input value={email} onChangeText={setEmail} placeholder="navn@epost.no" keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" accessibilityLabel="E-post" {...onEnter(() => void sendCode(), canSend && !busy)} />
               <EmailHint email={email} onFix={setEmail} />
               <Text variant="footnote" color="textTertiary" style={{ marginLeft: 4 }}>
-                Ingen passord. Du skriver inn koden du får på e-post.
+                Ingen passord, bare en kode på e-post. Har du profil fra før, bruker du samme adresse.
               </Text>
             </View>
             {phone ? <Button title="Jeg har appen" variant="secondary" icon="smartphone" onPress={() => openInApp(token)} accessibilityHint="Åpner invitasjonen i appen" /> : null}
             <View style={{ alignItems: 'center', gap: spacing.sm }}>
-              <PressableScale onPress={() => void goOn()} disabled={!name.trim() || busy} accessibilityRole="button" accessibilityLabel="Fortsett uten profil" style={{ minHeight: 44, justifyContent: 'center', padding: spacing.sm }}>
+              <PressableScale onPress={() => void goOn()} disabled={busy} accessibilityRole="button" accessibilityLabel="Fortsett uten profil" style={{ minHeight: 44, justifyContent: 'center', padding: spacing.sm }}>
                 <Text variant="callout" color="textSecondary" style={{ textDecorationLine: 'underline' }}>
                   Fortsett uten profil
                 </Text>
@@ -264,8 +273,7 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
               accessibilityLabel="Engangskode"
               {...onEnter(() => void verify())}
             />
-            <NoCode onResend={() => void resend()} onChange={() => setStage('form')} />
-            <View style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.lg }} />
+            <NoCode onResend={() => void resend()} onChange={toForm} />
           </Animated.View>
         )}
       </ScreenScroll>

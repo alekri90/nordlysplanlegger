@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { actsText, blankPlan, categoryText, companionName, leadingDay, parseActs, placeFrom, planProblem, readPlan, sameFirstName, seatOre, withCompanions, withDays } from '../festival.ts';
+import { actsText, blankPlan, categoryText, companionName, includedText, leadingDay, parseActs, placeFrom, planProblem, readPlan, sameFirstName, seatOre, withCompanions, withDays } from '../festival.ts';
 import { festivalPreset, readCatalog } from '../festivalCatalog.ts';
 
 const SOMMERBRIS_2027 = festivalPreset(readCatalog(JSON.parse(readFileSync(new URL('../../../public/data/festivals-v1.json', import.meta.url), 'utf8')))!.festivals.find((f) => f.id === 'sommerbris-2027')!);
@@ -49,6 +49,14 @@ describe('festival: the plan', () => {
     assert.deepEqual(p?.table, { min: 6, max: 6 });
     assert.deepEqual(p?.categories, [{ name: 'A', tableOre: 100 }]);
     assert.deepEqual(p?.links, [{ label: 'ok', url: 'https://example.com' }]);
+  });
+
+  it('what a seat includes, in one line', () => {
+    const p = { included: ['Billett den dagen', 'Buffet kl. 16–19', 'Egen bar'], ageLimit: 20 };
+    assert.equal(includedText(p), 'Billett den dagen, buffet kl. 16–19 og egen bar. 20-årsgrense.');
+    assert.equal(includedText({ ...p, included: ['Billett', 'Bar og toaletter'], ageLimit: null }), 'Billett, bar og toaletter.');
+    assert.equal(includedText({ included: ['VIP-billett'], ageLimit: null }), 'VIP-billett.');
+    assert.equal(includedText(null), null);
   });
 
   it('makes one of your own, day by day', () => {

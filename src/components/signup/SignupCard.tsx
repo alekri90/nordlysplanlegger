@@ -11,8 +11,8 @@ import { openSignup } from './go';
 import { Steps } from './Steps';
 
 /**
- * Svar → Betal → Påmeldt: where I am, and the one thing to do now. The same in the app and on a link. Once booked it is only a
- * green line: nothing to press.
+ * Svar → Betal → Påmeldt: where I am, and the one thing to do now. The same in the app and on a link. Signed up it is a green line,
+ * and behind it those whose seats I pay for.
  */
 export function SignupCard({ v, kitRef, closed, onOpen, style }: { v: FestivalView; kitRef: KitRef; /** The plan is over or called off. */ closed?: boolean; /** Instead of straight to the page: on a link one registers first. */ onOpen?: () => void; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();
@@ -21,9 +21,21 @@ export function SignupCard({ v, kitRef, closed, onOpen, style }: { v: FestivalVi
   const at = signupStep(v.signup, closed);
   if (!words || !at) return null;
 
+  const open = onOpen ?? (() => openSignup(kitRef));
+  const back = words.back ? (
+    <View style={{ gap: spacing.sm }}>
+      <Text variant="footnote" color="textSecondary">
+        {words.back}
+      </Text>
+      {!at.back.ore || v.signup?.mine?.phoneKnown ? null : (
+        <Button title="Legg inn mobilnummer" variant="secondary" size="sm" fullWidth={false} onPress={() => phone.ensure(() => void queryClient.invalidateQueries({ queryKey: ['festival'] }), 'refund')} />
+      )}
+    </View>
+  ) : null;
+
   if (at.state === 'in' || at.state === 'booked') {
     return (
-      <Card style={[{ gap: spacing.sm, backgroundColor: colors.successSoft }, style]} accessibilityLabel={`${words.title}. ${words.body}`}>
+      <Card onPress={open} style={[{ gap: spacing.sm, backgroundColor: colors.successSoft }, style]} accessibilityLabel={`${words.title}. ${words.body}`} accessibilityRole="button" accessibilityHint="Se plassene dine">
         <Steps step={3} done style={{ marginBottom: spacing.xs }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <Icon name="check-circle" size={20} color="success" />
@@ -33,12 +45,12 @@ export function SignupCard({ v, kitRef, closed, onOpen, style }: { v: FestivalVi
               {words.body}
             </Text>
           </View>
+          <Icon name="chevron-right" size={18} color="textSecondary" />
         </View>
       </Card>
     );
   }
 
-  const open = onOpen ?? (() => openSignup(kitRef));
   return (
     <Card style={[{ gap: spacing.md }, style]}>
       <Steps step={at.step} />
@@ -52,16 +64,7 @@ export function SignupCard({ v, kitRef, closed, onOpen, style }: { v: FestivalVi
         <Text variant="footnote">{words.body}</Text>
       </View>
       {words.button ? <Button title={words.button.label} variant={words.button.quiet ? 'secondary' : 'primary'} onPress={open} /> : null}
-      {words.back ? (
-        <View style={{ gap: spacing.sm }}>
-          <Text variant="footnote" color="textSecondary">
-            {words.back}
-          </Text>
-          {v.signup?.mine?.phoneKnown ? null : (
-            <Button title="Legg inn mobilnummer" variant="ghost" size="sm" fullWidth={false} onPress={() => phone.ensure(() => void queryClient.invalidateQueries({ queryKey: ['festival'] }), 'save')} />
-          )}
-        </View>
-      ) : null}
+      {back}
       {phone.element}
     </Card>
   );

@@ -1,131 +1,111 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { AddName } from '@/components/festival/PartyFields';
-import { CheckRow } from '@/components/festival/Bits';
-import { BottomBar, Button, Icon, IconButton, PageTitle, ScreenScroll, Text } from '@/components/ui';
+import { Button, Card, Icon, IconButton, PressableScale, ScreenScroll, Text } from '@/components/ui';
 import type { FestivalView } from '@/data/types';
-import { MAX_COMPANIONS, type FestivalPlan } from '@/lib/festival';
-import { heldOrder, joinNote, otherOf, payables, type FestivalSignup, type SignupOther } from '@/lib/festivalSignup';
+import { answerWords, firstPicks, joinNote, payables, signupDraft, type FestivalSignup, type Payable } from '@/lib/festivalSignup';
 import { krInText } from '@/lib/price';
-import { spacing, useColors } from '@/theme';
+import { radius, spacing, useColors } from '@/theme';
 
-import type { useSignupDo } from './useSignupDo';
-
-type Do = ReturnType<typeof useSignupDo>;
+import { Hint, PlanLine, PriceBox, Title, type SignupPlan } from './Parts';
+import { PersonRow } from './PersonRow';
+import { BringSheet } from './SignupSheets';
+import type { SignupDo } from './useSignupDo';
 
 /**
- * «Blir du med?»: who I answer for, the price, and one tick before it is bindning. The one page for answering: first time, after a
- * no, and «Endre» while nothing is held. The order is sent in one go (`set`), and the page after it is the payment.
+ * «Blir du med?»: what it costs, who I answer for, and one tick before it is binding. The one page for answering: the first time,
+ * after a no, and «Endre» while nothing is paid. It is sent in one go, and the payment comes after it.
  */
-export function AnswerPage({ v, s, plan, title, heading, d, onSaved }: { v: FestivalView; s: FestivalSignup; plan: FestivalPlan | null; /** The festival, small. */ title: string; /** «Blir du med fredag 11. juni?» */ heading: string; d: Do; /** The answer is in: the page changes by itself. */ onSaved: () => void }) {
+export function AnswerPage({ v, s, plan, again, d, onSaved }: { v: FestivalView; s: FestivalSignup; plan: SignupPlan; /** Answered before. */ again: boolean; d: SignupDo; onSaved: () => void }) {
   const colors = useColors();
-  const me = v.me!;
-  const owner = v.owner;
-  // Only what I change is kept here; the rest is what the plan says.
+  // Only what I change is kept here: the rest is what the plan says.
   const [names, setNames] = useState<string[] | null>(null);
-  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
-  const [adding, setAdding] = useState(false);
-  const [paid, setPaid] = useState(false);
+  const [picks, setPicks] = useState<ReadonlySet<string> | null>(null);
+  const [bring, setBring] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+
   const shown = names ?? v.party;
+  const first = firstPicks(s, v.me);
+  const ticked = picks ?? new Set(first.map((p) => p.key));
+  // Those I brought who answer for themselves now, and whoever else I pay for already.
+  const others = payables(s, v.me).filter((p) => !p.in && (p.mine || (p.memberId !== null && p.host === v.me)));
+  const picked = others.filter((p) => ticked.has(p.key));
+  const draft = signupDraft({ ...v, signup: s }, shown, picked);
+  const people = 1 + shown.length + picked.length;
+  const words = answerWords(draft, people, v.owner);
+  // Nobody left to pay for, after taking them all off: then there is nothing to agree to.
+  const asks = !v.owner && draft.seats > 0;
+  const note = joinNote(s, draft.more, v.organizerName);
 
-  // People I bring who are on the plan (ticked by default), and those I already pay for.
-  const candidates = payables(s, me).filter((p) => !p.in && (p.mine || (p.host === me && p.memberId)));
-  const chosen = candidates.filter((p) => !unticked.has(p.key));
-  const others: SignupOther[] = [...chosen.map((p) => otherOf(p)), ...shown.map((name): SignupOther => ({ host: me, name }))];
-  const people = 1 + others.length;
-  const amount = owner ? 0 : people * s.priceOre;
-  const locked = (name: string) => (v.signup?.mine?.orders ?? []).some((o) => heldOrder(o) && o.seats.some((x) => x.name === name));
-  const who = v.organizerName;
-  const heads = people - (v.meAttending ? 1 + v.party.length : 0);
-  const note = joinNote(s, Math.max(0, heads), who);
-
-  const toggle = (key: string) => setUnticked((prev) => (prev.has(key) ? new Set([...prev].filter((k) => k !== key)) : new Set([...prev, key])));
-  const addName = (name: string) => {
-    if (shown.length >= MAX_COMPANIONS) return false;
-    setNames([...shown, name]);
-    return true;
-  };
+  const toggle = (p: Payable) => setPicks(new Set(ticked.has(p.key) ? [...ticked].filter((k) => k !== p.key) : [...ticked, p.key]));
+  // Paid for already: only the organizer can undo that.
+  const held = (name: string) => (s.people ?? []).some((p) => p.memberId === null && p.host === v.me && p.name === name && p.in);
   const send = async () => {
-    if (!owner && !paid) return d.fail(new Error('Kryss av at du betaler, så er påmeldingen klar.'));
-    const ok = await d.run({ action: 'set', priceOre: s.priceOre, names: shown, others });
-    if (ok) onSaved();
+    if (asks && !agreed) return d.say('Kryss av for at du betaler, så er svaret klart.');
+    if (await d.run(draft.input)) onSaved();
   };
-  const sayPay = people === 1 ? `Jeg betaler ${krInText(amount)}.` : `Jeg betaler ${krInText(amount)} for ${people === 2 ? 'oss begge' : 'oss alle'}.`;
-  const button = owner ? (people === 1 ? 'Meld meg på' : 'Meld oss på') : `${people === 1 ? 'Jeg blir med' : 'Vi blir med'} · ${krInText(amount)}`;
 
   return (
-    <>
-      <ScreenScroll bottomInset={170}>
-        <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.sm }}>
-          {title}
-        </Text>
-        <PageTitle title={heading} subtitle={owner ? 'Du er med på planen, og bordene er dine å bestille.' : 'Vi har bord alle sammen.'} />
+    <ScreenScroll bottomInset={spacing.huge}>
+      <PlanLine plan={plan} />
+      <Title title={v.owner ? 'Skal du selv være med?' : again ? 'Hvem svarer du for?' : 'Blir du med?'} body={v.owner ? 'Du betaler ikke deg selv, men plassene dine teller med når bordene bestilles.' : again ? null : 'Vi har bord alle sammen.'} />
+      <PriceBox title={`${krInText(s.priceOre)} per person${s.days.length === 2 ? ' for begge dagene' : s.days.length > 2 ? ' for alle dagene' : ''}`} plan={plan} />
 
-        {/* The price: per person, what it is, and what is included. */}
-        <View style={{ marginTop: spacing.lg, padding: spacing.lg, borderRadius: 16, backgroundColor: colors.surfaceMuted, gap: spacing.xs }}>
-          <Text variant="headline">{krInText(s.priceOre)} per person</Text>
-          {plan?.categories.length ? <Text variant="footnote" color="textSecondary">{plan.categories.map((c) => `${c.name} ${krInText(c.tableOre)}`).join(' · ')}</Text> : null}
-          {plan?.included.length ? <Text variant="footnote" color="textSecondary">{`Med: ${plan.included.join(', ')}`}</Text> : null}
-          {plan?.ageLimit ? <Text variant="footnote" color="textSecondary">{`Aldersgrense ${plan.ageLimit} år`}</Text> : null}
-        </View>
-
+      {again && !v.owner ? null : (
         <Text variant="headline" style={{ marginTop: spacing.xl }}>
           Hvem svarer du for?
         </Text>
-        <View style={{ marginTop: spacing.sm, gap: spacing.sm }}>
-          <Row label="Deg" note="Du er alltid med" />
-          {shown.map((name) => (
-            <Row
-              key={name}
-              label={name}
-              note="Kommer med deg"
-              action={locked(name) ? undefined : <IconButton icon="x" accessibilityLabel={`Ta bort ${name}`} onPress={() => setNames(shown.filter((x) => x !== name))} />}
-            />
-          ))}
-          {candidates.filter((p) => p.host === me || p.mine).map((p) => (
-            <CheckRow key={p.key} title={p.name} note="Er med på planen" checked={!unticked.has(p.key)} onChange={() => toggle(p.key)} />
-          ))}
+      )}
+      <Card style={{ marginTop: spacing.md, gap: spacing.xs }}>
+        <PersonRow name={v.myName ?? 'Deg'} note={v.myName ? 'Deg' : null} trailing={<Icon name="check-circle" size={24} color="primary" />} />
+        {shown.map((name, i) => (
+          <PersonRow key={`${name}·${i}`} indent name={name} note={held(name) ? 'Har plass' : 'Kommer med deg'} trailing={held(name) ? <Icon name="check-circle" size={24} color="success" /> : <IconButton icon="x" accessibilityLabel={`Ta bort ${name}`} onPress={() => setNames(shown.filter((_, j) => j !== i))} />} />
+        ))}
+        {others.map((p) => (
+          <PersonRow key={p.key} indent name={p.name} note={p.host === v.me ? 'Kommer med deg' : 'Du betaler'} checked={ticked.has(p.key)} onChange={() => toggle(p)} />
+        ))}
+        <Button title="Ta med flere" variant="secondary" size="md" icon="user-plus" onPress={() => setBring(true)} style={{ marginTop: spacing.sm }} />
+      </Card>
+
+      {note ? (
+        <View style={{ marginTop: spacing.lg }}>
+          <Hint icon="info">{note}</Hint>
         </View>
+      ) : null}
 
-        {adding ? (
-          <View style={{ marginTop: spacing.md }}>
-            <AddName more={shown.length > 0} taken={(s.people ?? []).map((p) => p.name)} warning={(n) => `Det står allerede en ${n} på planen. Er det en annen?`} onAdd={addName} />
-          </View>
-        ) : (
-          <Button title="Ta med flere" variant="secondary" size="md" fullWidth={false} icon="user-plus" onPress={() => setAdding(true)} style={{ alignSelf: 'flex-start', marginTop: spacing.md }} accessibilityHint="Legg til navnet til en som er med deg" />
-        )}
-
-        {note ? (
-          <Text variant="footnote" color="warning" style={{ marginTop: spacing.lg }}>
-            {note}
+      {asks ? (
+        <PressableScale
+          onPress={() => setAgreed(!agreed)}
+          scaleTo={0.985}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: agreed }}
+          aria-checked={agreed}
+          accessibilityLabel={words.tick}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.lg, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.primarySoft }}
+        >
+          <Icon name={agreed ? 'check-square' : 'square'} size={24} color="primaryOnSoft" />
+          <Text variant="callout" style={{ flex: 1 }}>
+            {words.tick}
           </Text>
-        ) : null}
+        </PressableScale>
+      ) : null}
 
-        {owner ? null : (
-          <CheckRow title={sayPay} note="Når det er betalt, er påmeldingen bindende." checked={paid} onChange={setPaid} />
-        )}
-      </ScreenScroll>
-      <BottomBar>
-        <Button title={button} variant={owner || paid ? 'primary' : 'secondary'} loading={d.busy} onPress={() => void send()} />
-        <Button title="Kan ikke" variant="ghost" size="md" disabled={d.busy} onPress={d.decline} accessibilityHint={`${who} får beskjed`} />
-      </BottomBar>
-    </>
-  );
-}
+      <Button title={draft.seats || v.owner ? words.button : 'Lagre'} icon="check" loading={d.busy} onPress={() => void send()} style={{ marginTop: spacing.lg, opacity: !asks || agreed || d.busy ? 1 : 0.55 }} />
+      {again ? <Button title="Ikke endre" variant="ghost" disabled={d.busy} onPress={onSaved} style={{ marginTop: spacing.sm }} /> : v.owner ? null : <Button title="Kan ikke" variant="ghost" disabled={d.busy} onPress={d.decline} accessibilityHint={`${v.organizerName} får beskjed`} style={{ marginTop: spacing.sm }} />}
 
-/** One line in «Hvem svarer du for?»: a name, a note, and what one can do with it. */
-function Row({ label, note, action }: { label: string; note: string; action?: React.ReactNode }) {
-  return (
-    <View accessible accessibilityLabel={`${label}, ${note}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 }}>
-      <Icon name="check" size={16} color="success" />
-      <View style={{ flex: 1 }}>
-        <Text variant="callout">{label}</Text>
-        <Text variant="footnote" color="textSecondary">
-          {note}
-        </Text>
-      </View>
-      {action}
-    </View>
+      <BringSheet
+        visible={bring}
+        onClose={() => setBring(false)}
+        v={v}
+        s={s}
+        title={plan.title}
+        more={draft.more}
+        names={shown}
+        onAdd={(name) => {
+          setNames([...shown, name]);
+          setBring(false);
+        }}
+      />
+    </ScreenScroll>
   );
 }

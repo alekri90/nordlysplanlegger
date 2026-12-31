@@ -477,13 +477,14 @@ export interface Payable extends SignupPerson {
   mine: boolean;
 }
 
-/** Who else I can pay for, grouped as they come together. Those with `in` have a seat and can't be chosen. */
+/** Who else I can pay for, grouped as they come together, and last those where everybody has a seat (`in`: can't be chosen). */
 export function payables(s: FestivalSignup, me: string | null): Payable[] {
   const now = (s.mine?.orders ?? []).filter((o) => !heldOrder(o)).flatMap((o) => o.seats);
   const used = new Set<string>();
   const seen = new Map<string, number>();
-  return (s.people ?? [])
-    .filter((p) => p.memberId !== me && !(p.memberId === null && p.host === me))
+  const list = (s.people ?? []).filter((p) => p.memberId !== me && !(p.memberId === null && p.host === me));
+  const open = new Set(list.filter((p) => !p.in).map((p) => p.host));
+  return [...list.filter((p) => open.has(p.host)), ...list.filter((p) => !open.has(p.host))]
     .map((p) => {
       const base = p.memberId ?? `${p.host}·${p.name}`;
       const n = seen.get(base) ?? 0;
@@ -495,9 +496,55 @@ export function payables(s: FestivalSignup, me: string | null): Payable[] {
 }
 export const otherOf = (p: Pick<SignupPerson, 'memberId' | 'host' | 'name'>): SignupOther => (p.memberId ? { memberId: p.memberId } : { host: p.host, name: p.name });
 
-/** «Når kan du betale?»: some days to choose among, all before the festival. */
-export function waitChoices(s: Pick<FestivalSignup, 'days'>, today: string, add: (iso: string, days: number) => string): string[] {
-  return [7, 14, 21, 28, 42].map((n) => add(today, n)).filter((d) => d < s.days[0]);
+/** Ticked from the start: those I pay for already, and the first time also those I brought who answer for themselves now. */
+export const firstPicks = (s: FestivalSignup, me: string | null): Payable[] => {
+  const again = !!s.mine?.orders.some((o) => o.seats.length);
+  return payables(s, me).filter((p) => !p.in && (p.mine || (!again && p.memberId !== null && p.host === me)));
+};
+
+export interface SignupDraft {
+  input: Extract<SignupAction, { action: 'set' }>;
+  /** To pay for now. What is paid for already isn't counted again. */
+  seats: number;
+  amountOre: number;
+  /** So many more than those who are counted already. */
+  more: number;
+}
+
+/**
+ * «Vi blir med»: what is sent, and what it costs. The same for the answer and for «Jeg betaler for flere», so that the sum is the
+ * one on the payment. `names` are all of those I bring as a name, `picked` everybody else I pay for (left out: not any more).
+ */
+export function signupDraft(v: Pick<SignupOf, 'me' | 'owner'> & { signup: FestivalSignup; meAttending: boolean; party: string[] }, names: string[], picked: Payable[]): SignupDraft {
+  const s = v.signup;
+  const paid = (s.people ?? []).filter((p) => p.memberId === null && p.host === v.me && p.in).map((p) => p.name);
+  const fresh = names.filter((name) => {
+    const i = paid.indexOf(name);
+    if (i >= 0) paid.splice(i, 1);
+    return i < 0;
+  });
+  const others = picked.filter((p) => !p.in);
+  const seats = (s.mine?.seat?.held ? 0 : 1) + fresh.length + others.length;
+  return {
+    input: { action: 'set', priceOre: s.priceOre, names, others: others.map(otherOf) },
+    seats,
+    amountOre: v.owner ? 0 : seats * s.priceOre,
+    more: Math.max(0, 1 + names.length - (v.meAttending ? 1 + v.party.length : 0)),
+  };
+}
+
+/** «Når kan du betale?»: some days to choose among, after the time limit and before the festival. */
+export function waitChoices(s: Pick<FestivalSignup, 'days' | 'deadline'>, today: string, add: (iso: string, days: number) => string): string[] {
+  const until = toISODate(new Date(s.deadline));
+  return [7, 14, 28].map((n) => add(until > today ? until : today, n)).filter((d) => d < s.days[0]);
+}
+
+/** What the answer says. `people`: me and everybody I answer for; some of them may be paid for already. */
+export function answerWords(draft: Pick<SignupDraft, 'seats' | 'amountOre'>, people: number, owner: boolean): { tick: string; button: string } {
+  const alone = people === 1;
+  if (owner) return { tick: '', button: alone ? 'Meld meg på' : 'Meld oss på' };
+  const whom = alone ? '' : draft.seats < people ? ` for ${placesText(draft.seats)}` : people === 2 ? ' for oss begge' : ` for alle ${COUNTS[people] ?? people}`;
+  return { tick: `Jeg betaler ${krInText(draft.amountOre)}${whom}. Når det er betalt, er påmeldingen bindende.`, button: `${alone ? 'Jeg' : 'Vi'} blir med · ${krInText(draft.amountOre)}` };
 }
 
 // --- The link ------------------------------------------------------------------------

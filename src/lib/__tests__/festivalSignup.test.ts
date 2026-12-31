@@ -3,9 +3,11 @@ import { describe, it } from 'node:test';
 
 import { addDays } from '../dates.ts';
 import {
+  answerWords,
   bookings,
   bound,
   fillLine,
+  firstPicks,
   joinNote,
   leftOut,
   otherOf,
@@ -14,6 +16,7 @@ import {
   roomLeft,
   seatInviteText,
   seatsFor,
+  signupDraft,
   signupShareText,
   signupStep,
   signupWords,
@@ -230,11 +233,35 @@ describe('«Jeg betaler for flere»', () => {
   const people = [person('marius', 'marius', 'Marius', true), person('me', 'me', 'Emma'), person(null, 'me', 'Filip'), person('jonas', 'jonas', 'Jonas'), person(null, 'jonas', 'Silje'), person(null, 'jonas', 'Silje')];
   it('everybody but me and mine, and those I have chosen are ticked', () => {
     const s = signup(mine([order({ seats: [seat(), seat({ id: 's2', memberId: null, name: 'Silje', host: 'jonas' })] })]), { people });
-    assert.deepEqual(payables(s, 'me').map((p) => [p.key, p.in, p.mine]), [['marius', true, false], ['jonas', false, false], ['jonas·Silje', false, true], ['jonas·Silje·1', false, false]]);
-    assert.deepEqual(payables(s, 'me').slice(1, 3).map(otherOf), [{ memberId: 'jonas' }, { host: 'jonas', name: 'Silje' }]);
+    assert.deepEqual(payables(s, 'me').map((p) => [p.key, p.in, p.mine]), [['jonas', false, false], ['jonas·Silje', false, true], ['jonas·Silje·1', false, false], ['marius', true, false]]);
+    assert.deepEqual(payables(s, 'me').slice(0, 2).map(otherOf), [{ memberId: 'jonas' }, { host: 'jonas', name: 'Silje' }]);
   });
-  it('some days to choose among, before the festival', () => {
-    assert.deepEqual(waitChoices(signup(null), '2027-01-12', addDays), ['2027-01-19', '2027-01-26', '2027-02-02', '2027-02-09', '2027-02-23']);
+  it('ticked from the start: whoever I brought, but only until I have chosen myself', () => {
+    const brought = [...people, person('nora', 'me', 'Nora')];
+    assert.deepEqual(firstPicks(signup(mine([]), { people: brought }), 'me').map((p) => p.name), ['Nora']);
+    assert.deepEqual(firstPicks(signup(mine([order()]), { people: brought }), 'me'), []);
+  });
+  it('what it adds up to: my names are not sent twice, and nobody is paid for again', () => {
+    const v = (s: FestivalSignup) => ({ ...view(s), meAttending: true, party: ['Filip'] });
+    const s = signup(mine([]), { people });
+    const jonas = payables(s, 'me').filter((p) => p.key === 'jonas');
+    const d = signupDraft(v(s), ['Filip', 'Nora'], jonas);
+    assert.deepEqual(d.input, { action: 'set', priceOre: 237_500, names: ['Filip', 'Nora'], others: [{ memberId: 'jonas' }] });
+    assert.deepEqual([d.seats, d.amountOre, d.more], [4, 950_000, 1]);
+    const paid = signup(mine([order({ state: 'confirmed' })]), { people: people.map((p) => (p.memberId === 'me' ? { ...p, in: true } : p)) });
+    assert.deepEqual([signupDraft(v(paid), ['Filip'], []).seats, signupDraft(v(paid), ['Filip'], jonas).seats], [1, 2]);
+    assert.equal(signupDraft({ ...v(s), owner: true }, ['Filip'], []).amountOre, 0);
+  });
+  it('says what I say yes to', () => {
+    const say = (seats: number, of: number, owner = false) => Object.values(answerWords({ seats, amountOre: seats * 237_500 }, of, owner)).map(text);
+    assert.deepEqual(say(1, 1), ['Jeg betaler 2 375 kr. Når det er betalt, er påmeldingen bindende.', 'Jeg blir med · 2 375 kr']);
+    assert.deepEqual(say(2, 2), ['Jeg betaler 4 750 kr for oss begge. Når det er betalt, er påmeldingen bindende.', 'Vi blir med · 4 750 kr']);
+    assert.match(say(3, 3)[0], /7 125 kr for alle tre\./);
+    assert.match(say(1, 2)[0], /2 375 kr for én plass\./);
+    assert.deepEqual(say(2, 2, true), ['', 'Meld oss på']);
+  });
+  it('some days to choose among, after the time limit and before the festival', () => {
+    assert.deepEqual(waitChoices(signup(null), '2027-01-12', addDays), ['2027-01-25', '2027-02-01', '2027-02-15']);
     assert.deepEqual(waitChoices(signup(null), '2027-06-01', addDays), ['2027-06-08']);
   });
 });

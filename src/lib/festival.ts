@@ -73,6 +73,14 @@ export interface FestivalTableChoice {
   seatsMax: number;
 }
 
+/** What a seat costs for, in one line: «Festivalbillett, buffet kl. 16–19 og egen bar. 20-årsgrense.» */
+export function includedText(plan: Pick<FestivalPlan, 'included' | 'ageLimit'> | null): string | null {
+  const list = (plan?.included ?? []).map((x, i) => (i ? x.replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase()) : x));
+  const last = list.pop();
+  const things = last ? `${list.length ? `${list.join(', ')}${/ og /.test(last) ? ',' : ' og'} ` : ''}${last}.` : '';
+  return [things, plan?.ageLimit ? `${plan.ageLimit}-årsgrense.` : ''].filter(Boolean).join(' ') || null;
+}
+
 export const MAX_FESTIVAL_DAYS = 7;
 export const MAX_TABLE_SEATS = 30;
 

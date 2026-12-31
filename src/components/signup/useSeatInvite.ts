@@ -37,3 +37,4 @@ export function useSeatInvite(kitRef: KitRef, { title, signup, all }: { /** The 
   };
   return { send, busy };
 }
+export type SeatInvite = ReturnType<typeof useSeatInvite>;
