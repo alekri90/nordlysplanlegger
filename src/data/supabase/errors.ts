@@ -25,6 +25,8 @@ const CODES: Record<string, string> = {
   several: 'Flere tar med denne – be dem angre først, så bare én har den',
   bad_count: 'Velg mellom 1 og 30 voksne og opptil 30 barn',
   bad_amount: 'Velg mellom 1 og 50',
+  only_one_along: 'Du kan ta med én. Spør arrangøren hvis dere blir flere.',
+  nobody_along: 'Noe er endret siden du åpnet siden. Se over på nytt.',
   already_done: 'Det er allerede gjort',
   plan_sent: 'Invitasjonen er sendt, så utkastet kan ikke endres lenger',
   plan_sending: 'Invitasjonen sendes akkurat nå. Vent litt, og se igjen.',

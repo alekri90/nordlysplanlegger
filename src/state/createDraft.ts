@@ -21,6 +21,7 @@ import type { SharedPlan } from '@/lib/planDraft';
 import type { Price } from '@/lib/price';
 import { DEFAULT_REPEAT, type RepeatConfig } from '@/lib/recurrence';
 import { suggestDatesForWeekdays, suggestedMonth, type Period } from '@/lib/period';
+import type { SignupBefore } from '@/lib/signupUntil';
 import { defaultWeeks, isTrip, tripYears, type TripKind } from '@/lib/trip';
 
 /**
@@ -90,6 +91,8 @@ export type CreateDraft = {
   activityDetails: Record<string, string>;
   /** The name comes from the type's fields («Badstu og kaldkulp») and follows them until the user writes one. */
   titleAuto: boolean;
+  /** «Påmelding med frist»: the last day, in days before the party. Only with that part on. */
+  signupBefore: SignupBefore;
   /** The first «hvem tar med hva» list. */
   bringItems: string[];
   /** A holiday's parts that are on (julaften, nyttårsaften). */
@@ -243,6 +246,7 @@ const initial = (): CreateDraft => ({
   roleNote: '',
   inviteNow: false,
   inviteOverrides: {},
+  signupBefore: 'auto',
   activityDetails: {},
   titleAuto: false,
   bringItems: [],

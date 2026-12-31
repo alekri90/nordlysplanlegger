@@ -1,21 +1,9 @@
 import { View } from 'react-native';
 
-import { Card, Divider, Icon, Text, Toggle, type IconName } from '@/components/ui';
+import { Card, Divider, Icon, Text, Toggle } from '@/components/ui';
 import type { BlockId, KitActivityType } from '@/lib/activities';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
-
-const ICONS: Record<BlockId, IconName> = {
-  program: 'clock',
-  polls: 'bar-chart-2',
-  bring: 'check-square',
-  diet: 'alert-circle',
-  gifts: 'gift',
-  sleep: 'moon',
-  games: 'award',
-  split: 'dollar-sign',
-  rides: 'truck',
-};
 
 type Props = {
   type: KitActivityType;
@@ -25,7 +13,7 @@ type Props = {
   hide?: BlockId[];
 };
 
-/** «Hva skal være med?»: the holiday's parts with a switch each. Off means the guests don't see it. */
+/** «Hva skal være med?»: the parts of the plan with a switch each. Off means the guests don't see it. */
 export function BlockToggles({ type, value, onChange, hide = [] }: Props) {
   const colors = useColors();
   const blocks = (type.kit.blocks ?? []).filter((b) => !hide.includes(b.id));
@@ -50,7 +38,7 @@ export function BlockToggles({ type, value, onChange, hide = [] }: Props) {
             <Divider />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingVertical: spacing.xs }}>
               <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: on ? colors.primarySoft : colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={ICONS[b.id]} size={17} tint={on ? colors.primaryOnSoft : colors.textSecondary} />
+                <Icon name={b.icon} size={17} tint={on ? colors.primaryOnSoft : colors.textSecondary} />
               </View>
               <View style={{ flex: 1, opacity: on ? 1 : 0.7 }}>
                 <Text variant="callout">{b.label}</Text>

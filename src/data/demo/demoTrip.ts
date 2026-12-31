@@ -10,7 +10,7 @@ import type { AppNotification, CreateEventInput, EventMember, InviteStatus, KitR
  * itself); the demo has none of that, so nothing changes by itself.
  */
 
-export type DemoParty = { household: string | null; extraAdults: number; children: number; set: boolean };
+export type DemoParty = { household: string | null; extraAdults: number; children: number; /** Those of them who have a name. */ names?: string[]; set: boolean };
 
 export type DemoTripAnswer = {
   noWeeks: string[];

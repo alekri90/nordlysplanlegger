@@ -6,12 +6,13 @@
  * Add a type by adding an entry here; the screens read labels and rules from it.
  * Self-contained so it runs in the Node test runner.
  */
+import type { IconName } from '../components/ui/Icon';
 import type { BringCategory, CategoryId, ProgramItem } from '../data/types';
 import { dishItems, isFoodQuestion } from './dishes.ts';
 import type { FestivalPlan } from './festival.ts';
 import { tripTitle } from './trip.ts';
 
-export type ActivityTypeId = 'sauna' | 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year' | 'festival' | 'trip';
+export type ActivityTypeId = 'sauna' | 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year' | 'summer_party' | 'festival' | 'trip';
 
 export interface ActivityRoleSpec {
   key: string;
@@ -84,19 +85,61 @@ export interface PollTemplate {
   menus?: Record<string, BringSuggestion[]>;
 }
 
-/** The parts a holiday is made of; the organizer turns them on and off. */
-export type BlockId = 'program' | 'polls' | 'bring' | 'diet' | 'gifts' | 'sleep' | 'games' | 'split' | 'rides';
+/** The parts a party can be made of; the organizer turns them on and off. */
+export type BlockId = 'program' | 'signup' | 'plus_one' | 'polls' | 'bring' | 'diet' | 'gifts' | 'sleep' | 'games' | 'split' | 'rides';
 
-export interface BlockSpec {
-  id: BlockId;
+interface PartSpec {
+  icon: IconName;
   label: string;
   /** One line under it. */
   hint: string;
-  /** On from the start. */
-  on: boolean;
   /** Fields that belong to the part, shown only while it is on. */
   fields?: KitField[];
 }
+
+export interface BlockSpec extends PartSpec {
+  id: BlockId;
+  /** On from the start. */
+  on: boolean;
+}
+
+/**
+ * Every part there is. A new one starts here; a type then lists it (`part('games', false)`), with words of its own where these
+ * don't fit. The database reads the parts from the plan (event_part_on), and only hears of a part that has rules there.
+ */
+const PARTS: Record<BlockId, PartSpec> = {
+  program: { icon: 'clock', label: 'Program', hint: 'Hva som skjer, og når' },
+  signup: { icon: 'user-check', label: 'Påmelding med frist', hint: 'Du velger siste dag. De som ikke har svart, får en påminnelse dagen før' },
+  plus_one: { icon: 'user-plus', label: 'Alle kan ta med én', hint: 'De svarer når de sier ja, og alle telles med' },
+  polls: { icon: 'bar-chart-2', label: 'Stem på mat og aktiviteter', hint: 'Gjestene stemmer og foreslår når de svarer ja' },
+  bring: { icon: 'check-square', label: 'Hvem tar med og ordner hva', hint: 'Mat, drikke og oppgaver – spør noen direkte' },
+  diet: { icon: 'alert-circle', label: 'Allergier og kostbehov', hint: 'Bare du ser svarene' },
+  gifts: {
+    icon: 'gift',
+    label: 'Gaver',
+    hint: 'Hemmelig nisse eller pakkeleik, med beløpsgrense',
+    fields: [
+      { key: 'gifts', label: 'Gaver', kind: 'choice', options: ['Alle gir til alle', 'Hemmelig nisse', 'Pakkeleik', 'Bare til barna', 'Ingen gaver i år'], group: 'Gaver' },
+      { key: 'giftLimit', label: 'Beløpsgrense', kind: 'number', unit: 'kr', placeholder: '300', group: 'Gaver' },
+    ],
+  },
+  sleep: {
+    icon: 'moon',
+    label: 'Overnatting',
+    hint: 'Hvem sover hvor',
+    fields: [{ key: 'sleep', label: 'Overnatting', kind: 'text', multiline: true, placeholder: 'F.eks. Gjesterommet: Kari og Ola. Sofaen: Erik.' }],
+  },
+  games: {
+    icon: 'award',
+    label: 'Spill og quiz',
+    hint: 'Leker og konkurranser, og lag som trekkes',
+    fields: [{ key: 'games', label: 'Spill og quiz', kind: 'text', multiline: true, placeholder: 'F.eks. Quiz i lag – lagene trekkes på kvelden' }],
+  },
+  split: { icon: 'dollar-sign', label: 'Spleis', hint: 'Del utgiftene – hvem skylder hvem' },
+  rides: { icon: 'truck', label: 'Samkjøring', hint: 'Noen tilbyr plasser, andre blir med' },
+};
+
+const part = (id: BlockId, on: boolean, own?: Partial<PartSpec>): BlockSpec => ({ id, on, ...PARTS[id], ...own });
 
 /** The building blocks a type picks from. */
 export interface KitSpec {
@@ -133,9 +176,9 @@ export interface KitSpec {
   titleFor?: (fields: Record<string, string | undefined>) => string;
   /** A fixed day every year (julaften): the date is set, only the time is left. */
   holiday?: { month: number; day: number; time: string };
-  /** Parts the organizer chooses (julaften, nyttårsaften). Without it, every part above is on. */
+  /** Parts the organizer chooses (julaften, sommerfest). Without it, every part above is on. */
   blocks?: BlockSpec[];
-  /** The day's program the type starts with. */
+  /** The day's program the type starts with. The first point is when it starts: without a day of its own it follows the time chosen (fitProgram). */
   program?: ProgramItem[];
   /** Questions asked right away, with what each answer puts on the bring list. */
   polls?: PollTemplate[];
@@ -435,29 +478,14 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       diet: true,
       rides: true,
       blocks: [
-        { id: 'program', label: 'Dagsprogram', hint: 'Hva skjer når, fra grøten til gavene', on: true },
-        { id: 'polls', label: 'Stem på middag og aktiviteter', hint: 'Gjestene stemmer og foreslår når de svarer ja', on: true },
-        { id: 'bring', label: 'Hvem tar med og ordner hva', hint: 'Mat, drikke og oppgaver – spør noen direkte', on: true },
-        { id: 'diet', label: 'Allergier og kostbehov', hint: 'Bare du ser svarene', on: true },
-        {
-          id: 'gifts',
-          label: 'Gaver',
-          hint: 'Hemmelig nisse eller pakkeleik, med beløpsgrense',
-          on: false,
-          fields: [
-            { key: 'gifts', label: 'Gaver', kind: 'choice', options: ['Alle gir til alle', 'Hemmelig nisse', 'Pakkeleik', 'Bare til barna', 'Ingen gaver i år'], group: 'Gaver' },
-            { key: 'giftLimit', label: 'Beløpsgrense', kind: 'number', unit: 'kr', placeholder: '300', group: 'Gaver' },
-          ],
-        },
-        {
-          id: 'sleep',
-          label: 'Overnatting',
-          hint: 'Hvem sover hvor',
-          on: false,
-          fields: [{ key: 'sleep', label: 'Overnatting', kind: 'text', multiline: true, placeholder: 'F.eks. Gjesterommet: Kari og Ola. Sofaen: Erik.' }],
-        },
-        { id: 'split', label: 'Spleis', hint: 'Del utgiftene – hvem skylder hvem', on: false },
-        { id: 'rides', label: 'Samkjøring', hint: 'Noen tilbyr plasser, andre blir med', on: false },
+        part('program', true, { label: 'Dagsprogram', hint: 'Hva skjer når, fra grøten til gavene' }),
+        part('polls', true, { label: 'Stem på middag og aktiviteter' }),
+        part('bring', true),
+        part('diet', true),
+        part('gifts', false),
+        part('sleep', false),
+        part('split', false),
+        part('rides', false),
       ],
       program: [
         { time: '13:00', title: 'Vi kommer', text: 'Kaffe og pepperkaker.' },
@@ -548,26 +576,14 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       diet: true,
       rides: true,
       blocks: [
-        { id: 'program', label: 'Dagsprogram', hint: 'Fra bobler til raketter og kransekake', on: true },
-        { id: 'polls', label: 'Stem på menyen og aktiviteter', hint: 'Gjestene stemmer og foreslår når de svarer ja', on: true },
-        { id: 'bring', label: 'Hvem tar med og ordner hva', hint: 'Mat, drikke og oppgaver – spør noen direkte', on: true },
-        { id: 'diet', label: 'Allergier og kostbehov', hint: 'Bare du ser svarene', on: true },
-        {
-          id: 'games',
-          label: 'Spill og quiz',
-          hint: 'Hva dere gjør mellom middagen og tolv',
-          on: false,
-          fields: [{ key: 'games', label: 'Spill og quiz', kind: 'text', multiline: true, placeholder: 'F.eks. Quiz i lag – lagene trekkes på kvelden' }],
-        },
-        {
-          id: 'sleep',
-          label: 'Overnatting',
-          hint: 'Hvem sover hvor',
-          on: false,
-          fields: [{ key: 'sleep', label: 'Overnatting', kind: 'text', multiline: true, placeholder: 'F.eks. Gjesterommet: Kari og Ola. Sofaen: Erik.' }],
-        },
-        { id: 'split', label: 'Spleis', hint: 'Del utgiftene – hvem skylder hvem', on: false },
-        { id: 'rides', label: 'Samkjøring', hint: 'Noen tilbyr plasser, andre blir med', on: false },
+        part('program', true, { label: 'Dagsprogram', hint: 'Fra bobler til raketter og kransekake' }),
+        part('polls', true, { label: 'Stem på menyen og aktiviteter' }),
+        part('bring', true),
+        part('diet', true),
+        part('games', false, { hint: 'Hva dere gjør mellom middagen og tolv' }),
+        part('sleep', false),
+        part('split', false),
+        part('rides', false),
       ],
       program: [
         { time: '18:00', title: 'Oppmøte og bobler' },
@@ -638,6 +654,60 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
       ],
     },
   },
+  summer_party: {
+    kind: 'kit',
+    id: 'summer_party',
+    name: 'Sommerfest',
+    description: 'Program, påmelding med frist, og alle kan ta med én. Legg til flere deler når du vil.',
+    keywords: ['sommerfest', 'sommeravslutning'],
+    // «sommer» is also a holiday and a festival.
+    prefix: 6,
+    category: 'party',
+    requiresPlaces: false,
+    defaultPlaces: 30,
+    kit: {
+      placeLabel: 'Hvor',
+      placePlaceholder: 'F.eks. hagen hos oss',
+      detailsTitle: 'Sommerfest',
+      detailsSubtitle: 'Velg hva som skal være med. Det som er av, synes ikke for gjestene – du kan endre det senere.',
+      fields: [
+        { key: 'dress', label: 'Antrekk', kind: 'text', placeholder: 'F.eks. Lyst og ledig, og en genser til kvelden' },
+        { key: 'rain', label: 'Om det regner', kind: 'text', placeholder: 'F.eks. Vi setter opp partytelt' },
+      ],
+      optionalPlaces: true,
+      free: true,
+      diet: true,
+      rides: true,
+      blocks: [part('program', true), part('signup', true), part('plus_one', true), part('diet', true), part('bring', false), part('polls', false), part('games', false), part('rides', false), part('sleep', false), part('split', false)],
+      program: [
+        { time: '17:00', title: 'Velkommen', text: 'Hils på noen du ikke kjenner.' },
+        { time: '17:30', title: 'Leker ute', text: 'Kubb, krokket og tautrekking.' },
+        { time: '19:00', title: 'Maten er klar' },
+        { time: '20:30', title: 'Quiz' },
+        { time: '21:30', title: 'Musikk og kake' },
+      ],
+      polls: [
+        { label: 'Mat', question: 'Hva skal vi spise?', options: ['Grillmat', 'Koldtbord', 'Taco', 'Pizza'], menus: {} },
+        { label: 'Aktiviteter', question: 'Hva skal vi finne på?', options: ['Kubb', 'Quiz', 'Volleyball', 'Tautrekking'], optional: true },
+      ],
+      items: [
+        { label: 'Grillmat', category: 'food', on: true },
+        { label: 'Salat', category: 'food', on: true },
+        { label: 'Brød', category: 'food' },
+        { label: 'Kake', category: 'food', on: true },
+        { label: 'Snacks', category: 'food' },
+        { label: 'Noe å drikke', category: 'drink', on: true },
+        { label: 'Is og isbiter', category: 'drink' },
+        { label: 'Sette opp bord og stoler', category: 'task', on: true },
+        { label: 'Stå ved grillen', category: 'task' },
+        { label: 'Lage quiz', category: 'task' },
+        { label: 'Musikk', category: 'task' },
+        { label: 'Rydde etterpå', category: 'task', on: true },
+        { label: 'Kubb og andre utespill', category: 'other' },
+        { label: 'Lyslenker', category: 'other' },
+      ],
+    },
+  },
   festival: {
     kind: 'kit',
     id: 'festival',
@@ -685,10 +755,10 @@ export const kitActivity = (id: string | null | undefined): KitActivityType | nu
 
 /**
  * «Endre aktivitet»: the types an existing event can be turned into, and from. Not those with a key
- * person (Aufguss), binding tickets (Kino), a day of their own (julaften), tables (festival) or a holiday: the same
- * list as change_activity() in the database.
+ * person (Aufguss), binding tickets (Kino), parts of their own (julaften, sommerfest), tables (festival) or a holiday: the
+ * same as change_activity() in the database.
  */
-const isChangeable = (t: ActivityType): t is KitActivityType => t.kind === 'kit' && !t.kit.cinema && !t.kit.holiday && !t.kit.festival && !t.kit.trip;
+const isChangeable = (t: ActivityType): t is KitActivityType => t.kind === 'kit' && !t.kit.cinema && !t.kit.blocks && !t.kit.festival && !t.kit.trip;
 export const CHANGEABLE_TYPES: KitActivityType[] = Object.values(ACTIVITY_TYPES).filter(isChangeable);
 
 /** Can an event of this type (null: none) be turned into something else? */
@@ -776,6 +846,17 @@ export function nextHoliday(holiday: { month: number; day: number }, today: stri
   const pad = (n: number) => String(n).padStart(2, '0');
   const thisYear = `${year}-${pad(holiday.month)}-${pad(holiday.day)}`;
   return thisYear >= today ? thisYear : `${year + 1}-${pad(holiday.month)}-${pad(holiday.day)}`;
+}
+
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** The program a type starts with, moved to when the party starts, until somebody has changed it. A holiday has its own times. */
+export function fitProgram(type: KitActivityType, program: ProgramItem[], startTime: string | null | undefined): ProgramItem[] {
+  const own = type.kit.program;
+  if (!own?.length || type.kit.holiday || !startTime || JSON.stringify(program) !== JSON.stringify(own)) return program;
+  const later = minutes(startTime) - minutes(own[0].time);
+  const at = (time: string) => (minutes(time) + later + 24 * 60) % (24 * 60);
+  return own.map((p) => ({ ...p, time: `${String(Math.floor(at(p.time) / 60)).padStart(2, '0')}:${String(at(p.time) % 60).padStart(2, '0')}` }));
 }
 
 /** What goes on the bring list when this answer wins («Ribbe» → ribbe, surkål, rødkål …). */

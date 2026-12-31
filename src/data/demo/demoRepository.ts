@@ -4,6 +4,7 @@ import { canChangeActivity } from '@/lib/activities';
 import { addDays, daysBetween, periodLabelFor, today } from '@/lib/dates';
 import { expenseWeights, sharePercents, type WeightMember } from '@/lib/payments';
 import { dateStatus } from '@/lib/roleRequest';
+import { signupClosed } from '@/lib/signupUntil';
 import { isOver } from '@/lib/trip';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
@@ -14,8 +15,8 @@ import { createDemoFestival } from './demoFestival';
 import { createDemoMoney } from './demoMoney';
 import { createDemoPayments } from './demoPayments';
 import { createDemoPlanning } from './demoPlanning';
-import { bringFull, bringSetShare, bringShares, bringTaken, createDemoTasks, newKit, type DemoBring, type DemoKit } from './demoTasks';
-import { createDemoTrip } from './demoTrip';
+import { bringFull, bringSetShare, bringShares, bringTaken, countsHeads, createDemoTasks, hasPart, newKit, plusOneOpen, type DemoBring, type DemoKit } from './demoTasks';
+import { createDemoTrip, type DemoParty } from './demoTrip';
 import { demoOwnerStats } from './demoStats';
 import type {
   AppNotification,
@@ -41,7 +42,7 @@ import type {
   InterestStatus,
   QuestionNeed,
 } from '../types';
-import { createSeed, DEMO_DONE, DEMO_INTERESTS, ME, NEW_YEAR_ID, PEOPLE, TACO_ID, seedFestivals, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
+import { createSeed, DEMO_DONE, DEMO_INTERESTS, ME, NEW_YEAR_ID, PEOPLE, SUMMER_ID, TACO_ID, seedFestivals, seedRoleRequests, seedTrips, STRANGERS, tripPartySeeds, type DemoFriendship, type DemoState } from './seed';
 
 /**
  * In-memory implementation used when no backend is configured.
@@ -217,8 +218,9 @@ function presentEvent(e: PlannerEvent): PlannerEvent {
   c.organizer = freshPerson(c.organizer);
   c.members = c.members.map((m) => {
     const p = kitOf(e.id).party.get(m.id);
-    return { ...m, person: freshPerson(m.person), household: p?.household ?? null, extraAdults: p?.extraAdults ?? 0, children: p?.children ?? 0 };
+    return { ...m, person: freshPerson(m.person), household: p?.household ?? null, extraAdults: p?.extraAdults ?? 0, children: p?.children ?? 0, partyNames: p?.names ?? [] };
   });
+  c.signupUntil = hasPart(e, 'signup') ? (e.signupUntil ?? null) : null;
   c.comingTotal = e.activityType === 'cinema' ? cinema.total(e) : e.activityType === 'festival' ? festival.total(e) : null;
   c.activityRole = e.activityType ? demoActivityRole(e, e.organizer.id === meId() || !!e.members.find((m) => m.userId === meId())?.isCohost) : null;
   return c;
@@ -335,7 +337,27 @@ let alongOf: (e: PlannerEvent) => number = () => 0;
 
 function demoPlacesTaken(e: PlannerEvent): number | null {
   if (!e.maxParticipants) return null;
-  return e.members.filter((m) => m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || m.isCohost)).length + alongOf(e);
+  return e.members.filter((m) => m.status !== 'declined' && (m.status === 'attending' || m.role === 'organizer' || m.isCohost)).length + alongOf(e) + demoCompany(e);
+}
+
+/** Everybody who comes along without an invitation, each household once (event_company). */
+function demoCompany(e: PlannerEvent): number {
+  if (!countsHeads(e)) return 0;
+  const homes = new Map<string, number>();
+  for (const m of e.members) {
+    const p = kitOf(e.id).party.get(m.id);
+    if (p && m.status === 'attending') homes.set(p.household ?? m.id, p.extraAdults + p.children);
+  }
+  return [...homes.values()].reduce((a, n) => a + n, 0);
+}
+
+/** Not coming: then nobody comes along either. Whoever they brought who has a link of their own stays. */
+function demoCompanyLeft(e: PlannerEvent, m: EventMember) {
+  if (!countsHeads(e) || m.status === 'attending') return;
+  const { party } = kitOf(e.id);
+  const home = party.get(m.id)?.household;
+  if (home) for (const p of party.values()) if (p.household === home) Object.assign(p, { extraAdults: 0, children: 0, names: [] });
+  party.delete(m.id);
 }
 
 /** Accounts that only use the website: «Får ikke varsler». */
@@ -350,6 +372,7 @@ const demoFull = (e: PlannerEvent) => !!e.maxParticipants && (e.status === 'conf
 
 /** «Kommer» on a full event is the waiting list, and only for someone who can be told (as on the server). */
 function demoYes(e: PlannerEvent, m: EventMember, byOrganizer = false): 'attending' | 'waitlisted' {
+  if (!byOrganizer && m.status !== 'attending' && m.role === 'guest' && !m.isCohost && hasPart(e, 'signup') && signupClosed(e)) throw new Error('Påmeldingen er stengt.');
   if (!demoFull(e) || m.status === 'attending' || m.role === 'organizer' || m.isCohost) return 'attending';
   if (m.status !== 'waitlisted' && !demoGetsPush(m)) {
     throw new Error(
@@ -461,6 +484,7 @@ const kitOf = (eventId: string): DemoKit => {
   if (!k) kits.set(eventId, (k = { ...newKit(), party: new Map(tripPartySeeds(eventId)) }));
   if (eventId === TACO_ID && !k.bring.length) seedTacoKit(k);
   if (eventId === NEW_YEAR_ID && !k.bring.length && !k.party.size) seedNewYearKit(k);
+  if (eventId === SUMMER_ID && !k.party.size) seedSummerKit(k);
   return k;
 };
 
@@ -480,6 +504,17 @@ function seedNewYearKit(k: DemoKit) {
     { id: 'bring-ny-dekke', label: 'Dekke bord', category: 'task', claimedBy: null, addedBy: null },
     { id: 'bring-ny-raketter', label: 'Raketter', category: 'other', claimedBy: null, addedBy: null, open: true, claims: new Map([[m('u-marius'), 1], [m('u-jonas'), 1]]) },
   );
+}
+
+/** The demo sommerfest: Maja brings Oskar, Marius somebody without a name, Jonas comes alone, and Nora hasn't said. */
+function seedSummerKit(k: DemoKit) {
+  const m = (u: string) => `${SUMMER_ID}-m-${u}`;
+  const along = (u: string, extraAdults: number, names: string[] = []) => k.party.set(m(u), { household: null, extraAdults, children: 0, names, set: true });
+  along('u-maja', 1, ['Oskar']);
+  along('u-marius', 1);
+  along('u-jonas', 0);
+  k.diets.set(m('u-maja'), 'Nøtter');
+  k.noDiet.add(m('u-jonas'));
 }
 
 /** The demo tacokveld at Sofie's: I am a guest, a couple of things are taken, I am asked about one and the rest is free. */
@@ -519,6 +554,7 @@ function partyOf(e: PlannerEvent, k: DemoKit, org: boolean) {
         adults: ms.filter((x) => x.status === 'attending').length + extra,
         declaredAdults: ms.length + extra,
         children: Math.max(0, ...ps.map((p) => p?.children ?? 0)),
+        names: ps.map((p) => p?.names ?? []).sort((a, b) => b.length - a.length)[0] ?? [],
         set: ps.some((p) => p?.set),
       };
     })
@@ -1096,6 +1132,7 @@ export const demoRepository: Repository = {
       ...(patch.venueCapacity !== undefined && { venueCapacity: patch.venueCapacity }),
       ...(patch.answerDeadline !== undefined && { answerDeadline: patch.answerDeadline }),
       ...(patch.deadlineAction !== undefined && { deadlineAction: patch.deadlineAction }),
+      ...(patch.signupUntil !== undefined && { signupUntil: patch.signupUntil }),
       ...(patch.minParticipants !== undefined && { minParticipants: patch.minParticipants }),
     });
     demoCheckMinimum(e);
@@ -1171,6 +1208,7 @@ export const demoRepository: Repository = {
       m.respondedAt = now();
       m.answerSetBy = null;
       if (!attending) tasks.release(e, m);
+      demoCompanyLeft(e, m);
       if (wasComing && !attending) demoPromote(e);
       demoRecount(e);
       demoCheckMinimum(e);
@@ -1313,6 +1351,7 @@ export const demoRepository: Repository = {
     m.waitlistedAt = m.status === 'waitlisted' ? (m.waitlistedAt ?? now()) : null;
     m.respondedAt = status === 'invited' ? null : now();
     m.answerSetBy = status === 'invited' ? null : freshPerson(e.organizer).name.split(' ')[0];
+    demoCompanyLeft(e, m);
     if (wasPlaced && m.status !== 'attending') demoPromote(e);
     if (m.status !== 'attending') festival.left(e, m.id);
     demoRecount(e);
@@ -1827,6 +1866,7 @@ export const demoRepository: Repository = {
       })),
       poker: me || org ? [...k.poker].map(([memberId, p]) => ({ memberId, name: kitFirst(e, memberId), buyIns: p.buyIns, cashOutOre: p.cashOutOre })).sort((a, b) => a.name.localeCompare(b.name)) : [],
       party: me || org ? partyOf(e, k, org) : null,
+      plusOne: hasPart(e, 'plus_one') ? { open: plusOneOpen(e) } : null,
     };
   },
 
@@ -1839,12 +1879,62 @@ export const demoRepository: Repository = {
     if (input.adults < 1 || input.adults > 30 || input.children < 0 || input.children > 30) throw new Error('bad_count');
     const k = kitOf(e.id);
     const live = e.members.filter((x) => x.status !== 'declined');
-    const withIds = input.withMemberIds.filter((id) => id !== targetId && live.some((x) => x.id === id));
-    const old = k.party.get(targetId)?.household ?? null;
+    const heads = countsHeads(e);
+    const before = k.party.get(targetId);
+    const old = before?.household ?? null;
+    if (heads && e.members.find((x) => x.id === targetId)?.status !== 'attending') throw new Error('rsvp_first');
+    // Anybody else on the plan answers for themselves: only the organizer puts them together.
+    const withIds = (heads && !org ? live.filter((x) => !!old && k.party.get(x.id)?.household === old).map((x) => x.id) : input.withMemberIds).filter((id) => id !== targetId && live.some((x) => x.id === id));
+    if (heads && !org) {
+      const had = 1 + withIds.length + (before?.extraAdults ?? 0) + (before?.children ?? 0);
+      const next = Math.max(input.adults, 1 + withIds.length) + input.children;
+      if (next > had) {
+        if (next > (hasPart(e, 'plus_one') ? 2 : 1) || input.children > (before?.children ?? 0)) throw new Error('only_one_along');
+        if (hasPart(e, 'signup') && signupClosed(e)) throw new Error('Påmeldingen er stengt.');
+        if (e.maxParticipants && (demoPlacesTaken(e) ?? 0) + next - had > e.maxParticipants) throw new Error('Det er ikke plass til flere.');
+      }
+    }
     if (old) for (const [id, p] of k.party) if (p.household === old && id !== targetId && !withIds.includes(id)) k.party.delete(id);
     const household = withIds.length ? (old ?? uid('h')) : null;
     const extraAdults = Math.max(0, input.adults - 1 - withIds.length);
-    for (const id of [targetId, ...withIds]) k.party.set(id, { household, extraAdults, children: input.children, set: true });
+    const names = (input.names ?? before?.names ?? []).map((n) => n.trim().slice(0, 60)).filter(Boolean).slice(0, extraAdults + input.children);
+    for (const id of [targetId, ...withIds]) k.party.set(id, { household, extraAdults, children: input.children, names, set: true });
+    if (heads) demoPromote(e);
+  },
+
+  async kitInviteCompany(ref, who) {
+    await wait(200);
+    const { e, me, org } = kitResolve(ref);
+    if (!me && !org) throw new Error('not_member');
+    const { party } = kitOf(e.id);
+    if ('invited' in who) {
+      const m = e.members.find((x) => x.id === who.invited && !x.userId);
+      const home = me ? party.get(me.id)?.household : null;
+      if (!m || !(org || (home && party.get(m.id)?.household === home))) throw new Error('not_found');
+      return addGuestToEvent(e, m.person.id, m.person.name).token;
+    }
+    const host = e.members.find((x) => x.id === (who.memberId ?? me?.id));
+    if (!host || !(org || host === me)) throw new Error('not_allowed');
+    const p = party.get(host.id);
+    if (host.status !== 'attending' || !p || !(p.extraAdults + p.children)) throw new Error('nobody_along');
+    const name = who.name.trim().slice(0, 60);
+    if (!name) throw new Error('name_required');
+    const names = p.names ?? [];
+    const at = names.indexOf(name);
+    const next: DemoParty = {
+      household: p.household ?? uid('h'),
+      extraAdults: Math.max(0, p.extraAdults - 1),
+      children: p.extraAdults ? p.children : p.children - 1,
+      names: (at < 0 ? names : names.filter((_, i) => i !== at)).slice(0, p.extraAdults + p.children - 1),
+      set: true,
+    };
+    const { guestId, token } = addGuestToEvent(e, uid('guest'), name);
+    const added = e.members.find((m) => m.person.id === guestId)!;
+    Object.assign(added, { status: 'attending', respondedAt: now(), invitedBy: host.userId ?? null });
+    const together = p.household ? [...party].filter(([, x]) => x.household === p.household).map(([id]) => id) : [host.id];
+    for (const id of [...together, added.id]) party.set(id, { ...next });
+    demoRecount(e);
+    return token;
   },
 
   async kitBringSetOpen(itemId, open) {
@@ -2111,6 +2201,7 @@ export const demoRepository: Repository = {
         description: e.description,
         options: e.options,
         answerDeadline: e.answerDeadline ?? null,
+        signupUntil: hasPart(e, 'signup') ? (e.signupUntil ?? null) : null,
         minParticipants: e.minParticipants ?? null,
         minReached: !!e.minReached,
         endDate: e.endDate ?? null,
@@ -2215,6 +2306,7 @@ export const demoRepository: Repository = {
     m.waitlistedAt = answer === 'waitlisted' ? (m.waitlistedAt ?? now()) : null;
     m.respondedAt = now();
     if (!attending) tasks.release(e, m);
+    demoCompanyLeft(e, m);
     if (wasComing && !attending) demoPromote(e);
     demoRecount(e);
     demoCheckMinimum(e);

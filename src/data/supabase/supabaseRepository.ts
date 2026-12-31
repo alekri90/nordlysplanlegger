@@ -105,6 +105,7 @@ type EventRow = {
   activity_details: ActivityDetailsData | null;
   answer_deadline: string | null;
   deadline_action: DeadlineAction | null;
+  signup_until: string | null;
   min_participants: number | null;
   min_reached_at: string | null;
   end_date: string | null;
@@ -126,6 +127,7 @@ type EventRow = {
     invited_by: string | null;
     household_id: string | null;
     party_extra_adults: number;
+    party_names: string[];
     party_children: number;
     profile: ProfileRow | null;
     availability: { date_option_id: string; status: string }[];
@@ -160,11 +162,11 @@ const EVENT_SELECT = `
   id, title, category, cover_image_url, status, date_mode, group_id, period_label, time_hint,
   start_time, duration_minutes, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, coming_total, guests_can_invite, spontaneous,
   price_ore, price_mode, price_paid_to, paying_places, non_paying_places, activity_type, role_places, venue_capacity, activity_role, activity_theme, activity_details,
-  answer_deadline, deadline_action, min_participants, min_reached_at, end_date, series_period_start,
+  answer_deadline, deadline_action, signup_until, min_participants, min_reached_at, end_date, series_period_start,
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
   location:event_locations(name, address, details_pending),
   options:event_date_options!event_date_options_event_id_fkey(id, date, start_time, end_date),
-  members:event_members!event_members_event_id_fkey(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by, invited_by, household_id, party_extra_adults, party_children,
+  members:event_members!event_members_event_id_fkey(id, user_id, guest_id, display_name, role, status, responded_at, is_cohost, waitlisted_at, pays_share, answer_set_by, invited_by, household_id, party_extra_adults, party_children, party_names,
     profile:profiles(id, display_name, avatar_url, username),
     availability:event_availability(date_option_id, status)),
   invites:event_invites(token, revoked_at, guest_profile_id, created_by),
@@ -339,6 +341,7 @@ function toEvent(r: EventRow): PlannerEvent {
       household: m.household_id,
       extraAdults: m.party_extra_adults,
       children: m.party_children,
+      partyNames: m.party_names,
     })),
     maxParticipants: r.max_participants,
     placesTaken: r.places_taken,
@@ -355,6 +358,7 @@ function toEvent(r: EventRow): PlannerEvent {
     activityDetails: r.activity_details ?? null,
     answerDeadline: r.answer_deadline,
     deadlineAction: r.deadline_action ?? 'lock',
+    signupUntil: r.activity_details?.blocks?.includes('signup') ? r.signup_until : null,
     minParticipants: r.min_participants,
     minReached: !!r.min_reached_at,
     endDate: r.end_date,
@@ -594,6 +598,7 @@ type KitRow = {
     who?: { household: string; member_id: string; name: string; count: number }[];
     ours?: boolean; our_count?: number; given?: boolean;
   }[];
+  plus_one?: { open: boolean } | null;
   household?: string | null;
   my_diet_none?: boolean;
   waiting?: TaskNeed[];
@@ -605,7 +610,7 @@ type KitRow = {
   } | null;
   // Missing before the nyttårsaften migration; null for someone who only looks.
   party?: {
-    households: { id?: string; members: { member_id: string; name: string; attending: boolean }[]; adults: number; declared_adults: number; children: number; set: boolean }[];
+    households: { id?: string; members: { member_id: string; name: string; attending: boolean }[]; adults: number; declared_adults: number; children: number; names?: string[]; set: boolean }[];
     people: { member_id: string; name: string; attending: boolean; household: string }[];
   } | null;
   people?: { member_id: string; name: string; attending: boolean; things: number }[] | null;
@@ -652,11 +657,13 @@ const toKit = (k: KitRow): EventKit => ({
           adults: h.adults,
           declaredAdults: h.declared_adults,
           children: h.children,
+          names: h.names ?? [],
           set: h.set,
         })),
         people: k.party.people.map((x) => ({ memberId: x.member_id, name: x.name, attending: x.attending, household: x.household })),
       }
     : null,
+  plusOne: k.plus_one ?? null,
   household: k.household ?? null,
   myDietNone: !!k.my_diet_none,
   waiting: k.waiting ?? [],
@@ -915,6 +922,7 @@ export const supabaseRepository: Repository = {
       update.deadline_handled_at = null;
     }
     if (patch.deadlineAction !== undefined) update.deadline_action = patch.deadlineAction;
+    if (patch.signupUntil !== undefined) update.signup_until = patch.signupUntil;
     if (patch.minParticipants !== undefined) update.min_participants = patch.minParticipants;
     if (patch.price !== undefined) {
       update.price_ore = patch.price?.amountOre ?? null;
@@ -1449,8 +1457,21 @@ export const supabaseRepository: Repository = {
       p_member_id: input.memberId ?? null,
       p_token: ref.token ?? null,
       p_secret: secret,
+      p_names: input.names ?? null,
     });
     fail(error);
+  },
+
+  async kitInviteCompany(ref, who) {
+    const secret = ref.token ? await getGuestSecret() : null;
+    const { data, error } = await getSupabase().rpc('kit_invite_company', {
+      ...('invited' in who ? { p_invited: who.invited } : { p_name: who.name.trim(), p_member_id: who.memberId ?? null }),
+      p_event_id: ref.eventId ?? null,
+      p_token: ref.token ?? null,
+      p_secret: secret,
+    });
+    fail(error);
+    return data as string;
   },
 
   async kitBringAsk(itemId, memberIds, note) {
@@ -1578,7 +1599,7 @@ export const supabaseRepository: Repository = {
         ((a ?? []) as { id: string; name: string; avatar_url: string | null; organizer: boolean }[]).map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url, organizer: p.organizer })),
       () => [],
     );
-    type PlanningRow = { answer_deadline: string | null; min_participants: number | null; min_reached: boolean; end_date: string | null; duration_minutes: number | null; options: { id: string; start_time: string | null; end_date: string | null }[]; maybe_option_ids: string[] };
+    type PlanningRow = { answer_deadline: string | null; signup_until?: string | null; min_participants: number | null; min_reached: boolean; end_date: string | null; duration_minutes: number | null; options: { id: string; start_time: string | null; end_date: string | null }[]; maybe_option_ids: string[] };
     const planning = await sb.rpc('get_invite_planning', { p_token: token, p_guest_secret: secret }).then(
       ({ data: p }) => (p as PlanningRow | null) ?? null,
       () => null,
@@ -1609,6 +1630,7 @@ export const supabaseRepository: Repository = {
           endDate: optionExtra.get(o.id)?.end_date ?? null,
         })),
         answerDeadline: planning?.answer_deadline ?? null,
+        signupUntil: planning?.signup_until ?? null,
         minParticipants: planning?.min_participants ?? null,
         minReached: !!planning?.min_reached,
         endDate: planning?.end_date ?? null,

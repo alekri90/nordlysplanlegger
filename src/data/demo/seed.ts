@@ -112,6 +112,8 @@ const iso = (offsetMinutes: number) => new Date(Date.now() - offsetMinutes * 60_
 const AUFGUSS_ID = 'ev-aufguss';
 /** The demo nyttårsaften (its bring list and households live with the kit, its polls with the planning). */
 export const NEW_YEAR_ID = 'ev-nyttar';
+/** The demo sommerfest, my own: a program, a last day to sign up, and everybody may bring one. */
+export const SUMMER_ID = 'ev-sommerfest';
 /** «Ferie 2027»: collecting answers and suggestions. Its questions and suggestions live with the trip. */
 export const FERIE_ID = 'ev-ferie';
 /** A taco evening at Sofie's, where I am a guest and there is something to answer. */
@@ -518,6 +520,68 @@ export function createSeed(): DemoState {
       ],
     },
   };
+
+  // --- Sommerfest: mine, and one at Sofie's where I am asked ---------------------
+  const year = Number(t.slice(0, 4));
+  const third = (y: number) => nextWeekday(`${y}-06-15`, 5, 0);
+  const summerDate = third(year) > addDays(t, 14) ? third(year) : third(year + 1);
+  const party = (id: string, title: string, organizer: Person, date: string, more: Pick<PlannerEvent, 'members' | 'inviteToken' | 'location'>): PlannerEvent => ({
+    id,
+    title,
+    category: 'party',
+    coverImageUrl: defaultCoverFor('Sommerfest', 'party', 'summer_party'),
+    status: 'confirmed',
+    dateMode: 'fixed',
+    organizer,
+    groupId: null,
+    periodLabel: monthName(monthKey(date)),
+    timeHint: 'exact',
+    startTime: '17:00',
+    durationMinutes: 420,
+    selectedDate: date,
+    description: 'Vi feirer sommeren i hagen. Ta med godt humør og en genser til kvelden.',
+    options: [],
+    photos: [],
+    createdAt: iso(60 * 24 * 2),
+    signupUntil: addDays(date, -7),
+    activityType: 'summer_party',
+    activityDetails: {
+      fields: { dress: 'Lyst og ledig', rain: 'Vi setter opp partytelt' },
+      blocks: ['program', 'signup', 'plus_one', 'diet'],
+      program: [
+        { time: '17:00', title: 'Velkommen', text: 'Hils på noen du ikke kjenner.' },
+        { time: '17:30', title: 'Leker ute', text: 'Kubb, krokket og tautrekking.' },
+        { time: '19:00', title: 'Maten er klar' },
+        { time: '20:30', title: 'Quiz' },
+        { time: '21:30', title: 'Musikk og kake' },
+      ],
+    },
+    ...more,
+  });
+  const summer = party(SUMMER_ID, 'Sommerfest i hagen', ME, summerDate, {
+    location: { name: 'Hjemme hos Emma', address: 'Holteveien 4' },
+    members: [
+      member(SUMMER_ID, ME, 'attending', { organizer: true }),
+      member(SUMMER_ID, P.maja, 'attending'),
+      member(SUMMER_ID, P.marius, 'attending'),
+      member(SUMMER_ID, P.jonas, 'attending'),
+      member(SUMMER_ID, P.nora, 'attending'),
+      member(SUMMER_ID, P.sofie, 'invited'),
+      member(SUMMER_ID, P.ida, 'opened'),
+      member(SUMMER_ID, P.erik, 'declined'),
+    ],
+    inviteToken: 'sommerfest-demo',
+  });
+  const summerInvite = party('ev-sommerfest-sofie', 'Sommerfest på brygga', P.sofie, addDays(summerDate, 14), {
+    location: { name: 'Brygga hos Sofie' },
+    members: [
+      member('ev-sommerfest-sofie', P.sofie, 'attending', { organizer: true }),
+      member('ev-sommerfest-sofie', ME, 'invited', { by: P.sofie }),
+      member('ev-sommerfest-sofie', P.maja, 'attending', { by: P.sofie }),
+      member('ev-sommerfest-sofie', P.jonas, 'invited', { by: P.sofie }),
+    ],
+    inviteToken: 'brygga-demo',
+  });
 
   // --- Tacokveld: I am a guest, and haven't picked anything yet -----------------
   const taco: PlannerEvent = {
@@ -975,7 +1039,7 @@ export function createSeed(): DemoState {
     signedIn: false,
     me: { ...ME },
     friendships: seedFriendships(),
-    events: [padel, aufguss, nyttar, taco, badstu, poker, middag, pokerPast, familyPast, ferie, kreta, ...festival, mineToo],
+    events: [padel, aufguss, nyttar, summer, summerInvite, taco, badstu, poker, middag, pokerPast, familyPast, ferie, kreta, ...festival, mineToo],
     groups,
     notifications,
     guestName: null,

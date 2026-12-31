@@ -204,7 +204,7 @@ export const CATALOG: Idea[] = [
   { title: 'Innflyttingsfest', theme: 'party', hook: 'Vis fram rommene før alt er på plass', where: ['home'], cost: 1, people: [4, null], quiet: true },
   { title: 'Gjenforening', theme: 'party', hook: 'Samme folk som før, og like mye å le av', where: ['home', 'town'], cost: 1, people: [4, null], also: 'gamle venner klassefest' },
   { title: 'Grand Prix-kveld', theme: 'party', hook: 'Poengkort, flagg og sterke meninger', where: ['home'], cost: 0, people: [3, 12], when: days([4, 25], [5, 20]), also: 'musikk tv' },
-  { title: 'Sommerfest', theme: 'party', hook: 'Lys kveld, lang dag og maten ute', where: ['home', 'outside'], cost: 1, people: [6, null], when: months(6, 8) },
+  { title: 'Sommerfest', theme: 'party', hook: 'Lys kveld, lang dag og maten ute', where: ['home', 'outside'], cost: 1, people: [6, null], when: months(6, 8), kit: 'summer_party' },
   { title: 'Hagefest', theme: 'party', hook: 'Lyslenker i trærne og musikk på lavt volum', where: ['home', 'outside'], cost: 1, people: [5, null], when: months(5, 9) },
   { title: 'Halloweenfest', theme: 'party', hook: 'Kostyme er påbudt, og det dårligste får pris', where: ['home'], cost: 1, people: [4, null], when: days([10, 10], [10, 31]) },
   { title: 'Julebord', theme: 'party', hook: 'Ribbe eller pinnekjøtt? Ta det over bordet.', where: ['home', 'town'], cost: 1, people: [4, null], when: days([11, 1], [12, 21]) },

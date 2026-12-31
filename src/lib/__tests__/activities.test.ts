@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { blockOn, canChangeActivity, CHANGEABLE_TYPES, changeableFromText, defaultBlocks, firstBring, defaultPolls, holidayItems, isNewerType, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, startFromText, venueIn, weekdaysIn } from '../activities.ts';
+import { ACTIVITY_TYPES, blockOn, canChangeActivity, CHANGEABLE_TYPES, changeableFromText, defaultBlocks, firstBring, defaultPolls, fitProgram, holidayItems, isNewerType, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, startFromText, venueIn, weekdaysIn } from '../activities.ts';
 import { describeSharedPrice, sharedPrice } from '../price.ts';
 import { candidateAnswer, dateStatus, dateStatusLabel, requestCounts, requestSummary, setAll, whoCan, whoCannot } from '../roleRequest.ts';
 import type { RoleRequestDate } from '../../data/types';
@@ -23,6 +23,37 @@ describe('activity types', () => {
     for (const t of ['Fest', 'Sommerfest', 'fest hos meg']) assert.ok(!matchActivities(t).some((a) => a.id === 'festival'), t);
   });
 
+  it('Sommerfest is a kind of plan of its own', () => {
+    for (const t of ['Sommerfest', 'Sommerfest på jobben', 'sommerfes', 'Sommeravslutning']) assert.deepEqual(matchActivities(t).map((a) => a.id), ['summer_party'], t);
+    for (const t of ['Fest', 'Hagefest', 'Sommerbris', 'Sommerferie']) assert.ok(!matchActivities(t).some((a) => a.id === 'summer_party'), t);
+    const summer = kitActivity('summer_party')!;
+    assert.deepEqual(defaultBlocks(summer), ['program', 'signup', 'plus_one', 'diet']);
+    assert.ok(!summer.kit.price && !summer.kit.party, 'everybody may bring one: nobody is asked about families');
+  });
+
+  it('every part a type is made of can be shown, and only once', () => {
+    for (const t of Object.values(ACTIVITY_TYPES)) {
+      const blocks = t.kind === 'kit' ? (t.kit.blocks ?? []) : [];
+      assert.equal(new Set(blocks.map((b) => b.id)).size, blocks.length, t.id);
+      for (const b of blocks) assert.ok(b.label && b.hint && b.icon, `${t.id} ${b.id}`);
+    }
+  });
+
+  it('the program a party starts with follows the time chosen, until it is changed', () => {
+    const summer = kitActivity('summer_party')!;
+    const program = summer.kit.program!;
+    const times = (start: string | null, from = program) => fitProgram(summer, from, start).map((p) => p.time);
+    assert.deepEqual(times('17:00'), program.map((p) => p.time));
+    assert.deepEqual(times('14:30').slice(0, 3), ['14:30', '15:00', '16:30']);
+    assert.deepEqual(times('21:00').slice(-2), ['00:30', '01:30'], 'past midnight');
+    assert.deepEqual(times(null), program.map((p) => p.time));
+    const own = [{ time: '12:00', title: 'Lunsj' }];
+    assert.deepEqual(times('14:30', own), ['12:00']);
+    // A holiday has its own times.
+    const eve = kitActivity('new_year')!;
+    assert.deepEqual(fitProgram(eve, eve.kit.program!, '12:00'), eve.kit.program);
+  });
+
   it('«badstu» and «sauna» suggest Badstu first, then Aufguss', () => {
     for (const t of ['badstue', 'Badstu tirsdag', 'sauna', 'Saunakveld på hytta', 'bads']) {
       assert.deepEqual(matchActivities(t).map((a) => a.id), ['sauna', 'aufguss'], t);
@@ -37,7 +68,7 @@ describe('activity types', () => {
   it('«Endre aktivitet»: only the simple types, and a poll winner that points to one', () => {
     const ids = CHANGEABLE_TYPES.map((t) => t.id);
     assert.ok(ids.includes('sauna') && ids.includes('dinner') && ids.includes('poker'));
-    for (const no of ['aufguss', 'cinema', 'christmas_eve', 'new_year', 'festival', 'trip']) {
+    for (const no of ['aufguss', 'cinema', 'christmas_eve', 'new_year', 'summer_party', 'festival', 'trip']) {
       assert.ok(!ids.includes(no as never), no);
       assert.equal(canChangeActivity(no), false, no);
     }

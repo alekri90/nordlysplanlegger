@@ -49,6 +49,19 @@ describe('what the guests are asked', () => {
     assert.equal(titles({ ...d, ...idea.patch } as Asked).length, titles(d).length + 1);
   });
 
+  it('a sommerfest: whether they bring somebody, and allergies; a vote comes one by one', () => {
+    const summer = activityType('summer_party') as KitActivityType;
+    const d = plan({ activityType: 'summer_party', blocks: defaultBlocks(summer), polls: defaultPolls(summer), startTime: '17:00', placeName: 'Hagen' });
+    assert.deepEqual(titles(d), ['Om de kommer', 'Om de tar med noen', 'Om noen har allergier']);
+    const alone = { ...d, ...guestQuestions(d)[1].without } as Asked;
+    assert.deepEqual(titles(alone), ['Om de kommer', 'Om noen har allergier']);
+    assert.deepEqual(labels(alone), ['Mat', 'Aktiviteter', 'Om de tar med noen']);
+    // The vote on food is on by default the day that part is turned on: tapping the other does not bring it.
+    const games = questionIdeas(d).find((i) => i.label === 'Aktiviteter')!;
+    assert.ok('patch' in games);
+    assert.deepEqual(titles({ ...d, ...games.patch } as Asked), ['Om de kommer', 'Om de tar med noen', 'Hva skal vi finne på?', 'Om noen har allergier']);
+  });
+
   it('own questions are named in the line and can be taken away one by one', () => {
     const q = (question: string) => ({ question, options: ['A', 'B'], kind: 'general' as const, canAdd: true });
     const d = plan({ ownQuestions: [q('Hva skal vi spise?'), q('Når skal vi møtes?')] });
