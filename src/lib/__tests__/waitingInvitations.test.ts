@@ -26,6 +26,11 @@ describe('invitations that wait for my answer', () => {
     for (const answered of ['responded', 'attending', 'declined'] as const) assert.equal(waits(plan({}, answered)), false, answered);
   });
 
+  it('too late to say yes: it still stands on Hjem, but not on the icon', () => {
+    const closed = plan({ status: 'date_selected', selectedDate: '2027-01-30', signupUntil: '2027-01-14' });
+    assert.deepEqual([waits(closed), countWaiting([closed, plan()], 'me', NOW)], [true, 1]);
+  });
+
   it('is only for the one who is invited', () => {
     assert.equal(waits(plan(), 'org'), false);
     assert.equal(waits(plan(), 'someone'), false);

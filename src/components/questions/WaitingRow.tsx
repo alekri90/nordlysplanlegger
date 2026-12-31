@@ -6,7 +6,7 @@ import { linkCards, waitingTitle } from '@/lib/questions';
 
 type Props = {
   eventId: string;
-  kit: Pick<EventKit, 'waiting'> | null | undefined;
+  kit: Pick<EventKit, 'waiting' | 'plusOne'> | null | undefined;
   polls: Poll[] | undefined;
   /** Several who come together. */
   us: boolean;

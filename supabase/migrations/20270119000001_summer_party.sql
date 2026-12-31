@@ -720,6 +720,62 @@ language sql stable security definer set search_path = public as $$
   from m where not m.asker;
 $$;
 
+-- An invitation nobody can say yes to any more is no question, and no number on the icon. It still stands on the home page.
+create or replace function public.waiting_invitations(p_user_id uuid)
+returns integer language sql stable security definer set search_path = public as $$
+  select count(*)::int
+  from event_members m
+  join events e on e.id = m.event_id
+  where m.user_id = p_user_id and m.role = 'guest' and m.status in ('invited', 'opened')
+    and e.status not in ('cancelled', 'completed') and not signup_closed(e)
+    -- A holiday and a festival last until their last day; other plans count from the first (lastDay in src/lib/trip.ts).
+    and coalesce(
+          coalesce(case when e.activity_type in ('trip', 'festival') then e.end_date end, e.selected_date)
+            >= (now() at time zone 'Europe/Oslo')::date,
+          true);
+$$;
+create or replace function public.my_questions()
+returns jsonb language sql stable security definer set search_path = public as $$
+  with plan as (
+    select e.id, e.title, e.selected_date, e.start_time, m.id as member, e.activity_type = 'festival' as festival, e.organizer_id = auth.uid() as owner, event_has_part(e, 'plus_one') as plus_one,
+           m.role::text = 'guest' and not signup_closed(e) and (m.status::text in ('invited', 'opened') or (e.activity_type = 'trip' and m.id in (select event_waiting(e.id)))) as rsvp
+    from event_members m join events e on e.id = m.event_id
+    where m.user_id = auth.uid() and m.status::text not in ('declined', 'waitlisted') and e.status::text not in ('cancelled', 'completed')
+      and coalesce(coalesce(case when e.activity_type in ('trip', 'festival') then e.end_date end, e.selected_date) >= (now() at time zone 'Europe/Oslo')::date, true)
+  ),
+  asks as (
+    select plan.*,
+           case when plan.rsvp then array['rsvp'] else '{}' end
+             || case when plan.festival then array(select x.need from (select distinct case n.need when 'yes' then 'signup' else n.need end as need from festival_signup_needs(plan.id) n where n.member_id = plan.member) x order by x.need desc) else '{}' end
+             || case when plan.festival and plan.owner and exists (select 1 from event_festival_orders o where o.event_id = plan.id and festival_order_state(o) in ('paid', 'asked') and festival_order_seats(o.id) > 0) then array['check'] else '{}' end
+             || coalesce((select array_agg(n.what order by n.pos) from event_missing(plan.id) x, unnest(x.needs) with ordinality n(what, pos)
+                          where x.member_id = plan.member and n.what in ('asked', 'party', 'diet')), '{}') as needs,
+           coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'question', p.question) order by p.created_at desc, p.id) from polls p where p.event_id = plan.id and poll_waits(p, plan.member, auth.uid())), '[]'::jsonb) as polls
+    from plan
+  ),
+  -- «Har du lagt ut for noe?» is asked mostly after the plan, when nothing else about it is.
+  money as (
+    select e.id, e.title, e.selected_date, e.start_time
+    from event_expense_asks a join events e on e.id = a.event_id join event_members m on m.event_id = e.id and m.user_id = auth.uid()
+    where exists (select 1 from expense_ask_people(e.id) x where x.member_id = m.id and not x.answered)
+  ),
+  everything as (
+    select coalesce(a.id, m.id) as id, coalesce(a.title, m.title) as title, coalesce(a.selected_date, m.selected_date) as selected_date, coalesce(a.start_time, m.start_time) as start_time,
+           coalesce(a.needs, '{}') || case when m.id is null then '{}'::text[] else array['expenses'] end as needs, coalesce(a.polls, '[]'::jsonb) as polls, coalesce(a.plus_one, false) as plus_one
+    from (select * from asks where cardinality(needs) > 0 or polls <> '[]') a full join money m on m.id = a.id
+  ),
+  gang as (
+    select g.id, g.name, jsonb_agg(jsonb_build_object('id', p.id, 'question', p.question) order by p.created_at desc, p.id) as polls, min(p.created_at) as since
+    from group_members gm join groups g on g.id = gm.group_id join polls p on p.group_id = g.id
+    where gm.user_id = auth.uid() and g.archived_at is null and poll_waits(p, null, auth.uid())
+    group by g.id, g.name
+  )
+  select jsonb_build_object(
+    'events', coalesce((select jsonb_agg(jsonb_build_object('event_id', a.id, 'title', a.title, 'needs', to_jsonb(a.needs), 'polls', a.polls, 'plus_one', a.plus_one) order by a.selected_date nulls last, a.start_time nulls last, a.id)
+                        from everything a), '[]'::jsonb),
+    'groups', coalesce((select jsonb_agg(jsonb_build_object('group_id', g.id, 'name', g.name, 'polls', g.polls) order by g.since, g.id) from gang g), '[]'::jsonb));
+$$;
+
 -- A plan made of parts stays what it is, and nothing turns into one.
 create or replace function public.change_activity(p_event_id uuid, p_type text, p_details jsonb, p_category text, p_bring text[] default null)
 returns void language plpgsql security definer set search_path = public as $$

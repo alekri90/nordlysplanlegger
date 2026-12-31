@@ -5,7 +5,7 @@ import type { EventKit, MyQuestions, Poll, QuestionNeed } from '../data/types.ts
  * server's word (my_questions, and on a link the kit and the polls); this is the order they come in, and their names on
  * Hjem. No React Native here, so the Node tests can run it.
  */
-export type Question = { key: string; kind: QuestionNeed | 'poll'; eventId: string | null; groupId: string | null; pollId: string | null; /** What the vote is about, where it is known. */ question?: string };
+export type Question = { key: string; kind: QuestionNeed | 'poll'; eventId: string | null; groupId: string | null; pollId: string | null; /** What the vote is about, where it is known. */ question?: string; /** «Tar du med noen?» instead of how many a family is. */ plusOne?: boolean };
 
 /** A festival's sign-up, payment and the organizer's check come first: they replace the invitation and the head count. */
 const FIRST: QuestionNeed[] = ['signup', 'pay', 'check'];
@@ -16,8 +16,8 @@ const AFTER_POLLS: QuestionNeed[] = ['diet', 'asked', 'expenses'];
 type Asked = { id: string; question: string };
 const pollCard = ({ id, question }: Asked, eventId: string | null, groupId: string | null): Question => ({ key: `poll:${id}`, kind: 'poll', eventId, groupId, pollId: id, question });
 
-function onPlan(eventId: string, needs: string[], polls: Asked[]): Question[] {
-  const has = (kinds: QuestionNeed[]) => kinds.filter((k) => needs.includes(k)).map((kind): Question => ({ key: `${kind}:${eventId}`, kind, eventId, groupId: null, pollId: null }));
+function onPlan(eventId: string, needs: string[], polls: Asked[], plusOne = false): Question[] {
+  const has = (kinds: QuestionNeed[]) => kinds.filter((k) => needs.includes(k)).map((kind): Question => ({ key: `${kind}:${eventId}`, kind, eventId, groupId: null, pollId: null, ...(kind === 'party' && plusOne && { plusOne }) }));
   // One question instead of three: «Blir du med?» already asks who is coming and whether it is a yes.
   const signup = needs.includes('signup') || needs.includes('pay');
   return [...has(FIRST), ...(signup ? [] : has(BEFORE_POLLS)), ...polls.map((p) => pollCard(p, eventId, null)), ...has(AFTER_POLLS)];
@@ -28,7 +28,7 @@ export type Scope = { eventId?: string | null; groupId?: string | null };
 
 export function myCards(mine: MyQuestions, scope: Scope = {}): Question[] {
   return [
-    ...mine.events.filter((e) => !scope.groupId && (!scope.eventId || e.eventId === scope.eventId)).flatMap((e) => onPlan(e.eventId, e.needs, e.polls)),
+    ...mine.events.filter((e) => !scope.groupId && (!scope.eventId || e.eventId === scope.eventId)).flatMap((e) => onPlan(e.eventId, e.needs, e.polls, e.plusOne)),
     ...mine.groups.filter((g) => !scope.eventId && (!scope.groupId || g.groupId === scope.groupId)).flatMap((g) => g.polls.map((p) => pollCard(p, null, g.groupId))),
   ];
 }
@@ -47,9 +47,9 @@ export function waitingOnHome(mine: MyQuestions | undefined, invitations: string
 }
 
 /** On a link there is no account to ask about: the plan's own answers. The invitation is the page itself. */
-export function linkCards(eventId: string, kit: Pick<EventKit, 'waiting'> | null | undefined, polls: Pick<Poll, 'id' | 'question' | 'waits' | 'createdAt'>[] | undefined): Question[] {
+export function linkCards(eventId: string, kit: (Pick<EventKit, 'waiting'> & Partial<Pick<EventKit, 'plusOne'>>) | null | undefined, polls: Pick<Poll, 'id' | 'question' | 'waits' | 'createdAt'>[] | undefined): Question[] {
   const waiting = (polls ?? []).filter((p) => p.waits).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return onPlan(eventId, (kit?.waiting ?? []).filter((w) => w !== 'rsvp'), waiting);
+  return onPlan(eventId, (kit?.waiting ?? []).filter((w) => w !== 'rsvp'), waiting, !!kit?.plusOne);
 }
 
 /** Only one thing waits, and it has a page of its own: a festival's sign-up, its payment, or what the organizer has to check. */
@@ -94,7 +94,7 @@ export function questionTitle(q: Question, us: boolean): string {
     case 'check':
       return 'Påmeldingen venter på deg';
     case 'party':
-      return 'Hvor mange blir dere?';
+      return q.plusOne ? 'Tar du med noen?' : 'Hvor mange blir dere?';
     case 'diet':
       return `Har ${you} allergier?`;
     case 'asked':

@@ -4,7 +4,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { Button, Card, Choice, Icon, Input, ListRow, Sheet, Text, useToast } from '@/components/ui';
 import { useKitActions } from '@/data/hooks';
 import type { EventKit, KitRef } from '@/data/types';
-import { amComing } from '@/lib/eventTasks';
+import { amComing, upperFirst } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { namesText } from '@/lib/planning';
 import { partyInput, partyOf, withWords } from '@/lib/plusOne';
@@ -21,7 +21,7 @@ type Props = {
   by: string;
 };
 
-const clean = (name: string) => name.trim().replace(/\s+/g, ' ');
+const clean = (name: string) => upperFirst(name.trim().replace(/\s+/g, ' '));
 
 /**
  * «Tar du med noen?»: alone, or with one. With a name they can get a link of their own right after. The same on a question card

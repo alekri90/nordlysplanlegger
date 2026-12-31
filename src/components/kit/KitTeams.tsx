@@ -4,8 +4,10 @@ import { View } from 'react-native';
 import { Button, Card, Icon, Input, ListRow, PressableScale, Sheet, Text, Toggle, useToast } from '@/components/ui';
 import type { ActivityDetailsData, EventKit, PlannerEvent, QuizTeam } from '@/data/types';
 import { useSetActivityDetails } from '@/data/hooks';
+import { comingHouseholds } from '@/lib/eventTasks';
 import { haptics } from '@/lib/haptics';
 import { namesText } from '@/lib/planning';
+import { partyOf } from '@/lib/plusOne';
 import { drawTeams, extraNames, maxTeams, suggestedTeamCount, type TeamPerson } from '@/lib/teams';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -38,7 +40,11 @@ export function KitTeams({ kit, event, typeId, details, gamesOn }: Props) {
   const org = !!event && kit.organizer;
   if (!teams.length && !(org && wantsTeams(details, gamesOn))) return null;
 
-  const coming: TeamPerson[] = (kit.party?.people ?? []).filter((p) => p.attending).map((p) => ({ id: p.memberId, name: p.name, household: p.household }));
+  // Those somebody brings play too: by name, or as whose company they are.
+  const along: TeamPerson[] = kit.plusOne
+    ? comingHouseholds(kit).flatMap((h) => partyOf(kit, h.members[0].memberId)!.along.map((name, i, all) => ({ name: name ?? `Følget til ${h.members[0].name}${all.length > 1 ? ` (${i + 1})` : ''}`, household: h.id })))
+    : [];
+  const coming: TeamPerson[] = [...(kit.party?.people ?? []).filter((p) => p.attending).map((p) => ({ id: p.memberId, name: p.name, household: p.household })), ...along];
   const base = details ?? event?.activityDetails ?? {};
   const store = async (next: QuizTeam[] | undefined, message: string) => {
     if (!event) return;
@@ -201,7 +207,7 @@ function DrawForm({
   const [extra, setExtra] = useState(
     teams
       .flatMap((t) => t.people)
-      .filter((p) => !p.id)
+      .filter((p) => !p.id && !coming.some((c) => !c.id && c.name === p.name))
       .map((p) => p.name)
       .join(', '),
   );

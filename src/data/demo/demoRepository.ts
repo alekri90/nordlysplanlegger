@@ -920,9 +920,9 @@ export const demoRepository: Repository = {
         // Asked mostly after the plan, when nothing else about it is.
         const paid = planning.expensesWait(e, m!.id) ? (['expenses'] as const) : [];
         if (isOver(e)) return { eventId: e.id, title: e.title, needs: [...paid], polls: [] };
-        const invited = m!.role === 'guest' && (m!.status === 'invited' || m!.status === 'opened' || !!trip.waitingOn(e)?.some((x) => x.id === m!.id));
+        const invited = m!.role === 'guest' && !(hasPart(e, 'signup') && signupClosed(e)) && (m!.status === 'invited' || m!.status === 'opened' || !!trip.waitingOn(e)?.some((x) => x.id === m!.id));
         const missing = tasks.waiting(e, m!.id).filter((n): n is Extract<QuestionNeed, typeof n> => n !== 'rsvp' && cards.includes(n));
-        return { eventId: e.id, title: e.title, needs: [...(invited ? (['rsvp'] as const) : []), ...festival.questions(e, m!.id), ...missing, ...paid], polls: planning.waitingPolls({ eventId: e.id }) };
+        return { eventId: e.id, title: e.title, needs: [...(invited ? (['rsvp'] as const) : []), ...festival.questions(e, m!.id), ...missing, ...paid], polls: planning.waitingPolls({ eventId: e.id }), plusOne: hasPart(e, 'plus_one') };
       });
     const gangs = state.groups.filter((g) => userMemberIds(g).includes(meId())).map((g) => ({ groupId: g.id, name: g.name, polls: planning.waitingPolls({ groupId: g.id }) }));
     return { events: events.filter((x) => x.needs.length || x.polls.length), groups: gangs.filter((g) => g.polls.length) };

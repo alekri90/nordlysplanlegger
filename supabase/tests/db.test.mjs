@@ -8314,6 +8314,7 @@ console.log('\nSommerfest: påmelding med frist, og alle kan ta med én');
     assert.deepEqual(await waits(ev, p.kari), ['rsvp']);
     await answer(ev, p.kari, 'attending');
     assert.deepEqual(await waits(ev, p.kari), ['party']);
+    assert.equal((await asUser(p.kari, 'select my_questions() r'))[0].r.events.find((e) => e.event_id === ev).plus_one, true, '«Tar du med noen?»');
     await along(ev, p.kari);
     assert.equal(await waits(ev, p.kari), null);
     const k = await kit(ev, p.ola);
@@ -8412,13 +8413,18 @@ console.log('\nSommerfest: påmelding med frist, og alle kan ta med én');
     await over(ev);
     await assert.rejects(answer(ev, p.lise, 'attending'), /Påmeldingen er stengt/);
     await assert.rejects(answer(ev, p.lise, 'waitlisted'), /Påmeldingen er stengt/);
+    const icon = async () => (await q(`select waiting_invitations($1) n`, [p.lise]))[0].n;
+    const closed = await icon();
+    await q(`update events set signup_until = '2088-06-10' where id = $1`, [ev]);
+    assert.equal(await icon(), closed + 1, 'a question nobody can say yes to is no number on the icon');
+    await over(ev);
     await assert.rejects(asAnon(`select respond_rsvp($1, true)`, [tiril]), /Påmeldingen er stengt/);
     const before = (await q(`select count(*)::int n from event_members where event_id = $1`, [ev]))[0].n;
     if (link) {
       await assert.rejects(asUser(p.ny, `select respond_rsvp($1, true)`, [link]), /Påmeldingen er stengt/);
       assert.equal((await q(`select count(*)::int n from event_members where event_id = $1`, [ev]))[0].n, before, 'and nobody is left behind on the plan');
     }
-    assert.deepEqual([await waits(ev, p.lise), await waits(ev, p.ola)], [['rsvp'], null], 'the invitation stays; whom Ola brings is no longer asked');
+    assert.deepEqual([await waits(ev, p.lise), await waits(ev, p.ola)], [null, null], 'nothing to answer any more, not whom Ola brings either');
     assert.equal((await kit(ev, p.vert)).tasks.missing.length, 0, 'nobody to remind');
     // Whoever is in line gets the place, though the sign-up is over.
     await answer(ev, p.ola, 'declined');
