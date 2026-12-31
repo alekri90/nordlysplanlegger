@@ -532,18 +532,27 @@ export function createDemoSignup(d: DemoSignupDeps) {
         case 'seat_off': {
           const x = s.places.find((p) => p.id === input.seatId && live(p));
           if (!x) return null;
-          const o = orderOf(s, x);
-          const paid = !isOwner(e, o.payer) && (!!o.paidAt || !!o.confirmedAt);
           const who = x.name ?? (x.memberId ? nameOf(e, x.memberId) : null);
-          if (paid) Object.assign(x, { refundAt: d.now(), refundWhy: 'out' });
-          else drop(s, x);
+          // Somebody on the plan is not coming then, nor the names they brought.
+          const off = s.places.filter((p) => live(p) && (p === x || (!!x.memberId && p.host === x.memberId && !p.memberId)));
+          for (const o of new Set(off.map((p) => orderOf(s, p)))) {
+            const seats = off.filter((p) => orderOf(s, p) === o);
+            const paid = !isOwner(e, o.payer) && (!!o.paidAt || !!o.confirmedAt);
+            for (const p of seats) {
+              if (paid) Object.assign(p, { refundAt: d.now(), refundWhy: 'out' });
+              else drop(s, p);
+            }
+            tell(e, o.payer, x.memberId === o.payer ? 'Du er tatt av lista' : who === null ? 'Den ledige plassen er tatt vekk' : `${who} er tatt av lista`, paid ? `Du får ${kr(seats.length * o.priceOre)} kr tilbake av ${first(e.organizer.name)}.` : seats.length === 1 ? 'Du skal ikke betale for den plassen.' : 'Du skal ikke betale for de plassene.');
+            if (x.memberId && seats.includes(x) && x.memberId !== o.payer) tell(e, x.memberId, 'Du er tatt av lista', 'Vil du være med likevel, kan du svare på nytt.');
+          }
           if (x.name) {
             const party = d.partyOf(x.host);
             const i = party.indexOf(x.name);
             d.setParty(x.host, party.filter((_, j) => j !== i));
           }
           tidy(s);
-          tell(e, o.payer, x.memberId === o.payer ? 'Du er tatt av lista' : who === null ? 'Den ledige plassen er tatt vekk' : `${who} er tatt av lista`, paid ? `Du får ${kr(o.priceOre)} kr tilbake av ${first(e.organizer.name)}.` : 'Du skal ikke betale for den plassen.');
+          const m = x.memberId ? memberOf(e, x.memberId) : undefined;
+          if (m && !isOwner(e, m.id)) Object.assign(m, { status: 'declined', respondedAt: d.now() });
           return null;
         }
         case 'book': {

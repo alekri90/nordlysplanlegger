@@ -343,6 +343,15 @@ export function missingParties(s: Pick<FestivalSignup, 'manage' | 'people'>): Mi
     }));
 }
 
+/** Off the list with one seat: somebody on the plan takes the names they brought along. `backOre`: what was paid for them. */
+export function takenOff(s: Pick<FestivalSignup, 'manage'>, seat: SignupSeat): { names: string[]; backOre: number } {
+  const off = (s.manage?.orders ?? []).map((o) => ({ o, seats: o.seats.filter((x) => x.id === seat.id || (!!seat.memberId && x.host === seat.memberId && !x.memberId)) }));
+  return {
+    names: [...(seat.name ? [seat.name] : []), ...off.flatMap(({ seats }) => seats.filter((x) => x.id !== seat.id && x.name).map((x) => x.name!))],
+    backOre: off.filter(({ o }) => !o.own && (o.state === 'paid' || o.state === 'confirmed')).reduce((sum, { o, seats }) => sum + seats.length * o.priceOre, 0),
+  };
+}
+
 /** How it goes, counted in heads. `of`: all who have said they come. `invited`: those who haven't said anything yet, beside it. */
 export interface SignupCount {
   in: number;
@@ -498,7 +507,7 @@ export function signupWords(v: SignupOf, { closed = false, now = new Date() }: {
     case 'yes':
       return words(`Blir du med ${when}?`, `${s.mine!.seat!.payer} ${s.mine!.seat!.confirmed ? 'har betalt' : 'betaler'} for deg. Du skal ikke betale noe.`, { label: 'Venter på svar fra deg', tone: 'warning' }, { label: 'Svar' });
     case 'declined':
-      return words('Du har sagt at du ikke kan', room === 0 ? 'Bordene er bestilt, og de er fulle.' : `${who} har fått beskjed. Ombestemmer du deg, kan du svare på nytt${room !== null ? ` så lenge det er plass` : ''}.`, null, room === 0 ? null : { label: 'Bli med likevel', quiet: true });
+      return words('Du står som «kan ikke»', room === 0 ? 'Bordene er bestilt, og de er fulle.' : `${who} har fått beskjed. Vil du være med likevel, kan du svare på nytt${room !== null ? ` så lenge det er plass` : ''}.`, null, room === 0 ? null : { label: 'Bli med likevel', quiet: true });
     case 'pay': {
       const paidFor = at.also.length ? ` ${sentence(whoseSeats(at.also.flatMap((x) => x.seats), v.me, 'du'))} har plass allerede.` : '';
       const seats = whoseSeats(o!.seats, v.me, 'du');

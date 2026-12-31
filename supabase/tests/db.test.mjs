@@ -6570,6 +6570,8 @@ console.log('\nFestival: svar, betaling og påmelding, og så bestilles billette
     await asUser(host, `select festival_seat_off($1)`, [o.seats[0].id]);
     const after = (await get()).signup.manage.orders.find((x) => x.payer === g);
     assert.deepEqual([after.refund_ore, after.refund_why, after.seats], [PRICE, 'out', []]);
+    // Not coming, then: nobody counts them or asks them to pay.
+    assert.deepEqual([(await q(`select status::text s from event_members where id = $1`, [g]))[0].s, (await get()).signup.manage.missing.some((x) => x.member === g)], ['declined', false]);
     await assert.rejects(asUser(host, `select remove_event_member($1)`, [g]), /festival_has_paid/);
     assert.equal((await asAnon(`select event_pay_phone(null, $1) r`, [links['Gjest To']]))[0].r.needed, true, 'a number to send it back to');
     await assert.rejects(asUser(id.Jonas, `select festival_refunded($1)`, [o.id]), /not_allowed/);
@@ -6795,6 +6797,15 @@ console.log('\nFestival: svar, betaling og påmelding, og så bestilles billette
     assert.deepEqual([await owed(), mineNow.state, mineNow.missing, mineNow.amount_ore, mineNow.refund_ore], [0, 'unpaid', true, PRICE, 0]);
     await pay('Jonas');
     await reply(o, 'confirm');
+    // Off the list with somebody they brought: both are out and owed, nobody asks them to pay, and they can answer again.
+    await asUser(host, `select festival_order_answer($1, 'confirm')`, [await (async () => { await yes('Nora', ['Oskar']); return pay('Nora'); })()]);
+    await asUser(host, `select festival_seat_off($1)`, [(await mine('Nora')).orders[0].seats.find((s) => s.name === 'Nora').id]);
+    const off = await mine('Nora');
+    assert.deepEqual([off.declined, off.seat, off.orders[0].refund_ore, (await told('Nora', 'festival_seat_off')).length], [true, null, 2 * PRICE, 1]);
+    assert.equal((await get()).signup.manage.missing.some((m) => m.name === 'Nora'), false);
+    await yes('Nora');
+    assert.deepEqual([(await mine('Nora')).declined, (await mine('Nora')).orders.find((x) => x.state === 'unpaid').amount_ore], [false, PRICE]);
+    await asUser(host, `select festival_refunded($1)`, [off.orders[0].id]);
     // Everything paid is sent back: the organizer can start again.
     await asUser(host, `select festival_seat_off($1)`, [(await mine('Jonas')).orders[0].seats[0].id]);
     await assert.rejects(send({ price: 300000 }), /festival_signup_taken/);

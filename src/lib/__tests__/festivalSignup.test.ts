@@ -4,27 +4,35 @@ import { describe, it } from 'node:test';
 import { addDays } from '../dates.ts';
 import {
   answerWords,
+  bookingLinks,
+  bookingSums,
   bookings,
   bound,
   fillLine,
   firstPicks,
   joinNote,
   leftOut,
+  missingParties,
   otherOf,
   payables,
   readSignup,
   roomLeft,
   seatInviteText,
   seatsFor,
+  sendChoices,
+  signupCount,
   signupDraft,
   signupShareText,
   signupStep,
   signupWords,
   tablesFor,
+  takenOff,
   waitChoices,
   waitsForMe,
+  waitsForOwner,
   whoseSeats,
   type FestivalSignup,
+  type ManagedOrder,
   type MySignup,
   type SignupOf,
   type SignupOrder,
@@ -277,4 +285,54 @@ describe('the link', () => {
     assert.match(seatInviteText('Sommerbris', null, [FRI, SAT], 'Nora', null, 'https://x/i/n'), /^Hei Nora! Du står på lista til Sommerbris 🎪\nRegistrer deg her/);
   });
   it('an older database, or nothing sent out', () => assert.deepEqual([readSignup(undefined), readSignup(null)], [null, null]));
+});
+
+describe('the organizer', () => {
+  const by = (id: string, state: ManagedOrder['state'], names: string[], patch: Partial<ManagedOrder> = {}): ManagedOrder => ({
+    ...order({ id, state, seats: names.map((name, i) => seat({ id: `${id}-${i}`, memberId: i ? null : id, host: id, name, yes: !i, app: !i })) }),
+    payer: id, payerName: names[0], app: true, own: false, phone: null, ...patch,
+  });
+  const orders = [
+    by('emma', 'confirmed', ['Emma', 'Filip'], { own: true, amountOre: 0 }),
+    by('jonas', 'confirmed', ['Jonas', 'Silje']),
+    by('henrik', 'paid', ['Henrik']),
+    by('andreas', 'asked', ['Andreas']),
+    by('thea', 'waiting', ['Thea']),
+    by('ida', 'unpaid', ['Ida']),
+  ];
+  const missing = (memberId: string, coming: boolean, need: 'signup' | 'yes' = 'signup') => ({ memberId, name: memberId, need, payer: null, app: true, push: true, coming });
+  const s = signup(null, { manage: { orders, missing: [missing('erik', true), missing('marius', false), missing('silje', true, 'yes')] }, people: [{ memberId: null, host: 'erik', name: 'Julie', in: false }] as FestivalSignup['people'] });
+
+  it('counts heads, with those only invited beside it', () => {
+    assert.deepEqual(missingParties(s).map((m) => [m.memberId, m.names]), [['erik', ['Julie']], ['marius', []]]);
+    assert.deepEqual(signupCount(s), { in: 4, checking: 1, later: 1, unpaid: 2, missing: 2, of: 10, invited: 1 });
+  });
+  it('sees what waits; when it is over only the money to send back', () => {
+    const back = by('nora', 'confirmed', [], { refundOre: 237_500 });
+    const all = { manage: { orders: [...orders, back], missing: [] } };
+    const w = waitsForOwner(all);
+    assert.deepEqual([w.check.map((o) => o.id), w.asked.map((o) => o.id), w.refunds.map((o) => o.id), w.count], [['henrik'], ['andreas'], ['nora'], 3]);
+    assert.deepEqual([waitsForOwner(all, true).check.length, waitsForOwner(all, true).count], [0, 1]);
+  });
+  it('takes somebody off with the names they brought, and owes only what was paid', () => {
+    assert.deepEqual(takenOff(s, orders[1].seats[0]), { names: ['Jonas', 'Silje'], backOre: 475_000 });
+    assert.deepEqual(takenOff(s, orders[1].seats[1]), { names: ['Silje'], backOre: 237_500 });
+    assert.deepEqual(takenOff(s, orders[5].seats[0]), { names: ['Ida'], backOre: 0 });
+    assert.deepEqual(takenOff(s, orders[0].seats[1]), { names: ['Filip'], backOre: 0 });
+  });
+  it('sees what the tables cost and who has paid for them', () => {
+    const sums = bookingSums({ priceOre: 237_500, manage: { orders, missing: [] } }, 8, ['henrik']);
+    assert.deepEqual([sums.paidOre, sums.later.map((o) => o.id), sums.ownOre, sums.empty, sums.emptyOre, sums.totalOre], [475_000, ['thea'], 475_000, 3, 712_500, 1_900_000]);
+  });
+  it('chooses among the days that are left, one by one first', () => {
+    const v = (setup: Partial<{ decided: string[]; leading: string[] }> = {}, out: string[] | null = null) => ({ days: [{ day: FRI }, { day: SAT }], setup: { decided: null, leading: null, ...setup }, signup: out ? { days: out } : null });
+    assert.deepEqual(sendChoices(v({ leading: [FRI] }), '2027-01-01'), [[FRI], [SAT], [FRI, SAT]]);
+    assert.deepEqual(sendChoices(v({}, [FRI, SAT]), '2027-01-01'), [[FRI], [SAT], [FRI, SAT]]);
+    assert.deepEqual(sendChoices(v(), SAT), [[SAT]]);
+  });
+  it('finds the page with tables for the right day', () => {
+    const links = [{ label: 'Festivalpass og billetter' }, { label: 'Bestill bord fredag' }, { label: 'Bestill bord lørdag' }];
+    assert.deepEqual(bookingLinks(links, [FRI], [FRI, SAT]).map((l) => l.label), ['Bestill bord fredag']);
+    assert.deepEqual(bookingLinks(links.slice(0, 1), [FRI], [FRI, SAT]).map((l) => l.label), ['Festivalpass og billetter']);
+  });
 });

@@ -12,7 +12,7 @@ import { guestKey, useSeatInvite, type SeatGuest } from '@/components/signup/use
 import { Button, Card, Header, Icon, ListRow, PageSkeleton, Screen, ScreenScroll, Sheet, Text, useToast, type IconName } from '@/components/ui';
 import type { FestivalView, PlannerEvent } from '@/data/types';
 import { daysText } from '@/lib/festival';
-import { dateWord, fillLine, missingParties, placesText, roomLeft, signupCount, tableOf, waitsForOwner, type ManagedOrder, type MissingParty, type SignupSeat } from '@/lib/festivalSignup';
+import { dateWord, fillLine, missingParties, placesText, roomLeft, signupCount, tableOf, takenOff, waitsForOwner, type ManagedOrder, type MissingParty, type SignupSeat } from '@/lib/festivalSignup';
 import { formatDeadline, namesText } from '@/lib/planning';
 import { formatKr, krInText } from '@/lib/price';
 import { isOver } from '@/lib/trip';
@@ -147,13 +147,14 @@ function SignedUp({ v, event, o }: { v: FestivalView; event: PlannerEvent; o: Or
         {unpaid.length ? section('Har ikke betalt ennå', unpaid.map(group), missing.length ? null : <Nudge o={o} onPress={() => void nudge()} />) : null}
         {missing.length
           ? section(
-              'Har ikke svart',
+              // Booked: these are without a seat, and there is one left to offer.
+              s.bookedAt ? 'Uten plass' : 'Har ikke svart',
               <Card style={{ gap: spacing.xs }}>
                 {missing.map((m) => (
                   <View key={m.memberId}>
                     <PersonRow
                       name={m.name}
-                      note={!m.app ? 'Har ikke appen' : !m.push ? 'Har slått av varsler' : m.coming ? 'Sa ja før dagen var bestemt' : 'Invitert'}
+                      note={!m.app ? 'Har ikke appen' : !m.push ? 'Har slått av varsler' : m.coming ? (s.bookedAt ? 'Har ikke betalt' : 'Sa ja før dagen var bestemt') : 'Invitert'}
                       onPress={() => setRow({ missing: m })}
                       hint="Se hva du kan gjøre"
                       trailing={m.app ? <Icon name="chevron-right" size={18} color="textTertiary" /> : inviteButton({ memberId: m.memberId, host: m.memberId, name: m.name }, null, 'Send lenke')}
@@ -210,7 +211,8 @@ function Actions({ row, s, event, closed, o, then, onCompany, onInvite }: { row:
   }
   const { order, seat } = row;
   const payerRow = !seat || seat.memberId === order.payer;
-  const paid = !order.own && (order.state === 'paid' || order.state === 'confirmed');
+  const off = seat ? takenOff(s, seat) : null;
+  const others = off && seat?.name && off.names.length > 1 ? off.names.slice(1) : [];
   const answer = (a: 'confirm' | 'unconfirm', done: string) => () => void o.run({ action: 'answer', orderId: order.id, answer: a }, done);
   return (
     <View>
@@ -226,11 +228,11 @@ function Actions({ row, s, event, closed, o, then, onCompany, onInvite }: { row:
         ? line(
             'user-minus',
             seat.name ? `Ta ${seat.name} av lista` : 'Ta vekk plassen',
-            paid ? `Du skal sende ${krInText(order.priceOre)} tilbake til ${order.payerName}.` : undefined,
+            [others.length ? `${namesText(others)} går også ut.` : null, off?.backOre ? `Du skal sende ${krInText(off.backOre)} tilbake.` : null].filter(Boolean).join(' ') || undefined,
             () =>
               confirmDestructive(
                 seat.name ? `Ta ${seat.name} av lista?` : 'Ta vekk plassen?',
-                `${order.own ? '' : `${order.payerName} får beskjed. `}${paid ? `Du skal sende ${krInText(order.priceOre)} tilbake.` : ''}`,
+                [others.length ? `${namesText(others)} går også ut.` : null, order.own ? null : `${order.payerName} får beskjed.`, off?.backOre ? `Du skal sende ${krInText(off.backOre)} tilbake.` : null].filter(Boolean).join(' '),
                 'Ta vekk',
                 () => void o.run({ action: 'seat_off', seatId: seat.id }, seat.name ? `${seat.name} er tatt av lista` : 'Plassen er tatt vekk'),
               ),

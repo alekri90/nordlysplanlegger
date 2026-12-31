@@ -1053,7 +1053,8 @@ end $$;
 revoke all on function public.festival_sign_up(uuid, boolean) from public, anon;
 grant execute on function public.festival_sign_up(uuid, boolean) to authenticated;
 
--- One seat less. What was paid for it is owed back.
+-- One seat less. What was paid for it is owed back. Somebody on the plan is not coming then, nor the names they brought: they
+-- stand as a no, so nobody counts them or asks them to pay, and can answer again themselves.
 create function public.festival_seat_off(p_seat uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -1063,6 +1064,8 @@ declare
   v_i int;
   v_who text;
   v_paid boolean;
+  v_n int;
+  r record;
 begin
   select * into v_x from event_festival_seats where id = p_seat;
   if v_x.id is null then return; end if;
@@ -1070,19 +1073,35 @@ begin
   perform festival_signup_lock(v_x.event_id);
   select * into v_x from event_festival_seats where id = p_seat;
   if v_x.id is null or v_x.refund_at is not null then return; end if;
-  select * into v_o from event_festival_orders where id = v_x.order_id;
-  v_paid := not festival_order_own(v_o) and (v_o.paid_at is not null or v_o.confirmed_at is not null);
   v_who := coalesce(v_x.name, (select kit_name(m) from event_members m where m.id = v_x.member_id));
-  if v_paid then update event_festival_seats set refund_at = now(), refund_why = 'out' where id = p_seat; else delete from event_festival_seats where id = p_seat; end if;
+  for r in
+    select o.id, array_agg(s.id) as seats, bool_or(s.member_id = v_x.member_id) as own from event_festival_seats s join event_festival_orders o on o.id = s.order_id
+    where s.event_id = v_x.event_id and s.refund_at is null and (s.id = p_seat or (v_x.member_id is not null and s.host = v_x.member_id and s.member_id is null)) group by o.id
+  loop
+    select * into v_o from event_festival_orders where id = r.id;
+    v_n := cardinality(r.seats);
+    v_paid := not festival_order_own(v_o) and (v_o.paid_at is not null or v_o.confirmed_at is not null);
+    if v_paid then update event_festival_seats set refund_at = now(), refund_why = 'out' where id = any (r.seats); else delete from event_festival_seats where id = any (r.seats); end if;
+    perform festival_tell(v_o.payer, 'festival_seat_off',
+      case when v_x.member_id = v_o.payer then 'Du er tatt av lista' when v_who is null then 'Den ledige plassen er tatt vekk' else v_who || ' er tatt av lista' end,
+      case when v_paid then 'Du får ' || kr_text(v_n * v_o.price_ore::bigint) || ' kr tilbake av ' || festival_owner_name(v_x.event_id) || '.'
+           when v_n = 1 then 'Du skal ikke betale for den plassen.' else 'Du skal ikke betale for de plassene.' end);
+    if v_x.member_id is not null and r.own and v_x.member_id <> v_o.payer then
+      perform festival_tell(v_x.member_id, 'festival_seat_off', 'Du er tatt av lista', 'Vil du være med likevel, kan du svare på nytt.');
+    end if;
+  end loop;
   if v_x.name is not null then
     select f.party into v_party from event_festival_members f where f.member_id = v_x.host for update;
     v_i := array_position(v_party, v_x.name);
     if v_i is not null then update event_festival_members set party = v_party[1:v_i - 1] || v_party[v_i + 1:], updated_at = now() where member_id = v_x.host; end if;
   end if;
   perform festival_tidy(v_x.event_id);
-  perform festival_tell(v_o.payer, 'festival_seat_off',
-    case when v_x.member_id = v_o.payer then 'Du er tatt av lista' when v_who is null then 'Den ledige plassen er tatt vekk' else v_who || ' er tatt av lista' end,
-    case when v_paid then 'Du får ' || kr_text(v_o.price_ore) || ' kr tilbake av ' || festival_owner_name(v_x.event_id) || '.' else 'Du skal ikke betale for den plassen.' end);
+  -- Not the organizer's own row: they stay on the plan without a seat.
+  if v_x.member_id is not null and not exists (select 1 from event_members m join events e on e.id = m.event_id where m.id = v_x.member_id and m.user_id = e.organizer_id) then
+    perform set_config('planlegger.answer_set', 'on', true);
+    update event_members set status = 'declined', responded_at = now(), answer_set_by = festival_owner_name(v_x.event_id), answer_set_at = now() where id = v_x.member_id;
+    perform set_config('planlegger.answer_set', '', true);
+  end if;
 end $$;
 revoke all on function public.festival_seat_off(uuid) from public, anon;
 grant execute on function public.festival_seat_off(uuid) to authenticated;
