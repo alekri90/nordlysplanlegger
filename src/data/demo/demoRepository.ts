@@ -627,7 +627,7 @@ const tasks = createDemoTasks({
   setAmount: (itemId, amount) => demoRepository.kitBringSetAmount(itemId, amount),
 });
 
-const demoPhoneOf = (userId: string) => (userId === meId() ? demoPhone.phone : `+47 9${String(Math.abs([...userId].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)) % 10000000).padStart(7, '0')}`.replace(/\s/g, ''));
+const demoPhoneOf = (userId: string) => (userId === meId() && state.signedIn ? demoPhone.phone : `+47 9${String(Math.abs([...userId].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)) % 10000000).padStart(7, '0')}`.replace(/\s/g, ''));
 
 const payments = createDemoPayments({
   wait: async (ms) => {

@@ -6517,7 +6517,11 @@ console.log('\nFestival: svar, betaling og påmelding, og så bestilles billette
     assert.deepEqual([(await via(open)).signup.mine, (await via(open, r.guest_secret)).signup.mine.orders], [null, []]);
     await assert.rejects(asAnon(`select festival_signup_set(p_token => $1, p_price_ore => $2)`, [open, PRICE]), /rsvp_first/, 'without the secret');
     await asAnon(`select festival_signup_set(p_token => $1, p_secret => $2, p_price_ore => $3)`, [open, r.guest_secret, PRICE]);
-    const o = (await via(open, r.guest_secret)).signup.mine.orders[0];
+    const owing = (await via(open, r.guest_secret)).signup.mine, o = owing.orders[0];
+    assert.equal(owing.pay_to, '+4790112233', 'without a profile too: where to send the money');
+    // Asked to register now that there is a price: the same seat, with the answer and the order as they are.
+    const back = (await asAnon(`select join_plan($1, 'Snap Venn', $2) r`, [open, r.guest_secret]))[0].r;
+    assert.deepEqual([back.member_id, (await via(open, r.guest_secret)).signup.mine.orders[0].id, (await q(`select status::text s from event_members where id = $1`, [r.member_id]))[0].s], [r.member_id, o.id, 'attending']);
     await asAnon(`select festival_order_pay(p_order => $1, p_paid => true, p_amount_ore => $2, p_token => $3, p_secret => $4)`, [o.id, PRICE, open, r.guest_secret]);
     await reply(o.id, 'confirm');
     assert.deepEqual([(await via(open, r.guest_secret)).signup.mine.seat.confirmed, (await state())[0]], [true, before + 1]);
