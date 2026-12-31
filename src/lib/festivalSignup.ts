@@ -282,11 +282,91 @@ export function leftOut(orders: Pick<ManagedOrder, 'id' | 'own' | 'state' | 'pai
 /** So many seats are bought when some are left out: no more than somebody has, but never fewer than the tables are sold with. */
 export const seatsFor = (people: number, tables: number, { min, max }: Table) => Math.min(tables * max, Math.max(tables * min, people));
 
+/** What the festival's own page for tables is called in the plan: «Bestill bord fredag» for the days it is, or the page with all tickets. */
+export function bookingLinks<L extends { label: string }>(links: L[], days: string[], all: string[]): L[] {
+  const names = (list: string[]) => list.map((d) => dayName(d).toLowerCase());
+  const other = names(all.filter((d) => !days.includes(d)));
+  const has = (l: L, words: string[]) => words.some((w) => l.label.toLowerCase().includes(w));
+  const tables = links.filter((l) => has(l, ['bord']) && has(l, ['bestill', 'billett', 'kjøp']) && !has(l, other));
+  return tables.length ? tables : links.filter((l) => has(l, ['billett', 'bestill'])).slice(0, 1);
+}
+
+/** What the organizer pays and gets for one way to book, in øre. `out`: the payments that don't get a place. */
+export function bookingSums(s: Pick<FestivalSignup, 'priceOre'> & { manage: FestivalSignup['manage'] }, seats: number, out: string[]) {
+  const kept = (s.manage?.orders ?? []).filter((o) => heldOrder(o) && o.seats.length && !out.includes(o.id));
+  const sum = (list: ManagedOrder[]) => list.reduce((n, o) => n + o.amountOre, 0);
+  const own = kept.filter((o) => o.own).reduce((n, o) => n + o.seats.length, 0);
+  const people = kept.reduce((n, o) => n + o.seats.length, 0);
+  return {
+    paidOre: sum(kept.filter((o) => !o.own && o.state !== 'waiting')),
+    later: kept.filter((o) => !o.own && o.state === 'waiting'),
+    own,
+    ownOre: own * s.priceOre,
+    empty: Math.max(0, seats - people),
+    emptyOre: Math.max(0, seats - people) * s.priceOre,
+    totalOre: seats * s.priceOre,
+  };
+}
+
 /** The seats are kept for them: paid, or the organizer said yes to later. */
 export const heldOrder = (o: Pick<SignupOrder, 'state'>) => o.state === 'confirmed' || o.state === 'paid' || o.state === 'waiting';
 
 /** After the booking: seats nobody has. Null before it. */
 export const roomLeft = (s: Pick<FestivalSignup, 'seats' | 'held'>) => (s.seats === null ? null : Math.max(0, s.seats - s.held));
+
+/** What the organizer chooses among when it is sent out: each day that is left, what the vote came to, and all of them. */
+export function sendChoices(v: { days: { day: string }[]; setup: { decided: string[] | null; leading: string[] | null }; signup: Pick<FestivalSignup, 'days'> | null }, today: string): string[][] {
+  const left = v.days.map((d) => d.day).filter((d) => d >= today);
+  const known = [v.signup?.days, v.setup.decided, v.setup.leading].filter((d): d is string[] => !!d && d.length > 1 && d.every((x) => left.includes(x)));
+  const list = [...left.map((d) => [d]), ...known, ...(left.length > 1 ? [left] : [])];
+  return list.filter((c, i) => list.findIndex((x) => x.join() === c.join()) === i);
+}
+
+// --- The organizer's list ----------------------------------------------------------
+
+/** Somebody who hasn't answered, with the names they bring that nobody else pays for. */
+export type MissingParty = SignupMissing & { names: string[] };
+export function missingParties(s: Pick<FestivalSignup, 'manage' | 'people'>): MissingParty[] {
+  const seated = (s.manage?.orders ?? []).flatMap((o) => o.seats).filter((x) => x.memberId === null && x.name);
+  return (s.manage?.missing ?? [])
+    .filter((m) => m.need === 'signup')
+    .map((m) => ({
+      ...m,
+      names: (s.people ?? [])
+        .filter((p) => p.memberId === null && p.host === m.memberId && !p.in)
+        .map((p) => p.name)
+        .filter((name) => {
+          const i = seated.findIndex((x) => x.host === m.memberId && x.name === name);
+          if (i >= 0) seated.splice(i, 1);
+          return i < 0;
+        }),
+    }));
+}
+
+/** How it goes, counted in heads. `of`: all who have said they come. `invited`: those who haven't said anything yet, beside it. */
+export interface SignupCount {
+  in: number;
+  checking: number;
+  later: number;
+  unpaid: number;
+  missing: number;
+  of: number;
+  invited: number;
+}
+export function signupCount(s: Pick<FestivalSignup, 'manage' | 'people'>): SignupCount {
+  const n = (...states: OrderState[]) => (s.manage?.orders ?? []).filter((o) => states.includes(o.state)).reduce((sum, o) => sum + o.seats.length, 0);
+  const count = { in: n('confirmed'), checking: n('paid'), later: n('waiting'), unpaid: n('unpaid', 'asked'), missing: missingParties(s).filter((m) => m.coming).reduce((sum, m) => sum + 1 + m.names.length, 0), invited: missingParties(s).filter((m) => !m.coming).length };
+  return { ...count, of: count.in + count.checking + count.later + count.unpaid + count.missing };
+}
+
+/** What waits for the organizer: money to look for, somebody who asks for time, and money to send back. `closed`: only the last. */
+export function waitsForOwner(s: Pick<FestivalSignup, 'manage'>, closed = false): { check: ManagedOrder[]; asked: ManagedOrder[]; refunds: ManagedOrder[]; count: number } {
+  const orders = (s.manage?.orders ?? []).filter((o) => !o.own);
+  const check = closed ? [] : orders.filter((o) => o.state === 'paid' && o.seats.length);
+  const asked = closed ? [] : orders.filter((o) => o.state === 'asked' && o.seats.length);
+  const refunds = orders.filter((o) => o.refundOre > 0);
+  return { check, asked, refunds, count: check.length + asked.length + refunds.length };
+}
 
 // --- Which step -----------------------------------------------------------------
 

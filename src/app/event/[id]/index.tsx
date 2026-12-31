@@ -742,7 +742,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       meId={meId}
       status={peopleStatus.data}
       noPush={noPush}
-      pendingAction={<RemindButton event={e} onUnreached={showUnreached} />}
+      pendingAction={signupView ? (isOwner ? <Button title="Se påmeldte" size="sm" variant="secondary" onPress={() => router.push({ pathname: '/event/[id]/pameldte', params: { id: e.id } })} /> : null) : <RemindButton event={e} onUnreached={showUnreached} />}
       onPressMember={people.onPress}
       onPressNoPush={(m) => setTelling(m.id)}
       onLongPressMember={people.onLongPress}

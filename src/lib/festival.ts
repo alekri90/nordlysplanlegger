@@ -282,16 +282,33 @@ export const PAY_CHOICES = [
  * is too soon) noon the same day. Null when it is too late. festival_send_out in the database takes nothing later.
  */
 export function payDeadline(day: string, days: number, now: Date = new Date()): string | null {
+  const at = new Date(now);
+  at.setDate(at.getDate() + days);
+  return payEvening(day, at, now);
+}
+/** The same for a day the organizer picks. */
+export const payDeadlineOn = (day: string, date: string, now: Date = new Date()): string | null => payEvening(day, parseISODate(date), now);
+
+function payEvening(day: string, on: Date, now: Date): string | null {
   const last = parseISODate(addDays(day, -1));
   last.setHours(20, 0, 0, 0);
   if (last.getTime() < now.getTime() + 2 * 3_600_000) {
     last.setDate(last.getDate() + 1);
     last.setHours(12, 0, 0, 0);
   }
-  const at = new Date(now);
-  at.setDate(at.getDate() + days);
+  const at = new Date(on);
   at.setHours(20, 0, 0, 0);
+  if (at.getTime() < now.getTime() + 3_600_000) return null;
   return last.getTime() > now.getTime() + 3_600_000 ? (at < last ? at : last).toISOString() : null;
+}
+
+/** When those who are missing are reminded by themselves (run_festival_signup): «tre dager før, dagen før og samme dag». Null when it is today. */
+export function payReminders(deadline: string, now: Date = new Date()): string | null {
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const left = Math.round((midnight(new Date(deadline)) - midnight(now)) / 86_400_000);
+  // Never on the day it is sent out.
+  const at = ([[3, 'tre dager før'], [1, 'dagen før'], [0, 'samme dag']] as const).filter(([before]) => left > before).map(([, words]) => words);
+  return at.length > 1 ? `${at.slice(0, -1).join(', ')} og ${at[at.length - 1]}` : (at[0] ?? null);
 }
 
 /** «Kategori 3 · 3 000 kr per person» */

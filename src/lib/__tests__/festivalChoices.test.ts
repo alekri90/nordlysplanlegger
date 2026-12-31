@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { allDaysLabel, blankPlan, daysText, payDeadline, voteResult, type FestivalPlan } from '../festival.ts';
+import { allDaysLabel, blankPlan, daysText, payDeadline, payDeadlineOn, payReminders, voteResult, type FestivalPlan } from '../festival.ts';
 import { festivalChoices, kindChoice, kindOf, nextChoice, pickedDays, pickedKind } from '../festivalChoices.ts';
 
 // Friday to Saturday, and Thursday to Sunday.
@@ -47,6 +47,19 @@ describe('when they must have paid', () => {
     // Too close to the evening before: until noon the day itself. After that, too late.
     assert.equal(payDeadline(SAT, 14, new Date(2027, 5, 11, 19)), new Date(2027, 5, 12, 12).toISOString());
     assert.equal(payDeadline(SAT, 14, new Date(2027, 5, 12, 13)), null);
+    // A day the organizer picks: the evening, never later than before the festival, and not one that is over.
+    assert.equal(payDeadlineOn(SAT, '2027-02-01', now), new Date(2027, 1, 1, 20).toISOString());
+    assert.equal(payDeadlineOn(SAT, '2027-06-12', now), new Date(2027, 5, 11, 20).toISOString());
+    assert.equal(payDeadlineOn(SAT, '2027-01-04', new Date(2027, 0, 4, 19, 30)), null);
+  });
+
+  it('those who are missing are reminded before the time is out, never the day it is sent', () => {
+    const at = (day: number) => payReminders(new Date(2027, 0, day, 20).toISOString(), new Date(2027, 0, 4, 12));
+    assert.equal(at(11), 'tre dager før, dagen før og samme dag');
+    assert.equal(at(7), 'dagen før og samme dag');
+    assert.equal(at(6), 'dagen før og samme dag');
+    assert.equal(at(5), 'samme dag');
+    assert.equal(at(4), null);
   });
 });
 

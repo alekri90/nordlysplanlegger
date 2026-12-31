@@ -445,5 +445,5 @@ export function createDemoFestival(d: DemoFestivalDeps) {
     }
   }
 
-  return { methods, answering, left, removing: signup.removing, cancelled: signup.cancelled, merged, questions: signup.questions, moneyOf: signup.moneyOf, costsOf: signup.costsOf, along, seed };
+  return { methods, answering, left, removing: signup.removing, cancelled: signup.cancelled, merged, questions: signup.questions, moneyOf: signup.moneyOf, costsOf: signup.costsOf, signupOut: signup.has, along, seed };
 }

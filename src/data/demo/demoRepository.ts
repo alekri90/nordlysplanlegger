@@ -614,6 +614,7 @@ const tasks = createDemoTasks({
   notify: (userId, n) => notify(userId, n),
   getsPush: (m) => demoGetsPush(m),
   voteWaits: (eventId, members) => planning.voteWaits(eventId, members),
+  signupOut: (e) => festival.signupOut(e),
   remindPending: (eventId) => demoRepository.remindPending(eventId),
   findItem: (itemId) => {
     for (const [eventId, k] of kits) {
