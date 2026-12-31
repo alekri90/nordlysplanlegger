@@ -6929,11 +6929,29 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     assert.deepEqual([await tables(ev), (await get(ev, host)).setup.decided], [[], null]);
   });
 
-  await check('the vote is over: the days, the tables, the vorspiel and the dates follow, and everyone is told once', async () => {
+  await check('the vote is over: only the owner is told, once, and nothing goes out before they have chosen', async () => {
     await forget(ev);
     await answer(ev, users[4], { [SAT]: 'no' });
     await cron(await at(3, '18:05'));
     await cron(await at(3, '19:05'));
+    assert.deepEqual((await told(ev, host)).map((x) => [x.title, x.body]), [['Avstemningen er ferdig: lørdag 10. juni', 'Valgfestival. Velg dag i planen. De andre får ikke beskjed før du har gjort det.']]);
+    assert.equal((await q(`select count(*)::int n from notifications where event_id = $1`, [ev]))[0].n, 1);
+    const r = await get(ev, host);
+    assert.deepEqual([r.setup.decided, r.setup.leading, await tables(ev), await pres(ev), await dates(ev)], [null, [SAT], [], [], [FRI, SUN]]);
+  });
+
+  await check('tickets only: there is nothing to pay for, so the vote decides by itself', async () => {
+    const { event_id: own } = await make({ vote_until: until, table }, { plan: { ...plan, noTables: true } });
+    await come(own, users.slice(0, 1));
+    await answer(own, users[0], { [SAT]: 'want' });
+    await cron(await at(3, '18:05'));
+    assert.deepEqual([(await get(own, host)).setup.decided, await tables(own), (await told(own, host, 'festival_decided')).length], [[SAT], [], 1]);
+    await drop(own);
+  });
+
+  await check('the owner chooses: the days, the tables, the vorspiel and the dates follow, and everyone else is told once', async () => {
+    await forget(ev);
+    await decide(ev, [SAT]);
     const r = await get(ev, host);
     assert.deepEqual([r.setup.decided, r.setup.leading, await tables(ev), await pres(ev), await dates(ev)], [[SAT], null, [SAT], [SAT], [SAT, SAT]]);
     const t = day(r, SAT).tables;
@@ -6946,7 +6964,7 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     assert.equal((await told(ev, users[2]))[0].body, 'Valgfestival. Se hvem som blir med.', 'wants no table');
     assert.equal((await told(ev, users[4]))[0].body, 'Valgfestival. Du har sagt at du ikke kan da. Si fra hvis det har endret seg.');
     assert.equal((await told(ev, users[8]))[0].body, 'Valgfestival. Blir du med?');
-    assert.equal((await told(ev, host)).length, 1, 'nobody did it by hand, so the owner hears too');
+    assert.equal((await told(ev, host)).length, 0);
     assert.equal((await q(`select count(*)::int n from cron_errors where step = 'run_festival_votes'`))[0].n, 0);
     // The reminder the day before is for the day they go.
     await forget(ev);
@@ -7018,6 +7036,8 @@ console.log('\nFestival: stemme på dager, velge bord før planen sendes, og opp
     assert.equal((await get(ev, host)).setup.decided, null, 'the vote goes on');
     await join(ev, users[2], FRI, [], 200000);
     await cron(await at(3, '18:05'));
+    assert.equal((await get(ev, host)).setup.decided, null);
+    await decide(ev, [FRI, SAT]);
     assert.deepEqual([(await get(ev, host)).setup.decided, await tables(ev)], [[FRI, SAT], [FRI, SAT]]);
     assert.equal(day(await get(ev, host), FRI).tables.price_ore, 200000);
     await drop(ev);
