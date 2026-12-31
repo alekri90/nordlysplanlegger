@@ -12,6 +12,7 @@ import {
   payables,
   readSignup,
   roomLeft,
+  seatInviteText,
   seatsFor,
   signupShareText,
   signupStep,
@@ -243,6 +244,10 @@ describe('the link', () => {
     const url = 'https://samlegjengen.no/i/abc';
     assert.equal(text(signupShareText('Sommerbris', signup(null), [FRI, SAT], url, now)), `Sommerbris: det blir fredag 11. juni 🎪\n2 375 kr per person, med plass ved bord. Svar og betal innen man 18. jan kl. 20:00 her, så er du påmeldt:\n${url}`);
     assert.ok(!signupShareText('Sommerbris', signup(null, booked), [FRI, SAT], url, now).includes('innen'));
+  });
+  it('for one who comes along: who pays, and register first', () => {
+    assert.equal(seatInviteText('Sommerbris', [FRI], [FRI, SAT], 'Nora', 'Jonas', 'https://x/i/n'), 'Hei Nora! Blir du med på Sommerbris fredag 11. juni? 🎪 Jonas betaler for deg.\nRegistrer deg og svar her:\nhttps://x/i/n');
+    assert.match(seatInviteText('Sommerbris', null, [FRI, SAT], 'Nora', null, 'https://x/i/n'), /^Hei Nora! Du står på lista til Sommerbris 🎪\nRegistrer deg her/);
   });
   it('an older database, or nothing sent out', () => assert.deepEqual([readSignup(undefined), readSignup(null)], [null, null]));
 });

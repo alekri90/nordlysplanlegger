@@ -509,5 +509,11 @@ export function signupShareText(title: string, s: Pick<FestivalSignup, 'days' | 
   return `${title}: det blir ${when} 🎪\n${krInText(s.priceOre)} per person, med plass ved bord. Svar og betal${until} her, så er du påmeldt:\n${url}`;
 }
 
+/** With the link for one person who comes along: what it is, who pays, and what to do. `days` null: nothing is sent out yet. */
+export function seatInviteText(title: string, days: string[] | null, all: string[], name: string, payer: string | null, url: string): string {
+  const pays = payer ? ` ${payer} betaler for deg.` : '';
+  return days ? `Hei ${name}! Blir du med på ${title} ${daysText(days, all)}? 🎪${pays}\nRegistrer deg og svar her:\n${url}` : `Hei ${name}! Du står på lista til ${title} 🎪\nRegistrer deg her, så ser du planen og svarer selv:\n${url}`;
+}
+
 /** «Fredag», «Fredag og lørdag»: short, for a heading. */
 export const shortDays = (days: string[]) => sentence(namesText(days.map((d) => dayName(d).toLowerCase())));
