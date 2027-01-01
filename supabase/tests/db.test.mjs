@@ -10253,7 +10253,7 @@ console.log('\nNavnet på en gjest: arrangøren kan endre det');
     const [m] = await q(`select id, guest_id from event_members where event_id = $1 and guest_id = $2`, [ev, made.guest_id]);
     return { ...m, token: made.token };
   };
-  const row = async (id) => (await q(`select to_jsonb(m) - 'display_name' as rest, display_name as name from event_members m where id = $1`, [id]))[0];
+  const row = async (id) => (await q(`select to_jsonb(m) - 'display_name' - 'name_set' as rest, display_name as name from event_members m where id = $1`, [id]))[0];
   const own = async (g) => (await q(`select display_name n from guest_profiles where id = $1`, [g.guest_id]))[0].n;
 
   await check('the organizer and a co-organizer, and nothing but the name changes', async () => {
@@ -10298,8 +10298,36 @@ console.log('\nNavnet på en gjest: arrangøren kan endre det');
     assert.equal(seen, 'Sofie Lund');
     await asAnon(`select respond_rsvp($1, false)`, [g.token]);
     assert.equal((await row(g.id)).name, 'Sofie Lund');
-    await asAnon(`select respond_rsvp($1, true, $2)`, [g.token, seen]);
-    assert.equal((await row(g.id)).name, 'Sofie Lund');
+    // Also when that phone still remembers the old one, or the guest is on another plan too, and the organizer can change it once more.
+    await q(`insert into event_members (event_id, guest_id, display_name) values ($1, $2, 'Kona')`, [await plan(ute), g.guest_id]);
+    for (const name of [seen, 'Kona', null]) {
+      await asAnon(`select respond_rsvp($1, true, $2)`, [g.token, name]);
+      assert.equal((await row(g.id)).name, 'Sofie Lund', `answered with ${name}`);
+    }
+    await asAnon(`select join_plan($1, 'Kona')`, [g.token]);
+    await rename(org, g.id, 'Sofie Dahl');
+    assert.equal((await row(g.id)).name, 'Sofie Dahl');
+  });
+
+  await check('a guest who makes an account goes by that name, and the next answer writes it', async () => {
+    const ev = await plan();
+    const g = await guest(ev);
+    await asAnon(`select respond_rsvp($1, true, 'Kona')`, [g.token]);
+    await rename(org, g.id, 'Sofie Lund');
+    const ny = await person(`ny${g.id.slice(0, 6)}`, 'Selma Ny');
+    await asUser(ny, `select claim_guest_invite($1)`, [g.token]);
+    const [m] = await q(`select user_id, guest_id from event_members where id = $1`, [g.id]);
+    assert.deepEqual([m.user_id, m.guest_id], [ny, null]);
+    await asUser(ny, `select respond_rsvp($1, true)`, [g.token]);
+    assert.equal((await row(g.id)).name, 'Selma Ny');
+    // Invited on the account already: the answer moves there, with the account's name.
+    const two = await plan();
+    const h = await guest(two);
+    await asAnon(`select respond_rsvp($1, true, 'Kona')`, [h.token]);
+    await rename(org, h.id, 'Jonas Kamerat');
+    await asUser(med, `select claim_guest_invite($1)`, [h.token]);
+    const [x] = await q(`select display_name n, status::text s from event_members where event_id = $1 and user_id = $2`, [two, med]);
+    assert.deepEqual([x.n, x.s], ['Jonas Navn', 'attending']);
   });
 
   await check('on somebody else\'s plan, or in a gang, the guest keeps the name they have there', async () => {

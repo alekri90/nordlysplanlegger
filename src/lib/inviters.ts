@@ -26,6 +26,12 @@ export function hosts(e: Plan): Map<string, Host> {
   return out;
 }
 
+/** A festival keeps who brings whom with the sign-up (`host`), not on the guest list. */
+export function withBringers<E extends Plan>(e: E, people: { memberId: string | null; host: string }[] | null | undefined): E {
+  const host = new Map((people ?? []).flatMap((p) => (p.memberId && p.memberId !== p.host ? [[p.memberId, p.host] as const] : [])));
+  return host.size ? { ...e, members: e.members.map((m) => (host.has(m.id) ? { ...m, broughtBy: host.get(m.id) } : m)) } : e;
+}
+
 /** The same with the name to show: «Maja», or «deg». */
 export type Inviter = { name: string; brought: boolean };
 

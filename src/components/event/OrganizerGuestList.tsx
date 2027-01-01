@@ -137,14 +137,16 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
     );
   };
 
+  // By name, so those to follow up can be behind «Vis alle»: then it says how many.
+  const unreached = (hidden: GuestRow[]) => hidden.filter((r) => noPush.has(r.member.id)).length;
   const note = reachNote(e.members.map((m) => reachOf(m, noPush, status)));
   return (
     <View>
-      <Part title={interest ? 'Er med' : saidYes ? 'Har sagt ja' : 'Kommer'} rows={sorted(g.coming)} count={g.coming.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} closed={foldComing} />
-      <Part title="Venteliste" rows={g.waitlist.map((member) => ({ member, under: false }))} row={row} />
-      <Part title={interest ? 'Ikke denne gangen' : 'Kan ikke'} rows={sorted(g.notComing)} row={row} />
-      <Part title="Har sett, ikke svart" rows={sorted(g.seen)} row={row} action={pendingAction} />
-      <Part title="Har ikke sett ennå" rows={sorted(g.unseen)} row={row} action={g.seen.length ? undefined : pendingAction} />
+      <Part title={interest ? 'Er med' : saidYes ? 'Har sagt ja' : 'Kommer'} rows={sorted(g.coming)} count={g.coming.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)} row={row} unreached={unreached} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} closed={foldComing} />
+      <Part title="Venteliste" rows={g.waitlist.map((member) => ({ member, under: false }))} row={row} unreached={unreached} />
+      <Part title={interest ? 'Ikke denne gangen' : 'Kan ikke'} rows={sorted(g.notComing)} row={row} unreached={unreached} />
+      <Part title="Har sett, ikke svart" rows={sorted(g.seen)} row={row} unreached={unreached} action={pendingAction} />
+      <Part title="Har ikke sett ennå" rows={sorted(g.unseen)} row={row} unreached={unreached} action={g.seen.length ? undefined : pendingAction} />
       {note ? (
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <Icon name="info" size={16} color="textSecondary" />
@@ -157,18 +159,18 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
   );
 }
 
-/** From the one above down to this guest. `last`: nobody else below them. */
+/** From the one above down to this guest. `last`: nobody else below them. The two parts lie on top of each other, so whole points and no transparency. */
 function Joint({ last }: { last: boolean }) {
-  const { textTertiary } = useColors();
+  const { borderStrong } = useColors();
   return (
     <View style={{ width: 40 }}>
-      <View style={{ position: 'absolute', left: 19, right: 6, top: -spacing.sm, height: '50%', borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderBottomLeftRadius: 10, borderColor: textTertiary }} />
-      {last ? null : <View style={{ position: 'absolute', left: 19, top: 0, bottom: 0, width: 1.5, backgroundColor: textTertiary }} />}
+      <View style={{ position: 'absolute', left: 19, right: 6, top: -spacing.sm, height: '50%', borderLeftWidth: 2, borderBottomWidth: 2, borderBottomLeftRadius: 10, borderColor: borderStrong }} />
+      {last ? null : <View style={{ position: 'absolute', left: 19, top: 0, bottom: 0, width: 2, backgroundColor: borderStrong }} />}
     </View>
   );
 }
 
-function Part({ title, rows, count = rows.length, row, action, keepEmpty, closed }: { /** Starts as one line to open. */ closed?: boolean; title: string; rows: GuestRow[]; /** People, when that is more than the rows. */ count?: number; row: (r: GuestRow) => ReactNode; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
+function Part({ title, rows, count = rows.length, row, unreached, action, keepEmpty, closed }: { /** Starts as one line to open. */ closed?: boolean; title: string; rows: GuestRow[]; /** People, when that is more than the rows. */ count?: number; row: (r: GuestRow) => ReactNode; /** How many of these notifications don't reach. */ unreached: (rows: GuestRow[]) => number; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState(!closed);
   if (!rows.length && !keepEmpty) return null;
@@ -187,6 +189,8 @@ function Part({ title, rows, count = rows.length, row, action, keepEmpty, closed
   const fold = foldAt(rows, FOLD_OVER, FOLDED);
   const folded = !all && fold < rows.length;
   const shown = folded ? rows.slice(0, fold) : rows;
+  const quiet = folded ? unreached(rows.slice(fold)) : 0;
+  const more = folded ? `Vis alle ${rows.length}${quiet ? ` · ${quiet} til får ikke varsler` : ''}` : 'Vis færre';
   return (
     <View style={{ marginBottom: spacing.xl }}>
       <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.xs }}>
@@ -213,9 +217,9 @@ function Part({ title, rows, count = rows.length, row, action, keepEmpty, closed
           {fold < rows.length ? (
             <>
               <Divider />
-              <PressableScale onPress={() => setAll(!all)} style={{ minHeight: 44, justifyContent: 'center' }} accessibilityLabel={folded ? `Vis alle ${rows.length}` : 'Vis færre'}>
+              <PressableScale onPress={() => setAll(!all)} style={{ minHeight: 44, justifyContent: 'center' }} accessibilityLabel={more}>
                 <Text variant="callout" color="primary">
-                  {folded ? `Vis alle ${rows.length}` : 'Vis færre'}
+                  {more}
                 </Text>
               </PressableScale>
             </>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventMember, PlannerEvent } from '../../data/types.ts';
-import { hosts, invitedLine, inviters } from '../inviters.ts';
+import { hosts, invitedLine, inviters, withBringers } from '../inviters.ts';
 
 const org = { id: 'org', name: 'Ingrid Berg' };
 const m = (id: string, name: string, invitedBy: string | null, account = true): EventMember => ({
@@ -53,6 +53,13 @@ describe('who invited whom', () => {
   it('goes back to the inviter when the one who brought them is gone, and nobody came in with themselves', () => {
     const e = plan(m('a', 'Maja Lie', 'a'), { ...m('b', 'Ola', 'a', false), broughtBy: 'gone' });
     assert.deepEqual([...hosts(e)].map(([id, h]) => [id, h.member.id, h.brought]), [['m-b', 'm-a', false]]);
+  });
+
+  it('a festival says it with the sign-up', () => {
+    const e = plan(m('a', 'Maja Lie', 'org'), m('b', 'Ola', 'org', false));
+    const people = [{ memberId: 'm-a', host: 'm-a' }, { memberId: 'm-b', host: 'm-a' }, { memberId: null, host: 'm-a' }];
+    assert.deepEqual(read(withBringers(e, people)), { 'm-b': 'Maja' });
+    assert.equal(withBringers(e, null), e);
   });
 
   it('is one line', () => {
