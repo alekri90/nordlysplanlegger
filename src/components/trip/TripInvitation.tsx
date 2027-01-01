@@ -78,7 +78,7 @@ export function TripInvitation({ invite, fromCard }: { invite: InviteView; /** O
   const questions = () => app.first(() => router.push({ pathname: '/i/[token]/ferie', params: { token: invite.token, ...(fromCard ? { tilbake: String(Number(fromCard) + 1) } : {}) } }));
   const sayNo = () =>
     confirmDecline(host, !!me, () => {
-      rsvp.mutate({ attending: false, name: knownName ?? undefined }, {
+      rsvp.mutate({ attending: false, name: name ?? undefined }, {
         onSuccess: () => toast(`${host} har fått svaret`),
         onError: (err) => toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' }),
       });

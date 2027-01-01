@@ -880,6 +880,10 @@ export function menuQuestion(type: KitActivityType | null, question: string): bo
   return poll ? !!poll.menus : isFoodQuestion(question);
 }
 
+/** The program with one point changed, taken away (null), or added (one past the last). */
+export const withPoint = (items: ProgramItem[], i: number, item: ProgramItem | null): ProgramItem[] =>
+  sortProgram((!item ? items.filter((_, j) => j !== i) : i < items.length ? items.map((x, j) => (j === i ? item : x)) : [...items, item]).filter((x) => x.title.trim()));
+
 /** Program points in time order; after midnight belongs at the end of the evening (00:30 after 23:45), untimed last. */
 export function sortProgram(items: ProgramItem[]): ProgramItem[] {
   const key = (t: string) => (!t ? '9' : t < '06:00' ? `3${t}` : `1${t}`);

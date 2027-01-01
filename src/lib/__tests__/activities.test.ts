@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ACTIVITY_TYPES, blockOn, canChangeActivity, CHANGEABLE_TYPES, changeableFromText, defaultBlocks, firstBring, defaultPolls, fitProgram, holidayItems, isNewerType, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, startFromText, venueIn, weekdaysIn } from '../activities.ts';
+import { ACTIVITY_TYPES, blockOn, canChangeActivity, CHANGEABLE_TYPES, changeableFromText, defaultBlocks, firstBring, defaultPolls, fitProgram, withPoint, holidayItems, isNewerType, kitActivity, kitFields, maxParticipantsFor, matchActivities, menuFor, nextHoliday, normalizeTime, pollClosesAt, sortProgram, startFromText, venueIn, weekdaysIn } from '../activities.ts';
 import { describeSharedPrice, sharedPrice } from '../price.ts';
 import { candidateAnswer, dateStatus, dateStatusLabel, requestCounts, requestSummary, setAll, whoCan, whoCannot } from '../roleRequest.ts';
 import type { RoleRequestDate } from '../../data/types';
@@ -293,4 +293,13 @@ describe('julaften og nyttårsaften', () => {
     assert.equal(a.amount, first.amount ?? 1);
     assert.deepEqual(b, { label: 'Isbiter', category: null, amount: 1, unit: null });
   });
+});
+
+it('a point is added to the program, changed and taken away, in time order', () => {
+  const one = withPoint([], 0, { time: '19:00', title: 'Runde 1' });
+  assert.deepEqual(one, [{ time: '19:00', title: 'Runde 1' }]);
+  const two = withPoint(one, 1, { time: '18:30', title: 'Velkommen' });
+  assert.deepEqual(two.map((p) => p.title), ['Velkommen', 'Runde 1']);
+  assert.deepEqual(withPoint(two, 0, { time: '20:00', title: 'Kaffe' }).map((p) => p.title), ['Runde 1', 'Kaffe']);
+  assert.deepEqual(withPoint(two, 0, null).map((p) => p.title), ['Runde 1']);
 });

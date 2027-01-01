@@ -36,10 +36,13 @@ type Props = {
   onManage: (m: EventMember) => void;
   company?: Company;
   canManage: (m: EventMember) => boolean;
+  /** «Endre navn», for a guest without an account. */
+  onRename: (m: EventMember) => void;
+  canRename: (m: EventMember) => boolean;
 };
 
 /** The organizer taps someone notifications don't reach: tell them yourself, with their link. */
-export function NoPushSheet({ event, member, status, onClose, onProfile, onManage, company, canManage }: Props) {
+export function NoPushSheet({ event, member, status, onClose, onProfile, onManage, company, canManage, onRename, canRename }: Props) {
   // Kept while the sheet slides away.
   const [shown, setShown] = useState(member);
   if (member && member !== shown) setShown(member);
@@ -102,6 +105,7 @@ export function NoPushSheet({ event, member, status, onClose, onProfile, onManag
           {m.person.username || company || canManage(m) ? (
             <View>
               {m.person.username ? <ListRow icon="user" title="Se profilen" onPress={() => leave(onProfile)} /> : null}
+              {canRename(m) ? <ListRow icon="edit-2" title="Endre navn" onPress={() => leave(onRename)} /> : null}
               {company ? <CompanyRow company={company} member={m} onPress={() => leave(company.open)} /> : null}
               {canManage(m) ? <ListRow icon="more-horizontal" title="Endre svaret eller fjern" onPress={() => leave(onManage)} /> : null}
             </View>

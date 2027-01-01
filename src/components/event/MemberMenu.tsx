@@ -10,6 +10,7 @@ import { repo } from '@/data';
 import { queryClient, useRemoveEventMember, useSetMemberAnswer, useSetMemberPaysShare } from '@/data/hooks';
 import type { EventMember, PlannerEvent } from '@/data/types';
 import { firstName } from '@/lib/eventText';
+import { canRename } from '@/lib/guestOrder';
 import { haptics } from '@/lib/haptics';
 import { useBackCloses } from '@/lib/useBackCloses';
 import { isTrip } from '@/lib/trip';
@@ -18,6 +19,7 @@ import { motion, radius, shadows, spacing, useColors } from '@/theme';
 
 import { AppRequiredSwitch } from './AnswerWay';
 import { CompanyRow, type Company } from './CompanyRow';
+import { RenameGuestSheet } from './RenameGuestSheet';
 
 type Answer = 'attending' | 'declined' | 'invited';
 type Anchor = { x: number; y: number };
@@ -45,7 +47,7 @@ const GONE_MS = 250;
  * Hold inne på noen i gjestelisten: a small menu right where the finger is, for what an organizer
  * does with one person on this event — set their answer, make them co-organizer, take them off.
  */
-export function MemberMenu({ event: e, member, anchor, isOwner, told, company, onClose }: { event: PlannerEvent; member: EventMember | null; anchor: Anchor | null; isOwner: boolean; /** A notification reaches them. */ told: boolean; company?: Company; onClose: () => void }) {
+export function MemberMenu({ event: e, member, anchor, isOwner, told, company, onRename, onClose }: { event: PlannerEvent; member: EventMember | null; anchor: Anchor | null; isOwner: boolean; /** A notification reaches them. */ told: boolean; company?: Company; /** Given for a guest without an account. */ onRename?: (m: EventMember) => void; onClose: () => void }) {
   const colors = useColors();
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -198,6 +200,16 @@ export function MemberMenu({ event: e, member, anchor, isOwner, told, company, o
               setTimeout(() => company?.open(m), GONE_MS);
             }}
           />
+          {onRename ? (
+            <ListRow
+              icon="edit-2"
+              title="Endre navn"
+              onPress={() => {
+                close();
+                setTimeout(() => onRename(m), GONE_MS);
+              }}
+            />
+          ) : null}
           {canCohost ? (
             <ListRow
               icon="star"
@@ -240,8 +252,10 @@ export function MemberMenu({ event: e, member, anchor, isOwner, told, company, o
 export function useMemberActions(event: PlannerEvent, { meId, isOwner, canManage, noPush, company }: { meId?: string | null; isOwner: boolean; canManage: boolean; /** Member ids notifications don't reach. */ noPush: Set<string>; company?: Company }) {
   const [menu, setMenu] = useState<{ member: EventMember; anchor: Anchor } | null>(null);
   const [sheet, setSheet] = useState<EventMember | null>(null);
+  const [renaming, setRenaming] = useState<EventMember | null>(null);
 
   const manageable = (m: EventMember) => canManage && m.role === 'guest' && m.userId !== meId;
+  const nameable = (m: EventMember) => manageable(m) && canRename(m);
   const openMenu = (m: EventMember, ev?: GestureResponderEvent) => {
     haptics.medium();
     // No finger (VoiceOver's «Flere valg»): the middle of the screen.
@@ -261,9 +275,10 @@ export function useMemberActions(event: PlannerEvent, { meId, isOwner, canManage
   const live = menu ? (event.members.find((x) => x.id === menu.member.id) ?? null) : null;
   const element = (
     <>
-      <MemberMenu event={event} member={live} anchor={menu?.anchor ?? null} isOwner={isOwner} told={!!live?.userId && !noPush.has(live.id)} company={company} onClose={() => setMenu(null)} />
+      <MemberMenu event={event} member={live} anchor={menu?.anchor ?? null} isOwner={isOwner} told={!!live?.userId && !noPush.has(live.id)} company={company} onRename={live && nameable(live) ? setRenaming : undefined} onClose={() => setMenu(null)} />
+      <RenameGuestSheet member={renaming} onClose={() => setRenaming(null)} />
       <PersonSheet person={sheet?.person ?? null} onClose={() => setSheet(null)} />
     </>
   );
-  return { onPress, onLongPress, openMenu, canHold: (m: EventMember) => manageable(m), element };
+  return { onPress, onLongPress, openMenu, canHold: (m: EventMember) => manageable(m), /** «Endre navn», for a guest without an account. */ rename: setRenaming, canRename: nameable, element };
 }

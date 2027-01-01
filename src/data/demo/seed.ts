@@ -566,6 +566,8 @@ export function createSeed(): DemoState {
       member(SUMMER_ID, P.marius, 'attending'),
       member(SUMMER_ID, P.jonas, 'attending'),
       member(SUMMER_ID, P.nora, 'attending'),
+      member(SUMMER_ID, P.hanna, 'attending', { by: P.jonas }),
+      { ...member(SUMMER_ID, { id: 'guest-fest', name: 'Kona', isGuest: true }, 'attending', { by: P.jonas }), userId: null, broughtBy: `${SUMMER_ID}-m-${P.jonas.id}` },
       member(SUMMER_ID, P.sofie, 'invited'),
       member(SUMMER_ID, P.ida, 'opened'),
       member(SUMMER_ID, P.erik, 'declined'),
