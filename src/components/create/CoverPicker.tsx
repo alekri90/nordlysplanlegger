@@ -1,4 +1,3 @@
-import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -6,6 +5,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Chip, Icon, PressableScale, Text } from '@/components/ui';
 import type { CategoryId } from '@/data/types';
 import { CATEGORY_LIST, coverOptionsFor, thumb } from '@/lib/categories';
+import { pickPicture } from '@/lib/pickPicture';
 import { HAS_MOUSE } from '@/lib/pointer';
 import { gutter, radius, spacing, useColors } from '@/theme';
 
@@ -37,8 +37,8 @@ export function CoverPicker({ title, category, activity, onCategory, value, onCh
   const grid = [...(custom ? [custom] : []), ...photos].slice(0, 5);
 
   const pickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [4, 3], quality: 0.8 });
-    if (!result.canceled && result.assets[0]) onChange(result.assets[0].uri);
+    const uri = await pickPicture();
+    if (uri) onChange(uri);
   };
 
 

@@ -1,4 +1,3 @@
-import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -17,6 +16,7 @@ import { setPendingClaimToken } from '@/lib/guestIdentity';
 import { normalizeUsername, usernameFromName } from '@/lib/username';
 import { isNoNetwork, NO_NETWORK } from '@/lib/network';
 import { onEnter } from '@/lib/onEnter';
+import { pickPicture } from '@/lib/pickPicture';
 import { keepRegisteredPhone } from '@/lib/registerPhone';
 import { useMe, useSession } from '@/state/session';
 import { spacing, useColors } from '@/theme';
@@ -255,10 +255,9 @@ function SignedUpView({ token, known }: { token?: string; /** They had a profile
   };
 
   const pickPhoto = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 });
-    if (result.canceled || !result.assets[0]) return;
+    const avatarUri = await pickPicture({ square: true });
     // (A failure is said by the toast.)
-    await update.mutateAsync({ avatarUri: result.assets[0].uri }).then(setProfile, () => {});
+    if (avatarUri) await update.mutateAsync({ avatarUri }).then(setProfile, () => {});
   };
 
   return (

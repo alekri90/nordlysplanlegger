@@ -1,9 +1,9 @@
-import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { ScrollView, View } from 'react-native';
 
 import { Icon, PressableScale, Text } from '@/components/ui';
 import { thumb } from '@/lib/categories';
+import { pickPicture } from '@/lib/pickPicture';
 import { HAS_MOUSE } from '@/lib/pointer';
 import { radius, spacing, useColors } from '@/theme';
 
@@ -26,8 +26,8 @@ export function GroupLookPicker({
   const colors = useColors();
   const all = photos.includes(photo) ? photos : [photo, ...photos];
   const pickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
-    if (!result.canceled && result.assets[0]) onPhoto(result.assets[0].uri);
+    const uri = await pickPicture({ square: true });
+    if (uri) onPhoto(uri);
   };
   return (
     <View style={{ gap: spacing.lg }}>

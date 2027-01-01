@@ -12,6 +12,7 @@ import type { RepeatConfig, RepeatDateMode, RepeatUnit } from '@/lib/recurrence'
 import { firstCount, inviteChannelFor, openInviteToken } from '@/lib/inviteChannel';
 import { NO_NETWORK } from '@/lib/network';
 import { isLocalUri, readImageBytes } from '@/lib/upload';
+import { pictureSources } from '@/lib/widget';
 import type { Repository } from '../repository';
 import { fail } from './errors';
 import { cinemaMethods } from './cinemaMethods';
@@ -553,9 +554,10 @@ function imageType(bytes: ArrayBuffer): { mime: string; ext: string } {
   return { mime: 'image/jpeg', ext: 'jpg' };
 }
 
-async function uploadImage(bucket: 'covers' | 'avatars', userId: string, uri: string): Promise<string> {
+const uploadImage = async (bucket: 'covers' | 'avatars', userId: string, uri: string) => storeImage(bucket, userId, await readImageBytes(uri));
+
+async function storeImage(bucket: 'covers' | 'avatars', userId: string, bytes: ArrayBuffer): Promise<string> {
   const sb = getSupabase();
-  const bytes = await readImageBytes(uri);
   const { mime, ext } = imageType(bytes);
   // A fresh, unique path per upload: plain insert only needs the INSERT storage policy
   // (upsert would additionally require SELECT + UPDATE policies).
@@ -563,6 +565,35 @@ async function uploadImage(bucket: 'covers' | 'avatars', userId: string, uri: st
   const { error } = await sb.storage.from(bucket).upload(path, bytes, { contentType: mime, upsert: false });
   fail(error);
   return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+
+/** Bigger than this, the picture is as the camera took it. */
+const BIG_COVER = 600_000;
+
+/**
+ * The picture of a plan or a gang. Straight from the camera it is several MB, and everybody who sees the plan downloads it:
+ * Storage makes a smaller one, which is kept instead. The original stays when that doesn't work.
+ */
+async function uploadCover(userId: string, uri: string): Promise<string> {
+  const bytes = await readImageBytes(uri);
+  const original = await storeImage('covers', userId, bytes);
+  if (bytes.byteLength <= BIG_COVER) return original;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 15_000);
+  try {
+    const res = await fetch(pictureSources(original, 1600)[0], { signal: stop.signal });
+    if (!res.ok) return original;
+    const smaller = await res.arrayBuffer();
+    if (!smaller.byteLength || smaller.byteLength >= bytes.byteLength) return original;
+    const kept = await storeImage('covers', userId, smaller);
+    // An original left behind does no harm.
+    await getSupabase().storage.from('covers').remove([`${userId}/${original.split('/').pop()}`]).catch(() => {});
+    return kept;
+  } catch {
+    return original;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function currentUserId(): Promise<string | null> {
@@ -735,7 +766,7 @@ async function afterCreate(r: Repository, eventId: string, input: CreateEventInp
 export const supabaseRepository: Repository = {
   kind: 'supabase',
   ...planningMethods,
-  ...draftMethods(requireUserId, uploadImage),
+  ...draftMethods(requireUserId, uploadCover),
   ...cinemaMethods,
 
   ...festivalMethods,
@@ -876,7 +907,7 @@ export const supabaseRepository: Repository = {
 
   async createEvent(input) {
     const userId = await requireUserId();
-    const cover = isLocalUri(input.coverImageUrl) ? await uploadImage('covers', userId, input.coverImageUrl) : input.coverImageUrl;
+    const cover = isLocalUri(input.coverImageUrl) ? await uploadCover(userId, input.coverImageUrl) : input.coverImageUrl;
     const { data, error } = await getSupabase().rpc(input.spontaneous ? 'create_spontaneous_event' : 'create_event', {
       payload: eventPayload(input, cover),
     });
@@ -892,7 +923,7 @@ export const supabaseRepository: Repository = {
 
   async createTrip(input, trip) {
     const userId = await requireUserId();
-    const cover = isLocalUri(input.coverImageUrl) ? await uploadImage('covers', userId, input.coverImageUrl) : input.coverImageUrl;
+    const cover = isLocalUri(input.coverImageUrl) ? await uploadCover(userId, input.coverImageUrl) : input.coverImageUrl;
     const { data, error } = await getSupabase().rpc('create_trip', { payload: eventPayload(input, cover), p_trip: { ...setupRow(trip), description: input.description ?? null } });
     fail(error);
     return toCreated(data as CreatedRow);
@@ -900,7 +931,7 @@ export const supabaseRepository: Repository = {
 
   async createFestival(input, festival) {
     const userId = await requireUserId();
-    const cover = isLocalUri(input.coverImageUrl) ? await uploadImage('covers', userId, input.coverImageUrl) : input.coverImageUrl;
+    const cover = isLocalUri(input.coverImageUrl) ? await uploadCover(userId, input.coverImageUrl) : input.coverImageUrl;
     const { data, error } = await getSupabase().rpc('create_festival', { payload: eventPayload(input, cover), p_festival: { ...festivalRow(festival), description: input.description ?? null } });
     fail(error);
     return toCreated(data as CreatedRow);
@@ -935,7 +966,7 @@ export const supabaseRepository: Repository = {
       update.price_paid_to = patch.price?.paidTo ?? null;
     }
     if (patch.coverImageUrl !== undefined) {
-      update.cover_image_url = isLocalUri(patch.coverImageUrl) ? await uploadImage('covers', await requireUserId(), patch.coverImageUrl) : patch.coverImageUrl;
+      update.cover_image_url = isLocalUri(patch.coverImageUrl) ? await uploadCover(await requireUserId(), patch.coverImageUrl) : patch.coverImageUrl;
     }
     if (Object.keys(update).length) {
       const { error } = await sb.from('events').update(update).eq('id', id);
@@ -1130,7 +1161,7 @@ export const supabaseRepository: Repository = {
   },
 
   async setSeriesCover(seriesId, coverImageUrl, eventId) {
-    const url = isLocalUri(coverImageUrl) ? await uploadImage('covers', await requireUserId(), coverImageUrl) : coverImageUrl;
+    const url = isLocalUri(coverImageUrl) ? await uploadCover(await requireUserId(), coverImageUrl) : coverImageUrl;
     const { error } = await getSupabase().rpc('set_series_cover', { p_series_id: seriesId, p_url: url, p_event_id: eventId });
     fail(error);
   },
@@ -1194,7 +1225,7 @@ export const supabaseRepository: Repository = {
   async createDateClearance(input) {
     const userId = await requireUserId();
     const d = input.draft;
-    const cover = isLocalUri(d.coverImageUrl) ? await uploadImage('covers', userId, d.coverImageUrl) : d.coverImageUrl;
+    const cover = isLocalUri(d.coverImageUrl) ? await uploadCover(userId, d.coverImageUrl) : d.coverImageUrl;
     const draft: ClearanceDraft = { ...d, coverImageUrl: cover };
     const { data, error } = await getSupabase().rpc('create_date_clearance', {
       p: {
@@ -1732,7 +1763,7 @@ export const supabaseRepository: Repository = {
 
   async createGroup(input) {
     const userId = await requireUserId();
-    const cover = input.coverImageUrl && isLocalUri(input.coverImageUrl) ? await uploadImage('covers', userId, input.coverImageUrl) : input.coverImageUrl;
+    const cover = input.coverImageUrl && isLocalUri(input.coverImageUrl) ? await uploadCover(userId, input.coverImageUrl) : input.coverImageUrl;
     const { data, error } = await getSupabase().rpc('create_group', {
       p_name: input.name.trim(),
       p_emoji: input.emoji ?? null,
@@ -1753,7 +1784,7 @@ export const supabaseRepository: Repository = {
     if (patch.description !== undefined) update.description = patch.description?.trim() || null;
     if (patch.visibility !== undefined) update.visibility = patch.visibility;
     if (patch.coverImageUrl !== undefined) {
-      update.image_url = isLocalUri(patch.coverImageUrl) ? await uploadImage('covers', await requireUserId(), patch.coverImageUrl) : patch.coverImageUrl;
+      update.image_url = isLocalUri(patch.coverImageUrl) ? await uploadCover(await requireUserId(), patch.coverImageUrl) : patch.coverImageUrl;
     }
     // RLS only lets owners/admins update; zero rows means not allowed.
     const { data, error } = await getSupabase().from('groups').update(update).eq('id', id).select('id');
