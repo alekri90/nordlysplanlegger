@@ -38,7 +38,9 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   const update = useUpdateEvent(e.id);
   const setSeriesCover = useSetSeriesCover();
   const [category, setCategory] = useState<CategoryId>(e.category);
-  const [cover, setCover] = useState(e.coverImageUrl);
+  // Only a picture chosen here is saved: the sauna master or a co-organizer may have put in another meanwhile.
+  const [chosenCover, setCover] = useState<string | null>(null);
+  const cover = chosenCover ?? e.coverImageUrl;
   const [coverOpen, setCoverOpen] = useState(false);
   const coverChanged = cover !== e.coverImageUrl;
   const me = useMe();
