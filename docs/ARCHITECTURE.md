@@ -173,7 +173,7 @@ En ny person kan fortsatt åpne lenke → svare → ferdig. Se `supabase/migrati
 | `claim_guest_identity(secret)` / `claim_guest_invite(token)` → `merge_guest_into_user()` | Kobler tidligere svar, invitasjoner og gruppemedlemskap til ny konto. Kun via enhetens hemmelige nøkkel eller en personlig lenke — **aldri på navn**. Personlig token lagres lokalt til kontoen finnes (overlever e-postbekreftelse). |
 | `suggest_invitees()` | «Du inviterer vanligvis …» / foreslått gjeng – kun arrangørens egen historikk. |
 
-Ikke bygget med vilje: feed, likes, følgere, stories, status, private meldinger mellom to.
+Ikke bygget med vilje: feed, likes, følgere, stories, status, meldinger utenom planer og gjenger.
 
 **Chat** i planer og gjenger: `supabase/migrations/20270123000001_chat.sql`. Én funksjon, `chat_people()`, sier hvem som er med (har
 konto og har ikke sagt nei, eller er i gjengen). Lesing, skriving, lista, varselet og live-oppdateringene spør alle den, så den som

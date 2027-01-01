@@ -134,7 +134,7 @@ export const CHILD_SAFETY: LegalSection[] = [
   },
   {
     title: 'Aldersgrense',
-    paragraphs: ['Du må være minst 13 år for å opprette profil. Appen er laget for å planlegge arrangementer med folk du kjenner, og har ingen åpen feed, ingen søk etter fremmede ut fra alder eller sted, og ingen private meldinger: man kan bare skrive i chatten til en plan eller en gjeng begge er med i.'],
+    paragraphs: ['Du må være minst 13 år for å opprette profil. Appen er laget for å planlegge arrangementer med folk du kjenner, og har ingen åpen feed, ingen søk etter fremmede ut fra alder eller sted, og ingen meldinger utenom planer og gjenger. Chatten er for dem som er med på den samme planen eller i den samme gjengen, og det kan være bare to. Man kan bare legge til venner og folk man allerede er med på en plan eller i en gjeng med. Andre må selv åpne en lenke de har fått.'],
   },
   {
     title: 'Slik melder du fra i appen',

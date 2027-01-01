@@ -84,7 +84,7 @@ App Store Connect → **App-informasjon** → Aldersgrense → Rediger. Svar **N
 | Alkohol, tobakk eller rusmidler, bruk eller omtale | **Sjelden** – forslag på ta med-lista, som juleøl, akevitt og bobler |
 | Ubegrenset nettilgang | **Nei** |
 
-Aldersgrensen er **13+** overalt: vilkårene, personvernerklæringen, påloggingen i appen, nettsiden og butikkene sier det samme. «Sjelden» omtale av alkohol gir 13+ hos Apple. Viser App Store Connect noe lavere, velg **Overstyr til høyere aldersgrense** (Override to Higher Age Rating) → **13+**. Apple krever det når vilkårene har en høyere grense. Appen har ikke innkjøp. Chatten finnes bare i planer og gjenger man er med i, og det går ikke an å skrive til en enkelt person.
+Aldersgrensen er **13+** overalt: vilkårene, personvernerklæringen, påloggingen i appen, nettsiden og butikkene sier det samme. «Sjelden» omtale av alkohol gir 13+ hos Apple. Viser App Store Connect noe lavere, velg **Overstyr til høyere aldersgrense** (Override to Higher Age Rating) → **13+**. Apple krever det når vilkårene har en høyere grense. Appen har ikke innkjøp. Chatten finnes bare i planer og gjenger man er med i (det kan være bare to personer), og man kan bare legge til venner og folk man allerede er med på noe med.
 
 ## 4. Personvern i App Store («App Privacy»)
 
@@ -121,7 +121,7 @@ Apple kan ikke motta e-postkoder. Lag en egen testbruker **med passord**:
 
 > Sign in: tap "Logg inn" → "Logg inn med passord" and use the account above. Regular users sign in with a one-time code sent by e-mail; guests can answer most invitations in the browser without an account (an organizer can require one for an event with payments or a program). The app may ask for a mobile number; it is optional ("Senere").
 >
-> User-generated content (guideline 1.2): users can report a person (tap the person → "Rapporter"), an event or its photos (event → "Mer" → "Rapporter arrangementet") and a group (group → "…" → "Rapporter gjengen") and a chat message (tap the message → "Rapporter"), and block a person (tap the person → "Blokker"; blocked users are listed under Meg → Innstillinger → Personvern). Reports are reviewed by the developer within 24 hours. Chat exists only inside an event or a group the user has joined; there are no direct messages. Slurs and encouragement of self-harm are refused before they are sent, organizers and group admins can remove any message, and users who have blocked each other don't see each other's messages. The terms (/vilkar) state zero tolerance for objectionable content.
+> User-generated content (guideline 1.2): users can report a person (tap the person → "Rapporter"), an event or its photos (event → "Mer" → "Rapporter arrangementet") and a group (group → "…" → "Rapporter gjengen") and a chat message (tap the message → "Rapporter"), and block a person (tap the person → "Blokker"; blocked users are listed under Meg → Innstillinger → Personvern). Reports are reviewed by the developer within 24 hours. Chat exists only inside an event or a group the user is part of (which can be as few as two people). Users can only add friends, or people they already share an event or a group with; anyone else has to open an invitation link themselves. Slurs and encouragement of self-harm are refused before they are sent, organizers and group admins can remove any message, and users who have blocked each other don't see each other's messages. The terms (/vilkar) state zero tolerance for objectionable content.
 >
 > Account deletion: Meg → Innstillinger → Personvern → "Slett kontoen".
 

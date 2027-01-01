@@ -67,10 +67,12 @@ export function useSendChat(ref: ChatRef) {
     meta: { quiet: true },
     mutationFn: async ({ id, body }: { id: string; body: string }) => {
       await repo.sendChatMessage(ref, id, body);
+      // Into the list at once: it is sent, also when the list can't be read again just now or the page is closed already.
+      const me = useSession.getState().profile;
+      const line: ChatMessage = { id, kind: 'chat', body, createdAt: new Date().toISOString(), author: me && { id: me.id, name: me.name, avatarUrl: me.avatarUrl ?? null }, deleted: false, reactions: [] };
+      qc.setQueryData<InfiniteData<ChatMessage[]>>(lines(ref), (d) => (!d || d.pages.some((p) => p.some((m) => m.id === id)) ? d : { ...d, pages: [[line, ...(d.pages[0] ?? [])], ...d.pages.slice(1)] }));
+      done(chat, id);
       await refresh(qc, ref);
-      // It is sent, also when the list couldn't be read again: then it stands here until it can.
-      const there = qc.getQueryData<InfiniteData<ChatMessage[]>>(lines(ref))?.pages.some((p) => p.some((m) => m.id === id));
-      if (there) done(chat, id);
     },
     onMutate: ({ id, body }) => {
       put(chat, { id, body, createdAt: new Date().toISOString(), problem: null });

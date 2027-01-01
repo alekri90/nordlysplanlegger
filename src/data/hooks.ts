@@ -857,8 +857,13 @@ export function useSaveEventDetails(eventId: string) {
 export function useChangeActivity() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ eventId, type, details, category, bring }: { eventId: string; type: string | null; details: ActivityDetailsData | null; category: CategoryId; bring?: string[] | null }) =>
-      repo.changeActivity(eventId, type, details, category, bring),
+    mutationFn: async ({ eventId, type, category, bring }: { eventId: string; type: string | null; category: CategoryId; bring?: string[] | null }) => {
+      // The boxes of their own are not the activity's: they stay.
+      const own = (await repo.getEvent(eventId)).activityDetails?.own;
+      const keep = own?.length ? { own } : null;
+      await repo.changeActivity(eventId, type, type ? (keep ?? {}) : null, category, bring);
+      if (!type && keep) await repo.saveEventDetails(eventId, keep);
+    },
     onSuccess: () => invalidateAll(qc),
   });
 }

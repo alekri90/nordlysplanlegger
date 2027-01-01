@@ -1,5 +1,5 @@
 import { Redirect, router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,6 +52,9 @@ export function Conversation({ chat }: { chat: ChatRef }) {
     const there = new Set(saved.map((m) => m.id));
     return outbox.filter((w) => !there.has(w.id));
   }, [saved, outbox]);
+  useEffect(() => {
+    for (const w of outbox) if (!waiting.includes(w)) done(key, w.id);
+  }, [outbox, waiting, done, key]);
   const rows = useMemo(() => {
     const mine = waiting.map<ChatMessage>((w) => ({ id: w.id, kind: 'chat', body: w.body, createdAt: w.createdAt, author: me, deleted: false, reactions: [] }));
     return chatRows([...mine.reverse(), ...saved]);

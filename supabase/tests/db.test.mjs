@@ -9710,6 +9710,19 @@ console.log('\nModuler: deler som legges til og tas bort på alle slags planer')
   const of = async (ev) => (await q(`select activity_type t, activity_details d from events where id = $1`, [ev]))[0];
   const save = (u, ev, patch) => asUser(u, `select save_event_details($1, $2)`, [ev, patch]);
 
+  await check('boxes of their own stay when the plan becomes another activity, or none (the same calls as useChangeActivity)', async () => {
+    const own = [{ id: 'a', title: 'Antrekk', text: 'Hvitt', url: null, tone: 'Peach' }];
+    const change = (ev, type, details) => asUser(p.vert, `select change_activity($1, $2, $3, 'food', null)`, [ev, type, details]);
+    const ev = await make('dinner', {});
+    await save(p.vert, ev, { own });
+    assert.equal((await of(ev)).d.blocks, undefined, 'so it can still become something else');
+    await change(ev, 'sauna', { own });
+    assert.deepEqual(await of(ev), { t: 'sauna', d: { own } });
+    await change(ev, null, null);
+    await save(p.vert, ev, { own });
+    assert.deepEqual(await of(ev), { t: 'own_plan', d: { own, blocks: ['bring', 'split'] } });
+  });
+
   await check('the app and the database agree on what is on (the same table as parts.test.ts)', async () => {
     for (const c of JSON.parse(readFileSync(new URL('./partCases.json', import.meta.url), 'utf8'))) {
       const ev = await make(c.type, c.details);
