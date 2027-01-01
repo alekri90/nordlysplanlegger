@@ -45,6 +45,8 @@ App Store Connect → appen → **App Store** → versjon 1.5.6.
 > • Sommerfest: program, påmelding med frist, og plass til dem folk tar med seg
 > • Festival: stem på dag, og se hvem som er påmeldt og har betalt
 > • Oppdag: ideer til noe nytt, og festivaler, konserter, turer og spisesteder på Sørlandet
+> • Ferdige opplegg for bursdag, hyttetur, spillkveld og mer, eller bygg ditt eget med program, oppgaver og utlegg
+> • Chat i hver plan og gjeng, samlet på ett sted
 > • Oppgaver: alle velger hva de tar seg av, eller du spør en av dem
 > • Hvem kjører, og hva folk ikke tåler
 > • Utlegg: appen regner ut hvem som skylder hvem med færrest mulig betalinger, og dere gjør opp med Vipps
@@ -140,6 +142,9 @@ Lim inn i App Store Connect → versjon 1.5.6. Bruk det nyeste 1.5.6-bygget:
 
 > Nå er det enklere å arrangere, og enklere å være gjest:
 >
+> • Chat: skriv sammen i hver plan og gjeng. Alle samtalene ligger samlet under Chat.
+> • Ferdige opplegg: velg bursdag, hyttetur, spillkveld og mer, og endre det du vil.
+> • Bygg ditt eget: legg til program, oppgaver, utlegg, påmelding og egne bokser, også etter at planen er sendt.
 > • Oppgaver: alle velger hva de tar seg av, eller du spør en av dem. Appen minner dem på det.
 > • Alt som venter på svar fra deg, ligger samlet på Hjem. Tallet på ikonet viser hvor mange invitasjoner som venter.
 > • Sommerfest: program, påmelding med frist, og plass til dem folk tar med seg.
@@ -161,8 +166,8 @@ Versjonen → **Bygg** → velg siste bygg. Eksportspørsmålet er allerede besv
 
 Rapporter havner i Supabase → **Table Editor** → `content_reports` (nyeste øverst, `status = open`). Apple forventer at de håndteres innen 24 timer:
 
-- Se på innholdet (`target_user_id`, `event_id` eller `group_id`).
-- Fjern det som bryter vilkårene (slett raden for arrangementet/bildet, eller brukeren under Authentication → Users).
+- Se på innholdet (`target_user_id`, `event_id`, `group_id`, eller `message_body` når det gjelder en melding i chatten).
+- Fjern det som bryter vilkårene (slett raden for arrangementet/bildet/meldingen (`chat_messages`, `id` = `chat_message_id`), eller brukeren under Authentication → Users).
 - Sett `status` til `handled`.
 
 ## Etter godkjenning

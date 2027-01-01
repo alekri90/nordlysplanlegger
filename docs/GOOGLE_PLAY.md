@@ -9,7 +9,7 @@ Alt som skal limes inn i Play Console, og svarene på skjemaene. Grafikken ligge
 |---|---|---|
 | App-ikon | `ikon-512.png` | 512 × 512 PNG |
 | Fremhevet grafikk | `feature-graphic-1024x500.jpg` | 1024 × 500, uten gjennomsiktighet |
-| Skjermbilder for telefon | `telefon-1-dag.jpg` … `telefon-8-velge.jpg` (i den rekkefølgen) | 2–8 bilder, 1080 × 1920 |
+| Skjermbilder for telefon | `telefon-1-dag.jpg` … `telefon-8-utlegg.jpg` (i den rekkefølgen) | 2–8 bilder, 1080 × 1920 |
 
 Nettbrett-skjermbilder er valgfrie. Hopp over dem.
 
@@ -39,6 +39,8 @@ Play Console → appen → **Vekst → Butikkoppføring → Hovedoppføring**. S
 > • Sommerfest: program, påmelding med frist, og plass til dem folk tar med seg
 > • Festival: stem på dag, og se hvem som er påmeldt og har betalt
 > • Oppdag: ideer til noe nytt, og festivaler, konserter, turer og spisesteder på Sørlandet
+> • Ferdige opplegg for bursdag, hyttetur, spillkveld og mer, eller bygg ditt eget med program, oppgaver og utlegg
+> • Chat i hver plan og gjeng, samlet på ett sted
 > • Oppgaver: alle velger hva de tar seg av, eller du spør en av dem
 > • Hvem kjører, og hva folk ikke tåler
 > • Utlegg: appen regner ut hvem som skylder hvem med færrest mulig betalinger, og dere gjør opp med Vipps
@@ -124,6 +126,8 @@ For hver datatype: **Samlet inn** ja, **Delt** nei, **Behandles midlertidig** ne
 
 Versjonsnotat, høyst 500 tegn (lim inn i Publiseringsoversikt → utgivelsen i lukket test, «nb-NO»):
 
+> - Chat i hver plan og gjeng.
+> - Ferdige opplegg, eller bygg ditt eget med program, oppgaver og utlegg.
 > - Oppgaver: alle velger hva de tar seg av.
 > - Det som venter på svar, ligger samlet på Hjem.
 > - Sommerfest med program og påmelding.
@@ -132,7 +136,6 @@ Versjonsnotat, høyst 500 tegn (lim inn i Publiseringsoversikt → utgivelsen i 
 > - Utlegg med færrest mulig betalinger.
 > - Velg om gjestene trenger appen for å svare.
 > - Lenker åpner appen også på eldre telefoner.
-> - Mange små forbedringer.
 
 ## Lukket test (krav for personlige kontoer)
 
