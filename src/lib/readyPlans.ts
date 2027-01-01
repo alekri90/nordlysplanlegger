@@ -1,6 +1,6 @@
 import type { CategoryId, ProgramItem } from '../data/types';
 import { ACTIVITY_TYPES, defaultBlocks, partSpec, partsOf, type ActivityTypeId, type BlockId, type BringSuggestion, type OwnPart, type Tone } from './activities.ts';
-import { defaultCoverFor, unsplash } from './categories.ts';
+import { defaultCoverFor, photoUrl } from './categories.ts';
 
 /**
  * «Ferdige opplegg» — plans that are filled in already, found on the first step without writing anything. Most are the activity
@@ -26,7 +26,7 @@ export interface ReadyPlan {
   icon: string;
   tone: Tone;
   kit: ActivityTypeId;
-  /** An Unsplash id, when the picture that goes with the name isn't the one. */
+  /** As in categories.ts, when the picture that goes with the name isn't the one (several of those show drinks). */
   photo?: string;
   /** Where the type's own parts aren't what makes it: «Billetter og betaling». */
   line?: string;
@@ -45,7 +45,7 @@ const WINTER = [1, 2, 3, 11, 12];
 
 export const READY_PLANS: ReadyPlan[] = [
   { id: 'summer_party', title: 'Sommerfest', group: 'party', icon: 'sunny-outline', tone: 'Peach', kit: 'summer_party', photo: '1773797175918-280600f94452', months: SUMMER },
-  { id: 'dinner', title: 'Middag', group: 'food', icon: 'restaurant-outline', tone: 'Mint', kit: 'dinner' },
+  { id: 'dinner', title: 'Middag', group: 'food', icon: 'restaurant-outline', tone: 'Mint', kit: 'dinner', photo: 'own:samle' },
   {
     id: 'birthday',
     title: 'Bursdag',
@@ -54,6 +54,7 @@ export const READY_PLANS: ReadyPlan[] = [
     tone: 'Lilac',
     kit: 'own_plan',
     category: 'birthday',
+    photo: '1714978444614-7a197c2309ee',
     blocks: ['program', 'bring', 'split', 'diet', 'games'],
     program: [
       { time: '17:00', title: 'Velkommen' },
@@ -131,6 +132,7 @@ export const READY_PLANS: ReadyPlan[] = [
     tone: 'Peach',
     kit: 'own_plan',
     category: 'dinner',
+    photo: '1463183427169-5df5a06d5447',
     blocks: ['bring', 'split', 'diet', 'plus_one'],
     items: [
       { label: 'Grillmat', category: 'food', on: true },
@@ -250,4 +252,4 @@ export function readyPartNames(p: ReadyPlan): string {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} og ${names.at(-1)}` : (names[0] ?? '');
 }
 
-export const readyCover = (p: ReadyPlan): string => (p.photo ? unsplash(p.photo) : defaultCoverFor(p.title, p.category ?? ACTIVITY_TYPES[p.kit].category, p.kit));
+export const readyCover = (p: ReadyPlan): string => (p.photo ? photoUrl(p.photo) : defaultCoverFor(p.title, p.category ?? ACTIVITY_TYPES[p.kit].category, p.kit));

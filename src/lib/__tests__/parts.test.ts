@@ -129,6 +129,8 @@ describe('«Ferdige opplegg»', () => {
       assert.ok(ACTIVITY_TYPES[p.kit], p.id);
       assert.ok(READY_GROUPS.some((g) => g.id === p.group), p.id);
       assert.match(readyCover(p), /^https:\/\/(images\.unsplash\.com\/photo-|samlegjengen\.no\/covers\/)/, p.id);
+      // From 13: the first pictures for a birthday, a dinner and a barbecue show drinks.
+      assert.doesNotMatch(readyCover(p), /d11054059c7f|14dd04022da1|9340f1d26061/, p.id);
       assert.ok(readyLine(p) && (p.line || readyPartNames(p)), p.id);
       if (p.kit === 'own_plan') assert.ok(p.blocks?.length && p.category, p.id);
       else assert.ok(!p.blocks && !p.program && !p.items && !p.own, `${p.id}: the type has its own`);
