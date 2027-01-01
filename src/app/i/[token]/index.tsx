@@ -44,6 +44,8 @@ import { getGuestName, getGuestSecret } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
 import { useNeedsAccount } from '@/lib/useNeedsAccount';
 import { activityType, blockOn, isNewerType, kitActivity, roleActivity } from '@/lib/activities';
+import { ChatInApp } from '@/components/chat/ChatInApp';
+import { ChatLine } from '@/components/chat/ChatLine';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
 import { ONE_ADULT, ticketOptions, type TicketCounts } from '@/lib/cinema';
@@ -273,11 +275,13 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
   // What the plan holds. Signed-in members also see the organizer's updates here while the date is being found.
   const planPart = (
     <>
+      {me && member && !isOrganizer && e.status !== 'cancelled' ? <ChatLine chat={{ eventId: e.id }} /> : null}
       {kit ? <ActivityKit type={kit} event={null} token={invite.token} date={e.selectedDate} priceOre={pricing?.price?.mode === 'per_person' ? pricing.price.amountOre : null} /> : null}
       {me ? <EventMessages eventId={e.id} isOrganizer={false} /> : null}
       {ownPolls?.map((p) => <PollCard key={p.id} poll={p} pollRef={{ token: invite.token }} fold />)}
       {member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} onlyOwing={festival && !signupStep(signupView?.signup, over)?.back.ore} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} /> : null}
       {!coming && money.any ? moneyPart : null}
+      {!me && member && responded && !over && e.status !== 'cancelled' ? <ChatInApp token={invite.token} /> : null}
     </>
   );
 

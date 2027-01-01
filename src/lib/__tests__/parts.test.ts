@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { ACTIVITY_TYPES, activityType, blockOn, canChangeActivity, canHaveParts, countsHeads, dietOn, fitProgram, holidayItems, kitActivity, kitFields, matchActivities, ownPart, ownParts, PARTS, partsFor, partsOf, partsToSave, tasksOn, webLink, type ActivityDetails, type ActivityTypeId, type BlockId, type OwnPart } from '../activities.ts';
+import { ACTIVITY_TYPES, activityType, blockOn, canChangeActivity, canHaveParts, cleanFields, countsHeads, dietOn, fitProgram, holidayItems, kitActivity, kitFields, matchActivities, ownPart, ownParts, partEmpty, partHelp, PARTS, partsFor, partsOf, partsToSave, tasksOn, webLink, type ActivityDetails, type ActivityTypeId, type BlockId, type OwnPart } from '../activities.ts';
 import { draftBlocks, draftProgram } from '../draftParts.ts';
 import { firstReadyPlans, READY_GROUPS, READY_PLANS, readyCover, readyLine, readyParts, readyPartNames, readyPlansFor } from '../readyPlans.ts';
 
@@ -13,6 +13,17 @@ const dinner = kitActivity('dinner')!;
 const cases = JSON.parse(readFileSync(new URL('../../../supabase/tests/partCases.json', import.meta.url), 'utf8')) as { name: string; type: string | null; details: ActivityDetails | null; on: BlockId[]; heads: boolean }[];
 
 describe('parts of a plan', () => {
+  it('a part with nothing in it is still offered, and one that is there by being on is not', () => {
+    const d = (more: Partial<ActivityDetails>) => ({ fields: {}, ...more }) as ActivityDetails;
+    assert.equal(partEmpty(own, d({ blocks: ['program'] }), 'program'), true);
+    assert.equal(partEmpty(own, d({ blocks: ['program'], program: [{ time: '18:00', title: 'Middag' }] as never }), 'program'), false);
+    assert.equal(partEmpty(own, d({ blocks: ['sleep'] }), 'sleep'), true);
+    assert.equal(partEmpty(own, d({ blocks: ['games'], teams: [{ name: 'Lag 1', members: [] }] as never }), 'games'), false);
+    for (const id of ['bring', 'split', 'rides', 'plus_one', 'diet'] as const) assert.equal(partEmpty(own, d({ blocks: [id] }), id), false, id);
+    assert.equal(partEmpty(null, null, 'sleep'), true);
+    for (const id of Object.keys(PARTS) as BlockId[]) assert.ok(partHelp(own, id).length > 10, id);
+  });
+  it('only what is written is kept', () => assert.deepEqual(cleanFields({ a: ' Telt ', b: '   ', c: '' }), { a: 'Telt' }));
   it('the app and the database agree on what is on', () => {
     for (const c of cases) {
       const type = activityType(c.type);

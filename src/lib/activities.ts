@@ -899,10 +899,44 @@ export function partsToSave(type: KitActivityType, blocks: BlockId[]): BlockId[]
   return !type.kit.blocks && blocks.length === came.length && came.every((id) => blocks.includes(id)) ? undefined : blocks;
 }
 
+/** The parts where the organizer writes something, in the order they stand on the plan. */
+export const FIELD_PARTS: BlockId[] = ['gifts', 'games', 'sleep'];
+
+/** On, with nothing in it yet: it has no box on the plan, and is still offered under «Legg til». */
+export function partEmpty(type: ActivityType | null, details: ActivityDetails | null | undefined, id: BlockId): boolean {
+  if (id === 'program') return !details?.program?.length;
+  if (id === 'games' && details?.teams?.length) return false;
+  const fields = partSpec(type, id).fields;
+  return !!fields && !fields.some((f) => details?.fields?.[f.key]?.trim());
+}
+
+/** What the part does for the guests, where it isn't said by what there is to fill in. */
+export function partHelp(type: ActivityType | null, id: BlockId): string {
+  switch (id) {
+    case 'program':
+      return 'Hva som skjer, og når. Trykk på et punkt for å endre det.';
+    case 'bring':
+      return 'Gjestene tar på seg det de vil, og du kan spørre noen direkte.';
+    case 'split':
+      return 'Alle legger inn det de har lagt ut for, og appen regner ut hvem som skylder hvem.';
+    case 'rides':
+      return 'Noen tilbyr plasser i bilen, andre blir med.';
+    case 'plus_one':
+      return 'Gjestene svarer om de tar med noen når de sier ja. Alle telles med.';
+    case 'diet':
+      return 'Gjestene skriver allergier og kostbehov når de svarer. Bare du ser svarene.';
+    default:
+      return partSpec(type, id).hint;
+  }
+}
+
+/** Only the fields that have something in them. */
+export const cleanFields = (values: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+
 /** The type's own fields, and those of the parts that are on. */
 export function kitFields(type: KitActivityType, details: ActivityDetails | null | undefined): KitField[] {
-  const withFields: BlockId[] = ['gifts', 'games', 'sleep'];
-  return [...type.kit.fields, ...withFields.filter((id) => blockOn(type, details, id)).flatMap((id) => partSpec(type, id).fields ?? [])];
+  return [...type.kit.fields, ...FIELD_PARTS.filter((id) => blockOn(type, details, id)).flatMap((id) => partSpec(type, id).fields ?? [])];
 }
 
 /** The list of what to bring and do is on every plan until somebody takes it away. */

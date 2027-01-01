@@ -11,6 +11,8 @@ import { partyOf } from '@/lib/plusOne';
 import { drawTeams, extraNames, maxTeams, suggestedTeamCount, type TeamPerson } from '@/lib/teams';
 import { radius, spacing, useColors } from '@/theme';
 
+import { PartHead } from './PartHead';
+
 type Props = {
   kit: EventKit;
   /** The organizer's event: draw, draw again and move people. */
@@ -64,19 +66,7 @@ export function KitTeams({ kit, event, typeId, details, gamesOn }: Props) {
 
   return (
     <Card style={{ gap: spacing.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Icon name="award" size={16} color="primary" />
-        <Text variant="headline" style={{ flex: 1 }}>
-          Quizlag
-        </Text>
-        {org && teams.length ? (
-          <PressableScale onPress={() => setDrawing(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Trekk lagene på nytt">
-            <Text variant="footnote" color="primary">
-              Trekk på nytt
-            </Text>
-          </PressableScale>
-        ) : null}
-      </View>
+      <PartHead icon="shuffle" tone="Lilac" title="Quizlag" action={org && teams.length ? { label: 'Trekk på nytt', says: 'Trekk lagene på nytt', onPress: () => setDrawing(true) } : undefined} />
 
       {!teams.length ? (
         <>

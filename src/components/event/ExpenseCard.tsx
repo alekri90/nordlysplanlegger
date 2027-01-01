@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { PartHead } from '@/components/kit/PartHead';
 import { usePayPhoneRequired } from '@/components/payments/PhonePrompt';
-import { Avatar, Button, Card, Chip, Divider, Icon, IconButton, Input, PressableScale, Segmented, Text, useToast } from '@/components/ui';
+import { Avatar, Button, Card, Chip, Divider, Icon, IconButton, Input, PressableScale, Segmented, Text, ToneIcon, useToast } from '@/components/ui';
 import { useEventExpenses, useEventPayments, useExpenseAction, useSetActivityDetails } from '@/data/hooks';
 import type { KitRef, PlannerEvent, RemindResult } from '@/data/types';
 import { CURRENCIES, currencyInfo, formatMoney, parseAmount, rateDayText, toKr } from '@/lib/currency';
@@ -181,7 +182,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
     return (
       <Card style={[{ paddingVertical: spacing.sm }, style]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 }}>
-          <Icon name="credit-card" size={16} color="primary" />
+          <ToneIcon icon="credit-card" tone="Rose" size={36} />
           <View style={{ flex: 1, gap: 1 }}>
             <Text variant="headline">Utlegg</Text>
             <Text variant="footnote" color="textSecondary">
@@ -235,11 +236,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
 
   return (
     <Card style={[{ gap: spacing.md }, style]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Icon name="credit-card" size={16} color="primary" />
-        <Text variant="headline" style={{ flex: 1 }}>
-          Utlegg
-        </Text>
+      <PartHead icon="credit-card" tone="Rose" title="Utlegg">
         {summary.totalOre ? (
           <Text variant="footnote" color="textSecondary">
             {formatKr(summary.totalOre)} totalt
@@ -247,7 +244,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
         ) : null}
         {/* A full-size button that doesn't make the line any taller. */}
         {canDiscount ? <IconButton icon="settings" accessibilityLabel="Rabatt på utlegg" onPress={() => setDiscounts(true)} style={{ margin: -spacing.md }} /> : null}
-      </View>
+      </PartHead>
 
       {question ? (
         <View style={{ gap: spacing.md, borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md }}>

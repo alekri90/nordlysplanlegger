@@ -1,5 +1,5 @@
-import { View } from 'react-native';
 
+import { PartHead } from '@/components/kit/PartHead';
 import { Button, Card, Icon, Text } from '@/components/ui';
 import type { FestivalView } from '@/data/types';
 import type { FestivalSignup, SignupSeat } from '@/lib/festivalSignup';
@@ -20,10 +20,7 @@ export function InviteRows({ v, s, seats, title, invite, busy, onlyWithout, onPi
   const can = (x: SignupSeat) => !x.app && !!x.name && (x.memberId === null ? x.host === v.me : (s.people ?? []).some((p) => p.memberId === x.memberId && p.host === v.me));
   return (
     <Card style={{ marginTop: spacing.lg, gap: spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Icon name="users" size={16} color="primary" />
-        <Text variant="headline">{title}</Text>
-      </View>
+      <PartHead icon="users" title={title} />
       {onlyWithout ? null : <PersonRow name={v.myName ?? 'Deg'} note={mine ? 'Deg' : 'Du betaler for de andre'} />}
       {others.map((x) => (
         <PersonRow

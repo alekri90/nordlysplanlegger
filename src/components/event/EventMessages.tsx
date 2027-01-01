@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { PartHead } from '@/components/kit/PartHead';
 import { Avatar, Button, Card, Icon, Input, PressableScale, Text, useToast } from '@/components/ui';
 import { useEventMessages, useMarkMessagesSeen, useMessageReactions, usePostEventMessage, useToggleReaction } from '@/data/hooks';
 import { REACTIONS, type EventMessage, type MessageReaction, type ReactionEmoji } from '@/data/types';
@@ -53,17 +54,12 @@ export function EventMessages({ eventId, isOrganizer, writing = false, onWriting
 
   return (
     <Card style={style}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text variant="headline">{messages.length ? 'Beskjeder' : 'Beskjed til alle'}</Text>
-        {canWrite ? (
-          <PressableScale onPress={() => onWriting!(!writing)} hitSlop={12} accessibilityRole="button" accessibilityLabel={writing ? 'Avbryt' : 'Ny beskjed'} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            {writing ? null : <Icon name="plus" size={16} color="primary" />}
-            <Text variant="footnote" color={writing ? 'textSecondary' : 'primary'}>
-              {writing ? 'Avbryt' : 'Ny'}
-            </Text>
-          </PressableScale>
-        ) : null}
-      </View>
+      <PartHead
+        icon="volume-2"
+        tone="Peach"
+        title={messages.length ? 'Beskjeder' : 'Beskjed til alle'}
+        action={canWrite ? { label: writing ? 'Avbryt' : 'Ny', says: writing ? 'Avbryt' : 'Ny beskjed', onPress: () => onWriting!(!writing) } : undefined}
+      />
       {canWrite && writing ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, marginTop: spacing.md }}>
           <Input

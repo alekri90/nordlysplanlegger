@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 
@@ -12,13 +12,16 @@ import { gutter, spacing } from '@/theme';
 
 /** «Ferdige opplegg»: all of them, with a picture and what they are made of. One tap, and the plan is filled in on step 1. */
 export default function ReadyPlansPage() {
+  // `gjeng`: from a gang's page, so step 1 isn't behind this one.
+  const { gjeng } = useLocalSearchParams<{ gjeng?: string }>();
   const [group, setGroup] = useState<ReadyGroup | null>(null);
   const draft = useCreateDraft();
   const all = readyPlansFor(today()).filter((p) => !draft.shared || !roleActivity(p.kit));
   const back = () => (router.canGoBack() ? router.back() : router.replace('/create'));
   const choose = (p: ReadyPlan) => {
     draft.chooseReady(p);
-    back();
+    if (gjeng) router.replace('/create');
+    else back();
   };
   return (
     <Screen>

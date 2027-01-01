@@ -1,23 +1,19 @@
-import { useState } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { Linking, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { SignupUntil } from '@/components/event/SignupUntil';
-import { BlockToggles } from '@/components/kit/BlockToggles';
+import { infoTitle, type PartsView } from '@/components/event/PlanParts';
 import { KitCinema } from '@/components/kit/KitCinema';
 import { KitFestival } from '@/components/kit/KitFestival';
-import { KitFieldsForm } from '@/components/kit/KitFieldsForm';
 import { partyTotals } from '@/components/kit/KitParty';
 import { KitPoker } from '@/components/kit/KitPoker';
 import { KitProgram } from '@/components/kit/KitProgram';
 import { KitRides } from '@/components/kit/KitRides';
 import { KitTeams } from '@/components/kit/KitTeams';
-import { Button, Card, Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
+import { PartHead } from '@/components/kit/PartHead';
+import { Card, Icon, LinkedText, PressableScale, Text } from '@/components/ui';
+import { useEventKit } from '@/data/hooks';
 import type { ActivityDetailsData, KitRef, PlannerEvent } from '@/data/types';
-import { useEventKit, useSetActivityDetails, useUpdateEvent } from '@/data/hooks';
+import { blockOn, FIELD_PARTS, kitLines, ownParts, partSpec, type BlockId, type KitActivityType, type KitLine, type OwnPart } from '@/lib/activities';
 import { CATEGORIES } from '@/lib/categories';
-import { cinemaTitle } from '@/lib/cinema';
-import { signupUntilFor } from '@/lib/signupUntil';
-import { blockOn, defaultBlocks, kitFields, kitLines, type BlockId, type KitActivityType } from '@/lib/activities';
 import { spacing } from '@/theme';
 
 type Props = {
@@ -32,218 +28,119 @@ type Props = {
   date?: string | null;
   /** The price per person when there is no event object (invite page): a cinema ticket. */
   priceOre?: number | null;
-  /** The details are filled in from the plan's «Legg til»: nothing is drawn while they are empty. */
-  info?: { open: boolean; onClose: () => void };
+  /** For the organizer: change what is in a box (usePlanParts). What is empty has no box, and stands under «Legg til». */
+  onPart?: (view: PartsView) => void;
   style?: StyleProp<ViewStyle>;
 };
 
-/** «Praktisk», «Menyen»: what the organizer can still write about this activity, while there is nothing there. */
-export function emptyInfo(type: KitActivityType | null, details: ActivityDetailsData | null | undefined): string | null {
-  // The film and the festival are the plan itself, so they ask for it where they stand.
-  if (!type || type.kit.cinema || type.kit.festival || type.kit.trip || !kitFields(type, details).length || kitLines(type, details).length) return null;
-  return type.kit.blocks ? 'Praktisk' : type.kit.detailsTitle;
-}
-
 /**
- * What a building-block activity adds to the plan itself: the program, its own details (the table, the menu,
- * the route), teams, rides, the poker pot. The list stands under «Oppgaver», who comes under «Folk».
+ * What a plan made of parts shows: the program, the activity's own details (the table, the menu, the route), teams, games, where
+ * to sleep, rides, the poker pot, and the boxes the organizer has made. The list stands under «Oppgaver», who comes under «Folk».
  */
-export function ActivityKit({ type, event, token, details, isOrganizer, date, priceOre, info, style }: Props) {
+export function ActivityKit({ type, event, token, details, isOrganizer, date, priceOre, onPart, style }: Props) {
   const ref: KitRef = token ? { token } : { eventId: event?.id };
   const kit = useEventKit(ref);
-  const [editOpen, setEditOpen] = useState(false);
-  const shownDetails = event?.activityDetails ?? kit.data?.details ?? details ?? null;
-  const holiday = !!type.kit.blocks;
-  const on = (id: BlockId) => blockOn(type, shownDetails, id);
-  const fields = kitFields(type, shownDetails);
-  // A holiday's own title is the event's name; its extra fields are the practical bits.
-  const infoTitle = holiday ? 'Praktisk' : type.kit.detailsTitle;
-  const lines = kitLines(type, shownDetails);
-  const groups: { group: string | undefined; lines: typeof lines }[] = [];
-  for (const l of lines) {
-    const last = groups[groups.length - 1];
-    if (last && last.group === l.group) last.lines.push(l);
-    else groups.push({ group: l.group, lines: [l] });
-  }
   const k = kit.data;
-  // Nothing of its own (a dinner nobody has written anything about): no empty room on the page.
-  const asksInfo = !!isOrganizer && fields.length > 0 && !(info && emptyInfo(type, shownDetails));
-  const sheet = isOrganizer && event ? (
-    <EditSheet
-      visible={editOpen || !!info?.open}
-      onClose={() => {
-        setEditOpen(false);
-        info?.onClose();
-      }}
-      type={type}
-      event={event}
-      values={shownDetails?.fields ?? {}}
-    />
-  ) : null;
-  if (!holiday && !lines.length && !asksInfo && !type.kit.poker && !type.kit.cinema && !type.kit.festival && !on('rides')) return sheet;
+  const shown = event?.activityDetails ?? k?.details ?? details ?? null;
+  const on = (id: BlockId) => blockOn(type, shown, id);
+  const lines = kitLines(type, shown);
+  // Each part's own lines stand in its own box.
+  const linesOf = (id: BlockId) => lines.filter((l) => partSpec(type, id).fields?.some((f) => f.key === l.key));
+  const info = lines.filter((l) => type.kit.fields.some((f) => f.key === l.key));
+  const own = ownParts(shown);
+  const change = (title: string, view: PartsView) => (onPart ? { label: 'Endre', says: `Endre ${title.toLowerCase()}`, onPress: () => onPart(view) } : undefined);
 
+  const boxes = [
+    on('program') ? (
+      <KitProgram
+        key="program"
+        program={shown?.program ?? []}
+        date={event?.selectedDate ?? date}
+        event={isOrganizer ? event : null}
+        typeId={type.id}
+        details={shown}
+        kidsComing={k?.party ? partyTotals(k.party.households).children : 0}
+        onEdit={onPart ? () => onPart({ part: 'program' }) : undefined}
+      />
+    ) : null,
+    // The film is the plan itself, so there it is asked for where it stands.
+    info.length || (type.kit.cinema && onPart) ? <Lines key="info" icon={CATEGORIES[type.category].icon} tone="Peach" title={infoTitle(type)} lines={info} action={change(infoTitle(type), 'info')} /> : null,
+    k && type.kit.poker ? <KitPoker key="poker" kit={k} kitRef={ref} event={event} /> : null,
+    type.kit.cinema ? (
+      <KitCinema
+        key="cinema"
+        kitRef={ref}
+        eventId={isOrganizer && event ? event.id : null}
+        adultOre={event ? (event.price?.mode === 'per_person' ? event.price.amountOre : null) : (priceOre ?? null)}
+        fields={shown?.fields ?? {}}
+      />
+    ) : null,
+    type.kit.festival ? <KitFestival key="festival" kitRef={ref} event={isOrganizer ? event : null} details={shown} /> : null,
+    ...FIELD_PARTS.filter((id) => on(id) && linesOf(id).length).map((id) => {
+      const p = partSpec(type, id);
+      return <Lines key={id} icon={p.icon} tone={p.tone} title={p.label} lines={linesOf(id)} action={change(p.label, { part: id })} />;
+    }),
+    k && (on('games') || on('program')) ? <KitTeams key="teams" kit={k} event={isOrganizer ? event : null} typeId={type.id} details={shown} gamesOn={on('games')} /> : null,
+    ...own.map((p) => <OwnBox key={p.id} part={p} action={change(p.title, { own: p.id })} />),
+    k && on('rides') ? <KitRides key="rides" kit={k} kitRef={ref} /> : null,
+  ].filter(Boolean);
+  if (!boxes.length) return null;
+  return <View style={[{ gap: spacing.md }, style]}>{boxes}</View>;
+}
+
+type Head = Pick<React.ComponentProps<typeof PartHead>, 'icon' | 'tone' | 'title' | 'action'>;
+
+/** What is filled in, with its name to the left. One line that says the same as the box is only the words. */
+function Lines({ lines, ...head }: Head & { lines: KitLine[] }) {
+  const alone = lines.length === 1 && lines[0].label.toLowerCase() === head.title.toLowerCase();
   return (
-    <View style={[{ gap: spacing.md }, style]}>
-      {holiday && on('program') ? (
-        <KitProgram
-          program={shownDetails?.program ?? []}
-          date={event?.selectedDate ?? date}
-          event={isOrganizer ? event : null}
-          typeId={type.id}
-          details={shownDetails}
-          kidsComing={k?.party ? partyTotals(k.party.households).children : 0}
-        />
-      ) : null}
-      {k && holiday ? <KitTeams kit={k} event={isOrganizer ? event : null} typeId={type.id} details={shownDetails} gamesOn={on('games')} /> : null}
-
-      {lines.length || asksInfo ? (
-        <Card style={{ gap: spacing.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <Icon name={CATEGORIES[type.category].icon} size={16} color="primary" />
-            <Text variant="headline" style={{ flex: 1 }}>
-              {infoTitle}
-            </Text>
-            {isOrganizer && event ? (
-              <PressableScale onPress={() => setEditOpen(true)} accessibilityRole="button" accessibilityLabel={`Endre ${infoTitle.toLowerCase()}`}>
-                <Text variant="footnote" color="primary">
-                  {lines.length ? 'Endre' : 'Legg til'}
-                </Text>
-              </PressableScale>
-            ) : null}
-          </View>
-          {groups.map((g, i) => (
-            <View key={`${g.group ?? 'f'}-${i}`} style={{ gap: spacing.xs }}>
-              {g.group ? (
-                <Text variant="subhead" color="textSecondary">
-                  {g.group}
-                </Text>
-              ) : null}
-              {g.lines.map((l) => (
-                <View key={l.key} style={{ flexDirection: 'row', gap: spacing.md }}>
-                  <Text variant="footnote" color="textSecondary" style={{ width: 96 }}>
-                    {l.label}
-                  </Text>
-                  <Text variant="callout" style={{ flex: 1 }}>
-                    {l.value}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ))}
-          {!lines.length ? (
-            <Text variant="footnote" color="textSecondary">
-              {holiday ? `${fields.map((f) => f.label).join(', ')} og annet gjestene bør vite.` : type.kit.detailsSubtitle}
+    <Card style={{ gap: spacing.md }}>
+      <PartHead {...head} />
+      {lines.map((l, i) => (
+        <View key={l.key} style={{ gap: spacing.xs }}>
+          {l.group && l.group !== head.title && l.group !== lines[i - 1]?.group ? (
+            <Text variant="subhead" color="textSecondary">
+              {l.group}
             </Text>
           ) : null}
-        </Card>
+          {alone ? (
+            <Text variant="body">{l.value}</Text>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              <Text variant="footnote" color="textSecondary" style={{ width: 96 }}>
+                {l.label}
+              </Text>
+              <Text variant="callout" style={{ flex: 1 }}>
+                {l.value}
+              </Text>
+            </View>
+          )}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+/** «Lag din egen»: the organizer's heading, words and link. The link says where it goes. */
+function OwnBox({ part: p, action }: { part: OwnPart; action: Head['action'] }) {
+  const site = p.url?.replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0];
+  return (
+    <Card style={{ gap: spacing.md }}>
+      <PartHead icon="info" tone={p.tone} title={p.title} action={action} />
+      {p.text ? <LinkedText variant="body">{p.text}</LinkedText> : null}
+      {p.url ? (
+        <PressableScale
+          onPress={() => void Linking.openURL(p.url!).catch(() => {})}
+          accessibilityRole="link"
+          accessibilityLabel={`Åpne ${site}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, alignSelf: 'flex-start', maxWidth: '100%' }}
+        >
+          <Icon name="external-link" size={18} color="primaryOnSoft" />
+          <Text variant="callout" color="primaryOnSoft" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {site}
+          </Text>
+        </PressableScale>
       ) : null}
-
-      {k && type.kit.poker ? <KitPoker kit={k} kitRef={ref} event={event} /> : null}
-      {type.kit.cinema ? (
-        <KitCinema
-          kitRef={ref}
-          eventId={isOrganizer && event ? event.id : null}
-          adultOre={event ? (event.price?.mode === 'per_person' ? event.price.amountOre : null) : (priceOre ?? null)}
-          fields={shownDetails?.fields ?? {}}
-        />
-      ) : null}
-      {type.kit.festival ? <KitFestival kitRef={ref} event={isOrganizer ? event : null} details={shownDetails} /> : null}
-      {k && on('rides') ? <KitRides kit={k} kitRef={ref} /> : null}
-
-      {sheet}
-    </View>
+    </Card>
   );
-}
-
-/** Turn the plan's parts on and off after the invitation has gone out: behind the gear. */
-export function PartsSheet({ visible, onClose, type, event }: { visible: boolean; onClose: () => void; type: KitActivityType; event: PlannerEvent }) {
-  return (
-    <Sheet visible={visible} onClose={onClose} title="Hva skal være med?" subtitle="Det som er av, synes ikke for gjestene." scroll>
-      <PartsForm key={`${visible}`} type={type} event={event} onDone={onClose} />
-    </Sheet>
-  );
-}
-
-function PartsForm({ type, event, onDone }: { type: KitActivityType; event: PlannerEvent; onDone: () => void }) {
-  const toast = useToast();
-  const save = useSetActivityDetails();
-  const update = useUpdateEvent(event.id);
-  const current = event.activityDetails ?? {};
-  const [blocks, setBlocks] = useState<BlockId[]>((current.blocks as BlockId[] | undefined) ?? defaultBlocks(type));
-  const [until, setUntil] = useState(event.signupUntil ?? null);
-  const signup = blocks.includes('signup');
-  const change = (next: BlockId[]) => {
-    // Turned on now: a day that fits, until another is chosen.
-    if (!signup && next.includes('signup') && !until) setUntil(signupUntilFor('auto', event.selectedDate));
-    setBlocks(next);
-  };
-  return (
-    <View style={{ gap: spacing.lg }}>
-      {signup && event.selectedDate ? (
-        <Card>
-          <SignupUntil date={event.selectedDate} value={until} onChange={setUntil} />
-        </Card>
-      ) : null}
-      {/* The menu questions are asked once, with the invitation; more can be made under «Avstemninger». */}
-      <BlockToggles type={type} value={blocks} onChange={change} hide={['polls']} />
-      <Button
-        title="Lagre"
-        variant="ink"
-        loading={save.isPending || update.isPending}
-        onPress={async () => {
-          try {
-            if (signup && until !== (event.signupUntil ?? null)) await update.mutateAsync({ signupUntil: until });
-            await save.mutateAsync({ eventId: event.id, type: type.id, details: { ...current, blocks } });
-            toast({ message: 'Lagret', tone: 'success', icon: 'check' });
-            onDone();
-          } catch {
-            toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
-          }
-        }}
-      />
-    </View>
-  );
-}
-
-function EditSheet({ visible, onClose, type, event, values }: { visible: boolean; onClose: () => void; type: KitActivityType; event: PlannerEvent; values: Record<string, string> }) {
-  return (
-    <Sheet visible={visible} onClose={onClose} title={type.kit.blocks ? 'Praktisk' : type.kit.detailsTitle} subtitle="Alle som er med ser endringen.">
-      {/* Starts from what is saved each time it opens. */}
-      <EditForm key={`${visible}`} type={type} event={event} initial={values} onDone={onClose} />
-    </Sheet>
-  );
-}
-
-function EditForm({ type, event, initial, onDone }: { type: KitActivityType; event: PlannerEvent; initial: Record<string, string>; onDone: () => void }) {
-  const toast = useToast();
-  const save = useSetActivityDetails();
-  const update = useUpdateEvent(event.id);
-  const [values, setValues] = useState(initial);
-  return (
-    <View style={{ gap: spacing.lg }}>
-      <KitFieldsForm type={type} fields={kitFields(type, event.activityDetails)} values={values} onChange={(key, v) => setValues((x) => ({ ...x, [key]: v }))} />
-      <Button
-        title="Lagre"
-        variant="ink"
-        loading={save.isPending || update.isPending}
-        onPress={async () => {
-          try {
-            await save.mutateAsync({ eventId: event.id, type: type.id, details: { ...(event.activityDetails ?? {}), fields: cleanFields(values) } });
-            // A cinema trip is called after its film («Kino – …»).
-            const title = type.kit.cinema ? cinemaTitle(values.film, event.title) : event.title;
-            if (title !== event.title) await update.mutateAsync({ title });
-            toast({ message: 'Lagret', tone: 'success', icon: 'check' });
-            onDone();
-          } catch {
-            toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
-          }
-        }}
-      />
-    </View>
-  );
-}
-
-/** Only the fields that have something in them. */
-export function cleanFields(values: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
 }

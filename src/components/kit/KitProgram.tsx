@@ -1,17 +1,16 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
+import { Button, Card, Text, useToast } from '@/components/ui';
 import type { ActivityDetailsData, PlannerEvent, ProgramItem } from '@/data/types';
 import { useSetActivityDetails } from '@/data/hooks';
-import { activityType, partLabel, sortProgram } from '@/lib/activities';
+import { activityType, partSpec, sortProgram } from '@/lib/activities';
 import { isKidsPoint, kidsTime, kidsTimePassed } from '@/lib/countdown';
 import { today } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
 
 import { NewYearCountdown } from './NewYearCountdown';
-import { ProgramEditor } from './ProgramEditor';
+import { PartHead } from './PartHead';
 
 type Props = {
   program: ProgramItem[];
@@ -23,6 +22,8 @@ type Props = {
   details?: ActivityDetailsData | null;
   /** Children coming («Hvem kommer»): the organizer is offered the children's own countdown. */
   kidsComing?: number;
+  /** «Endre» (usePlanParts). */
+  onEdit?: () => void;
 };
 
 /** The point going on now: the last one that has started, on the day itself (after midnight counts too). */
@@ -49,20 +50,19 @@ function nowIndex(items: ProgramItem[], date: string | null | undefined): number
 }
 
 /** «Program»: a timeline from the first point to the last, with what is going on now. */
-export function KitProgram({ program, date, event, typeId, details, kidsComing = 0 }: Props) {
+export function KitProgram({ program, date, event, typeId, details, kidsComing = 0, onEdit }: Props) {
   const colors = useColors();
   const toast = useToast();
   const save = useSetActivityDetails();
-  const [editOpen, setEditOpen] = useState(false);
   const items = sortProgram(program);
   const now = nowIndex(items, date);
   const canEdit = !!event && !!typeId;
   const newYear = typeId === 'new_year';
-  const label = partLabel(activityType(typeId), 'program');
+  const { label, icon, tone } = partSpec(activityType(typeId), 'program');
   // Children are coming and the evening has nothing for them yet: one tap adds their own countdown
   // (while there's still time for it).
   const offerKids = canEdit && newYear && kidsComing > 0 && !items.some(isKidsPoint) && !details?.kidsOffered && !kidsTimePassed(date, items);
-  if (!items.length && !canEdit) return null;
+  if (!items.length && !offerKids && !newYear) return null;
 
   const saveDetails = async (next: ActivityDetailsData, message: string) => {
     try {
@@ -82,19 +82,7 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
 
   return (
     <Card style={{ gap: spacing.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Icon name="clock" size={16} color="primary" />
-        <Text variant="headline" style={{ flex: 1 }}>
-          {label}
-        </Text>
-        {canEdit ? (
-          <PressableScale onPress={() => setEditOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Endre ${label.toLowerCase()}met`}>
-            <Text variant="footnote" color="primary">
-              {items.length ? 'Endre' : 'Legg til'}
-            </Text>
-          </PressableScale>
-        ) : null}
-      </View>
+      <PartHead icon={icon} tone={tone} title={label} action={onEdit ? { label: items.length ? 'Endre' : 'Legg til', says: `Endre ${label.toLowerCase()}met`, onPress: onEdit } : undefined} />
 
       {newYear ? <NewYearCountdown date={date} program={items} /> : null}
 
@@ -119,11 +107,7 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
         </View>
       ) : null}
 
-      {!items.length ? (
-        <Text variant="footnote" color="textSecondary">
-          Legg inn hva som skjer når, så vet alle hva de kommer til.
-        </Text>
-      ) : (
+      {items.length ? (
         <View>
           {items.map((p, i) => {
             const past = now >= 0 && i < now;
@@ -185,38 +169,7 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
             );
           })}
         </View>
-      )}
-
-      {canEdit ? (
-        <Sheet visible={editOpen} onClose={() => setEditOpen(false)} title={label} subtitle="Alle som er med ser endringen." scroll>
-          <EditProgram key={`${editOpen}`} initial={items} event={event!} typeId={typeId!} details={details ?? null} onDone={() => setEditOpen(false)} />
-        </Sheet>
       ) : null}
     </Card>
-  );
-}
-
-function EditProgram({ initial, event, typeId, details, onDone }: { initial: ProgramItem[]; event: PlannerEvent; typeId: string; details: ActivityDetailsData | null; onDone: () => void }) {
-  const toast = useToast();
-  const save = useSetActivityDetails();
-  const [items, setItems] = useState(initial);
-  return (
-    <View style={{ gap: spacing.lg }}>
-      <ProgramEditor value={items} onChange={setItems} />
-      <Button
-        title="Lagre"
-        variant="ink"
-        loading={save.isPending}
-        onPress={async () => {
-          try {
-            await save.mutateAsync({ eventId: event.id, type: typeId, details: { ...(details ?? event.activityDetails ?? {}), program: sortProgram(items) } });
-            toast({ message: 'Programmet er lagret', tone: 'success', icon: 'check' });
-            onDone();
-          } catch {
-            toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
-          }
-        }}
-      />
-    </View>
   );
 }

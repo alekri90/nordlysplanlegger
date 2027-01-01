@@ -14,7 +14,7 @@ import { OwnPartForm } from '@/components/kit/OwnPartForm';
 import { PartRow } from '@/components/kit/PartRow';
 import { ProgramEditor } from '@/components/kit/ProgramEditor';
 import { BottomBar, Button, Card, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
-import { canHaveParts, kitActivity, MAX_OWN_PARTS, partSpec, partsFor, type BlockId, type KitActivityType } from '@/lib/activities';
+import { canHaveParts, kitActivity, MAX_OWN_PARTS, partHelp, partSpec, partsFor, type BlockId } from '@/lib/activities';
 import { defaultCoverFor, thumb } from '@/lib/categories';
 import { cinemaTitle } from '@/lib/cinema';
 import { daysBetween } from '@/lib/dates';
@@ -143,7 +143,7 @@ export default function CreateDetails() {
                 {[
                   ...rows.map((p) => <PartRow key={p.id} icon={p.icon} tone={p.tone} title={p.short} line={draftPartLine(draft, p.id)} onPress={() => show({ part: p.id })} />),
                   ...(votes.length ? [<PartRow key="votes" icon="bar-chart-2" tone="Lilac" title={votes.length === 1 ? 'Avstemning' : 'Avstemninger'} line={votes.map((q) => q.short).join(' · ')} onPress={() => router.push('/create/ask')} />] : []),
-                  ...own.map((p) => <PartRow key={p.id} icon="edit-3" tone={p.tone} title={p.title} line={p.text || p.url || ''} onPress={() => show({ own: p.id })} />),
+                  ...own.map((p) => <PartRow key={p.id} icon="info" tone={p.tone} title={p.title} line={p.text || p.url || ''} onPress={() => show({ own: p.id })} />),
                 ].map((row, i) => (
                   <View key={row.key}>
                     {i ? <Divider /> : null}
@@ -276,26 +276,6 @@ export default function CreateDetails() {
       </Sheet>
     </Screen>
   );
-}
-
-/** What the part does for the guests, where it isn't said by what there is to fill in. */
-function partHelp(type: KitActivityType, id: BlockId): string {
-  switch (id) {
-    case 'program':
-      return 'Hva som skjer, og når. Trykk på et punkt for å endre det.';
-    case 'bring':
-      return 'Trykk på det dere trenger. Gjestene tar på seg det de vil, og du kan spørre noen direkte.';
-    case 'split':
-      return 'Alle legger inn det de har lagt ut for, og appen regner ut hvem som skylder hvem.';
-    case 'rides':
-      return 'Noen tilbyr plasser i bilen, andre blir med.';
-    case 'plus_one':
-      return 'Gjestene svarer om de tar med noen når de sier ja. Alle telles med.';
-    case 'diet':
-      return 'Gjestene skriver allergier og kostbehov når de svarer. Bare du ser svarene.';
-    default:
-      return partSpec(type, id).hint;
-  }
 }
 
 function SignupPart() {

@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { ChatLine, openChat, useChatNews } from '@/components/chat/ChatLine';
+import { chatPeople } from '@/components/chat/NewChatSheet';
 import { TimePicker } from '@/components/create/TimePicker';
 import { useActivityChange } from '@/components/event/ChangeActivity';
 import { PollList } from '@/components/poll/PollCard';
@@ -24,14 +26,15 @@ import { tellThemLine, toldNowLine, withoutPush } from '@/lib/reach';
 import { hasResponded, rankDateOptions, responseProgress } from '@/lib/ranking';
 import { useMe } from '@/state/session';
 import { radius, spacing, useColors } from '@/theme';
-import { roleActivity } from '@/lib/activities';
+import { canHaveParts, kitActivity, roleActivity } from '@/lib/activities';
+import { ActivityKit } from './ActivityKit';
 import { ActivityRoleCard } from './ActivityRoleCard';
-import { AddRow } from './AddRow';
 import { CalendarConflict } from './CalendarConflict';
 import { DateResultRow } from './DateResultRow';
 import { EventMessages } from './EventMessages';
 import { useMemberActions } from './MemberMenu';
 import { DeadlineSetting, MinimumSetting } from './PlanningSettings';
+import { usePlanParts } from './PlanParts';
 import { RemindButton } from './RemindButton';
 import { ShareSheet } from './ShareSheet';
 
@@ -100,6 +103,18 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
   const [shareOpen, setShareOpen] = useState(false);
   const written = useEventMessages(event.id).data;
   const [writing, setWriting] = useState(false);
+  const chatOn = chatPeople(event) > 1;
+  const news = useChatNews({ eventId: event.id });
+  // What the plan holds can be put together while the day is being found: the guests see it with the invitation.
+  const kit = kitActivity(event.activityType);
+  const parts = usePlanParts({
+    event,
+    canChange: true,
+    others: [
+      polls.data?.length === 0 && { key: 'vote', icon: 'bar-chart-2', tone: 'Lilac', label: 'Avstemning', hint: 'Lag en avstemning', onPress: () => router.push({ pathname: '/poll/new', params: { eventId: event.id } }) },
+      !alone && written?.length === 0 && !writing && { key: 'message', icon: 'volume-2', tone: 'Peach', label: 'Beskjed', hint: 'Send en beskjed til alle', onPress: () => setWriting(true) },
+    ],
+  });
 
   // Svarfrist and minimum, edited in a sheet.
   const firstDate = event.options[0]?.date ?? null;
@@ -300,16 +315,17 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       ) : null}
     </View>
   );
-  const messages = <EventMessages eventId={event.id} isOrganizer writing={writing} onWriting={setWriting} tellThem={tellThem} />;
+  const messages = (
+    <View style={{ gap: spacing.md }}>
+      {chatOn ? <ChatLine chat={{ eventId: event.id }} /> : null}
+      <EventMessages eventId={event.id} isOrganizer writing={writing} onWriting={setWriting} tellThem={tellThem} />
+      {kit && canHaveParts(kit) ? <ActivityKit event={event} type={kit} isOrganizer onPart={parts.open} /> : null}
+    </View>
+  );
   const pollList = (
     <View style={{ gap: spacing.xl }}>
-      {polls.data?.length ? <PollList fold polls={polls.data} pollRef={{ eventId: event.id }} canCreate activity={{ current: event.activityType ?? null, change: activityChange.run, pending: activityChange.pending }} /> : null}
-      <AddRow
-        items={[
-          !alone && written?.length === 0 && !writing && { icon: 'message-circle', label: 'Beskjed', alone: 'Send en beskjed til alle', onPress: () => setWriting(true) },
-          polls.data?.length === 0 && { icon: 'bar-chart-2', label: 'Avstemning', alone: 'Lag en avstemning', onPress: () => router.push({ pathname: '/poll/new', params: { eventId: event.id } }) },
-        ]}
-      />
+      {polls.data?.length ? <PollList fold polls={polls.data} pollRef={{ eventId: event.id }} canCreate activity={event.activityDetails?.blocks ? undefined : { current: event.activityType ?? null, change: activityChange.run, pending: activityChange.pending }} /> : null}
+      {parts.tiles()}
     </View>
   );
   const lockButton = (
@@ -391,6 +407,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
           <Header
             right={
               <View style={{ flexDirection: 'row' }}>
+                {chatOn ? <IconButton icon="message-circle" badge={news} accessibilityLabel="Chat" onPress={() => openChat({ eventId: event.id })} /> : null}
                 <IconButton icon="edit-2" accessibilityLabel="Endre detaljer" onPress={() => router.push(`/event/${event.id}/edit`)} />
                 <IconButton icon="user-plus" accessibilityLabel="Inviter flere" onPress={() => router.push(`/event/${event.id}/invite`)} />
               </View>
@@ -414,6 +431,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       )}
 
       {people.element}
+      {parts.sheet}
       <ShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} event={event} />
 
       <Sheet visible={confirmOpen} onClose={() => setConfirmOpen(false)} title={selected ? `Lås ${optionLabel({ ...selected.option, startTime: null }).replace(/^./, (c) => c.toLowerCase())}?` : ''} subtitle={toldNowLine(event.members, noPush, 'får beskjed med en gang.') || undefined} scroll>

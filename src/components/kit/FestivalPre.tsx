@@ -51,7 +51,7 @@ export function PreCard({ v, kitRef, event, actions, run }: Props) {
   return (
     <>
       <Card style={{ gap: spacing.lg }}>
-        <View style={{ gap: spacing.xs }}>
+        <View style={{ gap: spacing.sm }}>
           <Heading icon="home" title="Vorspiel" />
           {waits && v.setup.pre ? <Note>Dere møtes først, dagene dere velger. Sted og klokkeslett bestemmes når dagen er klar.</Note> : !days.length ? <Note>Skal dere møtes først? Legg det til nå, og bestem sted og klokkeslett når det passer.</Note> : null}
         </View>

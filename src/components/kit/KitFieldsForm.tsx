@@ -6,7 +6,7 @@ import { haptics } from '@/lib/haptics';
 import { spacing } from '@/theme';
 
 type Props = {
-  type: KitActivityType;
+  type?: KitActivityType;
   values: Record<string, string>;
   onChange: (key: string, value: string) => void;
   /** Which fields (a holiday: its own and those of the parts that are on); default the type's own. */
@@ -17,7 +17,7 @@ type Props = {
  * A type's own fields: choices as chips (tap again to clear), numbers with their unit, text.
  * Fields with a group («Meny») are shown together under it. Everything is optional.
  */
-export function KitFieldsForm({ type, values, onChange, fields = type.kit.fields }: Props) {
+export function KitFieldsForm({ type, values, onChange, fields = type?.kit.fields ?? [] }: Props) {
   const sections: { group: string | undefined; fields: KitField[] }[] = [];
   for (const f of fields) {
     const last = sections[sections.length - 1];

@@ -1,20 +1,16 @@
 import { View } from 'react-native';
 
+import { PartHead } from '@/components/kit/PartHead';
 import { Icon, IconButton, PressableScale, Text, type IconName } from '@/components/ui';
 import { spacing } from '@/theme';
 
 /** The top of each card in the festival plan. */
 export function Heading({ icon, title, action, settings }: { icon: IconName; title: string; action?: { label: string; hint?: string; onPress: () => void }; /** The gear in the corner. */ settings?: { label: string; onPress: () => void } }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-      <Icon name={icon} size={16} color="primary" />
-      <Text variant="headline" style={{ flex: 1 }}>
-        {title}
-      </Text>
-      {action ? <Link label={action.label} hint={action.hint} onPress={action.onPress} /> : null}
+    <PartHead icon={icon} title={title} action={action ? { label: action.label, says: action.hint ?? `${action.label}: ${title}`, onPress: action.onPress } : undefined}>
       {/* A full-size button that doesn't make the line any taller. */}
       {settings ? <IconButton icon="settings" accessibilityLabel={settings.label} onPress={settings.onPress} style={{ margin: -spacing.md }} /> : null}
-    </View>
+    </PartHead>
   );
 }
 

@@ -8,6 +8,7 @@ import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
 
 import { kitError } from './kitShared';
+import { PartHead } from './PartHead';
 
 /** Car sharing: offer seats, or hop in with someone who has room. */
 export function KitRides({ kit, kitRef }: { kit: EventKit; kitRef: KitRef }) {
@@ -35,17 +36,13 @@ export function KitRides({ kit, kitRef }: { kit: EventKit; kitRef: KitRef }) {
 
   return (
     <Card style={{ gap: spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Icon name="truck" size={16} color="primary" />
-        <Text variant="headline" style={{ flex: 1 }}>
-          Samkjøring
-        </Text>
+      <PartHead icon="truck" tone="Sky" title="Samkjøring">
         {kit.rides.length ? (
           <Text variant="footnote" color={free ? 'primary' : 'textSecondary'}>
             {free ? `${free} ledig${free === 1 ? '' : 'e'} sete${free === 1 ? '' : 'r'}` : 'Fullt'}
           </Text>
         ) : null}
-      </View>
+      </PartHead>
 
       {kit.rides.map((r, i) => (
         <View key={r.id}>

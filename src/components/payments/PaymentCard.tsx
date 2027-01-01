@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { PartHead } from '@/components/kit/PartHead';
 import { Button, Card, Divider, Icon, PressableScale, Text, useToast } from '@/components/ui';
 import { useEventPayments, usePaymentActions, usePayPhone } from '@/data/hooks';
 import type { EventPayment, EventPayments, KitRef, PaymentAction, PayPhone } from '@/data/types';
@@ -82,17 +83,13 @@ export function PaymentCard({ kitRef, eventId, listed = false, answers, style }:
 
   return (
     <Card style={[{ gap: spacing.md }, style]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Icon name="credit-card" size={16} color="primary" />
-        <Text variant="headline" style={{ flex: 1 }}>
-          Betaling
-        </Text>
+      <PartHead icon="credit-card" tone="Rose" title="Betaling">
         {data.collectedAt && data.payments.length ? (
           <Text variant="footnote" color={open ? 'textSecondary' : 'success'}>
             {open ? `${data.payments.length - open} av ${data.payments.length} gjort opp` : 'Alt er gjort opp'}
           </Text>
         ) : null}
-      </View>
+      </PartHead>
 
       {mine.map((p) => (
         <MyDebt key={p.id} p={p} run={run} busy={act.isPending} />

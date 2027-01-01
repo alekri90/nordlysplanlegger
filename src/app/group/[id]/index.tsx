@@ -1,8 +1,9 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { ChatLine, openChat, useChatNews } from '@/components/chat/ChatLine';
 import { Missing } from '@/components/Missing';
 import { EventHero } from '@/components/event/EventHero';
 import { groupNextLine } from '@/components/group/GroupCard';
@@ -15,7 +16,7 @@ import { PollList } from '@/components/poll/PollCard';
 import { useAskOnArrival } from '@/components/questions/ask';
 import { confirmDestructive, PersonSheet } from '@/components/people/PersonSheet';
 import { ReportForm } from '@/components/people/ReportSheet';
-import { BottomBar, Button, Card, Divider, IconButton, ListRow, PageSkeleton, Screen, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
+import { BottomBar, Button, Card, Divider, IconButton, ListRow, PageSkeleton, Screen, SectionHeader, Sheet, Text, TileGrid, ToneTile, useToast } from '@/components/ui';
 import { useEvent, useGangPlan, useGroup, useLeaveGroup, usePolls, useRemoveGroupMember, useSetGroupMemberRole } from '@/data/hooks';
 import type { GroupMember } from '@/data/types';
 import { daysBetween, formatDayMonth, today } from '@/lib/dates';
@@ -30,8 +31,8 @@ const ROLE_LABEL: Record<GroupMember['role'], string | undefined> = { owner: 'Ei
 
 /** A crew that meets again and again. The main action: plan something — everyone pre-selected. */
 export default function GroupScreen() {
-  // `svar`: from a notification about a vote.
-  const { id, svar } = useLocalSearchParams<{ id: string; svar?: string }>();
+  // `svar`: from a notification about a vote. `chat`: from a push in the browser about something written in the chat.
+  const { id, svar, chat } = useLocalSearchParams<{ id: string; svar?: string; chat?: string }>();
   const colors = useColors();
   const toast = useToast();
   const me = useMe();
@@ -52,7 +53,9 @@ export default function GroupScreen() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [selected, setSelected] = useState<GroupMember | null>(null);
+  const news = useChatNews({ groupId: id });
 
+  if (chat === '1') return <Redirect href={{ pathname: '/group/[id]/chat', params: { id } }} />;
   if (group.isLoading) return <Screen><PageSkeleton /></Screen>;
   if (!gang) return <Missing query={group} icon="cloud-off" title="Fant ikke gjengen" body="Du er kanskje ikke med i den lenger." action="Prøv igjen" onAction={() => void group.refetch()} />;
 
@@ -66,6 +69,13 @@ export default function GroupScreen() {
   const plan = () => {
     prefillFromGroup(g, me?.id);
     router.push('/create');
+  };
+  // A plan that is put together already, with everybody in the gang on it.
+  const ready = () => {
+    prefillFromGroup(g, me?.id);
+    // The one they choose gives the name, not what the gang usually does.
+    setDraft({ title: '' });
+    router.push({ pathname: '/create/ready', params: { gjeng: '1' } });
   };
   // «Sist gang» → the same again: same people as the group is now, the same weekday, the dates left to pick.
   const repeat = () => {
@@ -133,7 +143,12 @@ export default function GroupScreen() {
           imageUrl={g.coverImageUrl.replace(/w=\d+/, 'w=1200')}
           height={270}
           dim
-          right={<IconButton icon="more-horizontal" variant="glass" accessibilityLabel="Flere valg" onPress={() => setMoreOpen(true)} />}
+          right={
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              {registered > 1 ? <IconButton icon="message-circle" variant="glass" badge={news} accessibilityLabel="Chat" onPress={() => openChat({ groupId: g.id })} /> : null}
+              <IconButton icon="more-horizontal" variant="glass" accessibilityLabel="Flere valg" onPress={() => setMoreOpen(true)} />
+            </View>
+          }
         >
           <Text variant="display" style={{ color: '#fff' }} accessibilityRole="header">
             {g.emoji ? `${g.emoji} ` : ''}
@@ -152,6 +167,8 @@ export default function GroupScreen() {
               {g.description}
             </Text>
           ) : null}
+
+          {registered > 1 ? <ChatLine chat={{ groupId: g.id }} style={{ marginBottom: spacing.md }} /> : null}
 
           <Animated.View entering={FadeInDown.duration(320)}>
             <Card style={{ flexDirection: 'row' }}>
@@ -206,7 +223,13 @@ export default function GroupScreen() {
           ) : null}
 
           <View style={{ marginTop: spacing.xxl }}>
-            <PollList polls={polls.data ?? []} pollRef={{ groupId: g.id }} canCreate onPlan={planIdea} title={polls.data?.length ? 'Avstemninger' : 'Hva gjør vi neste gang?'} emptyHint="Foreslå noen ideer – gjengen stemmer, vinneren blir neste plan" />
+            {polls.data?.length ? <PollList polls={polls.data} pollRef={{ groupId: g.id }} canCreate onPlan={planIdea} title="Avstemninger" /> : <SectionHeader title="Hva gjør vi neste gang?" />}
+            <View style={{ marginTop: polls.data?.length ? spacing.md : 0 }}>
+              <TileGrid columns={2}>
+                {polls.data?.length ? null : <ToneTile icon="bar-chart-2" tone="Lilac" label="Lag en avstemning" plus onPress={() => router.push({ pathname: '/poll/new', params: { groupId: g.id } })} hint="Foreslå noen ideer, så stemmer gjengen" />}
+                <ToneTile icon="layers" tone="Peach" label="Ferdige opplegg" onPress={ready} hint="Velg et opplegg som er klart, med gjengen invitert" />
+              </TileGrid>
+            </View>
           </View>
 
           <GroupJoinRequests group={g} style={{ marginTop: spacing.xxl }} />

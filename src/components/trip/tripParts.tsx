@@ -1,5 +1,6 @@
 import { Linking, View } from 'react-native';
 
+import { PartHead } from '@/components/kit/PartHead';
 import { Button, Icon, PressableScale, Text, useToast, type IconName } from '@/components/ui';
 import type { KitRef, Trip } from '@/data/types';
 import { namesText } from '@/lib/planning';
@@ -47,17 +48,13 @@ export function useRun() {
 
 export function CardTitle({ icon, title, right }: { icon: IconName; title: string; right?: string | null }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm }}>
-      <Icon name={icon} size={16} color="primary" />
-      <Text variant="headline" style={{ flexGrow: 1 }}>
-        {title}
-      </Text>
+    <PartHead icon={icon} title={title}>
       {right ? (
         <Text variant="footnote" color="textSecondary">
           {right}
         </Text>
       ) : null}
-    </View>
+    </PartHead>
   );
 }
 

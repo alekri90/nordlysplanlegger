@@ -17,6 +17,7 @@ import { radius, spacing, useColors } from '@/theme';
 
 import { BindingCheck, TicketCountsPicker } from './CinemaJoin';
 import { VippsButton } from '@/components/payments/VippsButton';
+import { PartHead } from './PartHead';
 
 type Props = {
   kitRef: KitRef;
@@ -55,13 +56,9 @@ export function KitCinema({ kitRef, eventId, adultOre, fields }: Props) {
 
   return (
     <Card style={{ gap: spacing.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Icon name="film" size={16} color="primary" />
-        <Text variant="headline" style={{ flex: 1 }}>
-          Billetter
-        </Text>
+      <PartHead icon="film" tone="Lilac" title="Billetter">
         {c.booked ? <Text variant="footnote" color="success">Bestilt</Text> : null}
-      </View>
+      </PartHead>
       {c.organizer && eventId ? (
         <OrganizerPart c={c} eventId={eventId} options={options} run={run} busy={actions.ticket.isPending} bookBy={fields.bookBy} />
       ) : (

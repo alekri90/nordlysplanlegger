@@ -4,7 +4,7 @@ import { Linking, View } from 'react-native';
 
 import { confirmDestructive } from '@/components/people/PersonSheet';
 import { readSuggestion } from '@/components/trip/SuggestionSheet';
-import { Button, Card, Icon, IconButton, Input, PressableScale, Sheet, Text, useToast, type IconName } from '@/components/ui';
+import { Button, Card, Icon, IconButton, Input, PressableScale, Sheet, Text, ToneIcon, useToast, type IconName } from '@/components/ui';
 import { usePollActions } from '@/data/hooks';
 import type { Poll, PollRef } from '@/data/types';
 import { haptics } from '@/lib/haptics';
@@ -130,10 +130,8 @@ export function PollCard({ poll, pollRef, onPlan, activity, fold }: { poll: Poll
 
   return (
     <Card style={{ gap: spacing.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
-        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={KIND_ICON[poll.kind]} size={16} tint={colors.primaryOnSoft} />
-        </View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
+        <ToneIcon icon={KIND_ICON[poll.kind]} tone="Lilac" size={36} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="headline">{poll.question}</Text>
           {poll.subtitle ? (

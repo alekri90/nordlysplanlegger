@@ -9,8 +9,9 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RepeatEditor } from '@/components/create/RepeatEditor';
-import { ActivityKit, emptyInfo, PartsSheet } from '@/components/event/ActivityKit';
-import { AddRow } from '@/components/event/AddRow';
+import { ChatLine, openChat, useChatNews } from '@/components/chat/ChatLine';
+import { chatPeople } from '@/components/chat/NewChatSheet';
+import { ActivityKit } from '@/components/event/ActivityKit';
 import { AskRow } from '@/components/event/AskRow';
 import { CinemaJoinSheet } from '@/components/kit/CinemaJoin';
 import { ActivityRoleCard, RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
@@ -26,6 +27,7 @@ import { TripPlan } from '@/components/trip/TripPlan';
 import { PayPhoneCard, usePayPhoneFirst } from '@/components/payments/PayPhone';
 import { usePlanMoney } from '@/components/payments/usePlanMoney';
 import { PhotoViewer } from '@/components/event/PhotoViewer';
+import { usePlanParts } from '@/components/event/PlanParts';
 import { useActivityChange } from '@/components/event/ChangeActivity';
 import { prePollIds } from '@/components/kit/FestivalPre';
 import { OrganizeCard } from '@/components/organize/OrganizeCard';
@@ -79,7 +81,7 @@ import { SIGNUP_CLOSED, signupClosed, signupNote } from '@/lib/signupUntil';
 import { invitedLine, inviters } from '@/lib/inviters';
 import { countdown, firstName, timePart } from '@/lib/eventText';
 import { isNoNetwork } from '@/lib/network';
-import { activityType, blockOn, countsHeads, defaultBlocks, dietOn, isNewerType, kitActivity, roleActivity, tasksOn } from '@/lib/activities';
+import { activityType, blockOn, countsHeads, dietOn, isNewerType, kitActivity, roleActivity, tasksOn } from '@/lib/activities';
 import { myHousehold } from '@/lib/eventTasks';
 import { ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { signupStep } from '@/lib/festivalSignup';
@@ -100,10 +102,12 @@ import { gutter, radius, spacing, useColors, useTheme } from '@/theme';
 export default function EventScreen() {
   // `folg`: from a notification about someone it can't reach («Del lenken»): opens their link.
   // `svar`: from one that asks for an answer: what waits comes at once.
-  const { id, fane, folg, svar } = useLocalSearchParams<{ id: string; fane?: string; folg?: string; svar?: string }>();
+  // `chat`: from a push in the browser about something written in the chat.
+  const { id, fane, folg, svar, chat } = useLocalSearchParams<{ id: string; fane?: string; folg?: string; svar?: string; chat?: string }>();
   const me = useMe();
   const event = useEvent(id);
   useAskOnArrival(svar === '1' && !!me, { eventId: id });
+  if (chat === '1') return <Redirect href={{ pathname: '/event/[id]/chat', params: { id } }} />;
 
   if (event.isLoading) {
     return (
@@ -370,7 +374,6 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const taskActions = useTaskActions(e.id);
   const menus = useReadyMenus(kit, e, kitData);
   const [adding, setAdding] = useState(false);
-  const [partsOpen, setPartsOpen] = useState(false);
   // «Endre» at the bottom: how many we are, or that we can't come after all.
   const [answerOpen, setAnswerOpen] = useState(false);
   const [partyOpen, setPartyOpen] = useState(false);
@@ -394,7 +397,6 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   // What the plan doesn't have yet is one row at the bottom instead of an empty box each.
   const messages = useEventMessages(isOrganizer && e.status !== 'cancelled' ? e.id : undefined).data;
   const [writing, setWriting] = useState(false);
-  const [infoOpen, setInfoOpen] = useState(false);
   const canTheme = !!themeSpec && (isOrganizer || roleHolder) && e.status !== 'cancelled' && !isPast;
   const saveTheme = async (theme: string | null) => {
     try {
@@ -455,6 +457,26 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const interested = e.members.filter((m) => m.role === 'guest' && m.status === 'attending').length;
   const notInterested = e.members.filter((m) => m.role === 'guest' && m.status === 'declined').length;
 
+  // «Legg til»: what the plan doesn't have yet, and the sheet where a part is filled in, changed or taken away.
+  // (Where the vorspiel is stands with the festival.)
+  const inPlan = prePollIds(festivalQ.data);
+  const ownPolls = polls.data?.filter((p) => !inPlan.has(p.id)) ?? [];
+  const parts = usePlanParts({
+    event: e,
+    canChange: isOrganizer && e.status !== 'cancelled' && !roleHolder,
+    others: [
+      isOrganizer && !isPast && !!polls.data && !ownPolls.length && { key: 'vote', icon: 'bar-chart-2', tone: 'Lilac', label: 'Avstemning', hint: 'Lag en avstemning', onPress: () => router.push({ pathname: '/poll/new', params: { eventId: e.id } }) },
+      money.canLayOut && !money.any && { key: 'split', icon: 'credit-card', tone: 'Rose', label: 'Utlegg', hint: 'Legg til utlegg', onPress: () => openTab('money') },
+      isOrganizer && messages?.length === 0 && !writing && e.members.length > 1 && { key: 'message', icon: 'volume-2', tone: 'Peach', label: 'Beskjed', hint: 'Send en beskjed til alle', onPress: () => setWriting(true) },
+    ],
+    onAdded: (id) => openTab(id === 'split' ? 'money' : 'tasks'),
+    kept: money.any ? { split: 'Kan ikke tas bort når noen har lagt inn utlegg.' } : undefined,
+  });
+  // Everybody on the plan with an account, and somebody to write to.
+  const chatRef = { eventId: e.id };
+  const chatOn = e.status !== 'cancelled' && !roleHolder && mine?.status !== 'declined' && chatPeople(e) > 1;
+  const news = useChatNews(chatRef);
+
   const heroPart = (
     <View
       style={{
@@ -481,6 +503,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       <View style={{ position: 'absolute', top: insets.top + spacing.xs, left: gutter - 8, right: gutter - 8, flexDirection: 'row', justifyContent: 'space-between' }}>
         <IconButton icon="chevron-left" variant="glass" accessibilityLabel="Tilbake" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          {chatOn ? <IconButton icon="message-circle" variant="glass" badge={news} accessibilityLabel="Chat" onPress={() => openChat(chatRef)} /> : null}
           {canInvite ? <IconButton icon="user-plus" variant="glass" accessibilityLabel="Inviter" onPress={() => router.push(`/event/${e.id}/invite`)} /> : null}
           <IconButton icon={isOrganizer ? 'settings' : 'more-horizontal'} variant="glass" accessibilityLabel={isOrganizer ? 'Innstillinger' : 'Mer'} onPress={() => setMoreOpen(true)} />
         </View>
@@ -539,6 +562,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
           {whenLine}
         </Text>
       </View>
+      {chatOn ? <IconButton icon="message-circle" badge={news} accessibilityLabel="Chat" onPress={() => openChat(chatRef)} /> : null}
       <IconButton icon={isOrganizer ? 'settings' : 'more-horizontal'} accessibilityLabel={isOrganizer ? 'Innstillinger' : 'Mer'} onPress={() => setMoreOpen(true)} />
     </View>
   );
@@ -598,7 +622,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       style={{ marginTop: e.status === 'draft' ? spacing.sm : spacing.xl }}
     />
   ) : kit && e.status !== 'cancelled' ? (
-    <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} info={{ open: infoOpen, onClose: () => setInfoOpen(false) }} style={{ marginTop: spacing.xl }} />
+    <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} onPart={parts.open} style={{ marginTop: spacing.xl }} />
   ) : isNewerType(e.activityType) && e.status !== 'cancelled' ? (
     <UpdateAppCard style={{ marginTop: spacing.xl }} />
   ) : null;
@@ -649,9 +673,6 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   // Before it is collected: what was laid out and who pays whom, and then «Krev inn». What I am asked stands first.
   const moneyPart = <>{listed || money.note?.button === 'Svar' ? [expensePart, paymentPart] : [paymentPart, expensePart]}</>;
   const messagesPart = e.status !== 'cancelled' && !roleHolder ? <EventMessages eventId={e.id} isOrganizer={isOrganizer} writing={writing} onWriting={setWriting} tellThem={tellThem} style={{ marginTop: spacing.xl }} /> : null;
-  // Where the vorspiel is stands with the festival.
-  const inPlan = prePollIds(festivalQ.data);
-  const ownPolls = polls.data?.filter((p) => !inPlan.has(p.id)) ?? [];
   const pollsPart = e.status !== 'cancelled' && !roleHolder && ownPolls.length ? (
     <View style={{ marginTop: spacing.xl }}>
       <PollList polls={ownPolls} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast && !e.activityDetails?.blocks ? pollActivity : undefined} fold />
@@ -681,22 +702,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       <LinkedText variant="body">{e.description}</LinkedText>
     </Card>
   ) : null;
-  const parts = e.activityDetails?.blocks ?? (kit ? defaultBlocks(kit) : []);
-  const hasMoreParts = !!kit?.kit.blocks?.some((b) => b.id !== 'polls' && !parts.includes(b.id));
-  const infoLabel = isOrganizer ? emptyInfo(kit, e.activityDetails) : null;
-  const addPart = e.status === 'cancelled' || roleHolder ? null : (
-    <AddRow
-      items={[
-        isOrganizer && messages?.length === 0 && !writing && e.members.length > 1 && { icon: 'message-circle', label: 'Beskjed', alone: 'Send en beskjed til alle', onPress: () => setWriting(true) },
-        isOrganizer && !isPast && polls.data && !ownPolls.length && { icon: 'bar-chart-2', label: 'Avstemning', alone: 'Lag en avstemning', onPress: () => router.push({ pathname: '/poll/new', params: { eventId: e.id } }) },
-        money.canLayOut && !money.any && { icon: 'credit-card', label: 'Utlegg', alone: 'Legg til utlegg', onPress: () => openTab('money') },
-        heads && isOrganizer && !isPast && !!e.selectedDate && !e.signupUntil && blockOn(kit!, e.activityDetails, 'signup') && { icon: 'clock', label: 'Påmeldingsfrist', alone: 'Velg siste dag å melde seg på', onPress: () => setPartsOpen(true) },
-        heads && isOrganizer && !isPast && hasMoreParts && { icon: 'grid', label: 'Flere deler', alone: 'Legg til flere deler', onPress: () => setPartsOpen(true) },
-        !!infoLabel && { icon: 'info', label: infoLabel, alone: `Legg til ${infoLabel.toLowerCase()}`, onPress: () => setInfoOpen(true) },
-      ]}
-      style={{ marginTop: spacing.xxl }}
-    />
-  );
+  const addPart = e.status === 'cancelled' || roleHolder ? null : parts.tiles({ marginTop: spacing.xxl });
   const photosPart = e.photos.length || canAddPhotos ? (
     <View ref={photosAt} onLayout={showPhotos} collapsable={false} style={{ marginTop: spacing.xl, gap: spacing.md }}>
       <Text variant="title3" accessibilityRole="header">
@@ -952,6 +958,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   /** What stands to the right on a computer is left out of the plan there. */
   const planPart = (side: boolean) => (
     <>
+      {chatOn ? <ChatLine chat={chatRef} style={{ marginTop: spacing.lg }} /> : null}
       {side ? null : <View style={{ marginTop: spacing.lg }}>{factsPart}</View>}
       {aboutPart}
       {isOrganizer ? null : messagesPart}
@@ -1115,7 +1122,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
           )}
         </>
       ) : null}
-      {kit?.kit.blocks && !trip && isOrganizer ? <PartsSheet visible={partsOpen} onClose={() => setPartsOpen(false)} type={kit} event={e} /> : null}
+      {parts.sheet}
       {isOwner ? (
         <Sheet visible={rolesOpen} onClose={() => { setRolesOpen(false); setAppOnly(null); }} title="Medarrangører og plasser" scroll>
           {roles ? <SeriesPeopleEditor members={e.members} value={roles} onChange={setRoles} recurring={!!e.series} lock={<AppRequiredSetting value={appOnly ?? !!e.appRequired} onChange={setAppOnly} />} /> : null}
@@ -1225,7 +1232,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
             onRemind={() => openAfterMore(() => void reminder.send())}
             tellThem={tellThem}
             autoRemind={kitData?.tasks && !trip && !festival ? { on: kitData.tasks.remind, onChange: (on) => taskActions.setRemind.mutateAsync(on) } : undefined}
-            onParts={kit?.kit.blocks && !trip ? () => openAfterMore(() => setPartsOpen(true)) : undefined}
+            onParts={parts.canAdd ? () => openAfterMore(() => parts.open?.('all')) : undefined}
             onCalendar={() => {
               setMoreOpen(false);
               void calendar();

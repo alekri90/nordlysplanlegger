@@ -10,6 +10,7 @@ import { formatKr, parseKr } from '@/lib/price';
 import { spacing, useColors } from '@/theme';
 
 import { kitError } from './kitShared';
+import { PartHead } from './PartHead';
 
 /**
  * Poker: the buy-in and the pot before, the score and who owes whom after. The organizer keeps
@@ -44,12 +45,7 @@ export function KitPoker({ kit, kitRef, event }: { kit: EventKit; kitRef: KitRef
 
   return (
     <Card style={{ gap: spacing.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Icon name="award" size={16} color="primary" />
-        <Text variant="headline" style={{ flex: 1 }}>
-          Potten og oppgjør
-        </Text>
-      </View>
+      <PartHead icon="award" tone="Lilac" title="Potten og oppgjør" />
       <Text variant="footnote" color="textSecondary">
         {buyIn ? `Buy-in ${formatKr(buyIn)} per spiller. ` : 'Ingen buy-in er satt. '}
         {kit.poker.length ? `Potten er ${formatKr(s.potOre)} (${kit.poker.reduce((n, p) => n + p.buyIns, 0)} buy-ins).` : 'Spillerne føres inn når kvelden starter.'}

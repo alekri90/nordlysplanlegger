@@ -11,6 +11,8 @@ import { AppLogo, BRAND } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
 import { AppGate } from '@/components/event/AppGate';
 import { confirmDecline } from '@/components/event/confirmDecline';
+import { ChatInApp } from '@/components/chat/ChatInApp';
+import { ChatLine } from '@/components/chat/ChatLine';
 import { EventMessages } from '@/components/event/EventMessages';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
 import { useAppFirst } from '@/components/event/useAppFirst';
@@ -184,6 +186,7 @@ export function TripInvitation({ invite, fromCard }: { invite: InviteView; /** O
               {e.description}
             </Text>
           ) : null}
+          {me && !isOrganizer && (planning || going) ? <ChatLine chat={{ eventId: e.id }} /> : null}
           {me && !isOrganizer ? <EventMessages eventId={e.id} isOrganizer={false} /> : null}
           {!isOrganizer && (planning || going) ? (polls.data ?? []).map((p) => <PollCard key={p.id} poll={p} pollRef={kitRef} fold />) : null}
           {going && kit?.bring.length ? (
@@ -193,6 +196,7 @@ export function TripInvitation({ invite, fromCard }: { invite: InviteView; /** O
           ) : null}
           {going ? <PaymentCard kitRef={kitRef} /> : null}
           {going ? <ExpenseCard kitRef={kitRef} /> : null}
+          {!me && (planning || going) && !closed ? <ChatInApp token={invite.token} /> : null}
           {!me ? (
             <Text variant="caption" align="center" style={{ color: 'rgba(255,255,255,0.65)', marginTop: spacing.xl }}>
               Sendt med Samle gjengen. {BRAND.tagline} {locked ? 'Den er gratis å bruke.' : 'Du trenger ikke app eller konto for å svare.'}
