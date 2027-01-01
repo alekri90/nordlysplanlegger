@@ -582,6 +582,8 @@ export function createSeed(): DemoState {
     ],
     inviteToken: 'brygga-demo',
   });
+  // Everybody may invite, and those who come by the link need an account.
+  Object.assign(summerInvite, { guestsCanInvite: true, appRequired: true });
 
   // --- Tacokveld: I am a guest, and haven't picked anything yet -----------------
   const taco: PlannerEvent = {

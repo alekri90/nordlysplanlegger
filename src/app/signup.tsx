@@ -4,18 +4,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 
-import { EmailHint, NoCode } from '@/components/people/EmailHint';
+import { CodeSent, EmailHint, NoCode } from '@/components/people/EmailHint';
 import { FriendButton } from '@/components/people/FriendButton';
+import { PhoneField, phoneFits } from '@/components/people/PhoneField';
 import { UsernameField } from '@/components/people/UsernameField';
 import { Avatar, BottomBar, Button, Card, Confetti, Divider, Header, Icon, Input, ListRow, PressableScale, Screen, ScreenScroll, Tag, Text, useToast, type IconName } from '@/components/ui';
 import { repo } from '@/data';
 import { queryClient, useGroups, useInvite, usePublicProfile, useUpdateProfile } from '@/data/hooks';
-import { codeSentTo, forgetCodeSent, rememberCodeSent } from '@/lib/codeSent';
+import { codeSentPhone, codeSentTo, forgetCodeSent, rememberCodeSent } from '@/lib/codeSent';
 import { firstName } from '@/lib/eventText';
 import { setPendingClaimToken } from '@/lib/guestIdentity';
 import { normalizeUsername, usernameFromName } from '@/lib/username';
 import { isNoNetwork, NO_NETWORK } from '@/lib/network';
 import { onEnter } from '@/lib/onEnter';
+import { keepRegisteredPhone } from '@/lib/registerPhone';
 import { useMe, useSession } from '@/state/session';
 import { spacing, useColors } from '@/theme';
 
@@ -42,6 +44,7 @@ export default function SignUp() {
   // The browser loaded the page again while the code was fetched: still waiting for it.
   const [waitingFor] = useState(() => codeSentTo('signup'));
   const [email, setEmail] = useState(waitingFor ?? '');
+  const [mobile, setMobile] = useState(() => codeSentPhone('signup'));
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,7 +58,7 @@ export default function SignUp() {
   const setProfile = useSession((s) => s.setProfile);
 
   const emailValid = /^\S+@\S+\.\S+$/.test(email.trim());
-  const canSubmit = displayName.trim().length > 0 && usernameValid && emailValid;
+  const canSubmit = displayName.trim().length > 0 && usernameValid && emailValid && phoneFits(mobile);
 
   // No password: the e-mailed code both verifies the address and signs in (same as logging in).
   const submit = async () => {
@@ -68,7 +71,7 @@ export default function SignUp() {
       setCode('');
       setCodeError(null);
       if (made?.email !== address) setMade({ email: address, name: displayName.trim(), username: username.trim() });
-      rememberCodeSent('signup', email.trim());
+      rememberCodeSent('signup', email.trim(), undefined, mobile);
       setStep('code');
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : 'Kunne ikke opprette profilen', tone: 'error' });
@@ -98,7 +101,7 @@ export default function SignUp() {
       return;
     }
     // Signed in: nothing below is worth stopping for.
-    await repo.claimGuest({ inviteToken: token }).catch(() => {});
+    await Promise.all([repo.claimGuest({ inviteToken: token }).catch(() => {}), keepRegisteredPhone(mobile)]);
     const me = await repo.getMe().catch(() => null);
     if (me && made?.email === email.trim().toLowerCase()) {
       // Somebody else's username can't be chosen, so with the one from the form it is the account the form made.
@@ -129,9 +132,7 @@ export default function SignUp() {
             <Text variant="title1" accessibilityRole="header">
               Skriv inn koden
             </Text>
-            <Text variant="body" color="textSecondary" style={{ marginTop: spacing.sm, marginBottom: spacing.xl }}>
-              Vi sendte en kode til {email.trim()}
-            </Text>
+            <CodeSent to={email.trim()} style={{ marginTop: spacing.sm, marginBottom: spacing.xl }} />
             <Input
               size="lg"
               value={code}
@@ -194,6 +195,7 @@ export default function SignUp() {
             <Input value={email} onChangeText={setEmail} placeholder="navn@epost.no" keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" accessibilityLabel="E-post" {...onEnter(submit, canSubmit && !busy)} />
             <EmailHint email={email} onFix={setEmail} />
           </Field>
+          <PhoneField value={mobile} onChange={setMobile} tagged />
         </View>
 
         <PressableScale onPress={() => router.replace('/auth')} style={{ alignSelf: 'center', padding: spacing.md, marginTop: spacing.xl }} accessibilityLabel="Logg inn">

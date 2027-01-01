@@ -41,8 +41,9 @@ import { useWaitlistGate } from '@/components/event/useWaitlistGate';
 import { WaitlistGatePanel } from '@/components/event/WaitlistGatePanel';
 import { reachOf, tellThemLine, withoutPush } from '@/lib/reach';
 import { profilePath } from '@/lib/username';
+import { AppRequiredSetting } from '@/components/event/AnswerWay';
 import { EventFacts } from '@/components/event/EventFacts';
-import { InviteRightsCard } from '@/components/event/InviteRightsCard';
+import { InviteRightsCard, WithoutAppCard } from '@/components/event/InviteRightsCard';
 import { datePassed, inviteRightView } from '@/lib/inviteRights';
 import { householdLine, PartySheet } from '@/components/kit/KitParty';
 import { useReadyMenus } from '@/components/kit/MenuFromPoll';
@@ -217,6 +218,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const seriesId = e.series?.id;
   const [rolesOpen, setRolesOpen] = useState(false);
   const [roles, setRoles] = useState<SeriesPeople | null>(null);
+  // «Bare med appen», turned in the same sheet and saved with it. Null: as it is.
+  const [appOnly, setAppOnly] = useState<boolean | null>(null);
   const [savingRoles, setSavingRoles] = useState(false);
   useEffect(() => {
     if (!rolesOpen || !isOwner) return;
@@ -802,6 +805,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       ) : (
         <View style={{ marginTop: spacing.xl }}>{guestList}</View>
       )}
+      {isOwner ? <WithoutAppCard event={e} onPress={() => router.push({ pathname: '/event/[id]/invite', params: { id: e.id, names: '1' } })} style={{ marginTop: spacing.xl }} /> : null}
     </>
   );
   // The answer, or the organizer's next step: at the bottom of the screen, or first in the right column on a computer.
@@ -1113,8 +1117,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       ) : null}
       {kit?.kit.blocks && !trip && isOrganizer ? <PartsSheet visible={partsOpen} onClose={() => setPartsOpen(false)} type={kit} event={e} /> : null}
       {isOwner ? (
-        <Sheet visible={rolesOpen} onClose={() => setRolesOpen(false)} title="Medarrangører og plasser" scroll>
-          {roles ? <SeriesPeopleEditor members={e.members} value={roles} onChange={setRoles} recurring={!!e.series} /> : null}
+        <Sheet visible={rolesOpen} onClose={() => { setRolesOpen(false); setAppOnly(null); }} title="Medarrangører og plasser" scroll>
+          {roles ? <SeriesPeopleEditor members={e.members} value={roles} onChange={setRoles} recurring={!!e.series} lock={<AppRequiredSetting value={appOnly ?? !!e.appRequired} onChange={setAppOnly} />} /> : null}
           <Button
             title="Lagre"
             variant="ink"
@@ -1130,9 +1134,11 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
                     await repo.setEventPeople(e.id, { cohostIds: roles.cohostIds, reservedIds: roles.reservedIds });
                     if (roles.maxParticipants !== (e.maxParticipants ?? null)) await updateEvent.mutateAsync({ maxParticipants: roles.maxParticipants });
                   }
+                  if (appOnly !== null && appOnly !== !!e.appRequired) await updateEvent.mutateAsync({ appRequired: appOnly });
                   await queryClient.invalidateQueries();
                   toast({ message: 'Lagret', tone: 'success' });
                   setRolesOpen(false);
+                  setAppOnly(null);
                 } catch {
                   toast({ message: 'Kunne ikke lagre', tone: 'error' });
                 } finally {

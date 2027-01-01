@@ -17,7 +17,7 @@ export function PersonalLinks({ guests, event }: { guests: GuestInvite[]; event:
   const send = async (g: GuestInvite) => {
     const url = inviteUrl(g.token);
     try {
-      const result = await shareTo('more', { url, title: event.title, message: view?.signup ? seatInviteText(event.title, view.signup.days, view.days.map((d) => d.day), firstName(g.name), null, url) : eventInviteMessage(event, url, firstName(g.name)) });
+      const result = await shareTo('more', { url, title: event.title, message: view?.signup ? seatInviteText(event.title, view.signup.days, view.days.map((d) => d.day), firstName(g.name), null, url) : eventInviteMessage({ ...event, appRequired: false }, url, firstName(g.name)) });
       if (result === 'copied') toast({ message: `Lenken til ${firstName(g.name)} er kopiert`, tone: 'success', icon: 'link' });
     } catch {
       toast({ message: 'Kunne ikke dele lenken akkurat nå', tone: 'error' });

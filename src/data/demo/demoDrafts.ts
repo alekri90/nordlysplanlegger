@@ -54,6 +54,8 @@ export function createDemoDrafts(d: DemoDraftsDeps): Pick<Repository, 'savePlanD
         startTime: '19:00',
         placeName: 'Hos Maja',
         memberIds: ['u-sofie', 'u-ida', 'u-nora'],
+        // «Med appen»: what a helper can and can't do with it.
+        appRequired: true,
       },
     },
   ];
@@ -80,6 +82,7 @@ export function createDemoDrafts(d: DemoDraftsDeps): Pick<Repository, 'savePlanD
       if (!x || !role(x)) throw new Error('not_found');
       if (x.status !== 'open') throw new Error(x.status === 'sending' ? 'plan_sending' : 'plan_sent');
       if (x.rev !== input.rev) return null;
+      draft.appRequired = role(x) === 'editor' ? !!x.draft.appRequired : (draft.appRequired ?? !!x.draft.appRequired);
       if (role(x) === 'editor') Object.assign(draft, { groupId: x.draft.groupId ?? null, saveAsGroup: x.draft.saveAsGroup ?? false, groupName: x.draft.groupName ?? '' });
       Object.assign(x, { rev: x.rev + 1, title, coverImageUrl: input.coverImageUrl, added: addedNow(draft, x.added), draft, updatedBy: d.meId(), updatedAt: d.now() });
       return { id: x.id, rev: x.rev, coverImageUrl: input.coverImageUrl };

@@ -26,7 +26,8 @@ export function PhonePrompt() {
   const myPhone = useMyPhone();
   const segment = useSegments()[0] as string | undefined;
   // When this person last said «Senere», read from the phone before the popup may open.
-  const [snooze, setSnooze] = useState<{ userId: string; at: number | null } | null>(null);
+  // Read again on each part of the app: they may have left the number out when they made the account a moment ago.
+  const [snooze, setSnooze] = useState<{ userId: string; segment?: string; at: number | null } | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -37,12 +38,12 @@ export function PhonePrompt() {
       .then((raw) => {
         if (!alive) return;
         setNow(Date.now());
-        setSnooze((cur) => (cur?.userId === userId && cur.at !== null ? cur : { userId, at: parseSnoozedAt(raw) }));
+        setSnooze((cur) => ({ userId, segment, at: cur?.userId === userId && cur.at !== null ? cur.at : parseSnoozedAt(raw) }));
       });
     return () => {
       alive = false;
     };
-  }, [userId]);
+  }, [userId, segment]);
 
   // Back in the app: look again, so a week that has passed brings the question back.
   useEffect(() => {
@@ -53,7 +54,7 @@ export function PhonePrompt() {
     return () => sub.remove();
   }, []);
 
-  const known = !!userId && snooze?.userId === userId;
+  const known = !!userId && snooze?.userId === userId && snooze.segment === segment;
   const quiet = !known || isPhonePromptSnoozed(snooze.at, now);
   const missing = ready && myPhone.isSuccess && !myPhone.data?.phone;
   const started = !!useEvents().data?.length;
@@ -65,12 +66,12 @@ export function PhonePrompt() {
     if (!userId) return;
     const at = Date.now();
     setNow(at);
-    setSnooze({ userId, at });
+    setSnooze({ userId, segment, at });
     AsyncStorage.setItem(phoneSnoozeKey(userId), String(at)).catch(() => {});
   };
 
   return (
-    <Sheet visible={open} onClose={later} scroll title="Legg inn mobilnummeret ditt" subtitle="Det er nummeret vennene dine Vippser til.">
+    <Sheet visible={open} onClose={later} scroll title="Legg inn mobilnummeret ditt" subtitle="Da finner vennene dine deg, og vet hvor de skal Vippse.">
       <PhoneForm key={`${open}`} onDone={later} onLater={later} />
     </Sheet>
   );

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppLogo, BRAND } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
+import { AppGate } from '@/components/event/AppGate';
 import { confirmDecline } from '@/components/event/confirmDecline';
 import { EventMessages } from '@/components/event/EventMessages';
 import { ExpenseCard } from '@/components/event/ExpenseCard';
@@ -24,6 +25,7 @@ import { Avatar, AvatarStack, Button, Icon, IconButton, Tag, Text, useToast } fr
 import { useEventKit, usePolls, useSubmitRsvp, useTrip } from '@/data/hooks';
 import type { InviteView } from '@/data/types';
 import { activityType } from '@/lib/activities';
+import { useNeedsAccount } from '@/lib/useNeedsAccount';
 import { firstName } from '@/lib/eventText';
 import { getGuestName } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
@@ -68,18 +70,20 @@ export function TripInvitation({ invite, fromCard }: { invite: InviteView; /** O
   // In on the planning: the page is theirs from here, not an invitation any more.
   const planning = !!trip?.me?.answered && !declined;
   const closed = e.status === 'completed' || e.status === 'cancelled';
-  const asking = !!trip && !decided && !planning && !isOrganizer && !closed;
+  // «Med appen»: an account comes first.
+  const needsUser = useNeedsAccount(invite);
+  const locked = needsUser && !closed;
+  const asking = !!trip && !decided && !planning && !isOrganizer && !closed && !locked;
 
   const questions = () => app.first(() => router.push({ pathname: '/i/[token]/ferie', params: { token: invite.token, ...(fromCard ? { tilbake: String(Number(fromCard) + 1) } : {}) } }));
-  const no = () =>
-    app.first(() =>
-      confirmDecline(host, !!me, () => {
-        rsvp.mutate({ attending: false, name: knownName ?? undefined }, {
-          onSuccess: () => toast(`${host} har fått svaret`),
-          onError: (err) => toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' }),
-        });
-      }),
-    );
+  const sayNo = () =>
+    confirmDecline(host, !!me, () => {
+      rsvp.mutate({ attending: false, name: knownName ?? undefined }, {
+        onSuccess: () => toast(`${host} har fått svaret`),
+        onError: (err) => toast({ message: err instanceof Error ? err.message : 'Kunne ikke sende svaret', tone: 'error' }),
+      });
+    });
+  const no = () => app.first(sayNo);
 
   const title = trip && !decided ? (planning || isOrganizer ? e.title : tripInviteTitle(e.title)) : e.title;
   const facts = trip ? [kindLabel(trip.kind), trip.place && !e.title.includes(trip.place) ? trip.place : null, trip.startDate ? daysText(trip.startDate, trip.endDate) : null].filter(Boolean).join(' · ') : '';
@@ -88,7 +92,7 @@ export function TripInvitation({ invite, fromCard }: { invite: InviteView; /** O
     <View style={{ flex: 1, backgroundColor: INK }}>
       <StatusBar style="light" />
       <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ minHeight: height, paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.lg }}>
-        <View style={{ minHeight: Math.max(280, height * (asking ? 0.5 : 0.32)), justifyContent: 'flex-end', paddingTop: insets.top + 64, paddingBottom: spacing.lg, paddingHorizontal: gutter }}>
+        <View style={{ minHeight: Math.max(280, height * (asking || locked ? 0.5 : 0.32)), justifyContent: 'flex-end', paddingTop: insets.top + 64, paddingBottom: spacing.lg, paddingHorizontal: gutter }}>
           <Image source={{ uri: e.coverImageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
           <LinearGradient colors={['rgba(22,18,15,0.45)', 'rgba(22,18,15,0)', 'rgba(22,18,15,0.55)', INK]} locations={[0, 0.25, 0.65, 1]} style={StyleSheet.absoluteFill} />
           <View style={{ position: 'absolute', top: insets.top + spacing.sm, left: gutter - 6 }}>
@@ -132,6 +136,17 @@ export function TripInvitation({ invite, fromCard }: { invite: InviteView; /** O
             </View>
           ) : null}
 
+          {locked ? (
+            <View style={{ gap: spacing.xl, marginTop: spacing.sm }}>
+              {e.description ? (
+                <Text variant="subhead" style={{ color: SOFT }}>
+                  {e.description}
+                </Text>
+              ) : null}
+              <AppGate invite={invite} pending={rsvp.isPending} onDecline={sayNo} />
+            </View>
+          ) : null}
+
           {asking ? (
             <View style={{ gap: spacing.md, marginTop: spacing.sm }}>
               <Text variant="body" style={{ color: 'rgba(255,255,255,0.92)' }}>
@@ -156,7 +171,7 @@ export function TripInvitation({ invite, fromCard }: { invite: InviteView; /** O
           ) : null}
 
           {/* What has been suggested so far is a reason to join; the rest is for those who are in. */}
-          {!isOrganizer && !asking ? <TripPlan kitRef={kitRef} eventId={e.id} organizerName={host} onQuestions={questions} first={app.first} needsName={!me && !name} knownName={me ? null : name} closed={closed} /> : null}
+          {!isOrganizer && !asking && !locked ? <TripPlan kitRef={kitRef} eventId={e.id} organizerName={host} onQuestions={questions} first={app.first} needsName={!me && !name} knownName={me ? null : name} closed={closed} /> : null}
 
           {!me && planning && !decided ? (
             <Text variant="footnote" align="center" style={{ color: SOFT }}>
@@ -164,7 +179,7 @@ export function TripInvitation({ invite, fromCard }: { invite: InviteView; /** O
             </Text>
           ) : null}
           {going && e.selectedDate ? <AddToCalendarButton event={e} token={invite.personal ? null : invite.token} /> : null}
-          {!asking && e.description && !isOrganizer ? (
+          {!asking && !locked && e.description && !isOrganizer ? (
             <Text variant="subhead" style={{ color: SOFT }}>
               {e.description}
             </Text>
@@ -180,7 +195,7 @@ export function TripInvitation({ invite, fromCard }: { invite: InviteView; /** O
           {going ? <ExpenseCard kitRef={kitRef} /> : null}
           {!me ? (
             <Text variant="caption" align="center" style={{ color: 'rgba(255,255,255,0.65)', marginTop: spacing.xl }}>
-              Sendt med Samle gjengen. {BRAND.tagline} Du trenger ikke app eller konto for å svare.
+              Sendt med Samle gjengen. {BRAND.tagline} {locked ? 'Den er gratis å bruke.' : 'Du trenger ikke app eller konto for å svare.'}
             </Text>
           ) : null}
         </Animated.View>

@@ -3,10 +3,12 @@ import { router, useNavigation } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
+import { PhoneField, phoneFits } from '@/components/people/PhoneField';
 import { UsernameField } from '@/components/people/UsernameField';
 import { Avatar, BottomBar, Button, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
-import { useUpdateProfile } from '@/data/hooks';
+import { useMyPhone, useUpdateProfile } from '@/data/hooks';
 import { onEnter } from '@/lib/onEnter';
+import { keepRegisteredPhone } from '@/lib/registerPhone';
 import { useMe, useSession } from '@/state/session';
 import { spacing, useColors } from '@/theme';
 
@@ -22,6 +24,8 @@ export default function ProfileSetup() {
   const [username, setUsername] = useState(me?.username ?? '');
   const [avatar, setAvatar] = useState<string | null | undefined>(undefined);
   const [valid, setValid] = useState(true);
+  const [mobile, setMobile] = useState('');
+  const hasPhone = !!useMyPhone().data?.phone;
   const onValid = useCallback((v: boolean) => setValid(v), []);
 
   const pick = async () => {
@@ -37,6 +41,7 @@ export default function ProfileSetup() {
         ...(avatar !== undefined ? { avatarUri: avatar } : {}),
         onboarded: true,
       });
+      await keepRegisteredPhone(mobile);
       setProfile(profile);
       // Signed in to send a plan: back to it, and it goes out.
       const planning = navigation.getState()?.routes.some((r) => r.name === 'create');
@@ -58,17 +63,18 @@ export default function ProfileSetup() {
           </View>
         </PressableScale>
         <View style={{ gap: spacing.xl }}>
-          <Input label="Visningsnavn" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} {...onEnter(save, !!name.trim() && valid && !update.isPending)} />
+          <Input label="Visningsnavn" value={name} onChangeText={setName} autoCapitalize="words" maxLength={60} {...onEnter(save, !!name.trim() && valid && phoneFits(mobile) && !update.isPending)} />
           <View>
             <Text variant="footnote" color="textSecondary" style={{ marginBottom: spacing.sm, marginLeft: 4 }}>
               Brukernavn – brukes for å finne og legge deg til
             </Text>
             <UsernameField value={username} onChange={setUsername} displayName={name} current={me?.username} onValidChange={onValid} />
           </View>
+          {hasPhone ? null : <PhoneField value={mobile} onChange={setMobile} />}
         </View>
       </ScreenScroll>
       <BottomBar>
-        <Button title="Fortsett" variant="ink" disabled={!name.trim() || !valid} loading={update.isPending} onPress={save} />
+        <Button title="Fortsett" variant="ink" disabled={!name.trim() || !valid || !phoneFits(mobile)} loading={update.isPending} onPress={save} />
       </BottomBar>
     </Screen>
   );

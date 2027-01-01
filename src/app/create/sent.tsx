@@ -78,6 +78,8 @@ export default function CreateSent() {
           <Text variant="body" color="textSecondary" align="center" style={{ marginTop: spacing.sm, paddingHorizontal: spacing.lg }}>
             {notified.length
               ? `${namesLine(notified)} har fått beskjed.`
+              : e?.appRequired
+                ? 'Del lenken med gjengen. De lager bruker i appen, og så svarer de.'
               : isPoll
                 ? 'Del lenken med gjengen. De trykker på dagene de ikke kan – uten app eller konto.'
                 : e?.activityType === 'trip' && e.status === 'draft'
@@ -111,7 +113,7 @@ export default function CreateSent() {
 
         <Animated.View entering={FadeIn.delay(450)} style={{ marginTop: spacing.xxl }}>
           {notified.length && !linkOpen ? (
-            <Button title="Noen uten appen? Del lenken" variant="ghost" icon="link" onPress={() => setLinkOpen(true)} />
+            <Button title={e?.appRequired ? 'Flere som skal med? Del lenken' : 'Noen uten appen? Del lenken'} variant="ghost" icon="link" onPress={() => setLinkOpen(true)} />
           ) : (
             <ShareGrid
               url={inviteUrl(token ?? '')}

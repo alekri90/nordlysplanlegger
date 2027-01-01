@@ -8,6 +8,7 @@ import { signupClosed } from '@/lib/signupUntil';
 import { isOver } from '@/lib/trip';
 import { normalizeUsername, usernameFormatProblem } from '@/lib/username';
 import type { ProfilePatch, Repository } from '../repository';
+import { canAddWithoutAccount, needsAccount } from '@/lib/answerWay';
 import { friendlyError } from '../supabase/errors';
 import { createDemoCinema } from './demoCinema';
 import { createDemoDrafts } from './demoDrafts';
@@ -613,6 +614,13 @@ function seatByLink(token: string, name?: string): void {
   }
 }
 
+/** «Med appen»: no yes through the link without an account. */
+function demoNeedsAccount(e: PlannerEvent, guestId: string | null, m: EventMember | undefined) {
+  if (needsAccount({ appRequired: e.appRequired, signedIn: state.signedIn, personal: !!guestId, status: m?.status })) {
+    throw new Error('Du må lage en bruker før du kan bli med. Det er gratis, og tar et minutt.');
+  }
+}
+
 /** «Blir noe av»: once enough have said yes, everyone with the app hears it. */
 function demoCheckMinimum(e: PlannerEvent) {
   if (!e.minParticipants || e.minReached || e.status === 'cancelled') return;
@@ -1129,6 +1137,7 @@ export const demoRepository: Repository = {
       ...(patch.coverImageUrl !== undefined && { coverImageUrl: patch.coverImageUrl }),
       ...(patch.maxParticipants !== undefined && { maxParticipants: patch.maxParticipants }),
       ...(patch.guestsCanInvite !== undefined && { guestsCanInvite: patch.guestsCanInvite }),
+      ...(patch.appRequired !== undefined && { appRequired: patch.appRequired }),
       ...(patch.price !== undefined && { price: patch.price }),
       ...(patch.activityType !== undefined && { activityType: patch.activityType }),
       ...(patch.rolePlaces !== undefined && { rolePlaces: patch.rolePlaces }),
@@ -1319,6 +1328,9 @@ export const demoRepository: Repository = {
   async addEventGuests(eventId, names, guests = []) {
     await wait(200);
     const e = findEvent(eventId);
+    if (!canAddWithoutAccount(e, e.organizer.id === meId()) && (names.length || guests.some((g) => !e.members.some((m) => m.person.id === g.guestId)))) {
+      throw new Error('Her må alle ha en bruker. Del lenken, så lager de en og svarer der.');
+    }
     return [...guests.map((g) => addGuestToEvent(e, g.guestId, g.name)), ...names.map((name) => addGuestToEvent(e, uid('guest'), name.trim().slice(0, 60)))];
   },
 
@@ -2210,6 +2222,7 @@ export const demoRepository: Repository = {
         minParticipants: e.minParticipants ?? null,
         minReached: !!e.minReached,
         endDate: e.endDate ?? null,
+        appRequired: !!e.appRequired,
       },
       organizer: { ...freshPerson(e.organizer), name: freshPerson(e.organizer).name.split(' ')[0] },
       invitedCount: e.members.length,
@@ -2236,6 +2249,7 @@ export const demoRepository: Repository = {
     if (e.status !== 'polling' && e.status !== 'draft') throw new Error('Datoen er allerede bestemt');
     if (state.signedIn && guestId) mergeGuest(guestId);
     let m = viewerMember(e, state.signedIn ? null : guestId);
+    demoNeedsAccount(e, guestId, m);
     if (!m) {
       const name = input.name.trim();
       if (!state.signedIn && !name) throw new Error('Skriv navnet ditt først');
@@ -2285,6 +2299,7 @@ export const demoRepository: Repository = {
     if (state.signedIn && guestId) mergeGuest(guestId);
     let m = viewerMember(e, state.signedIn ? null : guestId);
     const isNew = !m;
+    if (attending) demoNeedsAccount(e, guestId, m);
     if (!m) {
       const me = state.me;
       m = {

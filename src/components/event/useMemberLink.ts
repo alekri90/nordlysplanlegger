@@ -38,7 +38,7 @@ export function useMemberLink(event: PlannerEvent) {
       const url = await memberUrl(event, m);
       if (!url) throw new Error('no link');
       const seat = signup ? (signup.people?.some((p) => p.memberId === m.id && p.signedUp) ? 'in' : 'out') : null;
-      const message = followUpMessage(event, m, url, eventWhenLong(event), seat) ?? (signup ? seatInviteText(event.title, signup.days, view!.days.map((d) => d.day), firstName(m.person.name), null, url) : eventInviteMessage(event, url, firstName(m.person.name)));
+      const message = followUpMessage(event, m, url, eventWhenLong(event), seat) ?? (signup ? seatInviteText(event.title, signup.days, view!.days.map((d) => d.day), firstName(m.person.name), null, url) : eventInviteMessage({ ...event, appRequired: false }, url, firstName(m.person.name)));
       const result = await shareTo(how, { url, title: event.title, message });
       if (result === 'canceled') return false;
       // «Del» on a computer without a share menu copies instead.

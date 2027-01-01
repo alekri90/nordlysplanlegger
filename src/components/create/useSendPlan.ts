@@ -59,6 +59,13 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
     }
   };
 
+  // «Med appen» goes on right after: until then the link would take a yes from anybody, so a failure is said out loud.
+  const lockLink = async (draft: CreateDraft, result: Made) => {
+    if (!draft.appRequired) return;
+    const on = () => repo.updateEvent(result.eventId, { appRequired: true });
+    await on().catch(on).catch(() => toast({ message: 'Invitasjonen er sendt, men «Bare med appen» ble ikke slått på. Slå det på under «Endre».', tone: 'error' }));
+  };
+
   // «Ferie»: the plan and what is decided about it, in one go.
   const sendTrip = async (draft: CreateDraft, trip: TripDraft): Promise<boolean> => {
     const decided = !trip.whenOpen && !trip.whereOpen && !trip.whatOpen;
@@ -94,6 +101,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
           guestsCanInvite: draft.guestsCanInvite,
         },
       });
+      await lockLink(draft, result);
       await helpers(result);
       haptics.success();
       countPlanStep('sent');
@@ -132,6 +140,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
         },
         festival: { startDate: f.startDate, endDate: f.endDate, place: draft.placeName.trim() || null, plan: f.plan, choices: festivalChoices(f), guestsCanInvite: draft.guestsCanInvite },
       });
+      await lockLink(draft, result);
       await helpers(result);
       haptics.success();
       countPlanStep('sent');
@@ -174,6 +183,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
         placePoll: draft.placeOptions?.map((p) => p.trim()).filter(Boolean) ?? null,
       });
       // From here the plan is out: what fails is said, and never leads back to sending it once more.
+      await lockLink(draft, result);
       // Those who helped come first: a vote is only sent to those who are on the plan.
       await helpers(result);
       let missing = !!result.incomplete;

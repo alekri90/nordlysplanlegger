@@ -49,6 +49,12 @@ describe('who sees the invitation card', () => {
     });
   });
 
+  it('«Bare med appen»: both are told before they ask somebody along', () => {
+    const e = event({ guestsCanInvite: true, appRequired: true, maxParticipants: 9, placesTaken: 6 }, [member('g'), member('c', { isCohost: true })]);
+    assert.equal(inviteRightView(e, 'u-c')?.body, 'Du kan invitere og endre planen. Alle må ha bruker i appen.');
+    assert.equal(inviteRightView(e, 'u-g')?.body, 'Ingrid har åpnet for at alle som kommer kan invitere. Alle må ha bruker i appen. Det er 3 ledige plasser.');
+  });
+
   it('a guest gets the seat sentence when there is a limit: many, one, or full', () => {
     const many = event({ guestsCanInvite: true, maxParticipants: 9, placesTaken: 6 }, [member('g')]);
     assert.equal(inviteRightView(many, 'u-g')?.body, 'Ingrid har åpnet for at alle som kommer kan invitere. Det er 3 ledige plasser.');

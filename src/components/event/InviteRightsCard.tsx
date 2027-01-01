@@ -46,6 +46,25 @@ export function InviteRightsCard({ event: e, meId, isOwner, noPush, along, onInv
   );
 }
 
+/** «Med appen»: the owner can always let somebody in without it. Below the people, for when it is needed. */
+export function WithoutAppCard({ event: e, onPress, style }: { event: PlannerEvent; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+  if (!e.appRequired || e.status === 'completed' || e.status === 'cancelled' || datePassed(e)) return null;
+  return (
+    <Card style={[{ gap: spacing.md }, style]}>
+      <View style={{ flexDirection: 'row', gap: spacing.md }}>
+        <Icon name="user-plus" size={18} />
+        <View style={{ flex: 1 }}>
+          <Text variant="headline">Noen som ikke får til appen?</Text>
+          <Text variant="footnote" color="textSecondary">
+            Legg dem til med navn, så svarer de på sin egen lenke.
+          </Text>
+        </View>
+      </View>
+      <Button title="Legg til uten app" variant="secondary" size="md" onPress={onPress} />
+    </Card>
+  );
+}
+
 /** The organizer: the seats, and telling the others about free ones. Nothing when there is no limit and nothing to tell. */
 function OwnerSeats({ event: e, meId, noPush, along, style }: { event: PlannerEvent; meId?: string | null; noPush: Set<string>; along?: number; style?: StyleProp<ViewStyle> }) {
   const colors = useColors();

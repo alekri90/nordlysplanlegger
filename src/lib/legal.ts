@@ -7,7 +7,7 @@ export const LEGAL = {
   /** Shown as the contact address on both pages. Empty → the line is hidden. */
   contactEmail: 'alekri90@gmail.com',
   owner: 'Alexander Kristensen',
-  updated: '28. desember 2026',
+  updated: '1. januar 2027',
 };
 
 export type LegalSection = { title: string; paragraphs: string[] };
@@ -35,7 +35,7 @@ export const PRIVACY: LegalSection[] = [
       'Gjort: når en plan er ferdig, viser appen det dere gjorde som gjort i Oppdag. Det regner telefonen din ut fra planene dine. Huker du selv av noe som gjort, eller tar bort en hake, lagrer vi det. Bare du ser det, og det slettes sammen med profilen.',
       'Forslag til gjengen: telefonen din lager dem av planene du ser og listene i Oppdag. For å ta hensyn til været spør appen serveren vår om værmeldingen for en by, og den spør MET Norge. De får bare vite byen, aldri hvem som spør. Velger du by selv, lagres den bare på enheten din.',
       'Varsler: en anonym push-nøkkel for telefonen din og hvilke varsler du vil ha. Slår du på varsler i nettleseren på Android, lagrer vi adressen og nøklene nettleseren gir oss for å sende dem. Innholdet låses, så bare nettleseren din kan lese det. Slår du dem av eller logger ut, slettes de.',
-      'Mobilnummer: hvis du legger det inn på profilen, er det Vipps-nummeret ditt i appen. Skylder noen deg penger for et arrangement (pris, utlegg eller kinobilletter), ser de nummeret, så de kan betale deg. Ellers vises det ikke for andre. Kommer du på noe der arrangøren legger ut, og appen ikke kan varsle deg, ber vi om mobilnummeret når du svarer. Bare arrangøren ser det, og bruker det til å be deg om pengene. Du kan endre det på invitasjonen. Det slettes 30 dager etter at alt er gjort opp, og senest etter ett år. Slår du på «Finn meg via nummeret», kan folk som har nummeret i kontaktene sine finne deg. Du kan endre eller slette nummeret under Profil.',
+      'Mobilnummer: du kan legge det inn når du lager bruker, eller senere på profilen. Det er frivillig, og er Vipps-nummeret ditt i appen. Skylder noen deg penger for et arrangement (pris, utlegg eller kinobilletter), ser de nummeret, så de kan betale deg. Ellers vises det ikke for andre. Kommer du på noe der arrangøren legger ut, og appen ikke kan varsle deg, ber vi om mobilnummeret når du svarer. Bare arrangøren ser det, og bruker det til å be deg om pengene. Du kan endre det på invitasjonen. Det slettes 30 dager etter at alt er gjort opp, og senest etter ett år. «Finn meg via nummeret» er på når du legger det inn. Da kan folk som har nummeret ditt, finne deg i appen. Du kan slå det av, og endre eller slette nummeret, under Profil.',
       'Ferier: hvor mange dere er, uker som ikke passer, hva dere har lyst på, hva dere kan bruke per person, forslag og stemmer, og når den er bestemt, hvilke dager dere er med og om dere har bestilt. De som er med, ser navn, antall, forslag, stemmer og dager. Hvem som ikke kan en uke, ser bare arrangørene. Hva du svarer om budsjett, ser ingen andre: når dere stemmer, sier appen bare om et forslag er innenfor det alle kan bruke, og bare når minst tre familier har svart. Den som har lenken, ser forslagene med fornavn, hvor dere skal og når.',
       'Festival: hvilke dager du kan, om du vil ha plass ved bord, om du blir med på vorspiel, og navnene du skriver på dem du svarer for eller melder på bord. De som er med på planen, ser det. Arrangøren kan også skrive inn hvem du kommer med, og du kan endre det. Navnene brukes bare til å telle og fordele plassene, og kobles aldri til en profil. Spør gjerne dem det gjelder først. Hvor vorspielet er, vises bare til dem som er med på planen.',
       'Mat og allergier: det du skriver når en arrangør spør hva du ikke tåler eller spiser. Bare arrangørene ser det. Det er frivillig, og du kan endre eller slette det på arrangementet.',
@@ -165,6 +165,7 @@ export const SUPPORT: LegalSection[] = [
     title: 'Hvordan svarer gjestene?',
     paragraphs: [
       'Del lenken til arrangementet i gruppechatten. Gjestene åpner den i nettleseren og trykker på dagene de ikke kan – de trenger verken app eller konto.',
+      'Har du valgt «Med appen» når du laget planen, lager de en bruker før de kan si ja. Den er gratis, og de trenger bare navn og e-post. «Kan ikke» kan alle svare uten.',
     ],
   },
   {

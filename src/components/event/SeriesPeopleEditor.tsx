@@ -11,7 +11,7 @@ import { PlacesSetting } from './PlacesSetting';
  * faste gjester (always a place — nobody else can see it) and the limit, for every round.
  * Only people with an account can have a role.
  */
-export function SeriesPeopleEditor({ members, value, onChange, recurring = true }: { members: EventMember[]; value: SeriesPeople; onChange: (v: SeriesPeople) => void; recurring?: boolean }) {
+export function SeriesPeopleEditor({ members, value, onChange, recurring = true, lock }: { members: EventMember[]; value: SeriesPeople; onChange: (v: SeriesPeople) => void; recurring?: boolean; /** «Bare med appen»: who the co-hosts can let in. */ lock?: React.ReactNode }) {
   const people = members.filter((m) => m.role === 'guest' && m.userId);
   const toggle = (key: 'cohostIds' | 'reservedIds', id: string) => {
     const other = key === 'cohostIds' ? 'reservedIds' : 'cohostIds';
@@ -23,6 +23,8 @@ export function SeriesPeopleEditor({ members, value, onChange, recurring = true 
     <View style={{ gap: spacing.lg, marginTop: spacing.lg }}>
       <Card style={{ paddingVertical: spacing.xs }}>
         <PlacesSetting value={value.maxParticipants} onChange={(maxParticipants) => onChange({ ...value, maxParticipants })} />
+        {lock ? <Divider /> : null}
+        {lock}
       </Card>
       {people.length ? (
         <>

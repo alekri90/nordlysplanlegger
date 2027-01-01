@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 
+import { AppRequiredSwitch } from '@/components/event/AnswerWay';
 import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSetting';
 import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { canRemind, isDated } from '@/components/event/RemindButton';
@@ -68,7 +69,7 @@ export function EventMenu(p: Props) {
         </View>
       ) : null}
 
-      {p.isOrganizer && active ? <QuickSettings event={e} theme={p.theme} onTheme={p.onTheme} autoRemind={p.autoRemind} onParts={p.onParts} /> : null}
+      {p.isOrganizer && active ? <QuickSettings event={e} isOwner={p.isOwner} theme={p.theme} onTheme={p.onTheme} autoRemind={p.autoRemind} onParts={p.onParts} /> : null}
       {!p.isOrganizer && p.theme ? (
         <MenuGroup>{[<ListRow key="theme" icon="star" title={p.theme.label} subtitle={e.activityTheme ?? 'Ikke satt'} chevron onPress={p.onTheme} />]}</MenuGroup>
       ) : null}
@@ -113,7 +114,7 @@ export function EventMenu(p: Props) {
 }
 
 /** Settings people change on the fly, saved as you flip them. */
-function QuickSettings({ event: e, theme, onTheme, autoRemind, onParts }: { event: PlannerEvent } & Pick<Props, 'theme' | 'onTheme' | 'autoRemind' | 'onParts'>) {
+function QuickSettings({ event: e, isOwner, theme, onTheme, autoRemind, onParts }: { event: PlannerEvent } & Pick<Props, 'isOwner' | 'theme' | 'onTheme' | 'autoRemind' | 'onParts'>) {
   const update = useUpdateEvent(e.id);
   const toast = useToast();
   const kit = kitActivity(e.activityType);
@@ -174,6 +175,7 @@ function QuickSettings({ event: e, theme, onTheme, autoRemind, onParts }: { even
             void save({ guestsCanInvite: v }, () => setGuestsCanInvite(!v));
           }}
         />,
+        isOwner || e.appRequired ? <AppRequiredSwitch key="app" event={e} isOwner={isOwner} /> : null,
         autoRemind ? (
           <ListRow
             key="auto"

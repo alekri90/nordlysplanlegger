@@ -194,6 +194,12 @@ export function useFriendsRealtime() {
   }, [qc, signedIn]);
 }
 
+/** The one with this mobile number (E.164), when they let themselves be found by it. */
+export function usePersonByPhone(phone: string | null) {
+  const signedIn = useIsSignedIn();
+  return useQuery({ queryKey: ['searchPhone', phone], queryFn: () => repo.matchContacts([phone!]), enabled: signedIn && !!phone, staleTime: 60_000 });
+}
+
 export function useSearchPeople(query: string) {
   const signedIn = useIsSignedIn();
   const q = query.trim();
@@ -713,10 +719,11 @@ export async function inviteFromClearance(c: DateClearance, mode: ClearanceInvit
   let incomplete = made.some((r) => r.incomplete);
   for (const r of made) {
     try {
-      if (draft.maxParticipants || draft.guestsCanInvite || draft.price) {
+      if (draft.maxParticipants || draft.guestsCanInvite || draft.appRequired || draft.price) {
         await repo.updateEvent(r.eventId, {
           ...(draft.maxParticipants && { maxParticipants: draft.maxParticipants }),
           ...(draft.guestsCanInvite && { guestsCanInvite: true }),
+          ...(draft.appRequired && { appRequired: true }),
           ...(draft.price && { price: draft.price }),
         });
       }
@@ -916,6 +923,7 @@ export interface ActivityPlanInput {
   maxParticipants: number | null;
   price: Price | null;
   guestsCanInvite: boolean;
+  appRequired: boolean;
   venueCapacity: number | null;
   candidates: { userId?: string | null; name: string }[];
   note: string | null;
@@ -966,6 +974,7 @@ export async function createActivityPlan(input: ActivityPlanInput) {
         ...(input.maxParticipants && { maxParticipants: input.maxParticipants }),
         ...(input.price && { price: input.price }),
         ...(input.guestsCanInvite && { guestsCanInvite: true }),
+        ...(input.appRequired && { appRequired: true }),
       });
     }
     const request = await repo.createRoleRequest({

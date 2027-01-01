@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 
-import { Avatar, Button, Icon, Input, PressableScale, SectionHeader, Text } from '@/components/ui';
+import { Avatar, Button, Card, Icon, Input, PressableScale, SectionHeader, Text } from '@/components/ui';
 import { useFriends, useRecentPeople, useSearchPeople } from '@/data/hooks';
 import type { Person } from '@/data/types';
 import { spacing, useColors } from '@/theme';
@@ -20,13 +20,17 @@ type Props = {
   recentLimit?: number;
   /** Tag shown on people in `existingIds`. */
   existingLabel?: string;
+  /** Who can be added here, at the end. */
+  note?: string;
+  /** «Legg til uten app» brought them here: the names come first. */
+  guestsFirst?: boolean;
 };
 
 /**
  * Find and select people: search by name or @username, then recent, then friends.
  * Big tappable rows, multi-select. People without an account can be added by name.
  */
-export function PeoplePicker({ selectedIds, onToggle, existingIds = [], guestNames, onGuestNamesChange, header, recentLimit = 5, existingLabel = 'Med' }: Props) {
+export function PeoplePicker({ selectedIds, onToggle, existingIds = [], guestNames, onGuestNamesChange, header, recentLimit = 5, existingLabel = 'Med', note, guestsFirst }: Props) {
   const colors = useColors();
   const [query, setQuery] = useState('');
   const [guestDraft, setGuestDraft] = useState('');
@@ -57,8 +61,61 @@ export function PeoplePicker({ selectedIds, onToggle, existingIds = [], guestNam
     setGuestDraft('');
   };
 
+  const withoutAccount = onGuestNamesChange ? (
+    <View style={guestsFirst ? { marginBottom: spacing.xxl } : { marginTop: spacing.xl }}>
+      <SectionHeader title="Uten konto" />
+      {(guestNames ?? []).map((name, i) => (
+        <View key={`${name}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60 }}>
+          <Avatar name={name} size={48} />
+          <View style={{ flex: 1 }}>
+            <Text variant="headline">{name}</Text>
+            <Text variant="footnote" color="textSecondary">
+              Får en personlig lenke
+            </Text>
+          </View>
+          <PressableScale
+            onPress={() => onGuestNamesChange((guestNames ?? []).filter((_, j) => j !== i))}
+            accessibilityLabel={`Fjern ${name}`}
+            hitSlop={10}
+            style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="x" size={16} />
+          </PressableScale>
+        </View>
+      ))}
+      <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center', marginTop: spacing.sm }}>
+        <Input
+          placeholder="Navn, f.eks. Marius"
+          value={guestDraft}
+          onChangeText={setGuestDraft}
+          onSubmitEditing={addGuest}
+          // In a browser: on to the next button without «Legg til» must not drop the name.
+          onBlur={Platform.OS === 'web' ? addGuest : undefined}
+          returnKeyType="done"
+          autoCapitalize="words"
+          containerStyle={{ flex: 1 }}
+          accessibilityLabel="Legg til person uten konto"
+        />
+        <Button title="Legg til" size="sm" variant="secondary" icon="plus" disabled={!guestDraft.trim()} onPress={addGuest} />
+      </View>
+      {note ? (
+        <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.sm }}>
+          {note}
+        </Text>
+      ) : null}
+    </View>
+  ) : note ? (
+    <Card muted style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.xl }}>
+      <Icon name="smartphone" size={18} color="textSecondary" />
+      <Text variant="footnote" color="textSecondary" style={{ flex: 1 }}>
+        {note}
+      </Text>
+    </Card>
+  ) : null;
+
   return (
     <View>
+      {guestsFirst ? withoutAccount : null}
       <Input icon="search" placeholder="Søk etter navn eller @brukernavn" value={query} onChangeText={setQuery} clearable autoCapitalize="none" autoCorrect={false} />
 
       {header && !searching ? <View style={{ marginTop: spacing.lg }}>{header}</View> : null}
@@ -70,7 +127,7 @@ export function PeoplePicker({ selectedIds, onToggle, existingIds = [], guestNam
           )}
           {search.data && !search.data.length ? (
             <Text variant="subhead" color="textSecondary" style={{ paddingVertical: spacing.lg }}>
-              Fant ingen med det navnet. Du kan legge til personen uten konto nedenfor.
+              Fant ingen med det navnet.{onGuestNamesChange ? ` Du kan legge til personen uten konto ${guestsFirst ? 'over' : 'nedenfor'}.` : ''}
             </Text>
           ) : null}
         </View>
@@ -91,45 +148,7 @@ export function PeoplePicker({ selectedIds, onToggle, existingIds = [], guestNam
         </>
       )}
 
-      {onGuestNamesChange ? (
-        <View style={{ marginTop: spacing.xl }}>
-          <SectionHeader title="Uten konto" />
-          {(guestNames ?? []).map((name, i) => (
-            <View key={`${name}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60 }}>
-              <Avatar name={name} size={48} />
-              <View style={{ flex: 1 }}>
-                <Text variant="headline">{name}</Text>
-                <Text variant="footnote" color="textSecondary">
-                  Får en personlig lenke
-                </Text>
-              </View>
-              <PressableScale
-                onPress={() => onGuestNamesChange((guestNames ?? []).filter((_, j) => j !== i))}
-                accessibilityLabel={`Fjern ${name}`}
-                hitSlop={10}
-                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Icon name="x" size={16} />
-              </PressableScale>
-            </View>
-          ))}
-          <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center', marginTop: spacing.sm }}>
-            <Input
-              placeholder="Navn, f.eks. Marius"
-              value={guestDraft}
-              onChangeText={setGuestDraft}
-              onSubmitEditing={addGuest}
-              // In a browser: on to the next button without «Legg til» must not drop the name.
-              onBlur={Platform.OS === 'web' ? addGuest : undefined}
-              returnKeyType="done"
-              autoCapitalize="words"
-              containerStyle={{ flex: 1 }}
-              accessibilityLabel="Legg til person uten konto"
-            />
-            <Button title="Legg til" size="sm" variant="secondary" icon="plus" disabled={!guestDraft.trim()} onPress={addGuest} />
-          </View>
-        </View>
-      ) : null}
+      {guestsFirst ? null : withoutAccount}
     </View>
   );
 }

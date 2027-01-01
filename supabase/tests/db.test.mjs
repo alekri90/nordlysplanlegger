@@ -9558,6 +9558,22 @@ console.log('\nMed appen: lenken krever bruker før et ja');
     assert.deepEqual(await of(), { a: false, g: true });
   });
 
+  await check('a plan kept for later: a helper can change the rest, but not turn it off, and an app from before keeps it', async () => {
+    const save = async (u, input) => (await asUser(u, 'select save_plan_draft($1) r', [{ title: 'Julebord', cover_image_url: 'https://x.test/a.jpg', ...input }]))[0].r;
+    const of = async (id) => (await q('select draft from plan_drafts where id = $1', [id]))[0].draft;
+    const { id } = await save(p.emma, { draft: { appRequired: true, details: 'a' } });
+    await asUser(p.emma, 'select set_plan_editors($1, $2)', [id, [p.jonas]]);
+    const rev = async () => (await q('select rev from plan_drafts where id = $1', [id]))[0].rev;
+    await save(p.jonas, { id, rev: await rev(), draft: { appRequired: false, details: 'b' } });
+    assert.deepEqual([(await of(id)).appRequired, (await of(id)).details], [true, 'b']);
+    await save(p.emma, { id, rev: await rev(), draft: { details: 'c' } });
+    assert.equal((await of(id)).appRequired, true, 'sent back without it');
+    await save(p.emma, { id, rev: await rev(), draft: { appRequired: false, details: 'c' } });
+    assert.equal((await of(id)).appRequired, false);
+    await save(p.jonas, { id, rev: await rev(), draft: { appRequired: true, details: 'd' } });
+    assert.equal((await of(id)).appRequired, false);
+  });
+
   await check('what is only for the database stays there', async () => {
     const can = async (role, f) => (await q('select has_function_privilege($1, $2, $3) s', [role, f, 'execute']))[0].s;
     for (const f of ['befriend_organizer(uuid, uuid)', 'befriend_inviters(uuid, uuid)', 'event_members_app_required()']) assert.deepEqual([await can('anon', `public.${f}`), await can('authenticated', `public.${f}`)], [false, false], f);

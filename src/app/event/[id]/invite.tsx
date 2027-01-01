@@ -11,6 +11,7 @@ import { SelectedSummary } from '@/components/people/SelectedSummary';
 import { BottomBar, Button, Card, Icon, Header, PageSkeleton, PressableScale, Screen, ScreenScroll, Sheet, Text, useToast } from '@/components/ui';
 import { inviteToEvents, queryClient, useDateClearance, useEvent, useGroups } from '@/data/hooks';
 import type { Group, GuestInvite, PlannerEvent } from '@/data/types';
+import { APP_ONLY_NOTE, canAddWithoutAccount, OWNER_ADDS_NOTE } from '@/lib/answerWay';
 import { okDates } from '@/lib/clearance';
 import { formatLong } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
@@ -25,8 +26,8 @@ import { spacing, useColors } from '@/theme';
  */
 export default function InviteToEvent() {
   // events/dates: several events at once (the confirmed dates of an Aufguss request).
-  // friends: those to begin with (from a festival in Oppdag).
-  const { id, clearance, events, dates, friends } = useLocalSearchParams<{ id: string; clearance?: string; events?: string; dates?: string; friends?: string }>();
+  // friends: those to begin with (from a festival in Oppdag). names: to add somebody without the app.
+  const { id, clearance, events, dates, friends, names } = useLocalSearchParams<{ id: string; clearance?: string; events?: string; dates?: string; friends?: string; names?: string }>();
   const many = events ? events.split(',').filter(Boolean) : [];
   const event = useEvent(id);
   const cl = useDateClearance(clearance);
@@ -40,14 +41,17 @@ export default function InviteToEvent() {
       initialUserIds={c ? c.draft.memberIds.filter((u) => u !== c.keyUserId) : (friends?.split(',').filter(Boolean) ?? [])}
       initialGuestNames={c?.draft.guestNames ?? []}
       dates={c ? okDates(c.days) : dates ? dates.split(',').filter(Boolean) : []}
+      guestsFirst={!!names}
     />
   );
 }
 
-function InviteForm({ e, eventIds, initialUserIds, initialGuestNames, dates }: { e: PlannerEvent; eventIds: string[]; initialUserIds: string[]; initialGuestNames: string[]; dates: string[] }) {
+function InviteForm({ e, eventIds, initialUserIds, initialGuestNames, dates, guestsFirst }: { e: PlannerEvent; eventIds: string[]; initialUserIds: string[]; initialGuestNames: string[]; dates: string[]; guestsFirst: boolean }) {
   const colors = useColors();
   const toast = useToast();
   const me = useMe();
+  // «Med appen»: co-hosts and guests who may invite pick people with an account, or share the link.
+  const locked = !canAddWithoutAccount(e, e.organizer.id === me?.id);
   const groups = useGroups();
   const existingIds = useMemo(() => e.members.map((m) => m.userId).filter((x): x is string => !!x), [e.members]);
   const [userIds, setUserIds] = useState<string[]>(() => initialUserIds.filter((u) => !existingIds.includes(u)));
@@ -93,11 +97,13 @@ function InviteForm({ e, eventIds, initialUserIds, initialGuestNames, dates }: {
         </Text>
         <PeoplePicker
           selectedIds={userIds}
-          onToggle={(p) => (p.isGuest ? toast('Skriv navnet under «Uten konto», så får de en personlig lenke') : toggle(p.id))}
+          onToggle={(p) => (p.isGuest ? toast(locked ? APP_ONLY_NOTE : 'Skriv navnet under «Uten konto», så får de en personlig lenke') : toggle(p.id))}
           existingIds={existingIds}
           existingLabel="Invitert"
           guestNames={guestNames}
-          onGuestNamesChange={setGuestNames}
+          onGuestNamesChange={locked ? undefined : setGuestNames}
+          note={locked ? APP_ONLY_NOTE : e.appRequired ? OWNER_ADDS_NOTE : undefined}
+          guestsFirst={guestsFirst}
           header={
             groupList.length ? (
               <GroupPickList

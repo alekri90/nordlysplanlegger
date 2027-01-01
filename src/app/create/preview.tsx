@@ -22,7 +22,7 @@ export default function CreatePreview() {
       <ScreenScroll bottomInset={140}>
         <InvitePreview data={data} coverUrl={draft.coverImageUrl} />
         <Text variant="footnote" color="textSecondary" align="center" style={{ marginTop: spacing.lg }}>
-          Gjestene åpner den fra lenken og svarer uten konto. {who}
+          {draft.appRequired ? 'De som får lenken, lager bruker i appen før de kan si ja.' : 'Gjestene åpner den fra lenken og svarer uten konto.'} {who}
         </Text>
       </ScreenScroll>
       <BottomBar>
