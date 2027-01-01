@@ -16,4 +16,5 @@ export { Sheet } from './Sheet';
 export { EmptyState, ErrorState, EventListSkeleton, PageSkeleton, Skeleton } from './States';
 export { Text } from './Text';
 export { ToastProvider, useToast } from './Toast';
+export { TileGrid, ToneIcon, ToneTile } from './Tone';
 export { Segmented } from './Segmented';

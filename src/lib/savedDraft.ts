@@ -66,7 +66,7 @@ export function usableSaved(raw: unknown, ownerId: string | null, now: Date): Sa
 export function resumeStep(step: string): string | null {
   // The preview of the invitation and the questions belong to the last step.
   if (step === '/create/preview' || step === '/create/ask') return '/create/who';
-  if (!step.startsWith('/create/') || step === '/create/sent' || step === '/create/inspiration') return null;
+  if (!step.startsWith('/create/') || ['/create/sent', '/create/inspiration', '/create/ready'].includes(step)) return null;
   return /^\/create\/[a-z]+$/.test(step) ? step : null;
 }
 

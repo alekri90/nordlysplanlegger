@@ -1,35 +1,76 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChooseTogether } from '@/components/create/ChooseTogether';
 import { ChosenActivity } from '@/components/create/ChosenActivity';
 import { CoverPicker } from '@/components/create/CoverPicker';
 import { PickedCard, PlanHits } from '@/components/create/PlanHits';
-import { StepHeader, TRIP_CREATE_STEPS } from '@/components/create/StepHeader';
-import { BottomBar, Button, Card, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, Sheet, Text } from '@/components/ui';
+import { ChosenReady, ReadyTile } from '@/components/create/ReadyPlans';
+import { leaveCreate, StepHeader, TRIP_CREATE_STEPS } from '@/components/create/StepHeader';
+import { DiscoverView } from '@/components/discover/DiscoverView';
+import { BottomBar, Button, Card, Chip, Divider, Icon, IconButton, Input, PageTitle, PillTabs, PressableScale, Screen, ScreenScroll, SectionHeader, Sheet, Text, TileGrid, type IconName } from '@/components/ui';
 import { useEvents } from '@/data/hooks';
-import { activityType } from '@/lib/activities';
-import { coverOptionsFor, defaultCoverFor, thumb } from '@/lib/categories';
+import { activityType, roleActivity } from '@/lib/activities';
+import { defaultCoverFor, thumb } from '@/lib/categories';
 import { formatLong, today } from '@/lib/dates';
 import { savedDraftLine } from '@/lib/savedDraft';
 import { eventDateLine } from '@/lib/eventText';
+import { haptics } from '@/lib/haptics';
 import { earlierPlans } from '@/lib/tempting';
 import { onEnter } from '@/lib/onEnter';
+import { oneParam } from '@/lib/oneParam';
 import { OPEN_TITLE } from '@/lib/planning';
+import { firstReadyPlans, readyPlan, type ReadyPlan } from '@/lib/readyPlans';
 import { useCreateDraft } from '@/state/createDraft';
 import { useSavedDraftOffer } from '@/state/savedDraft';
 import { useMe } from '@/state/session';
-import { radius, spacing, useColors } from '@/theme';
+import { gutter, radius, spacing, useColors } from '@/theme';
 
 /**
- * Step 1 — what are we doing. One big field, and what we know from Oppdag that fits while they write;
- * inspiration and «Gjenta» are a tap away, and four pictures that fit the name (the rest behind «Se flere bilder»).
+ * Under +: making something of their own, or finding it in Oppdag. What is found there is filled into the same plan, for the
+ * same people (state/createDraft.ts, begun).
  */
-export default function CreateWhat() {
+export default function Create() {
+  const { vis } = useLocalSearchParams<{ vis?: string }>();
+  const [discover, setDiscover] = useState(oneParam(vis) === 'oppdag');
+  const insets = useSafeAreaInsets();
+  // One that is kept with us, or a new date for a plan that exists, is a plan already.
+  const begun = useCreateDraft((d) => d.source === 'event' || !!d.shared);
+  const step = useCreateDraft((d) => (d.trip || d.festival ? TRIP_CREATE_STEPS : undefined));
+  const own = begun || !discover;
+  return (
+    <Screen>
+      {begun ? (
+        <StepHeader step={0} total={step} />
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: gutter - 10 + insets.left, paddingRight: gutter, paddingVertical: 4 }}>
+          <IconButton icon="x" onPress={leaveCreate} accessibilityLabel="Lukk" />
+          <View style={{ flex: 1 }}>
+            <PillTabs
+              value={discover ? 'discover' : 'own'}
+              onChange={(v) => setDiscover(v === 'discover')}
+              items={[
+                { id: 'own', label: 'Lag selv' },
+                { id: 'discover', label: 'Oppdag' },
+              ]}
+            />
+          </View>
+        </View>
+      )}
+      {own ? <CreateWhat /> : <DiscoverView planning onAgain={() => setDiscover(false)} />}
+    </Screen>
+  );
+}
+
+/**
+ * Step 1 — what are we doing. One field, and two ways: a simple invitation, or a plan built of parts. The ready-made ones stand
+ * here with their names, and what we know from Oppdag that fits comes while they write.
+ */
+function CreateWhat() {
   const colors = useColors();
   const draft = useCreateDraft();
   const me = useMe();
@@ -38,7 +79,13 @@ export default function CreateWhat() {
   const activity = activityType(draft.activityType);
   // A place they have changed since then is their own.
   const picked = draft.picked?.place === draft.placeName ? draft.picked : null;
-  const canChoose = draft.source !== 'event' && !draft.activityType && !picked;
+  const ready = readyPlan(draft.ready);
+  /** «Fullt opplegg», put together by themselves. */
+  const full = draft.activityType === 'own_plan' && !ready;
+  const fresh = draft.source !== 'event' && !draft.choose;
+  const twoWays = fresh && !ready && (!draft.activityType || full);
+  // One that is kept with us is sent as it is: where somebody is asked first goes another way.
+  const plans = firstReadyPlans(today()).filter((p) => !draft.shared || !roleActivity(p.kit));
 
   // «Gjenta et tidligere arrangement»: same picture, place and people as last time.
   const events = useEvents();
@@ -56,19 +103,27 @@ export default function CreateWhat() {
     ? { title: 'Neste', to: '/create/trip' as const }
     : draft.festival
       ? { title: 'Neste', to: '/create/festival' as const }
+      : dated && draft.suggested && draft.startTime && full
+        ? { title: 'Bygg opplegget', to: '/create/details' as const }
       : dated && draft.suggested && draft.startTime
         ? { title: 'Velg hvem som skal være med', to: '/create/who' as const }
         : dated
           ? { title: `Velg klokkeslett · ${formatLong(draft.fixedDate!)}`, to: '/create/fixed' as const }
           : { title: 'Velg dato og tid', to: '/create/when' as const };
 
-  // Four pictures that fit; the chosen one is always among them.
-  const options = coverOptionsFor(draft.title, draft.category, draft.activityType);
-  const four = options.slice(0, 4).includes(draft.coverImageUrl) ? options.slice(0, 4) : [draft.coverImageUrl, ...options.slice(0, 3)];
+  const choose = (p: ReadyPlan) => {
+    haptics.light();
+    draft.chooseReady(p);
+  };
+  // The name goes with it, unless it is their own.
+  const removeReady = () => {
+    const named = draft.titleAuto || draft.title === ready?.title;
+    draft.chooseActivity(null);
+    if (named) draft.setTitle('');
+  };
 
   return (
-    <Screen>
-      <StepHeader step={0} total={draft.trip || draft.festival ? TRIP_CREATE_STEPS : undefined} />
+    <>
       <ScreenScroll>
         {offer.saved && leftHalfway ? (
           <Animated.View entering={FadeIn.duration(250)} style={{ marginBottom: spacing.lg }}>
@@ -102,7 +157,6 @@ export default function CreateWhat() {
           value={draft.title}
           onChangeText={draft.setTitle}
           placeholder="F.eks. Badstu med jentene"
-          autoFocus={!draft.title && !draft.choose}
           clearable
           maxLength={80}
           returnKeyType="done"
@@ -114,64 +168,71 @@ export default function CreateWhat() {
           <ChooseTogether ideas={draft.choose} onChange={(choose) => draft.set({ choose })} onRemove={() => draft.set({ choose: null, ...(draft.title === OPEN_TITLE && { title: '' }) })} />
         ) : picked ? (
           <PickedCard picked={picked} cover={draft.coverImageUrl} />
-        ) : activity && draft.source !== 'event' ? (
+        ) : ready ? (
+          <ChosenReady plan={ready} onRemove={removeReady} />
+        ) : activity && !full && draft.source !== 'event' ? (
           <ChosenActivity activity={activity} onRemove={() => draft.chooseActivity(null)} />
         ) : (
           <PlanHits text={draft.title} />
         )}
 
-        {draft.choose || picked ? null : (
-          <View style={{ marginTop: spacing.sm }}>
-            {canChoose ? (
-              <LinkRow
-                icon={<Icon name="users" size={17} color="primary" />}
-                label="Vet dere ikke? La gjengen velge"
-                onPress={() => {
-                  draft.set({ choose: [], clearance: false });
-                  if (!draft.title.trim()) draft.setTitle(OPEN_TITLE);
-                }}
-              />
-            ) : null}
-            {/* These start on a new plan. One that is kept with us stays the same one. */}
-            {draft.shared ? null : <LinkRow icon={<Ionicons name="bulb-outline" size={18} color={colors.primary} />} label="Trenger du inspirasjon?" onPress={() => router.push('/create/inspiration')} />}
-            {!draft.shared && earlier.length && draft.source === 'new' && !draft.groupId ? (
-              <LinkRow icon={<Icon name="copy" size={17} color="textSecondary" />} label="Gjenta et tidligere arrangement" onPress={() => setAgainOpen(true)} />
-            ) : null}
+        {twoWays ? (
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 10, marginTop: spacing.md }}>
+            <Way icon="zap" tone="Peach" title="Kjapp invitasjon" line="Navn, dag og folk" chosen={!full} onPress={() => draft.chooseFull(false)} />
+            <Way icon="layers" tone="Lilac" title="Fullt opplegg" line="Program, oppgaver, utlegg …" chosen={full} onPress={() => draft.chooseFull(true)} />
           </View>
-        )}
+        ) : null}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.xl, marginBottom: spacing.md }}>
-          <Text variant="title3" accessibilityRole="header">
-            Velg bilde
-          </Text>
-          <PressableScale onPress={() => setPhotosOpen(true)} hitSlop={8} accessibilityRole="button">
-            <Text variant="callout" color="primary">
-              Se flere bilder
-            </Text>
-          </PressableScale>
-        </View>
-        <Animated.View key={draft.category} entering={FadeIn.duration(250)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' }}>
-          {four.map((url, i) => {
-            const selected = draft.coverImageUrl === url;
-            return (
-              <PressableScale
-                key={url}
-                onPress={() => draft.set({ coverImageUrl: url, coverTouched: true })}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                accessibilityLabel={`Bilde ${i + 1}`}
-                style={{ width: '48.6%', aspectRatio: 1.2, borderRadius: radius.md, overflow: 'hidden', borderWidth: selected ? 3 : 0, borderColor: colors.primary }}
-              >
-                <Image source={{ uri: thumb(url, 500) }} style={{ flex: 1, backgroundColor: colors.surfaceMuted }} contentFit="cover" transition={200} />
-                {selected ? (
-                  <View style={{ position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: 13, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon name="check" size={15} tint="#fff" />
-                  </View>
-                ) : null}
-              </PressableScale>
-            );
-          })}
-        </Animated.View>
+        {twoWays && !picked ? (
+          <View style={{ marginTop: spacing.xl }}>
+            <SectionHeader title="Ferdige opplegg" action="Se alle" onAction={() => router.push('/create/ready')} />
+            <TileGrid columns={2}>
+              {plans.map((p) => (
+                <ReadyTile key={p.id} plan={p} onPress={() => choose(p)} />
+              ))}
+            </TileGrid>
+          </View>
+        ) : null}
+
+        {twoWays && !picked ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xl }}>
+            <Chip
+              label="Gjengen velger"
+              icon="users"
+              onPress={() => {
+                if (full) draft.chooseFull(false);
+                draft.set({ choose: [], clearance: false });
+                if (!draft.title.trim()) draft.setTitle(OPEN_TITLE);
+              }}
+              accessibilityHint="Vet dere ikke hva dere skal gjøre? La gjengen stemme."
+            />
+            {/* These start on a new plan. One that is kept with us stays the same one. */}
+            {!draft.shared && earlier.length && draft.source === 'new' && !draft.groupId ? <Chip label="Gjenta et tidligere" icon="copy" onPress={() => setAgainOpen(true)} /> : null}
+          </View>
+        ) : null}
+
+        {valid ? (
+          <Animated.View entering={FadeIn.duration(250)}>
+            <PressableScale
+              onPress={() => setPhotosOpen(true)}
+              scaleTo={0.985}
+              accessibilityRole="button"
+              accessibilityLabel="Bytt bilde"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.xl, padding: spacing.sm, paddingRight: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
+            >
+              <Image source={{ uri: thumb(draft.coverImageUrl, 320) }} style={{ width: 84, height: 60, borderRadius: radius.md, backgroundColor: colors.surfaceMuted }} contentFit="cover" transition={200} />
+              <View style={{ flex: 1 }}>
+                <Text variant="callout">Bilde</Text>
+                <Text variant="footnote" color="textSecondary">
+                  {draft.coverTouched ? 'Valgt av deg' : 'Passer til navnet'}
+                </Text>
+              </View>
+              <Text variant="callout" color="primary">
+                Bytt
+              </Text>
+            </PressableScale>
+          </Animated.View>
+        ) : null}
       </ScreenScroll>
       <BottomBar>
         <Button title={next.title} disabled={!valid} onPress={() => router.push(next.to)} />
@@ -221,19 +282,36 @@ export default function CreateWhat() {
           </View>
         ))}
       </Sheet>
-    </Screen>
+    </>
   );
 }
 
-/** A quiet link under the name: icon, text, arrow. */
-function LinkRow({ icon, label, onPress }: { icon: React.ReactNode; label: string; onPress: () => void }) {
+/** «Kjapp invitasjon» or «Fullt opplegg»: whichever they start with, parts can be added and taken away later. */
+function Way({ icon, tone, title, line, chosen, onPress }: { icon: IconName; tone: 'Peach' | 'Lilac'; title: string; line: string; chosen: boolean; onPress: () => void }) {
+  const colors = useColors();
+  const ink = colors[`onTile${tone}`];
   return (
-    <PressableScale onPress={onPress} scaleTo={0.98} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md }}>
-      {icon}
-      <Text variant="callout" style={{ flex: 1 }}>
-        {label}
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: chosen }}
+      accessibilityLabel={`${title}. ${line}`}
+      style={{ flex: 1, minHeight: 112, padding: spacing.md, borderRadius: radius.lg, borderWidth: 2, borderColor: chosen ? colors.primary : colors[`tile${tone}`], backgroundColor: colors[`tile${tone}`], gap: 4 }}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', minHeight: 26 }}>
+        <Icon name={icon} size={22} tint={ink} />
+        {chosen ? (
+          <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="check" size={14} color="textOnPrimary" />
+          </View>
+        ) : null}
+      </View>
+      <Text variant="headline" style={{ color: ink }}>
+        {title}
       </Text>
-      <Icon name="chevron-right" size={18} color="textTertiary" />
+      <Text variant="footnote" style={{ color: ink }}>
+        {line}
+      </Text>
     </PressableScale>
   );
 }

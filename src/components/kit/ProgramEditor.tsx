@@ -10,14 +10,20 @@ import { spacing, useColors } from '@/theme';
 type Props = {
   value: ProgramItem[];
   onChange: (items: ProgramItem[]) => void;
+  /** A point is open, with a «Ferdig» of its own. */
+  onEditing?: (editing: boolean) => void;
 };
 
 /**
  * The day's program, one point at a time: the list reads like the invitation; tap a point to change
  * its time, what happens, a line more and who takes care of it. Kept in time order.
  */
-export function ProgramEditor({ value, onChange }: Props) {
-  const [open, setOpen] = useState<number | null>(null);
+export function ProgramEditor({ value, onChange, onEditing }: Props) {
+  const [open, show] = useState<number | null>(null);
+  const setOpen = (i: number | null) => {
+    show(i);
+    onEditing?.(i !== null);
+  };
 
   const save = (i: number, item: ProgramItem | null) => {
     const next = item ? value.map((x, j) => (j === i ? item : x)) : value.filter((_, j) => j !== i);

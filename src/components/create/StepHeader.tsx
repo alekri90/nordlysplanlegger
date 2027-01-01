@@ -11,7 +11,7 @@ export const KIT_STEPS = 5;
 export const TRIP_CREATE_STEPS = 3;
 
 /** Back a step; on the first step out of the flow. Opened straight on a step (a reload on the web) there is nothing under it, so home. */
-function leave() {
+export function leaveCreate() {
   if (router.canGoBack()) router.back();
   else if (router.canDismiss()) router.dismissAll();
   else router.replace('/');
@@ -23,7 +23,7 @@ export function StepHeader({ step, total = CREATE_STEPS }: { step: number; total
   return (
     <Header
       back={first ? 'close' : 'back'}
-      onBack={leave}
+      onBack={leaveCreate}
       center={<ProgressDots count={total} index={step} />}
     />
   );

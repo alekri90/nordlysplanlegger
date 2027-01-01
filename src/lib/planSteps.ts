@@ -12,7 +12,7 @@ const counted = new Set<PlanStep>();
 
 /** The step a page belongs to, once something is chosen. Null: a page beside the way (inspiration, preview, «Sendt»). */
 export function planStepOf(path: string): PlanStep | null {
-  if (path === '/create') return 'what';
+  if (path === '/create' || path === '/create/ready') return 'what';
   const page = path.match(/^\/create\/([a-z]+)$/)?.[1];
   if (!page || ['sent', 'preview', 'inspiration'].includes(page)) return null;
   return page === 'who' || page === 'clear' ? 'who' : 'when';

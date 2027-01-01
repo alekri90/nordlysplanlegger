@@ -298,6 +298,28 @@ const initial = (): CreateDraft => ({
 /** An empty plan: what «Planlegg noe» starts from. */
 export const blankDraft = initial;
 
+/** How many steps of the create flow lie under what is on screen (app/create/_layout.tsx). */
+let flows = 0;
+export const enterFlow = () => {
+  flows += 1;
+  return () => void (flows -= 1);
+};
+
+/**
+ * What a plan from Oppdag starts from. Found under +, it goes into the plan being made: who it is for, and a day they came
+ * with from the calendar, stay. From the page on a computer it is a new one.
+ */
+function begun(d: CreateDraft): CreateDraft {
+  const blank = initial();
+  if (!flows || d.source === 'event') return blank;
+  const { groupId, memberIds, guestIds, guestNames, saveAsGroup, groupName, source, guestsCanInvite, appRequired, shared, period, optionDates } = d;
+  // A day that came with a concert or with «Julaften» was never theirs.
+  const own = d.datePreset && !d.suggested && !kitActivity(d.activityType)?.kit.holiday;
+  const { dateMode, fixedDate, datePreset, timeHint, startTime, fromCalendar } = d;
+  return { ...blank, groupId, memberIds, guestIds, guestNames, saveAsGroup, groupName, source, guestsCanInvite, appRequired, shared, period, optionDates, fromCalendar, ...(own && { dateMode, fixedDate, datePreset, timeHint, startTime }) };
+}
+const both = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+
 export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
   ...initial(),
   reset: () => set(initial()),
@@ -476,27 +498,32 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
     });
   },
   startFromIdea: (idea, me) => {
-    const { duplicateEvent, reset, setTitle, chooseActivity } = get();
+    const { duplicateEvent, setTitle, chooseActivity } = get();
+    const start = begun(get());
     if (idea.again) duplicateEvent(idea.again, me);
     else {
-      reset();
+      set(start);
       setTitle(idea.title);
     }
-    if (idea.kit) chooseActivity(idea.kit);
+    if (!idea.kit) return;
+    chooseActivity(idea.kit);
+    // A day they came with stays, unless this is something with a day of its own.
+    if (start.datePreset && !idea.again && !kitActivity(idea.kit)?.kit.holiday) set({ dateMode: start.dateMode, fixedDate: start.fixedDate, datePreset: true, timeHint: start.timeHint, startTime: start.startTime });
   },
   chooseFestival: (festival) => {
     if (get().activityType !== 'festival') get().chooseActivity('festival');
     set({ title: festival.title, ...fromPreset(festival) });
   },
   startFromFestival: (festival, coverImageUrl, memberIds = []) => {
-    get().reset();
+    const start = { ...begun(get()), dateMode: 'poll' as const, fixedDate: null, datePreset: false, startTime: null };
+    set(start);
     get().chooseFestival(festival);
-    set({ coverImageUrl, coverTouched: true, memberIds });
+    set({ coverImageUrl, coverTouched: true, memberIds: both(start.memberIds, memberIds) });
   },
   startFromConcert: (c, coverImageUrl, memberIds = []) =>
-    set({ ...initial(), title: c.title, category: 'concert', coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: c.date, datePreset: true, timeHint: c.time ? 'exact' : 'any', startTime: c.time, placeName: c.place, details: c.details, price: c.price, memberIds, suggested: true }),
+    set({ ...begun(get()), title: c.title, category: 'concert', coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: c.date, datePreset: true, timeHint: c.time ? 'exact' : 'any', startTime: c.time, placeName: c.place, details: c.details, price: c.price, memberIds: both(begun(get()).memberIds, memberIds), optionDates: [], suggested: true }),
   startFromShow: (s, coverImageUrl, memberIds = []) =>
-    set({ ...initial(), title: s.title, category: s.category, coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: s.date, datePreset: true, timeHint: s.time ? 'exact' : 'any', startTime: s.time, placeName: s.place, details: s.details, price: s.price, memberIds, suggested: true }),
+    set({ ...begun(get()), title: s.title, category: s.category, coverImageUrl, coverTouched: true, dateMode: 'fixed', fixedDate: s.date, datePreset: true, timeHint: s.time ? 'exact' : 'any', startTime: s.time, placeName: s.place, details: s.details, price: s.price, memberIds: both(begun(get()).memberIds, memberIds), optionDates: [], suggested: true }),
   startFromSuggestion: (group, p, coverImageUrl, me) => {
     get().prefillFromGroup(group, me);
     get().setTitle(p.title);

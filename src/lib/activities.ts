@@ -915,7 +915,7 @@ export const countsHeads = (type: ActivityType | null, details: ActivityDetails 
 export const dietOn = (type: ActivityType | null, details: ActivityDetails | null | undefined): boolean => type?.kind === 'kit' && blockOn(type, details, 'diet');
 
 export const MAX_OWN_PARTS = 8;
-const TONES: Tone[] = ['Peach', 'Mint', 'Sky', 'Lilac', 'Rose'];
+export const TONES: Tone[] = ['Peach', 'Mint', 'Sky', 'Lilac', 'Rose'];
 
 /** What was written as a link, ready to open; null when it isn't one. «spotify.com/…» is, «javascript:…» is not. */
 export function webLink(text: string | null | undefined): string | null {
