@@ -24,7 +24,7 @@ import { closePlanDraft, forgetKeptCopy } from '@/state/planDraft';
 import { countPlanStep } from '@/state/planSteps';
 import { forgetSentDraft } from '@/state/savedDraft';
 
-type Made = { eventId: string; inviteToken: string; guests: GuestInvite[] };
+type Made = { eventId: string; inviteToken: string; guests: GuestInvite[]; /** «Bare med appen» was chosen, but isn't on yet: the link waits on the sent page. */ unlocked?: boolean };
 
 /** Paid to me: those who owe need somewhere to Vipps. (A festival asks when «Blir du med?» is sent out.) */
 export const asksPhone = (draft: CreateDraft) => priceToOrganizer(draft.price);
@@ -59,11 +59,13 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
     }
   };
 
-  // «Med appen» goes on right after: until then the link would take a yes from anybody, so a failure is said out loud.
+  // «Med appen» goes on right after. Until then the link would take a yes from anybody, so the sent page holds it back if this fails.
   const lockLink = async (draft: CreateDraft, result: Made) => {
     if (!draft.appRequired) return;
     const on = () => repo.updateEvent(result.eventId, { appRequired: true });
-    await on().catch(on).catch(() => toast({ message: 'Invitasjonen er sendt, men «Bare med appen» ble ikke slått på. Slå det på under «Endre».', tone: 'error' }));
+    await on().catch(on).catch(() => {
+      result.unlocked = true;
+    });
   };
 
   // «Ferie»: the plan and what is decided about it, in one go.

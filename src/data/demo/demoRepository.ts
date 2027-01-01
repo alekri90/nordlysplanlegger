@@ -2434,6 +2434,8 @@ export const demoRepository: Repository = {
     // Demo: a few people «are» in your contacts.
     if (!phones.length) return [];
     const dir = directory();
+    // One number is somebody typing it: whoever has it, or nobody.
+    if (phones.length === 1) return clone([...dir.values()].filter((p) => p.id !== meId() && demoPhoneOf(p.id) === phones[0]).map(toResult));
     return clone(['u-thea', ...STRANGERS.slice(0, 2).map((p) => p.id)].map((id) => dir.get(id)).filter((p): p is DirectoryEntry => !!p).map(toResult));
   },
 

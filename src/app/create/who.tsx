@@ -56,7 +56,7 @@ export default function CreateWho() {
   const plan = useCreateActivityPlan();
   const sendPlan = useSendPlan((made) => {
     dropSteps();
-    router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests) } });
+    router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests), ...(made.unlocked && { unlocked: '1' }) } });
   }, (id) => void leave(`/event/${id}`));
   // «Lagre og send senere»: from then on it is kept with us, and others can help. A helper can't send it.
   const keep = useKeepPlan();

@@ -8,9 +8,9 @@ import { ShareGrid } from '@/components/event/ShareSheet';
 import { PersonalLinks } from '@/components/event/PersonalLinks';
 import { namesLine } from '@/components/people/SelectedSummary';
 import { WebPushCard } from '@/components/WebPushCard';
-import { BottomBar, Button, Card, Confetti, Icon, Screen, ScreenScroll, Text } from '@/components/ui';
+import { BottomBar, Button, Card, Confetti, Icon, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import type { GuestInvite } from '@/data/types';
-import { useEvent, useFestival } from '@/data/hooks';
+import { useEvent, useFestival, useUpdateEvent } from '@/data/hooks';
 import { thumb } from '@/lib/categories';
 import { inviteUrl } from '@/lib/config';
 import { repeatSummary } from '@/lib/recurrence';
@@ -24,7 +24,7 @@ import { motion, radius, spacing, useColors } from '@/theme';
 /** Sent! Says who has been told; the link is for whoever is left. */
 export default function CreateSent() {
   const colors = useColors();
-  const { id, token, guests: guestsParam } = useLocalSearchParams<{ id: string; token: string; guests?: string }>();
+  const { id, token, guests: guestsParam, unlocked } = useLocalSearchParams<{ id: string; token: string; guests?: string; unlocked?: string }>();
   const guests = parseGuests(guestsParam);
   const event = useEvent(id);
   const resetDraft = useCreateDraft((s) => s.reset);
@@ -40,6 +40,17 @@ export default function CreateSent() {
   const e = event.data;
   const festivalQ = useFestival({ eventId: id }, e?.activityType === 'festival');
   const isPoll = e?.status === 'polling';
+  // «Bare med appen» was chosen, but didn't get through: no sharing until it has.
+  const toast = useToast();
+  const update = useUpdateEvent(id);
+  const open = !!unlocked && !e?.appRequired;
+  const lock = async () => {
+    try {
+      await update.mutateAsync({ appRequired: true });
+    } catch {
+      toast({ message: 'Fikk det ikke til nå. Sjekk nettet, og prøv igjen.', tone: 'error' });
+    }
+  };
   const notified = (e?.members ?? []).filter((m) => m.role === 'guest' && m.userId).map((m) => m.person.name);
 
   const finish = useCallback(() => {
@@ -78,7 +89,7 @@ export default function CreateSent() {
           <Text variant="body" color="textSecondary" align="center" style={{ marginTop: spacing.sm, paddingHorizontal: spacing.lg }}>
             {notified.length
               ? `${namesLine(notified)} har fått beskjed.`
-              : e?.appRequired
+              : e?.appRequired || open
                 ? 'Del lenken med gjengen. De lager bruker i appen, og så svarer de.'
               : isPoll
                 ? 'Del lenken med gjengen. De trykker på dagene de ikke kan – uten app eller konto.'
@@ -112,7 +123,17 @@ export default function CreateSent() {
         ) : null}
 
         <Animated.View entering={FadeIn.delay(450)} style={{ marginTop: spacing.xxl }}>
-          {notified.length && !linkOpen ? (
+          {open ? (
+            <Card style={{ gap: spacing.md }}>
+              <View>
+                <Text variant="headline">Vent med å dele lenken</Text>
+                <Text variant="footnote" color="textSecondary" style={{ marginTop: 2 }}>
+                  «Bare med appen» ble ikke slått på, så alle kan svare uten bruker.
+                </Text>
+              </View>
+              <Button title="Slå det på nå" variant="secondary" size="md" loading={update.isPending} onPress={lock} />
+            </Card>
+          ) : notified.length && !linkOpen ? (
             <Button title={e?.appRequired ? 'Flere som skal med? Del lenken' : 'Noen uten appen? Del lenken'} variant="ghost" icon="link" onPress={() => setLinkOpen(true)} />
           ) : (
             <ShareGrid

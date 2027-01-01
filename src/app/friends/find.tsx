@@ -55,6 +55,11 @@ export default function FindFriends() {
           <View style={{ marginTop: spacing.lg }}>
             {search.isLoading && !search.data ? <EventListSkeleton count={2} /> : null}
             {(search.data ?? []).map((p) => row(p, detail(p)))}
+            {search.isError && !search.data ? (
+              <Text variant="subhead" color="textSecondary" style={{ paddingVertical: spacing.xl }} align="center">
+                {search.error instanceof Error ? search.error.message : 'Fikk ikke søkt nå. Prøv igjen.'}
+              </Text>
+            ) : null}
             {search.data && !search.data.length ? (
               <Text variant="subhead" color="textSecondary" style={{ paddingVertical: spacing.xl }} align="center">
                 Ingen treff på «{query.trim()}». Noen kan ha valgt å ikke være søkbare.
