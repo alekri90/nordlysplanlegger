@@ -15,7 +15,7 @@ import { radius, spacing } from '@/theme';
 const ROWS: { key: keyof NotificationPreferences; title: string; subtitle: string }[] = [
   { key: 'responses', title: 'Svar', subtitle: 'Når gjengen svarer, og når noen melder seg av' },
   { key: 'yesResponses', title: 'Når noen sier ja', subtitle: '«Kari er med» – når noen takker ja til noe du har laget, etter at datoen er satt' },
-  { key: 'messages', title: 'Beskjeder', subtitle: 'Nye beskjeder på et arrangement, og når noen spør om du vil invitere flere' },
+  { key: 'messages', title: 'Chat og beskjeder', subtitle: 'Nye meldinger i chatten, beskjeder på et arrangement, og når noen spør om du vil invitere flere' },
   { key: 'reminders', title: 'Påminnelser', subtitle: 'Mandag: denne uken · dagen før · 2 timer før · å dele bilder etterpå' },
   { key: 'groupNudges', title: 'Forslag', subtitle: '«Skal vi finne neste dato?»' },
 ];

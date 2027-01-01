@@ -14,7 +14,7 @@ import { NO_NETWORK } from '@/lib/network';
 import { isLocalUri, readImageBytes } from '@/lib/upload';
 import type { Repository } from '../repository';
 import { fail } from './errors';
-import { chatMethods } from './chatMethods';
+import { chatMethods, myChatMessages } from './chatMethods';
 import { cinemaMethods } from './cinemaMethods';
 import { festivalMethods, festivalRow } from './festivalMethods';
 import { paymentMethods } from './paymentMethods';
@@ -2171,6 +2171,7 @@ export const supabaseRepository: Repository = {
     const holidays = await Promise.all(
       events.filter((e) => e.activityType === 'trip').map(async (e) => ({ eventId: e.id, answers: (await this.getTrip({ eventId: e.id }).catch(() => null))?.me ?? null })),
     );
-    return JSON.stringify({ exportedAt: new Date().toISOString(), profile: me, phone, events, groups, notifications, holidays }, null, 2);
+    const chatMessages = me ? await myChatMessages(me.id) : [];
+    return JSON.stringify({ exportedAt: new Date().toISOString(), profile: me, phone, events, groups, notifications, holidays, chatMessages }, null, 2);
   },
 };

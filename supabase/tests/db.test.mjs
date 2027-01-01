@@ -9849,6 +9849,14 @@ console.log('\nChat i planer og gjenger');
     assert.equal(await row(p.med, g), undefined);
   });
 
+  await check('«Last ned mine data» has what I wrote where I no longer am, and nothing of the others', async () => {
+    const g = { group: await gang() };
+    await say(p.vert, 'Hei', g);
+    await say(p.med, 'Hallo', g);
+    await q(`delete from group_members where group_id = $1 and user_id = $2`, [g.group, p.med]);
+    assert.deepEqual((await asUser(p.med, `select body from chat_messages where group_id = $1`, [g.group])).map((m) => m.body), ['Hallo']);
+  });
+
   await check('two who have blocked each other neither see nor hear what the other writes', async () => {
     const t = { group: await gang() };
     await asUser(p.med, `select block_user($1)`, [p.nora]);

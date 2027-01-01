@@ -9,6 +9,7 @@ import { today } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
 
+import { Clock } from './Clock';
 import { NewYearCountdown } from './NewYearCountdown';
 import { PartHead } from './PartHead';
 
@@ -115,9 +116,9 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
             const last = i === items.length - 1;
             return (
               <View key={`${i}-${p.time}-${p.title}`} style={{ flexDirection: 'row', gap: spacing.md }}>
-                <Text variant="headline" color={current ? 'primary' : past ? 'textTertiary' : 'text'} style={{ width: 48 }}>
+                <Clock variant="headline" color={current ? 'primary' : past ? 'textTertiary' : 'text'} width={48}>
                   {p.time || ''}
-                </Text>
+                </Clock>
                 <View style={{ width: 14, alignItems: 'center' }}>
                   <View
                     style={{

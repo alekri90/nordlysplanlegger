@@ -173,7 +173,17 @@ En ny person kan fortsatt åpne lenke → svare → ferdig. Se `supabase/migrati
 | `claim_guest_identity(secret)` / `claim_guest_invite(token)` → `merge_guest_into_user()` | Kobler tidligere svar, invitasjoner og gruppemedlemskap til ny konto. Kun via enhetens hemmelige nøkkel eller en personlig lenke — **aldri på navn**. Personlig token lagres lokalt til kontoen finnes (overlever e-postbekreftelse). |
 | `suggest_invitees()` | «Du inviterer vanligvis …» / foreslått gjeng – kun arrangørens egen historikk. |
 
-Ikke bygget med vilje: feed, likes, følgere, stories, status, chat.
+Ikke bygget med vilje: feed, likes, følgere, stories, status, private meldinger mellom to.
+
+**Chat** i planer og gjenger: `supabase/migrations/20270123000001_chat.sql`. Én funksjon, `chat_people()`, sier hvem som er med (har
+konto og har ikke sagt nei, eller er i gjengen). Lesing, skriving, lista, varselet og live-oppdateringene spør alle den, så den som
+tas av eller sier nei, er ute av alt med en gang. `chat_state` har lest, dempet og festet. «Beskjed» fra arrangøren er fortsatt
+`event_messages` og vises blant meldingene. Varselet har type `event_message` med `data.kind = 'chat'`, følger bryteren
+`notification_preferences.messages`, og sendes én gang til man har lest. Meldinger går gjennom `chat_refused()` (noen få hatord),
+og en rapport tar med en kopi av meldingen. Alle chatter samles i fanen Chat (`src/app/(tabs)/chat.tsx`).
+
+**Deler på en plan** («Bygg opplegget», «Legg til»): reglene for hvilke som finnes, er på og er tomme, står i `src/lib/activities.ts`
+(`PARTS`, `partsFor`, `partsOf`, `partEmpty`) og i `event_part_on()` i databasen. `supabase/tests/partCases.json` kjøres mot begge.
 
 **QR:** «Min QR» viser profillenken som QR-kode. Skanning med kamera åpner `/@brukernavn`
 (appen via universal/app links, ellers web). Ingen egen QR-tabell trengs.

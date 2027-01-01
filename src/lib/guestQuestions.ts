@@ -43,7 +43,7 @@ const PLACE_QUESTION = 'Hvor skal vi være?';
 const filled = (list: string[] | null | undefined) => (list ?? []).map((x) => x.trim()).filter(Boolean);
 
 /** The holiday questions that go out: only with their part on, and a day to close them before (create/who.tsx). */
-const menuPolls = (d: Asked) => {
+export const menuPolls = (d: Asked) => {
   const kit = kitActivity(d.activityType)?.kit;
   return kit?.blocks && d.blocks.includes('polls') && d.fixedDate ? (kit.polls ?? []).filter((p) => d.polls.includes(p.question)) : [];
 };

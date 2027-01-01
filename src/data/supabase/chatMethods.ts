@@ -107,3 +107,21 @@ export const chatMethods: Pick<
     };
   },
 };
+
+/** «Last ned mine data»: everything I have written, also where I no longer am. 1000 at a time is what one answer holds. */
+export async function myChatMessages(me: string) {
+  const all: { event_id: string | null; group_id: string | null; body: string; created_at: string }[] = [];
+  for (;;) {
+    const { data, error } = await getSupabase()
+      .from('chat_messages')
+      .select('event_id, group_id, body, created_at')
+      .eq('author_id', me)
+      .is('deleted_at', null)
+      .order('created_at')
+      .order('id')
+      .range(all.length, all.length + 999);
+    fail(error);
+    all.push(...(data ?? []));
+    if (!data || data.length < 1000) return all;
+  }
+}

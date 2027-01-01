@@ -77,7 +77,7 @@ Play Console → appen → **Vekst → Butikkoppføring → Hovedoppføring**. S
 
 **Innholdsvurdering (IARC-spørreskjema):** kategori *Sosial / kommunikasjon*. Svar **Nei** på vold, sex, banning, gambling og skremmende innhold. Svar **Ja** på:
 - Omtale av alkohol (forslag på ta med-lista, som juleøl, akevitt og bobler). Ikke bruk, salg eller oppfordring
-- Brukere kan samhandle / utveksle innhold (bilder og tekst med venner og inviterte)
+- Brukere kan samhandle / utveksle innhold (bilder og tekst med venner og inviterte, og chat i planer og gjenger man er med i)
 - Brukere kan dele innhold med hverandre
 
 Svar **Nei** på deling av fysisk posisjon og kjøp i appen. Resultatet blir vanligvis PEGI 12 / «Tenåring». Det er innholdsvurderingen, og den er en annen ting enn målgruppen under: målgruppen sier hvem appen er for, og den skal si 13 år og eldre.
@@ -110,7 +110,7 @@ Svar **Nei** på deling av fysisk posisjon og kjøp i appen. Resultatet blir van
 | Økonomisk info → **Annen økonomisk info** (pris, utlegg, hvem som skylder hvem) | Ja | Valgfritt | Appfunksjonalitet |
 | Kontakter → **Kontakter** (vennelisten i appen, og numrene fra telefonen når man søker etter venner) | Ja | Valgfritt | Appfunksjonalitet |
 | Bilder og videoer → Bilder | Ja | Valgfritt | Appfunksjonalitet |
-| Meldinger → Andre meldinger i appen (beskjeder fra arrangøren) | Ja | Valgfritt | Appfunksjonalitet |
+| Meldinger → Andre meldinger i appen (chatten i planer og gjenger, og beskjeder fra arrangøren) | Ja | Valgfritt | Appfunksjonalitet |
 | Appaktivitet → Annet brukergenerert innhold (arrangementer, svar, gjenger, rapporter) | Ja | Påkrevd | Appfunksjonalitet |
 | Enhets-ID eller andre ID-er (push-nøkkel) | Ja | Valgfritt | Appfunksjonalitet |
 

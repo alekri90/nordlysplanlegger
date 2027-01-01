@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { BottomBar, Button, Card, Chip, Divider, Header, Icon, Input, PressableScale, Screen, ScreenScroll, SectionHeader, Text, Toggle } from '@/components/ui';
-import { addQuestion, guestQuestions, MAX_OWN_QUESTIONS, questionIdeas, type TypedQuestion } from '@/lib/guestQuestions';
+import { addQuestion, guestQuestions, MAX_OWN_QUESTIONS, menuPolls, questionIdeas, type TypedQuestion } from '@/lib/guestQuestions';
 import { haptics } from '@/lib/haptics';
 import { useCreateDraft } from '@/state/createDraft';
 import { spacing } from '@/theme';
@@ -69,6 +69,11 @@ export default function CreateAsk() {
             </View>
           ))}
         </Card>
+        {draft.fixedDate && menuPolls(draft).length ? (
+          <Text variant="footnote" color="textSecondary" style={{ marginTop: spacing.sm }}>
+            Avstemninger om mat låses noen dager før, så det er tid til å handle.
+          </Text>
+        ) : null}
 
         {form ? (
           <View style={{ marginTop: spacing.xl }}>

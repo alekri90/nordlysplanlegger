@@ -87,8 +87,10 @@ $$;
 revoke all on function public.can_read_chat_message(uuid, uuid, uuid) from public, anon;
 grant execute on function public.can_read_chat_message(uuid, uuid, uuid) to authenticated;
 
--- Read directly only by live updates and by «Last ned mine data». Written through the functions below.
-create policy chat_messages_select on public.chat_messages for select to authenticated using (public.can_read_chat_message(event_id, group_id, author_id));
+-- Read directly only by live updates and by «Last ned mine data», which takes what I wrote where I no longer am, too. Written
+-- through the functions below.
+create policy chat_messages_select on public.chat_messages for select to authenticated
+  using (author_id = (select auth.uid()) or public.can_read_chat_message(event_id, group_id, author_id));
 grant select on public.chat_messages to authenticated;
 alter publication supabase_realtime add table public.chat_messages;
 

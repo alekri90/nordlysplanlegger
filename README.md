@@ -135,7 +135,7 @@ dato», pushvarsler, profil, varselinnstillinger, eksport og sletting av konto.
 sjekk og forslag mens man skriver, gjensidige venner med kontekst, søk og diskrete forslag, profillenke
 `/@brukernavn` (app + web) med QR, «hvem kan finne meg», gjenger med roller og gjester uten konto,
 personlige invitasjonslenker, sikker kobling av gjestehistorikk til ny konto, «Lag gruppe av gjengen»
-og smart invitasjon basert på egen historikk. Ingen feed, likes, følgere eller chat.
+og smart invitasjon basert på egen historikk. Ingen feed, likes eller følgere. Chat bare i planer og gjenger man er med i.
 
 **Forberedt, ikke bygget:** sponsede forslag (`SponsoredSlot`, `sponsored_placements`), Plus
 (`subscriptions`, `usePlan()`), kalenderintegrasjon med free/busy (`calendar_connections`),

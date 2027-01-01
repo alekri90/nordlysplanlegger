@@ -7,6 +7,8 @@ import { normalizeTime, sortProgram } from '@/lib/activities';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
 
+import { Clock } from './Clock';
+
 type Props = {
   value: ProgramItem[];
   onChange: (items: ProgramItem[]) => void;
@@ -46,9 +48,9 @@ export function ProgramEditor({ value, onChange, onEditing }: Props) {
               accessibilityLabel={`Endre ${p.time ? `${p.time}, ` : ''}${p.title}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48, paddingVertical: spacing.sm }}
             >
-              <Text variant="headline" color="primary" style={{ width: 52 }}>
+              <Clock variant="headline" color="primary" width={52}>
                 {p.time || '–'}
-              </Text>
+              </Clock>
               <View style={{ flex: 1 }}>
                 <Text variant="callout">{p.title}</Text>
                 {p.text || p.owner ? (

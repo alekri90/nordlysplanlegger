@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
+import { Clock } from '@/components/kit/Clock';
 import { Button, Chip, Icon, PressableScale, Text } from '@/components/ui';
 import { formatDayMonth, today } from '@/lib/dates';
 import { categoryText, dayName, dayTitle, type FestivalAct, type FestivalDay, type FestivalPlan } from '@/lib/festival';
@@ -70,9 +71,9 @@ export function ProgramList({ days, start, dated }: { days: FestivalDay[]; start
           {shown.acts.map((a, i) => (
             <View key={`${a.title}·${i}`} style={{ flexDirection: 'row', gap: spacing.md }}>
               {timed ? (
-                <Text variant="callout" color="textSecondary" style={{ width: 52 }}>
+                <Clock variant="callout" color="textSecondary" width={52}>
                   {a.time}
-                </Text>
+                </Clock>
               ) : null}
               <Text variant={tag(a) === 'Nå' ? 'headline' : 'callout'} style={{ flex: 1 }}>
                 {a.title}
