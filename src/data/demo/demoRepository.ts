@@ -11,6 +11,7 @@ import type { ProfilePatch, Repository } from '../repository';
 import { canAddWithoutAccount, needsAccount } from '@/lib/answerWay';
 import { friendlyError } from '../supabase/errors';
 import { createDemoCinema } from './demoCinema';
+import { createDemoChat } from './demoChat';
 import { createDemoDrafts } from './demoDrafts';
 import { createDemoFestival } from './demoFestival';
 import { createDemoMoney } from './demoMoney';
@@ -783,6 +784,23 @@ const drafts = createDemoDrafts({
   notify,
 });
 
+const chat = createDemoChat({
+  wait: async (ms) => {
+    await wait(ms);
+  },
+  now,
+  meId: () => meId(),
+  signedIn: () => state.signedIn,
+  person: personById,
+  events: () => state.events,
+  groups: () => state.groups,
+  isBlocked: (id) => blockedIds.has(id),
+  noticesOf: (eventId) => demoRepository.listEventMessages(eventId),
+  noticeReactions: (eventId) => planning.listMessageReactions(eventId),
+  seenNotices: (eventId) => void demoRepository.markEventMessagesSeen(eventId),
+  hasSeenNotice: (id) => !!messages.find((m) => m.id === id)?.seenBy.includes(meId()),
+});
+
 const money = createDemoMoney({
   wait: async (ms) => {
     await wait(ms);
@@ -896,6 +914,7 @@ function checkUsernameSync(username: string, displayName?: string): UsernameChec
 export const demoRepository: Repository = {
   kind: 'demo',
   ...planning,
+  ...chat,
   ...drafts,
   ...cinema.methods,
 

@@ -94,6 +94,8 @@ export type ColorTokens = {
   onTileSky: string;
   tileRose: string;
   onTileRose: string;
+  /** My own words in a chat, and the count of new ones: white small text on it has to be read (4.5). */
+  bubble: string;
 };
 
 export const lightColors: ColorTokens = {
@@ -142,6 +144,7 @@ export const lightColors: ColorTokens = {
   onTileSky: '#174468',
   tileRose: '#FFE1E5',
   onTileRose: '#8C1D35',
+  bubble: '#D8384D',
 };
 
 export const darkColors: ColorTokens = {
@@ -190,6 +193,7 @@ export const darkColors: ColorTokens = {
   onTileSky: '#A6CDF3',
   tileRose: '#3D1D27',
   onTileRose: '#F8B1BF',
+  bubble: '#D8384D',
 };
 
 /** Albert Sans: a geometric, Scandinavian-drawn sans — round and friendly, still crisp at small sizes. */

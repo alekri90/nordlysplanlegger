@@ -19,6 +19,10 @@ import type { ISODate, ActivityDetailsData, BringEdit, BringGift, BringItemInput
   EventPayments,
   PaymentAction,
   MessageReaction,
+  ChatInfo,
+  ChatMessage,
+  ChatRef,
+  ChatSummary,
   OptionDetail,
   DeadlineAction,
   Poll,
@@ -217,6 +221,24 @@ export interface Repository {
   /** Organizer only; everyone else with an account is notified. */
   postEventMessage(eventId: string, body: string): Promise<void>;
   markEventMessagesSeen(eventId: string): Promise<void>;
+
+  // --- Chat --------------------------------------------------------------------
+  /** Mine, where something is written. `search`: those with that name, or where it was written. */
+  listChats(search?: string): Promise<ChatSummary[]>;
+  /** Null when I'm not in it. */
+  getChat(ref: ChatRef): Promise<ChatInfo | null>;
+  /** Newest first, 50 at a time. */
+  listChatMessages(ref: ChatRef, before?: string): Promise<ChatMessage[]>;
+  /** The same id again is the same message. */
+  sendChatMessage(ref: ChatRef, id: string, body: string): Promise<void>;
+  markChatRead(ref: ChatRef): Promise<void>;
+  setChat(ref: ChatRef, patch: { muted?: boolean; pinned?: boolean }): Promise<void>;
+  toggleChatReaction(messageId: string, emoji: ReactionEmoji): Promise<void>;
+  /** One's own, and others' for those who run the plan or the gang. */
+  deleteChatMessage(messageId: string): Promise<void>;
+  /** Null: anything may be new. */
+  subscribeToChats(onChange: (ref: ChatRef | null) => void): () => void;
+
   /** Share photos from the event with everyone in it (local image URIs). */
   addEventPhotos(eventId: string, uris: string[]): Promise<void>;
   /** Realtime updates for one event (new answers etc.). */

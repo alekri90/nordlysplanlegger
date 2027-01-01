@@ -14,6 +14,7 @@ import { NO_NETWORK } from '@/lib/network';
 import { isLocalUri, readImageBytes } from '@/lib/upload';
 import type { Repository } from '../repository';
 import { fail } from './errors';
+import { chatMethods } from './chatMethods';
 import { cinemaMethods } from './cinemaMethods';
 import { festivalMethods, festivalRow } from './festivalMethods';
 import { paymentMethods } from './paymentMethods';
@@ -734,6 +735,7 @@ export const supabaseRepository: Repository = {
   kind: 'supabase',
   ...planningMethods,
   ...draftMethods(requireUserId, uploadImage),
+  ...chatMethods,
   ...cinemaMethods,
 
   ...festivalMethods,
@@ -2012,6 +2014,7 @@ export const supabaseRepository: Repository = {
       p_user: input.userId ?? null,
       p_event: input.eventId ?? null,
       p_group: input.groupId ?? null,
+      p_message: input.chatMessageId ?? null,
     });
     fail(error);
   },
@@ -2034,6 +2037,8 @@ export const supabaseRepository: Repository = {
     const { data, error } = await getSupabase()
       .from('notifications')
       .select('id, type, title, body, data, created_at, read_at, actor:profiles!notifications_actor_id_fkey(id, display_name, avatar_url)')
+      // What is written in a chat is a push, and stands in «Chat».
+      .or('data->>kind.is.null,data->>kind.neq.chat')
       .order('created_at', { ascending: false })
       .limit(50);
     fail(error);

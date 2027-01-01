@@ -42,6 +42,7 @@ export interface ReportInput {
   userId?: string;
   eventId?: string;
   groupId?: string;
+  chatMessageId?: string;
 }
 
 /** Your friendship with one person; requestId is set for an incoming request. */
@@ -1011,6 +1012,50 @@ export interface EventMessage {
   recipientCount?: number | null;
   /** 'seats_open': «Si fra om ledige plasser», only for those it was sent to. */
   kind?: 'seats_open' | null;
+}
+
+/** A plan's chat or a gang's. */
+export type ChatRef = { eventId: string; groupId?: undefined } | { groupId: string; eventId?: undefined };
+
+/** Everybody in a plan or a gang with an account writes here. */
+export interface ChatMessage {
+  id: string;
+  /** 'notice': «Beskjed» from the organizer, which stands on the plan as well. */
+  kind: 'chat' | 'notice';
+  body: string;
+  createdAt: string;
+  /** Null: the organizer who wrote it has deleted their account. */
+  author: Person | null;
+  /** Taken away: its place is there, not what it said. */
+  deleted: boolean;
+  reactions: Omit<MessageReaction, 'messageId'>[];
+}
+
+interface ChatLook {
+  title: string;
+  /** A plan's picture, or a gang's own. */
+  imageUrl: string | null;
+  /** A gang's. */
+  emoji: string | null;
+  /** Those with an account. */
+  people: number;
+  /** The plan is over. */
+  over: boolean;
+  /** No push, and not in the number on «Chat». */
+  muted: boolean;
+  /** Stands first in the list. */
+  pinned: boolean;
+}
+
+export interface ChatInfo extends ChatLook {
+  /** May take away what others wrote. */
+  canModerate: boolean;
+}
+
+export interface ChatSummary extends ChatLook {
+  ref: ChatRef;
+  last: { kind: ChatMessage['kind']; body: string; createdAt: string; authorId: string | null; author: string | null; deleted: boolean };
+  unread: number;
 }
 
 export interface CreateGroupInput {

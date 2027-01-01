@@ -9772,5 +9772,285 @@ console.log('\nModuler: deler som legges til og tas bort på alle slags planer')
   });
 }
 
+console.log('\nChat i planer og gjenger');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec(`set role ${u ? 'authenticated' : 'anon'}`); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const p = {};
+  for (const [k, name] of [['vert', 'Emma Prat'], ['med', 'Jonas Prat'], ['nora', 'Nora Prat'], ['nei', 'Oskar Prat'], ['ute', 'Vilde Prat']]) p[k] = await newUser(`prat-${k}@example.com`, { display_name: name, username: `prat${k}` });
+  for (const k of ['med', 'nora', 'nei']) { await as(p.vert); await q('select send_friend_request($1)', [p[k]]); await as(p[k]); await q('select send_friend_request($1)', [p.vert]); }
+  await phones(...Object.values(p));
+  const plan = async () => {
+    const [{ r }] = await asUser(p.vert, `select create_event($1) r`, [{ title: 'Quizkveld', category: 'hangout', date_mode: 'fixed', fixed_date: '2088-06-20', member_user_ids: [p.med, p.nora, p.nei] }]);
+    await asUser(p.nei, `update event_members set status = 'declined', responded_at = now() where event_id = $1 and user_id = $2`, [r.event_id, p.nei]);
+    await q(`delete from notifications`);
+    return r.event_id;
+  };
+  const gang = async () => (await asUser(p.vert, `select create_group('Klubben', null, null, null, $1) id`, [[p.med, p.nora]]))[0].id;
+  const say = async (u, body, t, id = null) => (await asUser(u, `select send_chat_message($1, $2, $3, $4) id`, [body, t.event ?? null, t.group ?? null, id]))[0].id;
+  const read = (u, t) => asUser(u, `select * from list_chat($1, $2)`, [t.event ?? null, t.group ?? null]);
+  const seen = (u, t) => asUser(u, `select mark_chat_read($1, $2)`, [t.event ?? null, t.group ?? null]);
+  const top = async (u, t) => (await asUser(u, `select get_chat($1, $2) c`, [t.event ?? null, t.group ?? null]))[0].c;
+  const row = async (u, t) => (await asUser(u, `select * from list_chats()`)).find((c) => (t.event ? c.event_id === t.event : c.group_id === t.group));
+  const pushed = async (t) => (await q(`select user_id u from notifications where data ->> 'kind' = 'chat' and (event_id = $1 or group_id = $2)`, [t.event ?? null, t.group ?? null])).map((n) => n.u).sort();
+  const sorted = (...u) => u.sort();
+
+  await check('those on the plan and those in the gang read and write, and nobody else', async () => {
+    for (const t of [{ event: await plan() }, { group: await gang() }]) {
+      await say(p.med, ' Jeg tar med brettspill \n', t);
+      assert.deepEqual((await read(p.vert, t)).map((m) => [m.kind, m.body, m.author_name]), [['chat', 'Jeg tar med brettspill', 'Jonas Prat']]);
+      assert.equal((await asUser(p.nora, `select * from chat_messages where event_id = $1 or group_id = $2`, [t.event ?? null, t.group ?? null])).length, 1, 'live updates follow the same rule');
+      assert.equal((await top(p.nora, t)).people, 3);
+      for (const u of [p.nei, p.ute]) {
+        await assert.rejects(say(u, 'Hei', t), /not_member/);
+        assert.equal((await read(u, t)).length, 0);
+        assert.equal((await asUser(u, `select * from chat_messages`)).length, 0);
+        assert.equal(await top(u, t), null);
+        assert.equal(await row(u, t), undefined);
+        await assert.rejects(asUser(u, `select set_chat($1, $2, true)`, [t.event ?? null, t.group ?? null]), /not_member/);
+        await seen(u, t);
+        assert.equal((await q(`select 1 from chat_state where user_id = $1`, [u])).length, 0);
+      }
+      for (const sql of [`select send_chat_message('Hei', $1, $2)`, `select * from list_chat($1, $2)`]) await assert.rejects(asUser(null, sql, [t.event ?? null, t.group ?? null]), /permission denied/);
+    }
+  });
+
+  await check('a chat is one plan or one gang, never both and never none', async () => {
+    const [event, group] = [await plan(), await gang()];
+    await assert.rejects(asUser(p.med, `select send_chat_message('Hei', $1, $2)`, [event, group]), /not_member/);
+    await assert.rejects(asUser(p.med, `select send_chat_message('Hei')`), /not_member/);
+    await say(p.med, 'Bare i gjengen', { group });
+    assert.equal((await asUser(p.med, `select * from list_chat($1, $2)`, [event, group])).length, 0);
+    assert.equal((await asUser(p.med, `select * from list_chat()`)).length, 0);
+  });
+
+  await check('nobody writes, reads states or changes messages past the functions', async () => {
+    const t = { event: await plan() };
+    const id = await say(p.med, 'Min', t);
+    await assert.rejects(asUser(p.med, `insert into chat_messages (event_id, author_id, body) values ($1, $2, 'x')`, [t.event, p.vert]), /permission denied/);
+    await assert.rejects(asUser(p.med, `update chat_messages set body = 'y' where id = $1`, [id]), /permission denied/);
+    await assert.rejects(asUser(p.med, `select * from chat_state`), /permission denied/);
+    await assert.rejects(asUser(p.med, `select * from chat_people($1, null)`, [t.event]), /permission denied/);
+  });
+
+  await check('who says no or is taken off is out at once, and back in when they come', async () => {
+    const t = { event: await plan() };
+    await say(p.vert, 'Hei', t);
+    await asUser(p.med, `update event_members set status = 'declined', responded_at = now() where event_id = $1 and user_id = $2`, [t.event, p.med]);
+    assert.equal((await read(p.med, t)).length, 0);
+    await seen(p.nora, t);
+    await say(p.vert, 'Er alle med?', t);
+    assert.deepEqual((await q(`select user_id u from notifications where body = 'Er alle med?'`)).map((n) => n.u), [p.nora]);
+    await asUser(p.med, `update event_members set status = 'attending', responded_at = now() where event_id = $1 and user_id = $2`, [t.event, p.med]);
+    assert.equal((await read(p.med, t)).length, 2);
+    const g = { group: await gang() };
+    await say(p.vert, 'Hei', g);
+    await q(`delete from group_members where group_id = $1 and user_id = $2`, [g.group, p.med]);
+    assert.equal((await read(p.med, g)).length, 0);
+    assert.equal(await row(p.med, g), undefined);
+  });
+
+  await check('two who have blocked each other neither see nor hear what the other writes', async () => {
+    const t = { group: await gang() };
+    await asUser(p.med, `select block_user($1)`, [p.nora]);
+    await say(p.nora, 'Fra Nora', t);
+    await say(p.med, 'Fra Jonas', t);
+    assert.deepEqual((await read(p.med, t)).map((m) => m.body), ['Fra Jonas']);
+    assert.deepEqual((await read(p.nora, t)).map((m) => m.body), ['Fra Nora']);
+    assert.deepEqual((await read(p.vert, t)).map((m) => m.body), ['Fra Jonas', 'Fra Nora']);
+    assert.equal((await asUser(p.med, `select * from chat_messages where author_id = $1`, [p.nora])).length, 0);
+    assert.deepEqual(await pushed(t), [p.vert]);
+    assert.equal((await row(p.nora, t)).unread, 0);
+    assert.equal((await row(p.nora, t)).last_body, 'Fra Nora');
+    await asUser(p.med, `select unblock_user($1)`, [p.nora]);
+  });
+
+  await check('«Beskjed» from the organizer stands among the messages, and only for those it was sent to', async () => {
+    const t = { event: await plan() };
+    await say(p.med, 'Når møtes vi?', t);
+    await asUser(p.vert, `select post_event_message($1, 'Vi møtes kl. 18')`, [t.event]);
+    assert.deepEqual((await read(p.med, t)).map((m) => [m.kind, m.body]), [['notice', 'Vi møtes kl. 18'], ['chat', 'Når møtes vi?']]);
+    const [{ id }] = await q(`insert into event_messages (event_id, author_id, body, kind) values ($1, $2, '2 ledige plasser', 'seats_open') returning id`, [t.event, p.vert]);
+    await q(`insert into event_message_recipients (message_id, user_id) values ($1, $2)`, [id, p.med]);
+    assert.equal((await read(p.med, t))[0].body, '2 ledige plasser');
+    assert.equal((await read(p.nora, t))[0].body, 'Vi møtes kl. 18');
+    assert.equal((await row(p.nora, t)).last_body, 'Vi møtes kl. 18');
+    assert.equal((await row(p.nora, t)).unread, 2);
+    assert.equal((await row(p.med, t)).unread, 2);
+  });
+
+  await check('new is what others wrote after I came and after I last read', async () => {
+    const t = { event: await plan() };
+    await q(`update event_members set created_at = now() where event_id = $1`, [t.event]);
+    await q(`insert into chat_messages (event_id, author_id, body, created_at) values ($1, $2, 'Før', now() - interval '1 day')`, [t.event, p.vert]);
+    await say(p.vert, 'En', t); await say(p.vert, 'To', t);
+    assert.equal((await row(p.med, t)).unread, 2);
+    assert.equal((await row(p.vert, t)).unread, 0);
+    await seen(p.med, t);
+    assert.equal((await row(p.med, t)).unread, 0);
+    await asUser(p.vert, `select post_event_message($1, 'Husk sko')`, [t.event]);
+    assert.equal((await row(p.med, t)).unread, 1);
+    await asUser(p.med, `select mark_event_messages_seen($1)`, [t.event]);
+    assert.equal((await row(p.med, t)).unread, 0, 'seen on the plan is seen here');
+    await say(p.nora, 'Tre', t);
+    await say(p.med, 'Svar', t);
+    assert.equal((await row(p.med, t)).unread, 0, 'who answers has read');
+  });
+
+  await check('reading the chat counts as having seen the notice, and takes the push away', async () => {
+    const t = { event: await plan() };
+    await asUser(p.vert, `select post_event_message($1, 'Husk sko')`, [t.event]);
+    await say(p.nora, 'Skal det', t);
+    await seen(p.med, t);
+    const [m] = await asUser(p.vert, `select * from list_event_messages($1)`, [t.event]);
+    assert.equal(m.seen_count, 1);
+    assert.deepEqual(await pushed(t), sorted(p.vert, p.nora).filter((u) => u !== p.nora));
+    assert.equal((await q(`select 1 from notifications where user_id = $1 and type = 'event_message' and read_at is null`, [p.med])).length, 0);
+  });
+
+  await check('told once, and again when it is read or an hour has gone', async () => {
+    const t = { group: await gang() };
+    await say(p.vert, 'En', t);
+    assert.deepEqual(await pushed(t), sorted(p.med, p.nora));
+    await q(`delete from notifications`);
+    await say(p.vert, 'To', t);
+    assert.deepEqual(await pushed(t), []);
+    await seen(p.med, t);
+    await say(p.vert, 'Tre', t);
+    assert.deepEqual(await pushed(t), [p.med]);
+    await q(`update chat_state set notified_at = notified_at - interval '61 minutes' where group_id = $1`, [t.group]);
+    await say(p.vert, 'Fire', t);
+    assert.deepEqual(await pushed(t), sorted(p.med, p.nora));
+    assert.equal((await q(`select 1 from notifications where group_id = $1 and data ->> 'kind' = 'chat'`, [t.group])).length, 2, 'one at a time');
+    const [n] = await q(`select type, title, body, data from notifications where group_id = $1 and user_id = $2 and data ->> 'kind' = 'chat'`, [t.group, p.med]);
+    assert.deepEqual([n.type, n.title, n.body, n.data.url], ['event_message', 'Emma · Klubben', 'Fire', `/group/${t.group}?chat=1`]);
+  });
+
+  await check('a silent chat and a switched off chat tell nobody, but the notice comes', async () => {
+    const t = { event: await plan() };
+    await asUser(p.med, `select set_chat($1, null, true)`, [t.event]);
+    await q(`update notification_preferences set messages = false where user_id = $1`, [p.nora]);
+    await say(p.vert, 'Hei', t);
+    assert.deepEqual(await pushed(t), []);
+    assert.equal((await row(p.med, t)).muted, true);
+    assert.equal((await row(p.med, t)).unread, 1, 'still counted in the list; the app leaves it out of the number on the bar');
+    await asUser(p.vert, `select post_event_message($1, 'Viktig')`, [t.event]);
+    assert.equal((await q(`select 1 from notifications where user_id = $1 and type = 'event_message'`, [p.med])).length, 1);
+    await q(`update notification_preferences set messages = true where user_id = $1`, [p.nora]);
+    await asUser(p.med, `select set_chat($1, null, false)`, [t.event]);
+    await say(p.vert, 'Hei igjen', t);
+    assert.deepEqual(await pushed(t), sorted(p.med, p.nora));
+  });
+
+  await check('kept first in the list, and the rest by the newest', async () => {
+    await q(`delete from events where organizer_id = $1`, [p.vert]); await q(`delete from groups where created_by = $1`, [p.vert]);
+    const [a, b, c] = [{ event: await plan() }, { event: await plan() }, { group: await gang() }];
+    assert.equal((await asUser(p.med, `select * from list_chats()`)).length, 0, 'an empty chat is not in the list');
+    for (const t of [a, b, c]) await say(p.vert, 'Hei', t);
+    const order = async () => (await asUser(p.med, `select * from list_chats()`)).map((x) => x.event_id ?? x.group_id);
+    assert.deepEqual(await order(), [c.group, b.event, a.event]);
+    await asUser(p.med, `select set_chat($1, null, null, true)`, [a.event]);
+    assert.deepEqual(await order(), [a.event, c.group, b.event]);
+    await asUser(p.med, `select set_chat($1, null, true)`, [a.event]);
+    assert.deepEqual([(await top(p.med, a)).pinned, (await top(p.med, a)).muted], [true, true], 'the one leaves the other');
+    await asUser(p.med, `select set_chat($1, null, null, false)`, [a.event]);
+    assert.deepEqual(await order(), [c.group, b.event, a.event]);
+    assert.equal((await row(p.med, a)).over, false);
+    await q(`update events set selected_date = '2020-01-01' where id = $1`, [a.event]);
+    assert.equal((await row(p.med, a)).over, true);
+  });
+
+  await check('a search finds the name of the chat and what somebody wrote in it', async () => {
+    const [a, b] = [{ event: await plan() }, { group: await gang() }];
+    await say(p.vert, 'Ta med SKISKO 100%', a); await say(p.vert, 'Hei', a); await say(p.vert, 'Hallo', b);
+    const find = async (u, word) => (await asUser(u, `select * from list_chats($1)`, [word])).filter((x) => [a.event, b.group].includes(x.event_id ?? x.group_id)).map((x) => x.last_body);
+    assert.deepEqual(await find(p.med, ' skisko '), ['Ta med SKISKO 100%']);
+    assert.deepEqual(await find(p.med, '%'), ['Ta med SKISKO 100%'], 'a sign is a sign');
+    assert.deepEqual(await find(p.med, 'klubb'), ['Hallo']);
+    assert.deepEqual(await find(p.med, '  '), ['Hallo', 'Hei']);
+    assert.deepEqual(await find(p.ute, 'skisko'), []);
+    await q(`delete from groups where created_by = $1`, [p.vert]);
+  });
+
+  await check('sent twice on a bad line is one message, and nobody takes over the id of another', async () => {
+    const t = { group: await gang() };
+    const id = '7d1f2a30-0000-4000-8000-00000000c0a7';
+    assert.equal(await say(p.med, 'Hei', t, id), id);
+    assert.equal(await say(p.med, 'Hei', t, id), id);
+    assert.equal((await read(p.vert, t)).length, 1);
+    await assert.rejects(say(p.nora, 'Min', t, id), /not_member/);
+  });
+
+  await check('empty, too long, hateful and far too many are stopped', async () => {
+    const t = { group: await gang() };
+    await assert.rejects(say(p.med, ' \n ', t), /message_empty/);
+    await assert.rejects(say(p.med, 'x'.repeat(2001), t), /message_too_long/);
+    for (const no of ['Din pakkis', 'SIEG HEIL!', 'drep deg selv']) await assert.rejects(say(p.med, no, t), /chat_refused/, no);
+    for (const yes of ['Kan du kike på dette?', 'Kys og klem', 'For en jævla bra kveld', 'Svart kaffe til meg']) await say(p.med, yes, t);
+    await q(`insert into chat_messages (group_id, author_id, body) select $1, $2, 'x' from generate_series(1, 16)`, [t.group, p.med]);
+    await assert.rejects(say(p.med, 'Enda en', t), /chat_too_fast/);
+    await q(`delete from chat_messages where author_id = $1`, [p.med]);
+  });
+
+  await check('one takes away one’s own, the organizer and those who run the gang all, and the words are gone', async () => {
+    for (const t of [{ event: await plan() }, { group: await gang() }]) {
+      const mine = await say(p.med, 'Hemmelig', t);
+      await asUser(p.nora, `select toggle_chat_reaction($1, '👍')`, [mine]);
+      await assert.rejects(asUser(p.nora, `select delete_chat_message($1)`, [mine]), /not_allowed/);
+      await assert.rejects(asUser(p.ute, `select delete_chat_message($1)`, [mine]), /not_allowed/);
+      await asUser(p.med, `select delete_chat_message($1)`, [mine]);
+      const [m] = await read(p.vert, t);
+      assert.deepEqual([m.body, m.deleted, m.reactions], ['', true, []]);
+      assert.equal((await q(`select 1 from notifications where body = 'Hemmelig'`)).length, 0);
+      assert.equal((await row(p.vert, t)).unread, 0);
+      await assert.rejects(asUser(p.vert, `select toggle_chat_reaction($1, '👍')`, [mine]), /not_member/);
+      const other = await say(p.med, 'Enda en', t);
+      await asUser(p.vert, `select delete_chat_message($1)`, [other]);
+      assert.equal((await read(p.nora, t))[0].deleted, true);
+    }
+  });
+
+  await check('reactions are on and off, with names, and move the message for those who have it open', async () => {
+    const t = { event: await plan() };
+    const id = await say(p.med, 'Pizza?', t);
+    for (const u of [p.nora, p.vert]) await asUser(u, `select toggle_chat_reaction($1, '🎉')`, [id]);
+    assert.deepEqual((await read(p.vert, t))[0].reactions, [{ emoji: '🎉', count: 2, mine: true, names: ['Nora', 'Emma'] }]);
+    assert.ok((await q(`select touched_at from chat_messages where id = $1`, [id]))[0].touched_at);
+    await asUser(p.vert, `select toggle_chat_reaction($1, '🎉')`, [id]);
+    assert.deepEqual((await read(p.vert, t))[0].reactions, [{ emoji: '🎉', count: 1, mine: false, names: ['Nora'] }]);
+    await assert.rejects(asUser(p.vert, `select toggle_chat_reaction($1, '💩')`, [id]), /check/);
+    await assert.rejects(asUser(p.ute, `select toggle_chat_reaction($1, '🎉')`, [id]), /not_member/);
+  });
+
+  await check('a report keeps what was said, also when the message is taken away', async () => {
+    const t = { group: await gang() };
+    const id = await say(p.med, 'Noe stygt', t);
+    await asUser(p.nora, `select report_content(p_reason => 'harassment', p_message => $1)`, [id]);
+    await asUser(p.med, `select delete_chat_message($1)`, [id]);
+    const [r] = await q(`select target_user_id, group_id, message_body from content_reports where chat_message_id = $1`, [id]);
+    assert.deepEqual([r.target_user_id, r.group_id, r.message_body], [p.med, t.group, 'Noe stygt']);
+    await assert.rejects(asUser(p.ute, `select report_content(p_reason => 'spam', p_message => $1)`, [id]), /not_member/);
+  });
+
+  await check('older messages come 50 at a time', async () => {
+    const t = { group: await gang() };
+    await q(`insert into chat_messages (group_id, author_id, body, created_at) select $1, $2, 'nr ' || i, now() - interval '1 day' + i * interval '1 minute' from generate_series(1, 120) i`, [t.group, p.med]);
+    const one = await read(p.vert, t);
+    assert.deepEqual([one.length, one[0].body, one[49].body], [50, 'nr 120', 'nr 71']);
+    const two = await asUser(p.vert, `select * from list_chat(null, $1, $2)`, [t.group, one[49].created_at]);
+    assert.deepEqual([two.length, two[0].body], [50, 'nr 70']);
+  });
+
+  await check('what somebody wrote goes with their account, and the chat with the plan', async () => {
+    const t = { event: await plan() };
+    const away = await newUser('prat-vekk@example.com', { display_name: 'Filip Prat', username: 'pratvekk' });
+    await q(`insert into event_members (event_id, user_id, status) values ($1, $2, 'attending')`, [t.event, away]);
+    await say(away, 'Farvel', t); await say(p.med, 'Ha det', t);
+    await asUser(away, `select delete_my_account()`);
+    assert.deepEqual((await read(p.vert, t)).map((m) => m.body), ['Ha det']);
+    await q(`delete from events where id = $1`, [t.event]);
+    assert.equal((await q(`select 1 from chat_messages where event_id = $1 union all select 1 from chat_state where event_id = $1`, [t.event])).length, 0);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

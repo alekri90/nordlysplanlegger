@@ -21,6 +21,7 @@ import { queryClient } from '@/data/hooks';
 import { useNewestFirst, useNewestVersion } from '@/lib/appUpdate';
 import { configMissing } from '@/lib/config';
 import { usePendingGroupJoin } from '@/lib/pendingJoin';
+import { useChatsLive } from '@/data/chatHooks';
 import { useCalendarSync } from '@/lib/calendarSync';
 import { useNotificationRouting, usePushRegistration } from '@/lib/push';
 import { useIconBadge } from '@/lib/useIconBadge';
@@ -109,6 +110,7 @@ function AppStack() {
   usePendingGroupJoin();
   useForgetDraftOnSignOut();
   useNewestVersion();
+  useChatsLive();
 
   useEffect(() => {
     if (known) SplashScreen.hideAsync().catch(() => {});

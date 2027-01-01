@@ -28,6 +28,7 @@ describe('the frame around the screens on the web', () => {
     assert.equal(at(page('/groups', 'groups')).width, 720);
     assert.equal(at(page('/statistikk', 'statistikk')).width, 1120);
     for (const tab of ['calendar', 'discover', 'profile']) assert.equal(at(page(`/${tab}`, '(tabs)', tab)).width, 1120);
+    for (const p of [page('/chat', '(tabs)', 'chat'), page('/event/1/chat', 'event', '[id]', 'chat')]) assert.equal(at(p).width, 720);
     assert.equal(at(page('/event/1/edit', 'event', '[id]', 'edit')).width, 720);
     assert.equal(at(page('/event/1/results', 'event', '[id]', 'results')).width, 1120);
   });

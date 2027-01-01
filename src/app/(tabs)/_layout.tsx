@@ -6,9 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFrame } from '@/components/shell/frame';
 import { Icon, PressableScale, Text, type IconName } from '@/components/ui';
+import { useChats } from '@/data/chatHooks';
+import { chatsWithNews } from '@/lib/chat';
 import { useCreateDraft } from '@/state/createDraft';
 import { useSession } from '@/state/session';
-import { shadows, spacing, useColors } from '@/theme';
+import { fonts, shadows, spacing, useColors } from '@/theme';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Hjem', icon: 'home' },
@@ -36,6 +38,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const reset = useCreateDraft((s) => s.reset);
+  const news = chatsWithNews(useChats().data);
   // On a computer the menu is on the left instead (components/shell/Sidebar).
   const beside = useFrame().kind === 'shell';
   if (beside) return null;
@@ -55,11 +58,20 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
         }}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
-        accessibilityLabel={meta.label}
+        accessibilityLabel={name === 'chat' && news ? `${meta.label}, ${news} med noe nytt` : meta.label}
         scaleTo={0.9}
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 52 }}
       >
-        <Icon name={meta.icon} size={22} color={focused ? 'primary' : 'textTertiary'} />
+        <View>
+          <Icon name={meta.icon} size={22} color={focused ? 'primary' : 'textTertiary'} />
+          {name === 'chat' && news ? (
+            <View style={{ position: 'absolute', top: -7, left: 13, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bubble, borderWidth: 1.5, borderColor: colors.tabBar }}>
+              <Text variant="caption" style={{ color: '#FFFFFF', fontSize: 10, lineHeight: 13, fontFamily: fonts.bold }} maxFontSizeMultiplier={1}>
+                {news > 9 ? '9+' : news}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <Text variant="caption" color={focused ? 'primary' : 'textTertiary'} maxFontSizeMultiplier={1.2}>
           {meta.label}
         </Text>

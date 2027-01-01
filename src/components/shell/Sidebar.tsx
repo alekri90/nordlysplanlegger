@@ -6,7 +6,9 @@ import { AppLogo, BRAND } from '@/components/brand/AppLogo';
 import { Button } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Text } from '@/components/ui/Text';
+import { useChats } from '@/data/chatHooks';
 import { useNotifications } from '@/data/hooks';
+import { chatsWithNews } from '@/lib/chat';
 import { SIDEBAR } from '@/lib/webFrame';
 import { useCreateDraft } from '@/state/createDraft';
 import { fonts, radius, spacing, useColors } from '@/theme';
@@ -15,11 +17,12 @@ type Item = { label: string; icon: IconName; href: Href; /** Pages that belong u
 
 const tab = (s: string[]) => (s[0] === '(tabs)' ? (s[1] ?? 'index') : null);
 const ITEMS: Item[] = [
-  { label: 'Hjem', icon: 'home', href: '/(tabs)', under: (s) => tab(s) === 'index' || s[0] === 'event' },
+  { label: 'Hjem', icon: 'home', href: '/(tabs)', under: (s) => tab(s) === 'index' || (s[0] === 'event' && s[2] !== 'chat') },
   { label: 'Kalender', icon: 'calendar', href: '/(tabs)/calendar', under: (s) => tab(s) === 'calendar' },
   { label: 'Oppdag', icon: 'compass', href: '/(tabs)/discover', under: (s) => tab(s) === 'discover' || s[0] === 'ideas' },
+  { label: 'Chat', icon: 'message-circle', href: '/(tabs)/chat', under: (s) => tab(s) === 'chat' || s[2] === 'chat' },
   { label: 'Varsler', icon: 'bell', href: '/notifications', under: (s) => s[0] === 'notifications' },
-  { label: 'Meg', icon: 'user', href: '/(tabs)/profile', under: (s) => tab(s) === 'profile' || ['settings', 'friends', 'groups', 'group'].includes(s[0]) },
+  { label: 'Meg', icon: 'user', href: '/(tabs)/profile', under: (s) => tab(s) === 'profile' || (['settings', 'friends', 'groups', 'group'].includes(s[0]) && s[2] !== 'chat') },
 ];
 
 /** The menu on a computer: the same places as the tabs in the app, and notifications. Only on the web. */
@@ -30,6 +33,7 @@ export function Sidebar() {
   const onTop = segments[0] !== '(tabs)';
   const notifications = useNotifications();
   const unread = (notifications.data ?? []).filter((n) => !n.readAt).length;
+  const news = chatsWithNews(useChats().data);
 
   return (
     <View role="navigation" aria-label="Hovedmeny" style={{ width: SIDEBAR, backgroundColor: colors.surface, borderRightWidth: 1, borderRightColor: colors.border, paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg, gap: spacing.xxl }}>
@@ -44,7 +48,7 @@ export function Sidebar() {
 
       <View style={{ gap: spacing.xs }}>
         {ITEMS.map((item) => (
-          <NavItem key={item.label} item={item} onTop={onTop} current={item.under(segments)} badge={item.href === '/notifications' ? unread : 0} />
+          <NavItem key={item.label} item={item} onTop={onTop} current={item.under(segments)} badge={item.href === '/notifications' ? unread : item.label === 'Chat' ? news : 0} />
         ))}
       </View>
 

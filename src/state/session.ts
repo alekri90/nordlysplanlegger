@@ -6,6 +6,7 @@ import { repo } from '@/data';
 import { queryClient } from '@/data/queryClient';
 import type { Profile } from '@/data/types';
 import { isNoNetwork } from '@/lib/network';
+import { useChatOutbox } from './chatOutbox';
 import { keepLastProfile, loadLastProfile } from './lastProfile';
 
 type SessionState = {
@@ -28,7 +29,10 @@ export const useSession = create<SessionState>((set) => ({
     keepLastProfile(profile);
     // The next one on this phone never sees what this one had loaded.
     const before = useSession.getState().profile?.id;
-    if (before && before !== profile?.id) queryClient.clear();
+    if (before && before !== profile?.id) {
+      queryClient.clear();
+      useChatOutbox.getState().clear();
+    }
     set({ profile, status: profile ? 'signedIn' : 'signedOut', unreachable: false });
   },
 }));

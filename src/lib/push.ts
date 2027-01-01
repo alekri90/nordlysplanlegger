@@ -6,14 +6,15 @@ import { AppState, Platform } from 'react-native';
 
 import { repo } from '@/data';
 import { keys, queryClient } from '@/data/hooks';
+import { isOpenChat } from './chatPush';
 import { env } from './config';
 import { notificationPath } from './questions';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
+    handleNotification: async (n) => ({
+      shouldShowBanner: !isOpenChat(n.request.content.data),
+      shouldShowList: !isOpenChat(n.request.content.data),
       shouldPlaySound: false,
       shouldSetBadge: true,
     }),

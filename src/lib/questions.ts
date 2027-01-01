@@ -126,6 +126,8 @@ const SIGNUP_PUSHES = ['festival_signup', 'festival_reminder', 'festival_nudge',
 const SIGNED_UP_PUSHES = ['festival_paid', 'festival_wait', 'festival_deadline', 'festival_owner_waits', 'festival_wait_late', 'festival_refund_due'];
 
 export function notificationPath(url: string, kind: unknown): string {
+  // Sent as the plan or the gang, for the apps that were made before the chat.
+  if (kind === 'chat') return `${url.split('?')[0]}/chat`;
   if (typeof kind === 'string' && /^\/event\/[^/?]+$/.test(url)) {
     if (SIGNUP_PUSHES.includes(kind)) return `${url}/pamelding`;
     if (SIGNED_UP_PUSHES.includes(kind)) return `${url}/pameldte`;

@@ -8,6 +8,9 @@ export function fail(error: { message: string } | null): asserts error is null {
 /** The short codes, each exactly as the database raises it. */
 const CODES: Record<string, string> = {
   taken: 'Noen andre har tatt den allerede',
+  message_too_long: 'Meldingen er for lang. Del den i to.',
+  chat_refused: 'Meldingen inneholder ord vi ikke sender videre',
+  chat_too_fast: 'Det ble mange meldinger på kort tid. Vent et minutt.',
   seats_taken: 'Flere sitter allerede på enn det',
   below_taken: 'Det er allerede tatt mer enn det – be noen angre først',
   full: 'Bilen er full',
