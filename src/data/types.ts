@@ -1,3 +1,4 @@
+import type { OwnPart } from '@/lib/activities';
 import type { TicketCounts, TicketRow } from '@/lib/cinema';
 import type { FestivalPlan, FestivalTableChoice, FestivalWish } from '@/lib/festival';
 import type { FestivalSignup, OrderAnswer } from '@/lib/festivalSignup';
@@ -321,10 +322,12 @@ export interface PlannerEvent {
 /** What a building-block type stores on the event: its own fields as text. */
 export interface ActivityDetailsData {
   fields?: Record<string, string>;
-  /** The parts that are on (julaften, nyttårsaften); missing = the type's defaults. */
+  /** The parts that are on; missing = those the plan came with (partsOf in lib/activities.ts). */
   blocks?: string[];
   /** «Dagsprogram»: what happens when, in order. */
   program?: ProgramItem[];
+  /** «Lag din egen». Read with ownParts (lib/activities.ts). */
+  own?: OwnPart[];
   /** Menus already added to the bring list from a poll (poll ids), or turned down. */
   menuDone?: string[];
   /** How «Utlegg» is shared (missing: the same for everyone). */

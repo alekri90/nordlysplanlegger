@@ -62,7 +62,8 @@ describe('activity types', () => {
     assert.equal(sauna.kit.price, undefined);
     assert.ok(sauna.kit.free && sauna.kit.optionalPlaces && !sauna.requiresPlaces);
     assert.ok(blockOn(sauna, null, 'split'), 'Utlegg is there');
-    assert.ok(!blockOn(sauna, null, 'bring') && !blockOn(sauna, null, 'rides') && !blockOn(sauna, null, 'diet'));
+    assert.ok(blockOn(sauna, null, 'bring'), 'the list is on every plan');
+    assert.ok(!blockOn(sauna, null, 'rides') && !blockOn(sauna, null, 'diet'));
   });
 
   it('«Endre aktivitet»: only the simple types, and a poll winner that points to one', () => {

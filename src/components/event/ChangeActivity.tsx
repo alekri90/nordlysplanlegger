@@ -41,7 +41,7 @@ export function useActivityChange(e: PlannerEvent) {
 export function ActivitySetting({ event: e, onChanged, bare }: { event: PlannerEvent; onChanged: (c: { category: CategoryId; cover: string }) => void; /** Just the row (inside a card of the caller's). */ bare?: boolean }) {
   const [open, setOpen] = useState(false);
   const { run, pending } = useActivityChange(e);
-  if (!canChangeActivity(e.activityType)) return null;
+  if (!canChangeActivity(e.activityType, e.activityDetails)) return null;
   const current = activityType(e.activityType);
   const row = (
     <ListRow

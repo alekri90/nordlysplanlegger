@@ -6,7 +6,8 @@ import { useToast } from '@/components/ui';
 import { repo } from '@/data';
 import { invalidateAll, useCreateEvent, useCreateEventSeries, useCreateFestival, useCreateTrip, useSetActivityDetails } from '@/data/hooks';
 import type { GuestInvite } from '@/data/types';
-import { fitProgram, holidayItems, kitActivity, pollClosesAt, sortProgram } from '@/lib/activities';
+import { holidayItems, kitActivity, partsToSave, pollClosesAt } from '@/lib/activities';
+import { draftBlocks, draftOwnParts, draftProgram, readyItems } from '@/lib/draftParts';
 import { signupUntilFor } from '@/lib/signupUntil';
 import { cleanFields } from '@/components/event/ActivityKit';
 import { periodLabelFor, today } from '@/lib/dates';
@@ -157,6 +158,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
 
   const sendPlan = async (draft: CreateDraft): Promise<boolean> => {
     const kit = kitActivity(draft.activityType);
+    const parts = draftBlocks(draft);
     try {
       const result = await createEvent.mutateAsync({
         title: draft.title.trim(),
@@ -190,7 +192,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
       await helpers(result);
       let missing = !!result.incomplete;
       // These are set right after, before a series copies them.
-      const signupUntil = kit?.kit.blocks && draft.blocks.includes('signup') && draft.dateMode === 'fixed' ? signupUntilFor(draft.signupBefore, draft.fixedDate) : null;
+      const signupUntil = parts.includes('signup') && draft.dateMode === 'fixed' ? signupUntilFor(draft.signupBefore, draft.fixedDate) : null;
       if (draft.maxParticipants || draft.guestsCanInvite || draft.price || signupUntil) {
         await repo
           .updateEvent(result.eventId, {
@@ -219,16 +221,16 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
       // A building-block type: its details and the first bring list, before a series copies them.
       if (kit) {
         try {
-          const holiday = !!kit.kit.blocks;
-          const details = holiday
-            ? { fields: cleanFields(draft.activityDetails), blocks: draft.blocks, program: draft.blocks.includes('program') ? sortProgram(fitProgram(kit, draft.program, draft.startTime)) : [] }
-            : { fields: cleanFields(draft.activityDetails) };
-          await setDetails.mutateAsync({ eventId: result.eventId, type: kit.id, details, bring: !holiday && kit.kit.bring ? draft.bringItems : null });
-          // A holiday: the list with categories and amounts, and the menu questions with the invitation.
-          if (holiday && draft.blocks.includes('bring') && draft.bringItems.length) {
-            await repo.kitBringAddItems({ eventId: result.eventId }, holidayItems(kit, draft.bringItems));
-          }
-          if (holiday && draft.blocks.includes('polls') && draft.fixedDate) {
+          const own = draftOwnParts(draft);
+          // Without changes they aren't said: the plan can then still be turned into something else.
+          const blocks = partsToSave(kit, parts) ?? (own.length ? parts : undefined);
+          const details = { fields: cleanFields(draft.activityDetails), ...(blocks && { blocks, program: parts.includes('program') ? draftProgram(draft) : [] }), ...(own.length && { own }) };
+          // A list of its own (koldtbord) comes with the type; the others have categories and amounts.
+          const bring = parts.includes('bring') ? draft.bringItems : [];
+          await setDetails.mutateAsync({ eventId: result.eventId, type: kit.id, details, bring: kit.kit.bring ? bring : null });
+          if (!kit.kit.bring && bring.length) await repo.kitBringAddItems({ eventId: result.eventId }, holidayItems(kit, bring, readyItems(draft)));
+          // The menu questions, with the invitation.
+          if (parts.includes('polls') && draft.fixedDate) {
             const closesAt = pollClosesAt(draft.fixedDate, new Date());
             // Newest shows first: ask the dessert before the main course so the main course is on top.
             for (const p of [...(kit.kit.polls ?? [])].filter((x) => draft.polls.includes(x.question)).reverse()) {

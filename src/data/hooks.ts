@@ -840,6 +840,12 @@ export function useSetActivityDetails() {
   });
 }
 
+/** The parts of a plan that exists (see save_event_details). */
+export function useSaveEventDetails(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (patch: Pick<ActivityDetailsData, 'fields' | 'blocks' | 'program' | 'own'>) => repo.saveEventDetails(eventId, patch), onSuccess: () => invalidateAll(qc) });
+}
+
 /** «Endre aktivitet» on an event (see change_activity). */
 export function useChangeActivity() {
   const qc = useQueryClient();

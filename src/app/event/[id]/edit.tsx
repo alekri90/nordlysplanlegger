@@ -150,7 +150,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
             <Input label="Navn" value={title} onChangeText={setTitle} maxLength={80} />
             <Card style={{ paddingVertical: spacing.xs }}>
               <CoverRow cover={cover} onPress={() => setCoverOpen(true)} />
-              {canChangeActivity(e.activityType) ? (
+              {canChangeActivity(e.activityType, e.activityDetails) ? (
                 <>
                   <Divider />
                   {/* Saved at once (not with «Lagre»): the picture and theme here follow the new activity. */}

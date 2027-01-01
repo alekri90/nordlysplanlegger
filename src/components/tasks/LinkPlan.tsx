@@ -86,7 +86,7 @@ export function LinkPlan({ eventId, kit, kitRef, type, plan, by, polls, attendee
         {at === 'people' ? (
           <>
             {kit ? <People kit={kit} kitRef={kitRef} plan={plan} by={by} us={tasks.us} families={families} diet={dietOn(type, kit.details)} closed={closed} declined={0} style={{ marginBottom: spacing.xl }} /> : null}
-            {kit?.party && countsHeads(type) ? <ComingWith kit={kit} /> : !families || !kit?.party ? <Coming people={attendees} saidYes={!!signup} /> : null}
+            {kit?.party && countsHeads(type, kit.details) ? <ComingWith kit={kit} /> : !families || !kit?.party ? <Coming people={attendees} saidYes={!!signup} /> : null}
           </>
         ) : null}
       </View>

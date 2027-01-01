@@ -28,7 +28,7 @@ const key = (v: unknown) =>
 export const sameContent = (a: unknown, b: unknown) => key(a) === key(b);
 
 /** Things one adds to and takes from, where both can have their way. */
-const LISTS = ['memberIds', 'guestIds', 'guestNames', 'optionDates', 'ownQuestions', 'bringItems'] as const;
+const LISTS = ['memberIds', 'guestIds', 'guestNames', 'optionDates', 'ownQuestions', 'bringItems', 'blocks', 'ownParts'] as const;
 
 /**
  * Two have changed the plan at the same time: what I changed since I opened it, on top of what it has become. Lists get

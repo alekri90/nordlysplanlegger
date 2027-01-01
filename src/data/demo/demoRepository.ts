@@ -1801,11 +1801,20 @@ export const demoRepository: Repository = {
     }
   },
 
+  async saveEventDetails(eventId, patch) {
+    await wait(150);
+    const e = findEvent(eventId);
+    if (e.organizer.id !== meId()) throw new Error('not_allowed');
+    const next = { ...(e.activityDetails ?? {}), ...patch };
+    e.activityDetails = e.activityType || next.blocks ? next : { ...next, blocks: ['bring', 'split'] };
+    e.activityType ??= 'own_plan';
+  },
+
   async changeActivity(eventId, type, details, category, bring) {
     await wait(150);
     const e = findEvent(eventId);
     if (e.organizer.id !== meId()) throw new Error('not_allowed');
-    if (!canChangeActivity(e.activityType) || !canChangeActivity(type)) throw new Error('type_locked');
+    if (!canChangeActivity(e.activityType, e.activityDetails) || !canChangeActivity(type)) throw new Error('type_locked');
     if ((e.activityType ?? null) === type) return;
     e.activityType = type;
     e.activityDetails = type ? (details ?? {}) : null;

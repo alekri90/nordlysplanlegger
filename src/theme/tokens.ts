@@ -92,6 +92,8 @@ export type ColorTokens = {
   onTileMint: string;
   tileSky: string;
   onTileSky: string;
+  tileRose: string;
+  onTileRose: string;
 };
 
 export const lightColors: ColorTokens = {
@@ -138,6 +140,8 @@ export const lightColors: ColorTokens = {
   onTileMint: '#134A30',
   tileSky: '#DDECF9',
   onTileSky: '#174468',
+  tileRose: '#FFE1E5',
+  onTileRose: '#8C1D35',
 };
 
 export const darkColors: ColorTokens = {
@@ -184,6 +188,8 @@ export const darkColors: ColorTokens = {
   onTileMint: '#93DFB3',
   tileSky: '#192C3F',
   onTileSky: '#A6CDF3',
+  tileRose: '#3D1D27',
+  onTileRose: '#F8B1BF',
 };
 
 /** Albert Sans: a geometric, Scandinavian-drawn sans — round and friendly, still crisp at small sizes. */

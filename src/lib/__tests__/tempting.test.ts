@@ -52,7 +52,7 @@ describe('Hva frister?', () => {
 
   it('includes every activity with its own steps', () => {
     const kits = new Set(TEMPTING.map((t) => t.kit).filter(Boolean));
-    for (const id of Object.keys(ACTIVITY_TYPES)) assert.ok(kits.has(id as never), `${id} missing`);
+    for (const id of Object.keys(ACTIVITY_TYPES).filter((x) => x !== 'own_plan')) assert.ok(kits.has(id as never), `${id} missing`);
   });
 
   it('a run looks like running, not padel', () => {

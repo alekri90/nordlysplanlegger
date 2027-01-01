@@ -1396,6 +1396,11 @@ export const supabaseRepository: Repository = {
     fail(error);
   },
 
+  async saveEventDetails(eventId, patch) {
+    const { error } = await getSupabase().rpc('save_event_details', { p_event_id: eventId, p_patch: patch });
+    fail(error);
+  },
+
   async changeActivity(eventId, type, details, category, bring) {
     const { error } = await getSupabase().rpc('change_activity', { p_event_id: eventId, p_type: type, p_details: details, p_category: category, p_bring: bring?.length ? bring : null });
     fail(error);

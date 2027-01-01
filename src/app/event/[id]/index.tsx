@@ -182,7 +182,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const festival = !!kitActivity(e.activityType)?.kit.festival;
   const festivalQ = useFestival({ eventId: e.id }, festival);
   // «Sommerfest»: everybody counts, also those somebody brings.
-  const heads = countsHeads(activityType(e.activityType));
+  const heads = countsHeads(activityType(e.activityType), e.activityDetails);
   const withThem = heads ? companyNames(e) : new Map(festivalQ.data?.parties.map((p) => [p.memberId, p.names]));
   // «Legg til følge»: the organizer can write who anybody comes with.
   const [companyOf, setCompanyOf] = useState<CompanyOf | null>(null);
@@ -654,7 +654,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const ownPolls = polls.data?.filter((p) => !inPlan.has(p.id)) ?? [];
   const pollsPart = e.status !== 'cancelled' && !roleHolder && ownPolls.length ? (
     <View style={{ marginTop: spacing.xl }}>
-      <PollList polls={ownPolls} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast ? pollActivity : undefined} fold />
+      <PollList polls={ownPolls} pollRef={{ eventId: e.id }} canCreate={isOrganizer && !isPast} activity={isOrganizer && !isPast && !e.activityDetails?.blocks ? pollActivity : undefined} fold />
     </View>
   ) : null;
   const holderPart = roleHolder ? (

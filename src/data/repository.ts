@@ -283,6 +283,8 @@ export interface Repository {
   // --- Activity kits (poker, dinner, run, potluck, racket, hike) -----------
   /** The organizer sets the type and its fields; the first bring list comes along. */
   setActivityDetails(eventId: string, type: string, details: ActivityDetailsData, bring?: string[] | null): Promise<void>;
+  /** Parts added, changed or taken away on a plan that exists: only what is in the patch is changed. A plan without a type becomes an own_plan. */
+  saveEventDetails(eventId: string, patch: Pick<ActivityDetailsData, 'fields' | 'blocks' | 'program' | 'own'>): Promise<void>;
   /** «Endre aktivitet»: another simple type (or none), with its own details, theme and first bring list. */
   changeActivity(eventId: string, type: string | null, details: ActivityDetailsData | null, category: CategoryId, bring?: string[] | null): Promise<void>;
   getEventKit(ref: KitRef): Promise<EventKit | null>;

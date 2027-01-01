@@ -1,10 +1,11 @@
 import { create } from 'zustand';
 
 import type { CategoryId, DateMode, DeadlineAction, Group, PlannerEvent, ProgramItem, TimeHint, TripLinkInput } from '@/data/types';
-import { activityType, defaultBlocks, defaultPolls, firstBring, kitActivity, nextHoliday, startFromText, type ActivityTypeId, type BlockId } from '@/lib/activities';
+import { activityType, canHaveParts, defaultBlocks, defaultPolls, firstBring, kitActivity, nextHoliday, ownParts, partsOf, startFromText, type ActivityTypeId, type BlockId, type OwnPart } from '@/lib/activities';
 import { defaultCover, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import type { CalendarEntryRef } from '@/lib/calendarConflicts';
 import type { ConcertPlan } from '@/lib/concertCatalog';
+import { readyCover, readyPlan, type ReadyPlan } from '@/lib/readyPlans';
 import type { SuggestionPlan } from '@/lib/gangSuggestion';
 import { changedBy, kitOf, otherEvening, pickPatch, unpicked, type Picked, type Pickable } from '@/lib/planSearch';
 import type { CatalogShow, ShowDate, ShowPlan } from '@/lib/showCatalog';
@@ -97,10 +98,16 @@ export type CreateDraft = {
   signupBefore: SignupBefore;
   /** The first «hvem tar med hva» list. */
   bringItems: string[];
-  /** A holiday's parts that are on (julaften, nyttårsaften). */
+  /** The parts that are on. Read with draftBlocks (lib/draftParts.ts): a type that came without a list has its own until one is changed. */
   blocks: BlockId[];
-  /** A holiday's program. */
+  /** The organizer has added or taken away a part. */
+  partsChosen: boolean;
+  /** The program, while that part is on. */
   program: ProgramItem[];
+  /** «Lag din egen». */
+  ownParts: OwnPart[];
+  /** The ready-made plan it was started from (lib/readyPlans.ts). */
+  ready: string | null;
   /** The holiday questions guests vote on (middag, dessert, aktiviteter). */
   polls: string[];
   /** Made from something in the phone's calendar («Opprett»): never warn about that entry itself. */
@@ -144,6 +151,14 @@ export type FestivalDraft = {
 
 export const blankFestival = (): FestivalDraft => ({ presetId: null, startDate: null, endDate: null, plan: { ...blankPlan('2000-01-01', '2000-01-01'), days: [] } });
 
+/** The same plan once more has the same parts, and a programme to change. Not a holiday or a festival: those have next year's own. */
+function sameParts(e: PlannerEvent): Partial<CreateDraft> {
+  const type = kitActivity(e.activityType);
+  if (!type || !canHaveParts(type) || type.kit.holiday || !e.activityDetails?.blocks) return {};
+  const { fields, program } = e.activityDetails;
+  return { activityType: type.id, activityDetails: fields ?? {}, blocks: partsOf(type, e.activityDetails), partsChosen: true, program: program ?? [], ownParts: ownParts(e.activityDetails) };
+}
+
 /** Everything a ready-made festival fills in. */
 export function fromPreset(p: FestivalPreset): Pick<CreateDraft, 'festival' | 'placeName' | 'startTime' | 'timeHint'> {
   const days = p.plan.days.map((d) => d.date);
@@ -182,6 +197,11 @@ type Actions = {
   setTitle: (title: string) => void;
   /** Choose (or drop) a concrete activity type, keeping what was typed. */
   chooseActivity: (id: ActivityTypeId | null) => void;
+  /** «Fullt opplegg» (or back to «Kjapp invitasjon»): only the parts come or go. Who, when and where are as they were. */
+  chooseFull: (full: boolean) => void;
+  /** «Ferdige opplegg»: the plan is filled in, under the name they wrote if they wrote one. */
+  chooseReady: (plan: ReadyPlan) => void;
+  setBlocks: (blocks: BlockId[]) => void;
   toggleDate: (date: string) => void;
   prefillFromGroup: (group: Group, me?: string) => void;
   /** «Gjenta» on a group page: the group as it is now, doing what it did last time, on the same weekday. */
@@ -254,7 +274,10 @@ const initial = (): CreateDraft => ({
   titleAuto: false,
   bringItems: [],
   blocks: [],
+  partsChosen: false,
   program: [],
+  ownParts: [],
+  ready: null,
   polls: [],
   fromCalendar: null,
   optionDays: 1,
@@ -307,6 +330,9 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       activityDetails: start.fields,
       bringItems: firstBring(type),
       blocks: type?.kind === 'kit' ? defaultBlocks(type) : [],
+      partsChosen: false,
+      ownParts: [],
+      ready: null,
       program: type?.kind === 'kit' ? (type.kit.program ?? []) : [],
       polls: type?.kind === 'kit' ? defaultPolls(type) : [],
       clearance: false,
@@ -328,9 +354,39 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       set({ dateMode: 'poll', fixedDate: null, datePreset: false, timeHint: 'evening', startTime: null, durationMinutes: null });
     }
   },
+  chooseFull: (full) => {
+    const { activityType: chosen } = get();
+    if (full === !!chosen) return;
+    // Something with steps of its own goes altogether: its day and its tickets were never theirs.
+    if (!full && chosen !== 'own_plan') return get().chooseActivity(null);
+    const type = full ? kitActivity('own_plan')! : null;
+    set({ activityType: type?.id ?? null, blocks: type ? defaultBlocks(type) : [], partsChosen: false, program: [], bringItems: [], ownParts: [], activityDetails: {}, ready: null, clearance: false, spontaneous: false });
+    get().setTitle(get().title);
+  },
+  chooseReady: (plan) => {
+    const before = readyPlan(get().ready);
+    const { title: typed, titleAuto } = get();
+    const own = !!typed.trim() && !titleAuto && typed !== before?.title;
+    if (!own) set({ title: '' });
+    get().chooseActivity(plan.kit);
+    const { title, coverTouched, category } = get();
+    set({
+      ready: plan.id,
+      title: title.trim() ? title : plan.title,
+      category: plan.category ?? category,
+      ...(!coverTouched && { coverImageUrl: readyCover(plan) }),
+      ...(plan.blocks && { blocks: plan.blocks }),
+      ...(plan.program && { program: plan.program }),
+      ...(plan.items && { bringItems: plan.items.filter((i) => i.on).map((i) => i.label) }),
+      ...(plan.own && { ownParts: plan.own.map((p, i) => ({ ...p, id: `${plan.id}-${i}` })) }),
+    });
+  },
+  setBlocks: (blocks) => set({ blocks, partsChosen: true }),
   setTitle: (title) => {
-    const { coverTouched, category: previous, coverImageUrl, activityType: chosen } = get();
-    if (chosen) {
+    const { coverTouched, category: previous, coverImageUrl, activityType: chosen, ready } = get();
+    // A birthday is still one when it is called «Jonas 30 år».
+    if (ready) return set({ title, titleAuto: false });
+    if (chosen && chosen !== 'own_plan') {
       set({ title, titleAuto: false, coverImageUrl: coverTouched ? coverImageUrl : defaultCoverFor(title, previous, chosen) });
       return;
     }
@@ -370,6 +426,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       timeHint: last.timeHint,
       startTime: last.startTime ?? null,
       durationMinutes: lengthOf(last),
+      ...sameParts(last),
       // Same rhythm as last time: the same weekday over the coming weeks.
       ...(last.selectedDate ? { optionDates: suggestDatesForWeekdays([weekday(last.selectedDate)]) } : {}),
       ...(isTrip(last) && { activityType: 'trip' as const, trip: blankTrip(), optionDates: [], source: 'new' as const }),
@@ -411,6 +468,7 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       memberIds: event.members.map((m) => m.userId).filter((id): id is string => !!id && id !== me),
       guestIds: event.members.filter((m) => !m.userId).map((m) => m.person.id),
       source: 'new',
+      ...sameParts(event),
       // A holiday again is planned as one, from the beginning.
       ...(isTrip(event) && { activityType: 'trip' as const, trip: blankTrip() }),
       // Next year's festival has other days and prices.

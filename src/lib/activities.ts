@@ -12,7 +12,7 @@ import { dishItems, isFoodQuestion } from './dishes.ts';
 import type { FestivalPlan } from './festival.ts';
 import { tripTitle } from './trip.ts';
 
-export type ActivityTypeId = 'sauna' | 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year' | 'summer_party' | 'festival' | 'trip';
+export type ActivityTypeId = 'sauna' | 'aufguss' | 'poker' | 'dinner' | 'run' | 'potluck' | 'racket' | 'hike' | 'cinema' | 'christmas_eve' | 'new_year' | 'summer_party' | 'festival' | 'trip' | 'own_plan';
 
 export interface ActivityRoleSpec {
   key: string;
@@ -88,9 +88,15 @@ export interface PollTemplate {
 /** The parts a party can be made of; the organizer turns them on and off. */
 export type BlockId = 'program' | 'signup' | 'plus_one' | 'polls' | 'bring' | 'diet' | 'gifts' | 'sleep' | 'games' | 'split' | 'rides';
 
+/** The colours that tell the parts apart (colors.tileSky, colors.onTileSky). A part has the same one everywhere. */
+export type Tone = 'Lilac' | 'Peach' | 'Mint' | 'Sky' | 'Rose';
+
 interface PartSpec {
   icon: IconName;
+  tone: Tone;
   label: string;
+  /** On a small tile: «Oppgaver». */
+  short: string;
   /** One line under it. */
   hint: string;
   /** Fields that belong to the part, shown only while it is on. */
@@ -104,18 +110,21 @@ export interface BlockSpec extends PartSpec {
 }
 
 /**
- * Every part there is. A new one starts here; a type then lists it (`part('games', false)`), with words of its own where these
- * don't fit. The database reads the parts from the plan (event_part_on), and only hears of a part that has rules there.
+ * Every part there is. A new one starts here, and can then be added to any plan (partsFor); a type lists those it starts with
+ * (`part('games', false)`), with words of its own where these don't fit. The database reads the parts from the plan
+ * (event_part_on), and only hears of a part that has rules there.
  */
-const PARTS: Record<BlockId, PartSpec> = {
-  program: { icon: 'clock', label: 'Program', hint: 'Hva som skjer, og når' },
-  signup: { icon: 'user-check', label: 'Påmelding med frist', hint: 'Du velger siste dag. De som ikke har svart, får en påminnelse dagen før' },
-  plus_one: { icon: 'user-plus', label: 'Alle kan ta med én', hint: 'De svarer når de sier ja, og alle telles med' },
-  polls: { icon: 'bar-chart-2', label: 'Stem på mat og aktiviteter', hint: 'Gjestene stemmer og foreslår når de svarer ja' },
-  bring: { icon: 'check-square', label: 'Hvem tar med og ordner hva', hint: 'Mat, drikke og oppgaver – spør noen direkte' },
-  diet: { icon: 'alert-circle', label: 'Allergier og kostbehov', hint: 'Bare du ser svarene' },
+export const PARTS: Record<BlockId, PartSpec> = {
+  program: { icon: 'clock', tone: 'Sky', short: 'Program', label: 'Program', hint: 'Hva som skjer, og når' },
+  signup: { icon: 'user-check', tone: 'Lilac', short: 'Påmelding', label: 'Påmelding med frist', hint: 'Du velger siste dag. De som ikke har svart, får en påminnelse dagen før' },
+  plus_one: { icon: 'user-plus', tone: 'Peach', short: 'Ta med én', label: 'Alle kan ta med én', hint: 'De svarer når de sier ja, og alle telles med' },
+  polls: { icon: 'bar-chart-2', tone: 'Lilac', short: 'Avstemning', label: 'Stem på mat og aktiviteter', hint: 'Gjestene stemmer og foreslår når de svarer ja' },
+  bring: { icon: 'check-square', tone: 'Mint', short: 'Oppgaver', label: 'Hvem tar med og ordner hva', hint: 'Mat, drikke og oppgaver – spør noen direkte' },
+  diet: { icon: 'alert-circle', tone: 'Peach', short: 'Allergier', label: 'Allergier og kostbehov', hint: 'Bare du ser svarene' },
   gifts: {
     icon: 'gift',
+    tone: 'Rose',
+    short: 'Gaver',
     label: 'Gaver',
     hint: 'Hemmelig nisse eller pakkeleik, med beløpsgrense',
     fields: [
@@ -125,21 +134,28 @@ const PARTS: Record<BlockId, PartSpec> = {
   },
   sleep: {
     icon: 'moon',
+    tone: 'Sky',
+    short: 'Overnatting',
     label: 'Overnatting',
     hint: 'Hvem sover hvor',
     fields: [{ key: 'sleep', label: 'Overnatting', kind: 'text', multiline: true, placeholder: 'F.eks. Gjesterommet: Kari og Ola. Sofaen: Erik.' }],
   },
   games: {
     icon: 'award',
+    tone: 'Lilac',
+    short: 'Spill',
     label: 'Spill og quiz',
     hint: 'Leker og konkurranser, og lag som trekkes',
     fields: [{ key: 'games', label: 'Spill og quiz', kind: 'text', multiline: true, placeholder: 'F.eks. Quiz i lag – lagene trekkes på kvelden' }],
   },
-  split: { icon: 'dollar-sign', label: 'Spleis', hint: 'Del utgiftene – hvem skylder hvem' },
-  rides: { icon: 'truck', label: 'Samkjøring', hint: 'Noen tilbyr plasser, andre blir med' },
+  split: { icon: 'credit-card', tone: 'Rose', short: 'Utlegg', label: 'Utlegg', hint: 'Del utgiftene – hvem skylder hvem' },
+  rides: { icon: 'truck', tone: 'Sky', short: 'Samkjøring', label: 'Samkjøring', hint: 'Noen tilbyr plasser, andre blir med' },
 };
 
 const part = (id: BlockId, on: boolean, own?: Partial<PartSpec>): BlockSpec => ({ id, on, ...PARTS[id], ...own });
+
+/** In the order they are offered. «Avstemninger» is not one to turn on: votes are made where they are asked. */
+const PART_ORDER: BlockId[] = ['program', 'bring', 'split', 'signup', 'plus_one', 'diet', 'rides', 'games', 'sleep', 'gifts'];
 
 /** The building blocks a type picks from. */
 export interface KitSpec {
@@ -732,6 +748,28 @@ export const ACTIVITY_TYPES: Record<ActivityTypeId, ActivityType> = {
     defaultPlaces: 8,
     kit: { placeLabel: 'Hvor', placePlaceholder: 'F.eks. Kreta', detailsTitle: 'Ferien', detailsSubtitle: '', fields: [], free: true, trip: true },
   },
+  // «Fullt opplegg», and the ready-made plans that are nothing but parts (lib/readyPlans.ts). Chosen, never found by its name.
+  own_plan: {
+    kind: 'kit',
+    id: 'own_plan',
+    name: 'Fullt opplegg',
+    description: 'Sett sammen det dere trenger: program, oppgaver, utlegg og mer.',
+    keywords: [],
+    category: 'hangout',
+    requiresPlaces: false,
+    defaultPlaces: 10,
+    kit: {
+      placeLabel: 'Hvor',
+      placePlaceholder: 'F.eks. hjemme hos meg',
+      detailsTitle: 'Opplegget',
+      detailsSubtitle: 'Legg til det dere trenger, og ta bort resten.',
+      fields: [],
+      optionalPlaces: true,
+      diet: true,
+      rides: true,
+      blocks: PART_ORDER.map((id) => part(id, id === 'program' || id === 'bring' || id === 'split')),
+    },
+  },
 };
 
 /** Any activity type. */
@@ -755,14 +793,15 @@ export const kitActivity = (id: string | null | undefined): KitActivityType | nu
 
 /**
  * «Endre aktivitet»: the types an existing event can be turned into, and from. Not those with a key
- * person (Aufguss), binding tickets (Kino), parts of their own (julaften, sommerfest), tables (festival) or a holiday: the
- * same as change_activity() in the database.
+ * person (Aufguss), binding tickets (Kino), parts of their own (julaften, sommerfest), tables (festival) or a holiday, nor a
+ * plan whose parts somebody has chosen: the same as change_activity() in the database.
  */
 const isChangeable = (t: ActivityType): t is KitActivityType => t.kind === 'kit' && !t.kit.cinema && !t.kit.blocks && !t.kit.festival && !t.kit.trip;
 export const CHANGEABLE_TYPES: KitActivityType[] = Object.values(ACTIVITY_TYPES).filter(isChangeable);
 
 /** Can an event of this type (null: none) be turned into something else? */
-export const canChangeActivity = (id: string | null | undefined): boolean => {
+export const canChangeActivity = (id: string | null | undefined, details?: ActivityDetails | null): boolean => {
+  if (details?.blocks) return false;
   if (!id) return true;
   const t = activityType(id);
   return !!t && isChangeable(t);
@@ -791,14 +830,25 @@ const ANY_PLAN: BringSuggestion[] = [
 ];
 
 /** What the organizer is offered with a tap, when something new goes on the list. */
-export const taskIdeas = (type: ActivityType | null): BringSuggestion[] =>
-  (type?.kind === 'kit' ? (type.kit.items ?? type.kit.bring?.suggestions.map((label): BringSuggestion => ({ label, category: label === 'Drikke' ? 'drink' : 'food' }))) : null) ?? ANY_PLAN;
+export const taskIdeas = (type: ActivityType | null, /** The ready-made plan's. */ ready?: BringSuggestion[]): BringSuggestion[] =>
+  ready ?? (type?.kind === 'kit' ? (type.kit.items ?? type.kit.bring?.suggestions.map((label): BringSuggestion => ({ label, category: label === 'Drikke' ? 'drink' : 'food' }))) : null) ?? ANY_PLAN;
 
-/** What is stored on the event: the type's own fields as text, and for a holiday its parts. */
+/** «Lag din egen»: a part with a heading, a few words and maybe a link, for what none of the others cover. */
+export interface OwnPart {
+  id: string;
+  title: string;
+  text: string;
+  url: string | null;
+  tone: Tone;
+}
+
+/** What is stored on the event: the type's own fields as text, and the parts that are on. */
 export interface ActivityDetails {
   fields?: Record<string, string>;
+  /** Missing: the parts the type came with (partsOf). Never there without a type. */
   blocks?: string[];
   program?: ProgramItem[];
+  own?: OwnPart[];
   menuDone?: string[];
   splitBy?: 'person' | 'adult' | 'family' | 'night';
   teams?: { name: string; people: { id?: string; name: string }[] }[];
@@ -813,38 +863,84 @@ export const defaultPolls = (type: KitActivityType): string[] => (type.kit.polls
 export const defaultBlocks = (type: KitActivityType): BlockId[] => (type.kit.blocks ?? []).filter((b) => b.on).map((b) => b.id);
 
 /**
- * Whether a part shows. A type without parts to choose shows what it has (its bring list, rides …);
- * a holiday shows what the organizer turned on (or its defaults).
+ * The parts that are on: those the organizer has chosen, or those the plan came with. Every plan comes with its list and
+ * «Utlegg»; a party made of parts has those it starts with. (event_part_on in the database.)
+ *
+ * Turning one on or off for the first time saves the whole list, so it must begin with this one: what isn't in it, goes.
  */
-export function blockOn(type: KitActivityType, details: ActivityDetails | null | undefined, id: BlockId): boolean {
-  const { kit } = type;
-  if (!kit.blocks) {
-    if (id === 'bring') return !!kit.bring;
-    if (id === 'diet') return !!kit.diet;
-    if (id === 'rides') return !!kit.rides;
-    // Kino settles the tickets in its own card; «Utlegg» there would count them twice.
-    return id === 'split' && !kit.cinema;
-  }
-  if (!kit.blocks.some((b) => b.id === id)) return false;
-  return (details?.blocks ?? defaultBlocks(type)).includes(id);
+export function partsOf(type: ActivityType | null, details: ActivityDetails | null | undefined): BlockId[] {
+  if (details?.blocks) return details.blocks as BlockId[];
+  const kit = type?.kind === 'kit' ? type.kit : null;
+  if (type?.kind === 'kit' && type.kit.blocks) return defaultBlocks(type);
+  // Kino settles the tickets in its own card; «Utlegg» there would count them twice.
+  return ['bring', ...(kit?.cinema ? [] : ['split' as const]), ...(kit?.diet ? ['diet' as const] : []), ...(kit?.rides ? ['rides' as const] : [])];
+}
+
+/** Whether a part shows. */
+export const blockOn = (type: ActivityType | null, details: ActivityDetails | null | undefined, id: BlockId): boolean => partsOf(type, details).includes(id);
+
+/** Can parts be added and taken away? Not where the plan is something else altogether: tickets, tables, a holiday, a sauna master. */
+export const canHaveParts = (type: ActivityType | null): boolean => !type || (type.kind === 'kit' && !type.kit.cinema && !type.kit.festival && !type.kit.trip);
+
+/** A part as it is called on this type: «Dagsprogram» on nyttårsaften, «Program» on a sommerfest. */
+export const partSpec = (type: ActivityType | null, id: BlockId): BlockSpec => (type?.kind === 'kit' ? type.kit.blocks?.find((b) => b.id === id) : undefined) ?? part(id, false);
+export const partLabel = (type: ActivityType | null, id: BlockId): string => partSpec(type, id).label;
+
+/** Those that can be added to the plan. Christmas and New Year's Eve are for families who are counted in their own way: only what they have. */
+export function partsFor(type: ActivityType | null): BlockSpec[] {
+  if (!canHaveParts(type)) return [];
+  const own = type?.kind === 'kit' && type.kit.party ? type.kit.blocks : null;
+  return own ? own.filter((b) => b.id !== 'polls') : PART_ORDER.map((id) => partSpec(type, id));
+}
+
+/** What to save as the plan's parts: nothing while they are the ones it came with, so it can still be turned into something else. */
+export function partsToSave(type: KitActivityType, blocks: BlockId[]): BlockId[] | undefined {
+  const came = partsOf(type, null);
+  return !type.kit.blocks && blocks.length === came.length && came.every((id) => blocks.includes(id)) ? undefined : blocks;
 }
 
 /** The type's own fields, and those of the parts that are on. */
 export function kitFields(type: KitActivityType, details: ActivityDetails | null | undefined): KitField[] {
-  return [...type.kit.fields, ...(type.kit.blocks ?? []).filter((b) => b.fields && blockOn(type, details, b.id)).flatMap((b) => b.fields!)];
+  const withFields: BlockId[] = ['gifts', 'games', 'sleep'];
+  return [...type.kit.fields, ...withFields.filter((id) => blockOn(type, details, id)).flatMap((id) => partSpec(type, id).fields ?? [])];
 }
 
-/** The list of what to bring and do is on every plan; a holiday can leave it out (event_part_on in the database). */
-export const tasksOn = (type: ActivityType | null, details: ActivityDetails | null | undefined): boolean => (type?.kind === 'kit' && type.kit.blocks ? blockOn(type, details, 'bring') : true);
+/** The list of what to bring and do is on every plan until somebody takes it away. */
+export const tasksOn = (type: ActivityType | null, details: ActivityDetails | null | undefined): boolean => blockOn(type, details, 'bring');
 
 /** Made of parts, and not a holiday with families: everybody is counted, also those somebody brings (counts_heads in the database). */
-export const countsHeads = (type: ActivityType | null): type is KitActivityType => type?.kind === 'kit' && !!type.kit.blocks && !type.kit.party;
-
-/** What the part is called on this type: «Dagsprogram» on nyttårsaften, «Program» on a sommerfest. */
-export const partLabel = (type: ActivityType | null, id: BlockId): string => (type?.kind === 'kit' ? type.kit.blocks?.find((b) => b.id === id)?.label : undefined) ?? PARTS[id].label;
+export const countsHeads = (type: ActivityType | null, details: ActivityDetails | null | undefined): boolean => type?.kind === 'kit' && !!details?.blocks && !type.kit.party;
 
 /** Whether the plan asks about allergies. */
 export const dietOn = (type: ActivityType | null, details: ActivityDetails | null | undefined): boolean => type?.kind === 'kit' && blockOn(type, details, 'diet');
+
+export const MAX_OWN_PARTS = 8;
+const TONES: Tone[] = ['Peach', 'Mint', 'Sky', 'Lilac', 'Rose'];
+
+/** What was written as a link, ready to open; null when it isn't one. «spotify.com/…» is, «javascript:…» is not. */
+export function webLink(text: string | null | undefined): string | null {
+  const raw = (text ?? '').trim();
+  if (!raw || /\s/.test(raw) || raw.length > 500) return null;
+  const url = /^https?:\/\//i.test(raw) ? raw : /^[a-z][a-z0-9+.-]*:/i.test(raw) ? '' : `https://${raw}`;
+  return /^https?:\/\/[^\s/?#@:]+\.[a-zæøå]{2,}([:/?#]|$)/i.test(url) ? url : null;
+}
+
+/** What was typed under «Lag din egen», ready to save; null while it has no heading, or nothing under it. */
+export function ownPart(typed: OwnPart): OwnPart | null {
+  const title = typed.title.trim().slice(0, 40);
+  const text = typed.text.trim().slice(0, 600);
+  const url = webLink(typed.url);
+  return title && (text || url) ? { id: typed.id, title, text, url, tone: typed.tone } : null;
+}
+
+/** The organizer's own parts as they are on the plan. What can't be read is left out. */
+export function ownParts(details: ActivityDetails | null | undefined): OwnPart[] {
+  return (Array.isArray(details?.own) ? details.own : []).slice(0, MAX_OWN_PARTS).flatMap((p) => {
+    if (!p || typeof p !== 'object' || typeof p.title !== 'string') return [];
+    const read = ownPart({ id: String(p.id), title: p.title, text: typeof p.text === 'string' ? p.text : '', url: typeof p.url === 'string' ? p.url : null, tone: TONES.includes(p.tone) ? p.tone : 'Peach' });
+    return read ? [read] : [];
+  });
+}
 
 /** The next time the holiday comes round, as YYYY-MM-DD (today counts). */
 export function nextHoliday(holiday: { month: number; day: number }, today: string): string {
@@ -857,8 +953,8 @@ export function nextHoliday(holiday: { month: number; day: number }, today: stri
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** The program a type starts with, moved to when the party starts, until somebody has changed it. A holiday has its own times. */
-export function fitProgram(type: KitActivityType, program: ProgramItem[], startTime: string | null | undefined): ProgramItem[] {
-  const own = type.kit.program;
+export function fitProgram(type: KitActivityType, program: ProgramItem[], startTime: string | null | undefined, /** The ready-made plan's. */ ready?: ProgramItem[]): ProgramItem[] {
+  const own = ready ?? type.kit.program;
   if (!own?.length || type.kit.holiday || !startTime || JSON.stringify(program) !== JSON.stringify(own)) return program;
   const later = minutes(startTime) - minutes(own[0].time);
   const at = (time: string) => (minutes(time) + later + 24 * 60) % (24 * 60);
@@ -890,9 +986,9 @@ export function sortProgram(items: ProgramItem[]): ProgramItem[] {
 }
 
 /** The things chosen in the create flow, with their category and amount (own additions: no category). */
-export function holidayItems(type: KitActivityType, labels: string[]): { label: string; category: BringCategory | null; amount: number; unit: string | null; open?: boolean }[] {
+export function holidayItems(type: KitActivityType, labels: string[], ready?: BringSuggestion[]): { label: string; category: BringCategory | null; amount: number; unit: string | null; open?: boolean }[] {
   return labels.map((label) => {
-    const s = type.kit.items?.find((i) => i.label.toLowerCase() === label.trim().toLowerCase());
+    const s = taskIdeas(type, ready).find((i) => i.label.toLowerCase() === label.trim().toLowerCase());
     const base = { label: label.trim(), category: s?.category ?? null, amount: s?.amount ?? 1, unit: s?.unit ?? null };
     return s?.open ? { ...base, open: true } : base;
   });

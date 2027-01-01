@@ -9685,5 +9685,92 @@ console.log('\nMed appen: lenken krever bruker før et ja');
   });
 }
 
+console.log('\nModuler: deler som legges til og tas bort på alle slags planer');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const p = {};
+  for (const [k, name] of [['vert', 'Emma Del'], ['med', 'Jonas Del'], ['nora', 'Nora Del'], ['ute', 'Oskar Del']]) p[k] = await newUser(`del-${k}@example.com`, { display_name: name, username: `del${k}` });
+  for (const k of ['med', 'nora']) { await as(p.vert); await q('select send_friend_request($1)', [p[k]]); await as(p[k]); await q('select send_friend_request($1)', [p.vert]); }
+  await phones(...Object.values(p));
+  const make = async (type = null, details = null) => {
+    const [{ r }] = await asUser(p.vert, `select create_event($1) r`, [{ title: 'Kveld', category: 'hangout', date_mode: 'fixed', fixed_date: '2088-06-20', member_user_ids: [p.med, p.nora] }]);
+    await q(`update events set activity_type = $2, activity_details = $3 where id = $1`, [r.event_id, type, details]);
+    return r.event_id;
+  };
+  const of = async (ev) => (await q(`select activity_type t, activity_details d from events where id = $1`, [ev]))[0];
+  const save = (u, ev, patch) => asUser(u, `select save_event_details($1, $2)`, [ev, patch]);
+
+  await check('the app and the database agree on what is on (the same table as parts.test.ts)', async () => {
+    for (const c of JSON.parse(readFileSync(new URL('./partCases.json', import.meta.url), 'utf8'))) {
+      const ev = await make(c.type, c.details);
+      const [on] = await q(`select event_part_on(e, 'bring') bring, event_part_on(e, 'diet') diet, event_part_on(e, 'signup') signup, event_part_on(e, 'plus_one') plus_one, counts_heads(e) heads from events e where id = $1`, [ev]);
+      for (const id of ['bring', 'diet', 'signup', 'plus_one']) assert.equal(on[id], c.on.includes(id), `${c.name}: ${id}`);
+      assert.equal(on.heads, c.heads, c.name);
+    }
+  });
+
+  await check('a simple invitation gets a programme: it keeps its list and its expenses', async () => {
+    const ev = await make();
+    await save(p.vert, ev, { program: [{ time: '18:00', title: 'Mat' }], blocks: ['program', 'bring', 'split'] });
+    assert.deepEqual(await of(ev), { t: 'own_plan', d: { program: [{ time: '18:00', title: 'Mat' }], blocks: ['program', 'bring', 'split'] } });
+    const only = await make();
+    await save(p.vert, only, { own: [{ id: 'a', title: 'Kleskode', text: 'Rosa', url: null, tone: 'Rose' }] });
+    assert.deepEqual((await of(only)).d.blocks, ['bring', 'split']);
+  });
+
+  await check('a plan with a type keeps it, and what was not sent stays', async () => {
+    const ev = await make('dinner', { fields: { cuisine: 'Taco' }, splitBy: 'person' });
+    await save(p.vert, ev, { own: [{ id: 'a', title: 'Spilleliste', text: '', url: 'https://example.com/x', tone: 'Mint' }] });
+    const one = await of(ev);
+    assert.equal(one.t, 'dinner');
+    assert.ok(!('blocks' in one.d), 'nothing said about the parts: as they came');
+    await save(p.vert, ev, { blocks: ['bring', 'diet', 'split', 'program'] });
+    const two = await of(ev);
+    assert.deepEqual([two.d.fields, two.d.splitBy, two.d.own.length, two.d.blocks.length], [{ cuisine: 'Taco' }, 'person', 1, 4]);
+  });
+
+  await check('two who organize together each save a part, and both are there', async () => {
+    const ev = await make('own_plan', { blocks: ['bring'] });
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, p.med]);
+    await save(p.vert, ev, { program: [{ time: '12:00', title: 'Start' }] });
+    await save(p.med, ev, { own: [{ id: 'b', title: 'Husk', text: 'Ull', tone: 'Peach' }] });
+    const { d } = await of(ev);
+    assert.deepEqual([d.program.length, d.own.length, d.blocks], [1, 1, ['bring']]);
+  });
+
+  await check('only those who organize, and only while it is going to happen', async () => {
+    const ev = await make();
+    for (const u of [p.nora, p.ute]) await assert.rejects(save(u, ev, { blocks: [] }), /not_allowed/);
+    await assert.rejects(save(null, ev, { blocks: [] }), /not_allowed/);
+    await q(`update events set status = 'cancelled' where id = $1`, [ev]);
+    await assert.rejects(save(p.vert, ev, { blocks: [] }), /event_closed/);
+    assert.equal((await q(`select has_function_privilege('anon', 'public.save_event_details(uuid, jsonb)', 'execute') s`))[0].s, false);
+  });
+
+  await check('tickets, tables, holidays away and a sauna master are left as they are', async () => {
+    for (const t of ['cinema', 'festival', 'trip', 'aufguss']) {
+      const ev = await make(t, { fields: {} });
+      for (const patch of [{ blocks: ['program'] }, { own: [] }, { program: [] }]) await assert.rejects(save(p.vert, ev, patch), /type_locked/, t);
+      await save(p.vert, ev, { fields: { x: 'y' } });
+    }
+  });
+
+  await check('a link must open a web page, and nothing is endless', async () => {
+    const ev = await make();
+    const own = (o) => ({ own: [{ id: 'a', title: 'T', text: 't', url: null, tone: 'Mint', ...o }] });
+    for (const bad of [own({ url: 'javascript:alert(1)' }), own({ url: 'data:text/html,x' }), own({ title: ' ' }), own({ title: 'x'.repeat(41) }), own({ text: 'x'.repeat(601) }), own({ url: `https://a.no/${'x'.repeat(600)}` }),
+      { own: Array(9).fill(own({}).own[0]) }, { own: 'x' }, { own: [3] }, { blocks: {} }, { blocks: [3] }, { blocks: ['Program!'] }, { blocks: Array(31).fill('program') }, { program: Array(81).fill({}) }, { fields: [] }, { splitBy: 'person' }, { program: null }, []]) {
+      await assert.rejects(save(p.vert, ev, bad), /bad_details/, JSON.stringify(bad).slice(0, 60));
+    }
+    await assert.rejects(save(p.vert, ev, { program: Array(80).fill({ time: '12:00', title: 'x'.repeat(900) }) }), /bad_details/);
+    assert.equal((await of(ev)).t, null, 'nothing was saved');
+  });
+
+  await check('a plan with parts is not turned into something else', async () => {
+    const ev = await make('own_plan', { blocks: ['program', 'bring'], own: [{ id: 'a', title: 'Husk', text: 'Ull', tone: 'Peach' }] });
+    await assert.rejects(asUser(p.vert, `select change_activity($1, 'poker', '{}', 'games')`, [ev]), /type_locked/);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

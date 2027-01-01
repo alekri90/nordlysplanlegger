@@ -48,7 +48,7 @@ export default function CreateWhen() {
   const type = roleActivity(chosen);
   const kit = kitActivity(chosen);
   // A building-block type needs a date to put its details on: find one, or set it.
-  const options = type ? activityOptions(type.role.label) : kit ? OPTIONS.filter((o) => o.id === 'poll' || o.id === 'fixed') : choosing ? OPTIONS.filter((o) => o.id !== 'clearance') : OPTIONS;
+  const options = type ? activityOptions(type.role.label) : kit ? OPTIONS.filter((o) => o.id === 'poll' || o.id === 'fixed' || (o.id === 'undecided' && chosen === 'own_plan')) : choosing ? OPTIONS.filter((o) => o.id !== 'clearance') : OPTIONS;
   const [best, ...others] = kept ? options.filter((o) => o.id !== 'spontaneous' && o.id !== 'clearance') : options;
   // The words come first: the calendar goes when «Hvordan vil du» (about 185 wide) no longer fits on a line beside it.
   const roomy = width - gutter * 2 - spacing.md - CALENDAR_SIZE.width >= 190 * fontScale;
@@ -59,7 +59,7 @@ export default function CreateWhen() {
         ? { dateMode: o.mode, activityMode: o.activityMode ?? 'each', spontaneous: false, clearance: false }
         : { dateMode: o.mode, spontaneous: o.id === 'spontaneous', clearance: o.id === 'clearance' },
     );
-    router.push(o.route);
+    router.push(kit && o.id === 'undecided' ? '/create/details' : o.route);
   };
 
   return (

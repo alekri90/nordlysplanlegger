@@ -1,0 +1,14 @@
+[
+  { "name": "a simple invitation", "type": null, "details": null, "on": ["bring"], "heads": false },
+  { "name": "a simple invitation with fields", "type": null, "details": { "fields": {} }, "on": ["bring"], "heads": false },
+  { "name": "dinner as it came", "type": "dinner", "details": { "fields": {} }, "on": ["bring", "diet"], "heads": false },
+  { "name": "potluck as it came", "type": "potluck", "details": { "fields": {} }, "on": ["bring", "diet"], "heads": false },
+  { "name": "poker as it came", "type": "poker", "details": { "fields": {} }, "on": ["bring"], "heads": false },
+  { "name": "sauna as it came", "type": "sauna", "details": { "fields": {} }, "on": ["bring"], "heads": false },
+  { "name": "dinner without the list, and one each may come along", "type": "dinner", "details": { "blocks": ["diet", "plus_one"] }, "on": ["diet", "plus_one"], "heads": true },
+  { "name": "a full plan", "type": "own_plan", "details": { "blocks": ["program", "bring", "split", "signup"] }, "on": ["bring", "signup"], "heads": true },
+  { "name": "a full plan with everything taken away", "type": "own_plan", "details": { "blocks": [] }, "on": [], "heads": true },
+  { "name": "a sommerfest", "type": "summer_party", "details": { "blocks": ["program", "signup", "plus_one", "diet"] }, "on": ["signup", "plus_one", "diet"], "heads": true },
+  { "name": "christmas as it came", "type": "christmas_eve", "details": { "fields": {} }, "on": ["bring", "diet"], "heads": false },
+  { "name": "new year without allergies", "type": "new_year", "details": { "blocks": ["program", "bring"] }, "on": ["bring"], "heads": false }
+]
