@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { answerWayLine, appReasons, canAddWithoutAccount, needsAccount } from '../answerWay.ts';
+import { answerWayLine, appReasons, canAddWithoutAccount, needsAccount, shareWayLine } from '../answerWay.ts';
 
 describe('needsAccount: «Med appen» and the shared link', () => {
   const open = { appRequired: true, signedIn: false, personal: false };
@@ -41,4 +41,10 @@ describe('the hint about the app', () => {
     assert.equal(answerWayLine(false, ['program', 'oppgaver', 'penger']), 'Enkel, uten app. «Med appen» passer ofte bedre når det er program, oppgaver og penger.');
     assert.equal(answerWayLine(true, ['program']), 'Med appen. De lager bruker før de kan si ja.');
   });
+});
+
+test('where the link is shared: what the choice means for those who get it', () => {
+  assert.match(shareWayLine(false), /rett på lenken/);
+  // The link is the same one, so it also counts for those who have it already.
+  assert.match(shareWayLine(true), /bruker i appen.*før de kan si ja.*fått lenken før/);
 });

@@ -21,7 +21,7 @@ Sertifikater og App Store Connect-nøkkel ligger hos EAS, så det går uten spø
 
 ## 2. App Store-oppføring
 
-App Store Connect → appen → **App Store** → versjon 1.5.5.
+App Store Connect → appen → **App Store** → versjon 1.5.6.
 
 **Undertittel** (maks 30 tegn)
 > Finn en dag som passer alle
@@ -35,16 +35,20 @@ App Store Connect → appen → **App Store** → versjon 1.5.5.
 > SLIK FUNGERER DET
 > • Lag et arrangement på under et halvt minutt og velg noen datoer
 > • Del lenken på Snapchat, Messenger eller i gruppechatten
-> • Gjestene trykker på dagene de ikke kan – ingen app eller konto nødvendig
+> • Gjestene trykker på dagene de ikke kan, rett i nettleseren
 > • Se svarene komme inn live, med den beste datoen øverst
 > • Lås datoen, og alle får beskjed og kan legge den rett i kalenderen
 >
 > MER ENN EN DATO
 > • Ferie sammen: hvilke uker som passer, forslag med pris, og avstemning om hvor dere skal. Bli med hele turen eller noen dager
 > • Vet dere ikke hva dere vil? La gjengen foreslå og stemme mens dere finner dagen
-> • Oppdag: ideer til noe nytt å gjøre sammen
-> • Hvem tar med hva, hvem kjører, og hva folk ikke tåler
-> • Utlegg og pris: appen regner ut hvem som skylder hvem, og dere gjør opp med Vipps
+> • Sommerfest: program, påmelding med frist, og plass til dem folk tar med seg
+> • Festival: stem på dag, og se hvem som er påmeldt og har betalt
+> • Oppdag: ideer til noe nytt, og festivaler, konserter, turer og spisesteder på Sørlandet
+> • Oppgaver: alle velger hva de tar seg av, eller du spør en av dem
+> • Hvem kjører, og hva folk ikke tåler
+> • Utlegg: appen regner ut hvem som skylder hvem med færrest mulig betalinger, og dere gjør opp med Vipps
+> • Trenger du alle i appen? Velg det når du deler lenken
 >
 > LAGET FOR GJENGEN
 > • Lagre faste gjenger, så inviterer du alle med ett trykk
@@ -67,7 +71,7 @@ App Store Connect → appen → **App Store** → versjon 1.5.5.
 - Støtte: `https://samlegjengen.no/support`
 - Personvernerklæring: `https://samlegjengen.no/personvern`
 
-**Opphavsrett:** `2026 Alexander Kristensen`
+**Opphavsrett:** `2027 Alexander Kristensen`
 
 ## 3. Aldersgrense
 
@@ -92,7 +96,7 @@ Trykk **Rediger** ved «Datatyper», kryss av for alt i tabellen, og svar slik p
 |---|---|---|---|---|
 | Kontaktinfo → Navn | visningsnavn, også navnet en gjest skriver | Appfunksjonalitet | Ja | Nei |
 | Kontaktinfo → E-postadresse | innlogging | Appfunksjonalitet | Ja | Nei |
-| Kontaktinfo → **Telefonnummer** | Vipps-nummeret, frivillig | Appfunksjonalitet | Ja | Nei |
+| Kontaktinfo → **Telefonnummer** | mobilnummeret, frivillig. Spurt om når man lager bruker, så venner finner hverandre, og brukt til Vipps | Appfunksjonalitet | Ja | Nei |
 | Helse og trening → **Helse** | allergier, når arrangøren spør om mat. Bare arrangøren ser dem | Appfunksjonalitet | Ja | Nei |
 | Økonomisk informasjon → **Annen økonomisk informasjon** | pris, utlegg og hvem som skylder hvem | Appfunksjonalitet | Ja | Nei |
 | Kontakter → **Kontakter** | vennelisten i appen (Apple regner den som kontakter) | Appfunksjonalitet | Ja | Nei |
@@ -114,7 +118,7 @@ Apple kan ikke motta e-postkoder. Lag en egen testbruker **med passord**:
 2. Logg inn i appen med «Logg inn med passord». Sett visningsnavn «App Review», lag en gjeng og ett arrangement, så Apple ser noe innhold.
 3. App Store Connect → versjonen → **App Review Information**: kryss av for innlogging, fyll inn e-post og passord, kontaktinfo (navn, telefon, `alekri90@gmail.com`) og dette notatet:
 
-> Sign in: tap "Logg inn" → "Logg inn med passord" and use the account above. Regular users sign in with a one-time code sent by e-mail; guests can answer an invitation in the browser without an account. The app may ask for a mobile number; it is optional ("Senere").
+> Sign in: tap "Logg inn" → "Logg inn med passord" and use the account above. Regular users sign in with a one-time code sent by e-mail; guests can answer most invitations in the browser without an account (an organizer can require one for an event with payments or a program). The app may ask for a mobile number; it is optional ("Senere").
 >
 > User-generated content (guideline 1.2): users can report a person (tap the person → "Rapporter"), an event or its photos (event → "Mer" → "Rapporter arrangementet") and a group (group → "…" → "Rapporter gjengen"), and block a person (tap the person → "Blokker"; blocked users are listed under Meg → Innstillinger → Personvern). Reports are reviewed by the developer within 24 hours. The terms (/vilkar) state zero tolerance for objectionable content.
 >
@@ -122,29 +126,30 @@ Apple kan ikke motta e-postkoder. Lag en egen testbruker **med passord**:
 
 ## 6. Skjermbilder
 
-Ti ferdige bilder ligger i `butikkbilder/1.5.5/App Store/` (ikke i git), i to størrelser: `iPhone 6,9` (1320 × 2868) og `iPhone 6,1` (1179 × 2556). Slett de gamle og last opp i nummerrekkefølgen. Begge størrelsene må byttes, ellers viser mindre telefoner de gamle.
+Ti ferdige bilder ligger i `butikkbilder/1.5.6/App Store/` (ikke i git), i to størrelser: `iPhone 6,9` (1320 × 2868) og `iPhone 6,1` (1179 × 2556). Slett de gamle og last opp i nummerrekkefølgen. Begge størrelsene må byttes, ellers viser mindre telefoner de gamle.
 
-De tre første er de som vises i søket: finn dagen, svar uten app og ferie.
+De tre første er de som vises i søket: finn dagen, svar på lenken og festen.
 
-## Versjon 1.5.5 (desember 2026)
+## Versjon 1.5.6 (januar 2027)
 
-Lim inn i App Store Connect → versjon 1.5.5. Bruk bygg 36. Eldre bygg mangler noe av det nye når appen åpnes første gang:
+Lim inn i App Store Connect → versjon 1.5.6. Bruk det nyeste 1.5.6-bygget:
 
 - **Undertittel:** Finn en dag som passer alle
 - **Hva er nytt i denne versjonen:**
 
-> Planlegg ferien sammen, finn på noe nytt og få med alle:
+> Nå er det enklere å arrangere, og enklere å være gjest:
 >
-> • Ferie: finn uker som passer, foreslå steder med pris og stem. Bli med hele turen eller noen dager.
-> • Vet dere ikke hva? La gjengen foreslå og stemme mens dere finner en dag.
-> • Oppdag: ideer til noe nytt, klare til å planlegges.
-> • Ny profil og venneside. Marker flere venner og planlegg med alle på én gang.
-> • Se hvem som ikke har svart, og minn dem på med ett trykk.
-> • Utlegg på ferie deles per natt, også i andre valutaer.
-> • Ledige plasser? Si fra til dem som kommer, eller be en av dem invitere flere.
-> • Velg selv hva du vil få varsel om.
-> • Appen åpner også uten nett, og sier tydelig fra når noe ikke gikk.
-> • Aldersgrensen er 13 år.
+> • Oppgaver: alle velger hva de tar seg av, eller du spør en av dem. Appen minner dem på det.
+> • Alt som venter på svar fra deg, ligger samlet på Hjem. Tallet på ikonet viser hvor mange invitasjoner som venter.
+> • Sommerfest: program, påmelding med frist, og plass til dem folk tar med seg.
+> • Festival: stem på dag, meld på deg og dem du har med, og se hvem som har betalt.
+> • Oppdag har fått festivaler, konserter, turer, aktiviteter og spisesteder på Sørlandet.
+> • Utlegg: be alle legge inn sine, og gjør opp med færrest mulig betalinger.
+> • Plan, oppgaver, folk og penger har hver sin fane.
+> • Lag planen ferdig sammen med noen før du sender den ut.
+> • Velg om gjestene kan svare rett på lenken, eller trenger appen.
+> • Ny side for deg, med det du har gjort og økonomien din.
+> • Svaret ditt følger med når du først svarte som gjest.
 > • Mange små forbedringer og rettelser.
 
 ## 7. Send til vurdering

@@ -1,7 +1,7 @@
 # Google Play – innsending
 
 Alt som skal limes inn i Play Console, og svarene på skjemaene. Grafikken ligger i
-`butikkbilder/1.5.5/Google Play/` (ikke i git).
+`butikkbilder/1.5.6/Google Play/` (ikke i git).
 
 ## Grafikk
 
@@ -9,7 +9,7 @@ Alt som skal limes inn i Play Console, og svarene på skjemaene. Grafikken ligge
 |---|---|---|
 | App-ikon | `ikon-512.png` | 512 × 512 PNG |
 | Fremhevet grafikk | `feature-graphic-1024x500.jpg` | 1024 × 500, uten gjennomsiktighet |
-| Skjermbilder for telefon | `telefon-1-dag.jpg` … `telefon-8-meg.jpg` (i den rekkefølgen) | 2–8 bilder, 1080 × 1920 |
+| Skjermbilder for telefon | `telefon-1-dag.jpg` … `telefon-8-velge.jpg` (i den rekkefølgen) | 2–8 bilder, 1080 × 1920 |
 
 Nettbrett-skjermbilder er valgfrie. Hopp over dem.
 
@@ -29,16 +29,20 @@ Play Console → appen → **Vekst → Butikkoppføring → Hovedoppføring**. S
 > SLIK FUNGERER DET
 > • Lag et arrangement på under et halvt minutt og velg noen datoer
 > • Del lenken på Snapchat, Messenger, WhatsApp eller i gruppechatten
-> • Gjestene trykker på dagene de ikke kan – ingen app eller konto nødvendig
+> • Gjestene trykker på dagene de ikke kan, rett i nettleseren
 > • Se svarene komme inn live, med den beste datoen øverst
 > • Lås datoen, og alle får beskjed og kan legge den rett i kalenderen
 >
 > MER ENN EN DATO
 > • Ferie sammen: hvilke uker som passer, forslag med pris, og avstemning om hvor dere skal. Bli med hele turen eller noen dager
 > • Vet dere ikke hva dere vil? La gjengen foreslå og stemme mens dere finner dagen
-> • Oppdag: ideer til noe nytt å gjøre sammen
-> • Hvem tar med hva, hvem kjører, og hva folk ikke tåler
-> • Utlegg og pris: appen regner ut hvem som skylder hvem, og dere gjør opp med Vipps
+> • Sommerfest: program, påmelding med frist, og plass til dem folk tar med seg
+> • Festival: stem på dag, og se hvem som er påmeldt og har betalt
+> • Oppdag: ideer til noe nytt, og festivaler, konserter, turer og spisesteder på Sørlandet
+> • Oppgaver: alle velger hva de tar seg av, eller du spør en av dem
+> • Hvem kjører, og hva folk ikke tåler
+> • Utlegg: appen regner ut hvem som skylder hvem med færrest mulig betalinger, og dere gjør opp med Vipps
+> • Trenger du alle i appen? Velg det når du deler lenken
 >
 > IDEER SOM PASSER
 > • Forslag etter hva gjengen pleier å gjøre og hva som passer i tiden – julebord, skitur, båttur
@@ -69,7 +73,7 @@ Play Console → appen → **Vekst → Butikkoppføring → Hovedoppføring**. S
 **Annonser:** Nei, appen inneholder ikke annonser.
 
 **Apptilgang:** «Hele eller deler av appen er begrenset». Legg inn testbrukeren med passord (samme som for Apple, se `docs/APP_STORE.md` punkt 5):
-> Logg inn: trykk «Logg inn» → «Logg inn med passord» og bruk kontoen over. Vanlige brukere logger inn med en engangskode på e-post. Gjester kan svare på en invitasjon i nettleseren uten konto.
+> Logg inn: trykk «Logg inn» → «Logg inn med passord» og bruk kontoen over. Vanlige brukere logger inn med en engangskode på e-post. Gjester kan svare på de fleste invitasjoner i nettleseren uten konto.
 
 **Innholdsvurdering (IARC-spørreskjema):** kategori *Sosial / kommunikasjon*. Svar **Nei** på vold, sex, banning, gambling og skremmende innhold. Svar **Ja** på:
 - Omtale av alkohol (forslag på ta med-lista, som juleøl, akevitt og bobler). Ikke bruk, salg eller oppfordring
@@ -101,7 +105,7 @@ Svar **Nei** på deling av fysisk posisjon og kjøp i appen. Resultatet blir van
 | Personlig info → Navn | Ja | Påkrevd | Appfunksjonalitet, Kontoadministrasjon |
 | Personlig info → E-postadresse | Ja | Påkrevd | Kontoadministrasjon |
 | Personlig info → Bruker-ID-er | Ja | Påkrevd | Appfunksjonalitet, Kontoadministrasjon |
-| Personlig info → **Telefonnummer** (Vipps-nummeret) | Ja | Valgfritt | Appfunksjonalitet |
+| Personlig info → **Telefonnummer** (så venner finner hverandre, og til Vipps) | Ja | Valgfritt | Appfunksjonalitet |
 | Helse og trening → **Helseinfo** (allergier, når arrangøren spør om mat) | Ja | Valgfritt | Appfunksjonalitet |
 | Økonomisk info → **Annen økonomisk info** (pris, utlegg, hvem som skylder hvem) | Ja | Valgfritt | Appfunksjonalitet |
 | Kontakter → **Kontakter** (vennelisten i appen, og numrene fra telefonen når man søker etter venner) | Ja | Valgfritt | Appfunksjonalitet |
@@ -116,17 +120,18 @@ Ikke samlet inn: posisjon, betalingsinformasjon (betalingen skjer i Vipps), SMS/
 
 For hver datatype: **Samlet inn** ja, **Delt** nei, **Behandles midlertidig** nei. (Numrene fra telefonens kontakter glemmes med en gang, men vennelisten lagres, så «Kontakter» får samme svar som de andre.)
 
-## Versjon 1.5.5 (desember 2026)
+## Versjon 1.5.6 (januar 2027)
 
 Versjonsnotat, høyst 500 tegn (lim inn i Publiseringsoversikt → utgivelsen i lukket test, «nb-NO»):
 
-> - Planlegg ferie sammen: uker, forslag med pris og avstemning.
-> - Vet dere ikke hva? La gjengen foreslå og stemme.
-> - Oppdag: ideer til noe nytt å gjøre sammen.
-> - Ny profil og venneside. Planlegg med flere venner på én gang.
-> - Minn på dem som ikke har svart, med ett trykk.
-> - Appen åpner også uten nett.
-> - For alle fra 13 år.
+> - Oppgaver: alle velger hva de tar seg av.
+> - Det som venter på svar, ligger samlet på Hjem.
+> - Sommerfest med program og påmelding.
+> - Festival: stem på dag og meld på flere.
+> - Oppdag: konserter, turer og spisesteder på Sørlandet.
+> - Utlegg med færrest mulig betalinger.
+> - Velg om gjestene trenger appen for å svare.
+> - Lenker åpner appen også på eldre telefoner.
 > - Mange små forbedringer.
 
 ## Lukket test (krav for personlige kontoer)
