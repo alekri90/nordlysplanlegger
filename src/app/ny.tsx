@@ -7,8 +7,8 @@ import { useSession } from '@/state/session';
 
 /**
  * Where the home screen widget's buttons lead (nordlysplanlegger://ny): a new plan, from scratch
- * («Inviter venner»), from an idea under «Hva frister?» (?idee=Pizzakveld) or with the ideas open
- * (?ideer=1). The home screen goes underneath, so closing the plan lands there.
+ * («Inviter venner»), from an idea under «Hva frister?» (?idee=Pizzakveld), or Oppdag (?ideer=1).
+ * The home screen goes underneath, so closing the plan lands there.
  */
 export default function NewFromWidget() {
   const { idee, ideer } = useLocalSearchParams<{ idee?: string; ideer?: string }>();
@@ -28,7 +28,8 @@ export default function NewFromWidget() {
     if (idea) draft.startFromIdea({ title: idea.title, kit: idea.kit ?? null, again: null }, me);
     else draft.reset();
     router.dismissTo('/(tabs)');
-    router.push(ideer ? '/create/inspiration?fra=hjem' : '/create');
+    if (ideer) router.navigate('/(tabs)/discover');
+    else router.push('/create');
   }, [status, idee, ideer, me]);
 
   return null;

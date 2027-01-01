@@ -12,9 +12,11 @@ import { GroupBubble } from '@/components/group/GroupBubble';
 import { InvitationCard } from '@/components/home/InvitationCard';
 import { QuestionsCard } from '@/components/home/QuestionsCard';
 import { DateRow } from '@/components/home/DateRow';
+import { HomeCalendar } from '@/components/home/HomeCalendar';
 import { GatherHero } from '@/components/home/GatherHero';
 import { NextEventHero } from '@/components/home/NextEventHero';
 import { TemptingGrid } from '@/components/home/TemptingGrid';
+import { ViewSwitch } from '@/components/home/ViewSwitch';
 import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
 import { Button, Card, Divider, ErrorState, EventListSkeleton, Icon, IconButton, ListRow, PressableScale, Screen, SectionHeader, Skeleton, Text } from '@/components/ui';
@@ -28,10 +30,11 @@ import { usePushPermission } from '@/lib/push';
 import { waitingOnHome } from '@/lib/questions';
 import { featuredCards, GANG_PHOTO, type TemptingCard } from '@/lib/tempting';
 import { useCreateDraft } from '@/state/createDraft';
+import { useHomeView } from '@/state/homeView';
 import { useMe } from '@/state/session';
 import { fonts, gutter, radius, spacing, useColors } from '@/theme';
 
-/** Home is for what needs you and what's next; the full overview lives in Kalender. */
+/** Home is for what needs you and what's next, as a list or as the month; everything there is stands in Kalender. */
 const LATER_LIMIT = 4;
 /** «Dine gjenger» on a computer; the rest are behind «Se alle». */
 const GANGS_LIMIT = 5;
@@ -74,6 +77,10 @@ export default function Home() {
   // Nothing dated: «Hvem vil du samle?» is the call to action, so «Planlegg» steps aside.
   const quiet = !events.isLoading && !!events.data && !next;
   const noGroups = !!groups.data && !groups.data.length;
+  // On a phone the calendar is a view of Hjem. With nothing at all yet there is only one thing to do, and nothing to switch.
+  const { view, setView } = useHomeView();
+  const begun = !!events.data?.length;
+  const asCalendar = begun && view === 'calendar';
   const unread = (notifications.data ?? []).filter((n) => !n.readAt).length;
   // More than one: swipe between them, with the next one peeking in.
   const cardWidth = Math.min(width, 560) - gutter * 2 - (toAnswer.length > 1 ? 28 : 0);
@@ -139,46 +146,29 @@ export default function Home() {
     </Card>
   ) : null;
 
-  const laterList =
-    later.length || deciding.length ? (
-      <View>
-        {later.length ? (
-          <>
-            <SectionHeader title="Senere i kalenderen" action={later.length > LATER_LIMIT ? 'Se alle' : undefined} onAction={() => router.push('/(tabs)/calendar')} />
-            {later.slice(0, LATER_LIMIT).map((e) => (
-              <DateRow key={e.id} event={e} onPress={() => router.push(`/event/${e.id}`)} />
-            ))}
-          </>
-        ) : null}
-        {deciding.length ? (
-          <>
-            {later.length ? <Divider /> : null}
-            <PressableScale
-              onPress={() => router.push('/(tabs)/calendar')}
-              accessibilityRole="button"
-              accessibilityLabel={`Dato bestemmes, ${deciding.length}. Åpner kalenderen`}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}
-            >
-              <View style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="clock" size={20} color="textSecondary" />
-              </View>
-              <Text variant="callout" style={{ flex: 1 }}>
-                Dato bestemmes ({deciding.length})
-              </Text>
-              <Icon name="chevron-right" size={18} color="textTertiary" />
-            </PressableScale>
-          </>
-        ) : null}
-      </View>
-    ) : null;
+  const more = later.length - LATER_LIMIT;
+  const ahead = (
+    <View>
+      {begun ? <ViewSwitch view={view} onChange={setView} /> : null}
+      {asCalendar ? <HomeCalendar next={next} /> : hero}
+      {!asCalendar && later.length ? (
+        <View style={{ marginTop: spacing.sm }}>
+          {later.slice(0, LATER_LIMIT).map((e) => (
+            <DateRow key={e.id} event={e} onPress={() => router.push(`/event/${e.id}`)} />
+          ))}
+        </View>
+      ) : null}
+      {!asCalendar && more > 0 ? <CalendarRow icon="calendar" title={`${more} til i kalenderen`} /> : null}
+      {deciding.length ? <CalendarRow icon="clock" title={`Dato bestemmes (${deciding.length})`} /> : null}
+    </View>
+  );
 
   const ideas = tempting.length ? (
     <TemptingGrid
       cards={tempting}
       onPick={tryThis}
       onMore={() => {
-        resetDraft();
-        router.push('/create/inspiration?fra=hjem');
+        router.navigate('/(tabs)/discover');
       }}
     />
   ) : null;
@@ -207,7 +197,7 @@ export default function Home() {
 
   // On a computer, beside the menu: the logo, the notifications and «Planlegg» are there already.
   if (frame.kind === 'shell') {
-    const ahead =
+    const aheadLists =
       later.length || deciding.length ? (
         <View style={{ gap: spacing.xxl }}>
           {later.length ? (
@@ -256,7 +246,7 @@ export default function Home() {
               main={
                 <>
                   {hero}
-                  {ahead}
+                  {aheadLists}
                   {ideas}
                 </>
               }
@@ -275,7 +265,7 @@ export default function Home() {
               <ClearanceCards />
               {hero}
               {nudgeCard}
-              {ahead}
+              {aheadLists}
               {ideas}
               {gangList}
             </View>
@@ -301,7 +291,7 @@ export default function Home() {
             </Text>
           </View>
           <IconButton icon="bell" accessibilityLabel={unread ? `Varsler, ${unread} nye` : 'Varsler'} badge={unread || false} onPress={() => router.push('/notifications')} />
-          {quiet ? null : <Button title="Planlegg" icon="plus" size="sm" fullWidth={false} onPress={startCreate} accessibilityHint="Lag et arrangement og finn en dato" />}
+          {quiet && !asCalendar ? null : <Button title="Planlegg" icon="plus" size="sm" fullWidth={false} onPress={startCreate} accessibilityHint="Lag et arrangement og finn en dato" />}
         </Animated.View>
 
         {pushOff}
@@ -338,7 +328,7 @@ export default function Home() {
             <ClearanceCards />
 
             <Animated.View entering={FadeInDown.delay(120).duration(400)} style={{ marginTop: spacing.lg }}>
-              {hero}
+              {ahead}
             </Animated.View>
 
             {nudgeCard ? (
@@ -346,8 +336,6 @@ export default function Home() {
                 {nudgeCard}
               </Animated.View>
             ) : null}
-
-            {laterList ? <View style={{ marginTop: spacing.xxl }}>{laterList}</View> : null}
 
             {ideas ? (
               <Animated.View entering={FadeInDown.delay(200).duration(400)} style={{ marginTop: spacing.xxl }}>
@@ -373,6 +361,27 @@ export default function Home() {
         )}
       </ScrollView>
     </Screen>
+  );
+}
+
+/** The rest of it, in Kalender: «3 til i kalenderen», «Dato bestemmes (2)». */
+function CalendarRow({ icon, title }: { icon: 'calendar' | 'clock'; title: string }) {
+  const colors = useColors();
+  return (
+    <PressableScale
+      onPress={() => router.navigate('/(tabs)/calendar')}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. Åpner kalenderen`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}
+    >
+      <View style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={20} color="textSecondary" />
+      </View>
+      <Text variant="callout" style={{ flex: 1 }}>
+        {title}
+      </Text>
+      <Icon name="chevron-right" size={18} color="textTertiary" />
+    </PressableScale>
   );
 }
 

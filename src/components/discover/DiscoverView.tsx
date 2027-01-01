@@ -60,8 +60,7 @@ const COMPANY = INSPIRATION_GROUPS.filter((g) => g.id !== 'colleagues' && g.id !
  * everything by mood. A tap opens the activity, and from there it is one step to finding a day. Put a heart
  * on two or more, and a gang can vote. Everything is local: it changes with the date, not with a server.
  *
- * It stands beside «Lag selv» under + (create/index.tsx), where it goes into the plan being made, and as a page of its own on
- * a computer.
+ * It has its own place in the bar, and can be opened from + (create/discover.tsx), where it goes into the plan being made.
  */
 export function DiscoverView({ planning, onAgain }: { /** Under +: for these people, and without a heading of its own. */ planning?: boolean; /** Under +: the plan is filled in there. */ onAgain?: () => void }) {
   const colors = useColors();

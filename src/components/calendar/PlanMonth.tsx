@@ -6,6 +6,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import type { IconName } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
@@ -35,6 +36,10 @@ type Props = {
   onPressDay: (date: string) => void;
   /** On the web: 1 where the month is the page's own heading. */
   titleLevel?: 1 | 2;
+  /** How high a day is, where the month doesn't fill what it is given. */
+  dayHeight?: number;
+  /** One more button before the arrows. */
+  corner?: { icon: IconName; label: string; onPress: () => void };
   style?: StyleProp<ViewStyle>;
 };
 
@@ -42,7 +47,7 @@ type Props = {
  * The month as an overview: the weeks share the height they are given, and a day with a plan shows its
  * picture. Swipe sideways (or the arrows) for another month. Choosing dates is MonthCalendar's job.
  */
-export function PlanMonth({ month, onMonth, dayInfo, selected, onPressDay, titleLevel = 2, style }: Props) {
+export function PlanMonth({ month, onMonth, dayInfo, selected, onPressDay, titleLevel = 2, dayHeight = DAY_MIN, corner, style }: Props) {
   const weeks = monthWeeks(month);
   const now = monthKey(today());
   // Which way the month came from: it slides in from there.
@@ -79,6 +84,7 @@ export function PlanMonth({ month, onMonth, dayInfo, selected, onPressDay, title
             </Text>
           </PressableScale>
         ) : null}
+        {corner ? <IconButton icon={corner.icon} onPress={corner.onPress} accessibilityLabel={corner.label} /> : null}
         <IconButton icon="chevron-left" onPress={() => go(-1)} accessibilityLabel="Forrige måned" />
         <IconButton icon="chevron-right" onPress={() => go(1)} accessibilityLabel="Neste måned" style={{ marginRight: -10 }} />
       </View>
@@ -93,7 +99,7 @@ export function PlanMonth({ month, onMonth, dayInfo, selected, onPressDay, title
       <GestureDetector gesture={swipe} touchAction="pan-y">
         <Animated.View key={month} entering={(from === 0 ? FadeIn : from === 1 ? FadeInRight : FadeInLeft).duration(200)} style={{ flexGrow: 1 }}>
           {weeks.map((week, w) => (
-            <View key={w} style={{ flexDirection: 'row', flexGrow: 1, minHeight: DAY_MIN }}>
+            <View key={w} style={{ flexDirection: 'row', flexGrow: 1, minHeight: dayHeight }}>
               {week.map((date, d) => (date ? <Day key={date} date={date} selected={date === selected} {...dayInfo(date)} onPress={onPressDay} /> : <View key={`e${d}`} style={{ flex: 1 }} />))}
             </View>
           ))}

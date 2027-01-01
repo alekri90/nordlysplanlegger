@@ -1,18 +1,16 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChooseTogether } from '@/components/create/ChooseTogether';
 import { ChosenActivity } from '@/components/create/ChosenActivity';
 import { CoverPicker } from '@/components/create/CoverPicker';
 import { PickedCard, PlanHits } from '@/components/create/PlanHits';
 import { ChosenReady, ReadyTile } from '@/components/create/ReadyPlans';
-import { leaveCreate, StepHeader, TRIP_CREATE_STEPS } from '@/components/create/StepHeader';
-import { DiscoverView } from '@/components/discover/DiscoverView';
-import { BottomBar, Button, Card, Chip, Divider, Icon, IconButton, Input, PageTitle, PillTabs, PressableScale, Screen, ScreenScroll, SectionHeader, Sheet, Text, TileGrid, type IconName } from '@/components/ui';
+import { StepHeader, TRIP_CREATE_STEPS } from '@/components/create/StepHeader';
+import { BottomBar, Button, Card, Chip, Divider, Icon, Input, PageTitle, PressableScale, Screen, ScreenScroll, SectionHeader, Sheet, Text, TileGrid, type IconName } from '@/components/ui';
 import { useEvents } from '@/data/hooks';
 import { activityType, roleActivity } from '@/lib/activities';
 import { defaultCoverFor, thumb } from '@/lib/categories';
@@ -22,57 +20,21 @@ import { eventDateLine } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { earlierPlans } from '@/lib/tempting';
 import { onEnter } from '@/lib/onEnter';
-import { oneParam } from '@/lib/oneParam';
 import { OPEN_TITLE } from '@/lib/planning';
 import { firstReadyPlans, readyPlan, type ReadyPlan } from '@/lib/readyPlans';
 import { useCreateDraft } from '@/state/createDraft';
 import { useSavedDraftOffer } from '@/state/savedDraft';
 import { useMe } from '@/state/session';
-import { gutter, radius, spacing, useColors } from '@/theme';
-
-/**
- * Under +: making something of their own, or finding it in Oppdag. What is found there is filled into the same plan, for the
- * same people (state/createDraft.ts, begun).
- */
-export default function Create() {
-  const { vis } = useLocalSearchParams<{ vis?: string }>();
-  const [discover, setDiscover] = useState(oneParam(vis) === 'oppdag');
-  const insets = useSafeAreaInsets();
-  // One that is kept with us, or a new date for a plan that exists, is a plan already.
-  const begun = useCreateDraft((d) => d.source === 'event' || !!d.shared);
-  const step = useCreateDraft((d) => (d.trip || d.festival ? TRIP_CREATE_STEPS : undefined));
-  const own = begun || !discover;
-  return (
-    <Screen>
-      {begun ? (
-        <StepHeader step={0} total={step} />
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: gutter - 10 + insets.left, paddingRight: gutter, paddingVertical: 4 }}>
-          <IconButton icon="x" onPress={leaveCreate} accessibilityLabel="Lukk" />
-          <View style={{ flex: 1 }}>
-            <PillTabs
-              value={discover ? 'discover' : 'own'}
-              onChange={(v) => setDiscover(v === 'discover')}
-              items={[
-                { id: 'own', label: 'Lag selv' },
-                { id: 'discover', label: 'Oppdag' },
-              ]}
-            />
-          </View>
-        </View>
-      )}
-      {own ? <CreateWhat /> : <DiscoverView planning onAgain={() => setDiscover(false)} />}
-    </Screen>
-  );
-}
+import { radius, spacing, useColors } from '@/theme';
 
 /**
  * Step 1 — what are we doing. One field, and two ways: a simple invitation, or a plan built of parts. The ready-made ones stand
  * here with their names, and what we know from Oppdag that fits comes while they write.
  */
-function CreateWhat() {
+export default function CreateWhat() {
   const colors = useColors();
   const draft = useCreateDraft();
+  const step = draft.trip || draft.festival ? TRIP_CREATE_STEPS : undefined;
   const me = useMe();
   const valid = draft.title.trim().length > 0;
   // Not for a plan that exists, and not when an activity with its own steps is chosen.
@@ -123,7 +85,8 @@ function CreateWhat() {
   };
 
   return (
-    <>
+    <Screen>
+      <StepHeader step={0} total={step} />
       <ScreenScroll>
         {offer.saved && leftHalfway ? (
           <Animated.View entering={FadeIn.duration(250)} style={{ marginBottom: spacing.lg }}>
@@ -196,6 +159,7 @@ function CreateWhat() {
 
         {twoWays && !picked ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xl }}>
+            {draft.shared ? null : <Chip label="Finn noe i Oppdag" icon="compass" onPress={() => router.push('/create/discover')} accessibilityHint="Festivaler, spisesteder, turer og ideer" />}
             <Chip
               label="Gjengen velger"
               icon="users"
@@ -282,7 +246,7 @@ function CreateWhat() {
           </View>
         ))}
       </Sheet>
-    </>
+    </Screen>
   );
 }
 

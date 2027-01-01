@@ -307,7 +307,7 @@ export const enterFlow = () => {
 
 /**
  * What a plan from Oppdag starts from. Found under +, it goes into the plan being made: who it is for, and a day they came
- * with from the calendar, stay. From the page on a computer it is a new one.
+ * with from the calendar, stay. From the page in the bar it is a new one.
  */
 function begun(d: CreateDraft): CreateDraft {
   const blank = initial();

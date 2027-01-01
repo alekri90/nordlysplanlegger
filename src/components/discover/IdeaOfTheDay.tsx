@@ -38,7 +38,8 @@ export function IdeaOfTheDay({ ideas, onOpen, onStart, isFavorite, onFavorite }:
             <Text variant="overline" style={{ color: 'rgba(255,255,255,0.9)' }}>
               {n ? 'Hva med denne?' : 'Dagens idé'}
             </Text>
-            <Text variant="display" numberOfLines={2} style={{ color: '#FFFFFF', fontFamily: fonts.extrabold }}>
+            {/* One long word («Presentasjonskveld») gets smaller letters, not a break in the middle. */}
+            <Text variant="display" numberOfLines={2} style={[{ color: '#FFFFFF', fontFamily: fonts.extrabold }, idea.title.split(' ').some((w) => w.length > 15) ? { fontSize: 27, lineHeight: 33 } : null]}>
               {idea.title}
             </Text>
             <Text variant="body" numberOfLines={2} style={{ color: 'rgba(255,255,255,0.92)' }}>

@@ -12,8 +12,8 @@ import { shadows, spacing, useColors } from '@/theme';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Hjem', icon: 'home' },
-  calendar: { label: 'Kalender', icon: 'calendar' },
   discover: { label: 'Oppdag', icon: 'compass' },
+  chat: { label: 'Chat', icon: 'message-circle' },
   profile: { label: 'Meg', icon: 'user' },
 };
 
@@ -23,14 +23,15 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: false, animation: 'fade' }} tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="calendar" />
       <Tabs.Screen name="discover" />
+      <Tabs.Screen name="chat" />
       <Tabs.Screen name="profile" />
+      <Tabs.Screen name="calendar" />
     </Tabs>
   );
 }
 
-/** Hjem · Kalender · [ + ] · Oppdag · Meg — the create button is always one thumb away. */
+/** Hjem · Oppdag · [ + ] · Chat · Meg — the create button is always one thumb away. Kalender belongs to Hjem, and has no place of its own. */
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -39,17 +40,18 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
   const beside = useFrame().kind === 'shell';
   if (beside) return null;
 
-  const item = (index: number) => {
-    const route = state.routes[index];
-    const meta = TABS[route.name];
-    if (!meta) return null;
-    const focused = state.index === index;
+  const here = state.routes[state.index].name;
+  const item = (name: string) => {
+    const route = state.routes.find((r) => r.name === name);
+    const meta = TABS[name];
+    if (!route) return null;
+    const focused = here === name || (name === 'index' && here === 'calendar');
     return (
       <PressableScale
         key={route.key}
         onPress={() => {
           const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+          if (here !== name && !event.defaultPrevented) navigation.navigate(route.name);
         }}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
@@ -80,8 +82,8 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
         },
       ]}
     >
-      {item(0)}
-      {item(1)}
+      {item('index')}
+      {item('discover')}
       <View style={{ flex: 1, alignItems: 'center' }}>
         <PressableScale
           onPress={() => {
@@ -104,8 +106,8 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
           </LinearGradient>
         </PressableScale>
       </View>
-      {item(2)}
-      {item(3)}
+      {item('chat')}
+      {item('profile')}
     </View>
   );
 }
