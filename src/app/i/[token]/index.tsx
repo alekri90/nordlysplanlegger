@@ -253,7 +253,8 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
       if (need.name || need.phone) return setAsk(need);
     }
     try {
-      await rsvp.mutateAsync({ attending, name: given?.name ?? knownName ?? undefined });
+      // The name on the plan before the one this phone remembers: the organizer may have changed it.
+      await rsvp.mutateAsync({ attending, name: given?.name ?? givenName(invite.myResponse) ?? knownName ?? undefined });
       // After the answer: from here there is a seat to keep it on. If it fails we stay here, where the page asks again.
       let kept = true;
       if (given?.phone) kept = await payPhone.save(given.phone, given.name ?? invite.myResponse?.name ?? knownName).then(() => true, () => false);

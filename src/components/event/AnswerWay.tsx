@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Choice, Icon, ListRow, Sheet, Text, Toggle, useToast } from '@/components/ui';
+import { Button, Choice, Icon, ListRow, PillTabs, Sheet, Text, Toggle, useToast } from '@/components/ui';
 import { useUpdateEvent } from '@/data/hooks';
 import type { PlannerEvent } from '@/data/types';
-import { ANSWER_WAY, ANSWER_WAYS, answerWayLine, APP_ONLY_TITLE, appOnlySubtitle } from '@/lib/answerWay';
+import { ANSWER_WAY, ANSWER_WAYS, answerWayLine, APP_ONLY_TITLE, appOnlySubtitle, shareWayLine } from '@/lib/answerWay';
 import { spacing } from '@/theme';
 
 /** «Hvordan skal folk svare?»: what is chosen, and the two ways behind it. Without `onChange` it only tells. */
@@ -49,8 +49,8 @@ export function AppRequiredSetting({ value, onChange }: { value: boolean; onChan
   );
 }
 
-/** The switch on a plan that is out: saved as it is flipped. */
-export function AppRequiredSwitch({ event: e, isOwner }: { event: PlannerEvent; isOwner: boolean }) {
+/** The choice on a plan that is out: saved as it is made, and back to what it was if that fails. */
+export function useAppRequired(e: PlannerEvent) {
   const update = useUpdateEvent(e.id);
   const toast = useToast();
   const saved = !!e.appRequired;
@@ -70,5 +70,32 @@ export function AppRequiredSwitch({ event: e, isOwner }: { event: PlannerEvent; 
       toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
     }
   };
+  return { on, change, saving: update.isPending };
+}
+
+/** As a switch, among the settings. */
+export function AppRequiredSwitch({ event: e, isOwner }: { event: PlannerEvent; isOwner: boolean }) {
+  const { on, change } = useAppRequired(e);
   return <AppRequiredSetting value={on} onChange={isOwner ? change : undefined} />;
+}
+
+/** «Enkel | Med appen» where the link is shared: that is where the owner thinks of it. */
+export function AnswerWayTabs({ value, onChange }: { value: boolean; onChange: (appRequired: boolean) => void }) {
+  return (
+    <View style={{ gap: spacing.sm, marginBottom: spacing.xl }}>
+      <PillTabs
+        items={[
+          { id: 'simple', label: ANSWER_WAYS.simple.title, says: `${ANSWER_WAYS.simple.title}. ${shareWayLine(false)}` },
+          { id: 'app', label: ANSWER_WAYS.app.title, says: `${ANSWER_WAYS.app.title}. ${shareWayLine(true)}` },
+        ]}
+        value={value ? 'app' : 'simple'}
+        onChange={(way) => {
+          if ((way === 'app') !== value) onChange(way === 'app');
+        }}
+      />
+      <Text variant="footnote" color="textSecondary" accessibilityLiveRegion="polite">
+        {shareWayLine(value)}
+      </Text>
+    </View>
+  );
 }

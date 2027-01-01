@@ -73,10 +73,11 @@ import { ReportForm } from '@/components/people/ReportSheet';
 import { thumb } from '@/lib/categories';
 import { formatLong, formatMedium, today } from '@/lib/dates';
 import { addEventToCalendar } from '@/lib/eventActions';
+import { guestRows } from '@/lib/guestOrder';
 import { comingTotal, companyNames, companyNotes } from '@/lib/headcount';
 import { partyOf, withWords } from '@/lib/plusOne';
 import { SIGNUP_CLOSED, signupClosed, signupNote } from '@/lib/signupUntil';
-import { invitedLine, inviters } from '@/lib/inviters';
+import { hosts, invitedLine, inviters, withBringers } from '@/lib/inviters';
 import { countdown, firstName, timePart } from '@/lib/eventText';
 import { isNoNetwork } from '@/lib/network';
 import { activityType, blockOn, countsHeads, defaultBlocks, dietOn, isNewerType, kitActivity, roleActivity, tasksOn } from '@/lib/activities';
@@ -406,7 +407,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
     }
   };
   // Who is coming: the organizer first, then the rest. Whole names in the list.
-  const invitedBy = inviters(e, meId);
+  const withHosts = withBringers(e, signupView?.signup?.people);
+  const invitedBy = inviters(withHosts, meId);
   const coming = e.members.filter((m) => m.status === 'attending').sort((a, b) => Number(b.role === 'organizer') - Number(a.role === 'organizer'));
   // A festival: those who come with somebody, without an answer of their own, count too.
   const along = festival ? (festivalQ.data?.along ?? 0) : comingTotal(e) - coming.length;
@@ -419,6 +421,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       : `${Math.max(0, e.maxParticipants - (e.placesTaken ?? 0))} av ${e.maxParticipants} plasser ledige`
     : `${coming.length + along} kommer`;
   const seated = signupView ? new Set((signupView.signup!.people ?? []).filter((p) => p.signedUp && p.memberId).map((p) => p.memberId)) : null;
+  // In the list by name, next to whoever invited them. A festival: those who are signed up first.
+  const attendees = (seated ? [coming.filter((m) => seated.has(m.id)), coming.filter((m) => !seated.has(m.id))] : [coming]).flatMap((part) => guestRows(part, hosts(withHosts)).map((r) => r.member));
   // «Tir 24. november · kl. 19:00»
   const whenLine = [e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatMedium(e.selectedDate)) : (e.periodLabel ?? 'Dato kommer'), time].filter(Boolean).join(' · ');
   // Said yes: then the last day is nothing to think about.
@@ -764,7 +768,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const inviteHere = beside || !isOrganizer ? invite : undefined;
   const guestList = isOrganizer ? (
     <OrganizerGuestList
-      event={e}
+      event={withHosts}
       meId={meId}
       status={peopleStatus.data}
       noPush={noPush}
@@ -779,7 +783,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       foldComing={families}
     />
   ) : (
-    <GuestList event={e} meId={meId} interest={e.status === 'draft'} saidYes={!!signupView} along={withThem} onPressMember={people.onPress} onInvite={families ? undefined : inviteHere} hideComing={families} />
+    <GuestList event={withHosts} meId={meId} interest={e.status === 'draft'} saidYes={!!signupView} along={withThem} onPressMember={people.onPress} onInvite={families ? undefined : inviteHere} hideComing={families} />
   );
   const peoplePart = (
     <>
@@ -1067,6 +1071,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         onProfile={(m) => m.person.username && router.push(profilePath(m.person.username) as never)}
         onManage={(m) => people.openMenu(m)}
         canManage={people.canHold}
+        onRename={people.rename}
+        canRename={people.canRename}
       />
       {!company ? null : !heads ? (
         <CompanionsSheet event={e} open={companyOf} onClose={() => setCompanyOf(null)} />
@@ -1175,7 +1181,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         title={seats ?? undefined}
         subtitle={e.maxParticipants ? placesLabel : signupView ? 'Du er påmeldt når plassen er betalt.' : along && !brings.size && !withThem.size ? 'Regnet med dem noen har med seg.' : undefined}
         role={activity && e.activityRole?.status === 'confirmed' && e.activityRole.name ? { label: activity.role.label, name: e.activityRole.name } : null}
-        coming={(seated ? [...coming].sort((a, b) => Number(seated.has(b.id)) - Number(seated.has(a.id))) : coming).map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : seated?.has(m.id) ? 'Påmeldt' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : (brings.get(m.id) ?? invitedLine(invitedBy.get(m.id))), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
+        coming={attendees.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, tag: m.role === 'organizer' ? 'Arrangør' : m.isCohost ? 'Medarrangør' : seated?.has(m.id) ? 'Påmeldt' : undefined, note: withThem.has(m.id) ? `Kommer med ${namesText(withThem.get(m.id)!)}` : (brings.get(m.id) ?? invitedLine(invitedBy.get(m.id))), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         along={along}
         waitlist={waitlist.map((m) => ({ id: m.id, name: m.person.name, avatarUrl: m.person.avatarUrl, note: invitedLine(invitedBy.get(m.id)), reach: isOrganizer ? reachOf(m, noPush, peopleStatus.data) : undefined }))}
         onPressPerson={(id, ev) => fromWho(id, ev, people.onPress)}
