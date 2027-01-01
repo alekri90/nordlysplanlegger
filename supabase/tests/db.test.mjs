@@ -10231,5 +10231,100 @@ console.log('\nChat i planer og gjenger');
   });
 }
 
+console.log('\nNavnet på en gjest: arrangøren kan endre det');
+{
+  const person = (mail, name) => newUser(`navn-${mail}@example.com`, { display_name: name, username: `navn${mail}` });
+  const [org, med, thea, ute] = [await person('org', 'Emma Navn'), await person('med', 'Jonas Navn'), await person('thea', 'Thea Navn'), await person('ute', 'Oskar Navn')];
+  for (const u of [med, thea]) {
+    await as(org); await q(`select send_friend_request($1)`, [u]);
+    await as(u); await q(`select send_friend_request($1)`, [org]);
+  }
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const plan = async (who = org) => {
+    const [{ r }] = await asUser(who, `select create_event($1) r`, [{ title: 'Middag', category: 'dinner', date_mode: 'fixed', fixed_date: day(20), time_hint: 'evening', member_user_ids: who === org ? [med, thea] : [] }]);
+    await q(`update events set guests_can_invite = true where id = $1`, [r.event_id]);
+    return r.event_id;
+  };
+  const rename = (u, id, name) => asUser(u, `select rename_guest($1, $2)`, [id, name]);
+  const guest = async (ev, by = org, name = 'Kona') => {
+    const [{ g: [made] }] = await asUser(by, `select add_event_guests($1, '{}', $2) g`, [ev, [name]]);
+    const [m] = await q(`select id, guest_id from event_members where event_id = $1 and guest_id = $2`, [ev, made.guest_id]);
+    return { ...m, token: made.token };
+  };
+  const row = async (id) => (await q(`select to_jsonb(m) - 'display_name' as rest, display_name as name from event_members m where id = $1`, [id]))[0];
+  const own = async (g) => (await q(`select display_name n from guest_profiles where id = $1`, [g.guest_id]))[0].n;
+
+  await check('the organizer and a co-organizer, and nothing but the name changes', async () => {
+    const ev = await plan();
+    const g = await guest(ev, thea);
+    await asAnon(`select respond_rsvp($1, true, 'Kona')`, [g.token]);
+    const before = await row(g.id);
+    const news = async () => (await q(`select count(*)::int n from notifications where event_id = $1`, [ev]))[0].n;
+    const heard = await news();
+    assert.equal(before.rest.invited_by, thea);
+    await rename(org, g.id, '  Sofie   Lund ');
+    const after = await row(g.id);
+    assert.deepEqual([after.name, after.rest, await news(), await own(g)], ['Sofie Lund', before.rest, heard, 'Sofie Lund']);
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, med]);
+    await rename(med, g.id, 'S'.repeat(70));
+    assert.equal((await row(g.id)).name, 'S'.repeat(60));
+  });
+
+  await check('not the one who invited them, not an outsider, and not without signing in', async () => {
+    const ev = await plan();
+    const g = await guest(ev, thea);
+    for (const u of [thea, ute]) await assert.rejects(rename(u, g.id, 'Sofie'), /not_organizer/);
+    await assert.rejects(asAnon(`select rename_guest($1, 'Sofie')`, [g.id]), /permission denied/);
+    for (const empty of ['', '   ', null]) await assert.rejects(rename(org, g.id, empty), /name_required/);
+    assert.equal((await row(g.id)).name, 'Kona');
+  });
+
+  await check('only a guest: somebody with an account chose their own name, and a deleted account stays nameless', async () => {
+    const ev = await plan();
+    const [{ id }] = await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, thea]);
+    await assert.rejects(rename(org, id, 'Sofie'), /not_a_guest/);
+    const [{ id: gone }] = await q(`insert into event_members (event_id, display_name, status) values ($1, 'En gjest', 'attending') returning id`, [ev]);
+    await assert.rejects(rename(org, gone, 'Sofie'), /not_a_guest/);
+  });
+
+  await check('the new name stays when the guest answers again on the link', async () => {
+    const ev = await plan();
+    const g = await guest(ev);
+    await asAnon(`select respond_rsvp($1, true, 'Kona')`, [g.token]);
+    await rename(org, g.id, 'Sofie Lund');
+    const seen = (await asAnon(`select get_invite($1) i`, [g.token]))[0].i.my_response.name;
+    assert.equal(seen, 'Sofie Lund');
+    await asAnon(`select respond_rsvp($1, false)`, [g.token]);
+    assert.equal((await row(g.id)).name, 'Sofie Lund');
+    await asAnon(`select respond_rsvp($1, true, $2)`, [g.token, seen]);
+    assert.equal((await row(g.id)).name, 'Sofie Lund');
+  });
+
+  await check('on somebody else\'s plan, or in a gang, the guest keeps the name they have there', async () => {
+    const ev = await plan();
+    const g = await guest(ev);
+    const other = await plan(ute);
+    const [{ id }] = await q(`insert into event_members (event_id, guest_id, display_name) values ($1, $2, 'Kona') returning id`, [other, g.guest_id]);
+    await rename(org, g.id, 'Sofie Lund');
+    assert.deepEqual([(await row(g.id)).name, (await row(id)).name, await own(g)], ['Sofie Lund', 'Kona', 'Kona']);
+    const h = await guest(ev, org, 'Mann');
+    const [{ id: gang }] = await q(`insert into groups (name, created_by) values ('Navnegjengen', $1) returning id`, [org]);
+    await q(`insert into group_members (group_id, guest_id, display_name) values ($1, $2, 'Mann')`, [gang, h.guest_id]);
+    await rename(org, h.id, 'Erik Dahl');
+    assert.deepEqual([(await row(h.id)).name, await own(h)], ['Erik Dahl', 'Mann']);
+  });
+
+  await check('everybody on the plan can see who brought whom', async () => {
+    const ev = await plan();
+    const g = await guest(ev);
+    const [{ id: host }] = await q(`select id from event_members where event_id = $1 and user_id = $2`, [ev, thea]);
+    await q(`update event_members set brought_by = $2 where id = $1`, [g.id, host]);
+    for (const u of [org, med]) assert.equal((await asUser(u, `select brought_by b from event_members where id = $1`, [g.id]))[0].b, host);
+    assert.equal((await asUser(ute, `select brought_by b from event_members where id = $1`, [g.id])).length, 0);
+  });
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

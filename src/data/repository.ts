@@ -203,6 +203,8 @@ export interface Repository {
   removeEventMember(memberId: string): Promise<void>;
   /** Organizer side: set someone's answer (they said so on SMS). Returns the result — 'waitlisted' when full. */
   setMemberAnswer(memberId: string, status: 'attending' | 'declined' | 'invited'): Promise<InviteStatus>;
+  /** Organizer side: another name for a guest without an account. */
+  renameGuest(memberId: string, name: string): Promise<void>;
   /** Organizer side: whether someone shares the cost. */
   setMemberPaysShare(memberId: string, paysShare: boolean): Promise<void>;
   /** Organizer side: invite friends to an event that already exists. Returns how many were added. */

@@ -205,6 +205,8 @@ export interface EventMember {
   partyNames?: string[];
   /** The account that invited them, also when they answer through a link without an account. Null: not known. */
   invitedBy?: string | null;
+  /** The participant (member id) who brings them along, also when the organizer wrote it down for them. */
+  broughtBy?: string | null;
 }
 
 /** For the organizer side, per guest. */

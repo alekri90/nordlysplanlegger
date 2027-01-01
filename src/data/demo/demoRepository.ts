@@ -520,13 +520,14 @@ function seedNewYearKit(k: DemoKit) {
   );
 }
 
-/** The demo sommerfest: Maja brings Oskar, Marius somebody without a name, Jonas comes alone, and Nora hasn't said. */
+/** The demo sommerfest: Maja brings Oskar, Marius somebody without a name, Jonas a guest with a link of their own, and Nora hasn't said. */
 function seedSummerKit(k: DemoKit) {
   const m = (u: string) => `${SUMMER_ID}-m-${u}`;
   const along = (u: string, extraAdults: number, names: string[] = []) => k.party.set(m(u), { household: null, extraAdults, children: 0, names, set: true });
   along('u-maja', 1, ['Oskar']);
   along('u-marius', 1);
-  along('u-jonas', 0);
+  for (const id of ['u-jonas', 'guest-fest']) k.party.set(m(id), { household: 'h-fest', extraAdults: 0, children: 0, set: true });
+  k.brought.set(m('guest-fest'), m('u-jonas'));
   k.diets.set(m('u-maja'), 'Nøtter');
   k.noDiet.add(m('u-jonas'));
 }
@@ -1404,6 +1405,15 @@ export const demoRepository: Repository = {
     return m.status;
   },
 
+  async renameGuest(memberId, name) {
+    await wait(150);
+    const m = state.events.flatMap((e) => e.members).find((x) => x.id === memberId);
+    const next = name.trim().replace(/\s+/g, ' ').slice(0, 60).trim();
+    if (!m || m.userId) throw new Error('not_a_guest');
+    if (!next) throw new Error('name_required');
+    m.person = { ...m.person, name: next };
+  },
+
   async setMemberPaysShare(memberId, paysShare) {
     await wait(150);
     for (const e of state.events) {
@@ -1997,7 +2007,7 @@ export const demoRepository: Repository = {
     };
     const { guestId, token } = addGuestToEvent(e, uid('guest'), name);
     const added = e.members.find((m) => m.person.id === guestId)!;
-    Object.assign(added, { status: 'attending', respondedAt: now(), invitedBy: host.userId ?? null });
+    Object.assign(added, { status: 'attending', respondedAt: now(), invitedBy: me?.userId ?? e.organizer.id, broughtBy: host.id });
     const together = p.household ? [...party].filter(([, x]) => x.household === p.household).map(([id]) => id) : [host.id];
     for (const id of [...together, added.id]) party.set(id, { ...next });
     brought.set(added.id, host.id);

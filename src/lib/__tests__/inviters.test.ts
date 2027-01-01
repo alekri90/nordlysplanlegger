@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EventMember, PlannerEvent } from '../../data/types.ts';
-import { invitedLine, inviters } from '../inviters.ts';
+import { hosts, invitedLine, inviters } from '../inviters.ts';
 
 const org = { id: 'org', name: 'Ingrid Berg' };
 const m = (id: string, name: string, invitedBy: string | null, account = true): EventMember => ({
@@ -15,7 +15,7 @@ const m = (id: string, name: string, invitedBy: string | null, account = true): 
   invitedBy,
 });
 const plan = (...members: EventMember[]) => ({ organizer: org, members: [m('org', org.name, null), ...members] }) as unknown as PlannerEvent;
-const read = (e: PlannerEvent, me?: string) => Object.fromEntries(inviters(e, me));
+const read = (e: PlannerEvent, me?: string) => Object.fromEntries([...inviters(e, me)].map(([id, x]) => [id, x.name]));
 
 describe('who invited whom', () => {
   it('says nothing while the organizer has invited everyone', () => {
@@ -41,8 +41,23 @@ describe('who invited whom', () => {
     assert.equal(read(e)['m-org'], undefined);
   });
 
+  it('whoever brings somebody along comes before whoever wrote it down, also without an account and when it is the organizer', () => {
+    const ola = { ...m('o', 'Ola', 'org', false), broughtBy: 'm-a' };
+    const siri = { ...m('s', 'Siri', 'org', false), broughtBy: 'm-u' };
+    const per = { ...m('p', 'Per', 'org', false), broughtBy: 'm-org' };
+    const e = plan(m('a', 'Maja Lie', 'org'), m('u', 'Ulrik', 'org', false), ola, siri, per);
+    assert.deepEqual(read(e, 'org'), { 'm-o': 'Maja', 'm-s': 'Ulrik', 'm-p': 'deg' });
+    assert.ok([...inviters(e).values()].every((x) => x.brought));
+  });
+
+  it('goes back to the inviter when the one who brought them is gone, and nobody came in with themselves', () => {
+    const e = plan(m('a', 'Maja Lie', 'a'), { ...m('b', 'Ola', 'a', false), broughtBy: 'gone' });
+    assert.deepEqual([...hosts(e)].map(([id, h]) => [id, h.member.id, h.brought]), [['m-b', 'm-a', false]]);
+  });
+
   it('is one line', () => {
-    assert.equal(invitedLine('Maja'), 'Invitert av Maja');
+    assert.equal(invitedLine({ name: 'Maja', brought: false }), 'Invitert av Maja');
+    assert.equal(invitedLine({ name: 'deg', brought: true }), 'Sammen med deg');
     assert.equal(invitedLine(undefined), null);
   });
 });

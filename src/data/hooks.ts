@@ -426,6 +426,14 @@ export function useSetMemberAnswer() {
   });
 }
 
+export function useRenameGuest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ memberId, name }: { memberId: string; name: string }) => repo.renameGuest(memberId, name),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
 export function useSetMemberPaysShare() {
   const qc = useQueryClient();
   return useMutation({

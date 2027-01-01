@@ -6,11 +6,12 @@ import { useAskToInvite } from '@/data/hooks';
 import type { EventMember, EventPersonStatus, PlannerEvent } from '@/data/types';
 import { firstName } from '@/lib/eventText';
 import { guestGroups } from '@/lib/guestGroups';
-import { invitedLine, inviters } from '@/lib/inviters';
+import { foldAt, guestRows, type GuestRow } from '@/lib/guestOrder';
+import { hosts, invitedLine, inviters } from '@/lib/inviters';
 import { namesText } from '@/lib/planning';
 import { askState, reachNote, reachOf, reachWords } from '@/lib/reach';
 import { isTrip } from '@/lib/trip';
-import { spacing } from '@/theme';
+import { spacing, useColors } from '@/theme';
 import { InviteMore } from './GuestList';
 import { ReachTags } from './NoPushSheet';
 
@@ -44,11 +45,14 @@ type Props = {
 
 /**
  * The guest list for the organizer side: one row per person, so there is room for «Gjest», «Får ikke varsler»
- * and «Be om å invitere». Everyone else sees the pictures (GuestList).
+ * and «Be om å invitere». By name, with those a participant invited or brought joined to them by a line.
+ * Everyone else sees the pictures (GuestList).
  */
 export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMember, onPressNoPush, onLongPressMember, canHold, pendingAction, along, onInvite, saidYes, foldComing }: Props) {
   const g = guestGroups(e.members, true, isTrip(e) && e.status === 'draft');
   const invitedBy = inviters(e, meId);
+  const from = hosts(e);
+  const sorted = (list: EventMember[]) => guestRows(list, from);
   const interest = e.status === 'draft';
   const toast = useToast();
   const ask = useAskToInvite(e.id);
@@ -61,7 +65,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
     }
   };
 
-  const row = (m: EventMember) => {
+  const row = ({ member: m, under }: GuestRow) => {
     const silent = noPush.has(m.id);
     const reach = reachOf(m, noPush, status);
     const holds = !!onLongPressMember && !!canHold?.(m);
@@ -92,7 +96,7 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
           }}
           style={{ flex: 1, minWidth: 0, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}
         >
-          <Avatar name={m.person.name} uri={m.person.avatarUrl} size={40} />
+          <Avatar name={m.person.name} uri={m.person.avatarUrl} size={under ? 32 : 40} />
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
             <Text variant="headline" numberOfLines={1}>
               {m.person.name}
@@ -136,11 +140,11 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
   const note = reachNote(e.members.map((m) => reachOf(m, noPush, status)));
   return (
     <View>
-      <Part title={interest ? 'Er med' : saidYes ? 'Har sagt ja' : 'Kommer'} members={first(g.coming, noPush)} count={g.coming.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} closed={foldComing} />
-      <Part title="Venteliste" members={g.waitlist} row={row} />
-      <Part title={interest ? 'Ikke denne gangen' : 'Kan ikke'} members={g.notComing} row={row} />
-      <Part title="Har sett, ikke svart" members={first(g.seen, noPush)} row={row} action={pendingAction} />
-      <Part title="Har ikke sett ennå" members={first(g.unseen, noPush)} row={row} action={g.seen.length ? undefined : pendingAction} />
+      <Part title={interest ? 'Er med' : saidYes ? 'Har sagt ja' : 'Kommer'} rows={sorted(g.coming)} count={g.coming.reduce((n, m) => n + 1 + (along?.get(m.id)?.length ?? 0), 0)} row={row} action={onInvite ? <InviteMore onPress={onInvite} /> : undefined} keepEmpty={!!onInvite} closed={foldComing} />
+      <Part title="Venteliste" rows={g.waitlist.map((member) => ({ member, under: false }))} row={row} />
+      <Part title={interest ? 'Ikke denne gangen' : 'Kan ikke'} rows={sorted(g.notComing)} row={row} />
+      <Part title="Har sett, ikke svart" rows={sorted(g.seen)} row={row} action={pendingAction} />
+      <Part title="Har ikke sett ennå" rows={sorted(g.unseen)} row={row} action={g.seen.length ? undefined : pendingAction} />
       {note ? (
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <Icon name="info" size={16} color="textSecondary" />
@@ -153,16 +157,21 @@ export function OrganizerGuestList({ event: e, meId, status, noPush, onPressMemb
   );
 }
 
-/** The organizer, then those to follow up, so a long list never folds them away first. */
-function first(members: EventMember[], noPush: Set<string>): EventMember[] {
-  const rank = (m: EventMember) => (m.role === 'organizer' ? 0 : noPush.has(m.id) ? 1 : 2);
-  return [...members].sort((a, b) => rank(a) - rank(b));
+/** From the one above down to this guest. `last`: nobody else below them. */
+function Joint({ last }: { last: boolean }) {
+  const { textTertiary } = useColors();
+  return (
+    <View style={{ width: 40 }}>
+      <View style={{ position: 'absolute', left: 19, right: 6, top: -spacing.sm, height: '50%', borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderBottomLeftRadius: 10, borderColor: textTertiary }} />
+      {last ? null : <View style={{ position: 'absolute', left: 19, top: 0, bottom: 0, width: 1.5, backgroundColor: textTertiary }} />}
+    </View>
+  );
 }
 
-function Part({ title, members, count = members.length, row, action, keepEmpty, closed }: { /** Starts as one line to open. */ closed?: boolean; title: string; members: EventMember[]; /** People, when that is more than the rows. */ count?: number; row: (m: EventMember) => ReactNode; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
+function Part({ title, rows, count = rows.length, row, action, keepEmpty, closed }: { /** Starts as one line to open. */ closed?: boolean; title: string; rows: GuestRow[]; /** People, when that is more than the rows. */ count?: number; row: (r: GuestRow) => ReactNode; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState(!closed);
-  if (!members.length && !keepEmpty) return null;
+  if (!rows.length && !keepEmpty) return null;
   if (!open) {
     return (
       <Card style={{ paddingVertical: spacing.xs, marginBottom: spacing.xl }}>
@@ -175,8 +184,9 @@ function Part({ title, members, count = members.length, row, action, keepEmpty, 
       </Card>
     );
   }
-  const folded = !all && members.length > FOLD_OVER;
-  const shown = folded ? members.slice(0, FOLDED) : members;
+  const fold = foldAt(rows, FOLD_OVER, FOLDED);
+  const folded = !all && fold < rows.length;
+  const shown = folded ? rows.slice(0, fold) : rows;
   return (
     <View style={{ marginBottom: spacing.xl }}>
       <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.xs }}>
@@ -185,20 +195,27 @@ function Part({ title, members, count = members.length, row, action, keepEmpty, 
         </Text>
         <View>{action}</View>
       </View>
-      {members.length ? (
+      {rows.length ? (
         <Card style={{ paddingVertical: spacing.xs }}>
-          {shown.map((m, i) => (
-            <View key={m.id}>
-              {i ? <Divider /> : null}
-              {row(m)}
+          {shown.map((r, i) => (
+            <View key={r.member.id}>
+              {i && !r.under ? <Divider /> : null}
+              {r.under ? (
+                <View style={{ flexDirection: 'row' }}>
+                  <Joint last={!shown[i + 1]?.under} />
+                  <View style={{ flex: 1, minWidth: 0 }}>{row(r)}</View>
+                </View>
+              ) : (
+                row(r)
+              )}
             </View>
           ))}
-          {members.length > FOLD_OVER ? (
+          {fold < rows.length ? (
             <>
               <Divider />
-              <PressableScale onPress={() => setAll(!all)} style={{ minHeight: 44, justifyContent: 'center' }} accessibilityLabel={folded ? `Vis alle ${members.length}` : 'Vis færre'}>
+              <PressableScale onPress={() => setAll(!all)} style={{ minHeight: 44, justifyContent: 'center' }} accessibilityLabel={folded ? `Vis alle ${rows.length}` : 'Vis færre'}>
                 <Text variant="callout" color="primary">
-                  {folded ? `Vis alle ${members.length}` : 'Vis færre'}
+                  {folded ? `Vis alle ${rows.length}` : 'Vis færre'}
                 </Text>
               </PressableScale>
             </>

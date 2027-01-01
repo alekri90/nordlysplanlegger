@@ -14,11 +14,13 @@ import { Columns, pageContent } from '@/components/shell/Columns';
 import { useFrame } from '@/components/shell/frame';
 import { Avatar, BottomBar, Button, Card, Confetti, Header, Icon, IconButton, InlineActions, PressableScale, Screen, ScreenScroll, SectionHeader, Sheet, Text, useToast } from '@/components/ui';
 import { useEventMessages, useEventPeopleStatus, useEventRealtime, useLockDate, usePolls, useSetOptionDetails, useUpdateEvent } from '@/data/hooks';
-import type { DeadlineAction, PlannerEvent, TimeHint } from '@/data/types';
+import type { DeadlineAction, EventMember, PlannerEvent, TimeHint } from '@/data/types';
 import { formatDayMonth, formatTime } from '@/lib/dates';
 import { lengthOf } from '@/lib/eventLength';
 import { firstName } from '@/lib/eventText';
+import { guestRows } from '@/lib/guestOrder';
 import { haptics } from '@/lib/haptics';
+import { hosts } from '@/lib/inviters';
 import { repeatSummary } from '@/lib/recurrence';
 import { shortNames } from '@/lib/names';
 import { deadlineFor, deadlineText, formatDeadline, optionLabel } from '@/lib/planning';
@@ -95,8 +97,9 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
   const roleOn = (date: string) => event.activityRole?.dates.find((d) => d.date === date) ?? null;
   const selectedRole = selected ? roleOn(selected.option.date) : null;
 
-  const pending = event.members.filter((m) => !hasResponded(m));
-  const respondents = event.members.filter((m) => hasResponded(m) && m.status !== 'declined');
+  const byName = (list: EventMember[]) => guestRows(list, hosts(event)).map((r) => r.member);
+  const pending = byName(event.members.filter((m) => !hasResponded(m)));
+  const respondents = byName(event.members.filter((m) => hasResponded(m) && m.status !== 'declined'));
   const declined = event.members.filter((m) => m.status === 'declined');
   const share = progress.invited ? progress.responded / progress.invited : 0;
   // Nobody but the organizer yet: the next thing is to send the link, not to look at one's own answer.

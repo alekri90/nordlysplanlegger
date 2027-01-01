@@ -4,7 +4,8 @@ import { View, type GestureResponderEvent } from 'react-native';
 import { Avatar, Icon, PressableScale, Text } from '@/components/ui';
 import type { EventMember, PlannerEvent } from '@/data/types';
 import { guestGroups } from '@/lib/guestGroups';
-import { inviters } from '@/lib/inviters';
+import { guestRows } from '@/lib/guestOrder';
+import { hosts, invitedLine, inviters, type Inviter } from '@/lib/inviters';
 import { shortNames } from '@/lib/names';
 import { namesText } from '@/lib/planning';
 import { isTrip } from '@/lib/trip';
@@ -29,7 +30,7 @@ type Props = {
 
 type Press = (m: EventMember, e: GestureResponderEvent) => void;
 
-function Group({ title, members, names, invitedBy, along, dim, onPress, action, keepEmpty }: { title: string; members: EventMember[]; names: Map<string, string>; invitedBy: Map<string, string>; along?: Map<string, string[]>; dim?: boolean; onPress?: Press; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
+function Group({ title, members, names, invitedBy, along, dim, onPress, action, keepEmpty }: { title: string; members: EventMember[]; names: Map<string, string>; invitedBy: Map<string, Inviter>; along?: Map<string, string[]>; dim?: boolean; onPress?: Press; action?: ReactNode; /** Shows the header (and its action) even with nobody in it. */ keepEmpty?: boolean }) {
   if (!members.length && !keepEmpty) return null;
   return (
     <View style={{ marginBottom: spacing.xl }}>
@@ -45,7 +46,7 @@ function Group({ title, members, names, invitedBy, along, dim, onPress, action, 
             key={m.id}
             onPress={onPress ? (e) => onPress(m, e) : undefined}
             disabled={!onPress}
-            accessibilityLabel={`${m.person.name}${m.role === 'organizer' ? ', arrangør' : ''}${m.userId ? '' : ', uten konto'}${along?.has(m.id) ? `, kommer med ${namesText(along.get(m.id)!)}` : ''}${invitedBy.has(m.id) ? `, invitert av ${invitedBy.get(m.id)}` : ''}${m.answerSetBy ? `, svaret er satt av ${m.answerSetBy}` : ''}${m.paysShare === false ? ', betaler ikke andel' : ''}`}
+            accessibilityLabel={`${m.person.name}${m.role === 'organizer' ? ', arrangør' : ''}${m.userId ? '' : ', uten konto'}${along?.has(m.id) ? `, kommer med ${namesText(along.get(m.id)!)}` : ''}${invitedBy.has(m.id) ? `, ${invitedLine(invitedBy.get(m.id))}` : ''}${m.answerSetBy ? `, svaret er satt av ${m.answerSetBy}` : ''}${m.paysShare === false ? ', betaler ikke andel' : ''}`}
             style={{ alignItems: 'center', width: 58, gap: 4, opacity: dim ? 0.5 : 1 }}
           >
             <Avatar name={m.person.name} uri={m.person.avatarUrl} size={48} />
@@ -60,7 +61,7 @@ function Group({ title, members, names, invitedBy, along, dim, onPress, action, 
             ) : null}
             {invitedBy.has(m.id) ? (
               <Text variant="caption" color="textTertiary" numberOfLines={1} style={{ fontSize: 10, lineHeight: 12, marginTop: -2 }}>
-                via {invitedBy.get(m.id)}
+                {invitedBy.get(m.id)!.brought ? 'med' : 'via'} {invitedBy.get(m.id)!.name}
               </Text>
             ) : null}
             {m.answerSetBy ? (
@@ -83,12 +84,15 @@ export function GuestList({ event, meId, onPressMember, interest, along, onInvit
   const { members } = event;
   const invitedBy = inviters(event, meId);
   const { coming, notComing, waitlist, unseen } = guestGroups(members, false, isTrip(event) && event.status === 'draft');
+  const from = hosts(event);
+  // By name, and next to whoever invited them.
+  const sorted = (list: EventMember[]) => guestRows(list, from).map((r) => r.member);
   const names = shortNames(members.map((m) => ({ id: m.id, name: m.person.name })));
   return (
     <View>
       <Group
         title={interest ? 'Er med' : saidYes ? 'Har sagt ja' : 'Kommer'}
-        members={hideComing ? [] : coming}
+        members={hideComing ? [] : sorted(coming)}
         names={names}
         invitedBy={invitedBy}
         along={along}
@@ -97,8 +101,8 @@ export function GuestList({ event, meId, onPressMember, interest, along, onInvit
         action={onInvite ? <InviteMore onPress={onInvite} /> : undefined}
       />
       <Group title="Venteliste" members={waitlist} names={names} invitedBy={invitedBy} onPress={onPressMember} />
-      <Group title={interest ? 'Ikke denne gangen' : 'Kan ikke'} members={notComing} names={names} invitedBy={invitedBy} dim onPress={onPressMember} />
-      <Group title="Har ikke svart" members={unseen} names={names} invitedBy={invitedBy} dim onPress={onPressMember} />
+      <Group title={interest ? 'Ikke denne gangen' : 'Kan ikke'} members={sorted(notComing)} names={names} invitedBy={invitedBy} dim onPress={onPressMember} />
+      <Group title="Har ikke svart" members={sorted(unseen)} names={names} invitedBy={invitedBy} dim onPress={onPressMember} />
     </View>
   );
 }
