@@ -1,4 +1,3 @@
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -7,6 +6,7 @@ import { UsernameField } from '@/components/people/UsernameField';
 import { Avatar, BottomBar, Button, Header, Icon, Input, PressableScale, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
 import { useMyPhone, useSetMyPhone, useUpdateProfile } from '@/data/hooks';
 import { formatPhone, normalizePhone } from '@/lib/phone';
+import { pickPicture } from '@/lib/pickPicture';
 import { useMe, useSession } from '@/state/session';
 import { spacing, useColors } from '@/theme';
 
@@ -31,8 +31,8 @@ export default function EditProfile() {
   const phoneValid = !phone.trim() || !!phoneE164;
 
   const pick = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 });
-    if (!result.canceled && result.assets[0]) setAvatar(result.assets[0].uri);
+    const uri = await pickPicture({ square: true });
+    if (uri) setAvatar(uri);
   };
 
   const save = async () => {
