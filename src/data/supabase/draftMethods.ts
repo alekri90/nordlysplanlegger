@@ -12,7 +12,7 @@ type DraftRow = {
 
 const toPerson = (p: PersonRow) => ({ id: p.id, name: p.name || 'Gjest', username: p.username, avatarUrl: p.avatar_url, isGuest: !!p.guest });
 
-type Upload = (bucket: 'covers', userId: string, uri: string) => Promise<string>;
+type Upload = (userId: string, uri: string) => Promise<string>;
 
 /** «Lagre og send senere»: all of it through functions (20270112000001_plan_drafts.sql). */
 export const draftMethods = (
@@ -21,7 +21,7 @@ export const draftMethods = (
 ): Pick<Repository, 'savePlanDraft' | 'getPlanDraft' | 'listPlanDrafts' | 'setPlanEditors' | 'claimPlanDraft' | 'releasePlanDraft' | 'finishPlanDraft' | 'leavePlanDraft'> => ({
   async savePlanDraft(input) {
     // Your own photo is a file on this phone: the others can't see that.
-    const cover = isLocalUri(input.coverImageUrl) ? await upload('covers', await me(), input.coverImageUrl) : input.coverImageUrl;
+    const cover = isLocalUri(input.coverImageUrl) ? await upload(await me(), input.coverImageUrl) : input.coverImageUrl;
     const { data, error } = await getSupabase().rpc('save_plan_draft', {
       p: { id: input.id ?? null, rev: input.rev ?? null, title: input.title.trim(), cover_image_url: cover, draft: { ...input.draft, coverImageUrl: cover } },
     });

@@ -334,9 +334,9 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const canAddPhotos = isPast || (!!e.selectedDate && e.selectedDate <= today() && e.status !== 'cancelled');
 
   const addPhotos = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: 10, quality: 0.7 });
-    if (result.canceled || !result.assets.length) return;
     try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: 10, quality: 0.7 });
+      if (result.canceled || !result.assets.length) return;
       await addPhotosMutation.mutateAsync(result.assets.map((a) => a.uri));
       toast({ message: result.assets.length === 1 ? 'Bildet er delt' : `${result.assets.length} bilder er delt`, tone: 'success', icon: 'image' });
     } catch (err) {
