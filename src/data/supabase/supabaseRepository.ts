@@ -91,6 +91,7 @@ type EventRow = {
   places_taken: number | null;
   coming_total: number | null;
   guests_can_invite: boolean;
+  app_required: boolean;
   spontaneous: boolean;
   price_ore: number | null;
   price_mode: PriceMode | null;
@@ -160,7 +161,7 @@ type EventRow = {
 // relationship check in supabase/tests/db.test.mjs).
 const EVENT_SELECT = `
   id, title, category, cover_image_url, status, date_mode, group_id, period_label, time_hint,
-  start_time, duration_minutes, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, coming_total, guests_can_invite, spontaneous,
+  start_time, duration_minutes, selected_date, selected_option_id, description, created_at, locked_at, max_participants, places_taken, coming_total, guests_can_invite, app_required, spontaneous,
   price_ore, price_mode, price_paid_to, paying_places, non_paying_places, activity_type, role_places, venue_capacity, activity_role, activity_theme, activity_details,
   answer_deadline, deadline_action, signup_until, min_participants, min_reached_at, end_date, series_period_start,
   organizer:profiles!events_organizer_id_fkey(id, display_name, avatar_url, username),
@@ -347,6 +348,7 @@ function toEvent(r: EventRow): PlannerEvent {
     placesTaken: r.places_taken,
     comingTotal: r.coming_total,
     guestsCanInvite: r.guests_can_invite,
+    appRequired: r.app_required,
     price: r.price_ore !== null && r.price_mode ? { mode: r.price_mode, amountOre: r.price_ore, paidTo: r.price_paid_to ?? null } : null,
     payingPlaces: r.paying_places,
     nonPayingPlaces: r.non_paying_places,
@@ -912,6 +914,7 @@ export const supabaseRepository: Repository = {
     if (patch.timeHint !== undefined) update.time_hint = patch.timeHint;
     if (patch.maxParticipants !== undefined) update.max_participants = patch.maxParticipants;
     if (patch.guestsCanInvite !== undefined) update.guests_can_invite = patch.guestsCanInvite;
+    if (patch.appRequired !== undefined) update.app_required = patch.appRequired;
     if (patch.activityType !== undefined) update.activity_type = patch.activityType;
     if (patch.rolePlaces !== undefined) update.role_places = patch.rolePlaces;
     if (patch.venueCapacity !== undefined) update.venue_capacity = patch.venueCapacity;
@@ -1634,6 +1637,7 @@ export const supabaseRepository: Repository = {
         minParticipants: planning?.min_participants ?? null,
         minReached: !!planning?.min_reached,
         endDate: planning?.end_date ?? null,
+        appRequired: !!e.app_required,
       },
       organizer: { id: data.organizer?.id ?? '', name: data.organizer?.name ?? 'Arrangøren', avatarUrl: data.organizer?.avatar_url ?? null, username: data.organizer?.username ?? null },
       personal: !!data.personal,

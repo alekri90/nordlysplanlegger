@@ -30,13 +30,21 @@ export function inviteMessage(title: string, url: string, organizerFirstName?: s
   return `Hei${toFirstName ? ` ${toFirstName}` : ''}! ${organizerFirstName ? `${organizerFirstName} vil` : 'Vi vil'} invitere deg til ${title} 🎉 Trykk på lenken og marker dagene du ikke kan – det tar ti sekunder: ${url}`;
 }
 
+const lowerFirst = (s: string) => `${s.charAt(0).toLowerCase()}${s.slice(1)}`;
+
 /**
  * The text for an event invitation, fitted to what is shared: a date poll asks which days work,
  * a set date asks if you come. «Aufguss med Ola (tema: Eukalyptus) tirsdag 17. november …»
  */
-export function eventInviteMessage(e: Pick<PlannerEvent, 'title' | 'status' | 'selectedDate' | 'startTime' | 'timeHint' | 'durationMinutes' | 'activityTheme' | 'organizer'> & { activityType?: string | null; endDate?: string | null; activityDetails?: PlannerEvent['activityDetails'] }, url: string, toFirstName?: string) {
+export function eventInviteMessage(e: Pick<PlannerEvent, 'title' | 'status' | 'selectedDate' | 'startTime' | 'timeHint' | 'durationMinutes' | 'activityTheme' | 'organizer'> & { appRequired?: boolean; activityType?: string | null; endDate?: string | null; activityDetails?: PlannerEvent['activityDetails'] }, url: string, toFirstName?: string) {
   const hi = `Hei${toFirstName ? ` ${toFirstName}` : ''}!`;
   const org = firstName(e.organizer.name);
+  if (e.appRequired) {
+    // «Med appen»: what they are asked to do first. What the plan is, they see there.
+    const name = e.activityTheme ? `${e.title} (tema: ${e.activityTheme})` : e.title;
+    const day = e.status === 'polling' || !e.selectedDate ? '' : e.endDate ? `, ${daysText(e.selectedDate, e.endDate)}` : ` ${lowerFirst(eventWhenLong(e) ?? '')}`.trimEnd();
+    return `${hi} ${org} inviterer deg til ${name}${day} 🎉 Trykk på lenken, lag en bruker i appen og bli med. Det er gratis: ${url}`;
+  }
   if (isTrip(e)) {
     return e.selectedDate
       ? `${hi} ${org} inviterer deg til ${e.title}, ${daysText(e.selectedDate, e.endDate)} 🎉 Trykk på lenken og si om dere er med hele turen eller noen dager: ${url}`
@@ -46,7 +54,7 @@ export function eventInviteMessage(e: Pick<PlannerEvent, 'title' | 'status' | 's
   const what = e.activityTheme ? `${e.title} (tema: ${e.activityTheme})` : e.title;
   if (e.status === 'polling' || !e.selectedDate) return inviteMessage(what, url, org, toFirstName);
   const when = eventWhenLong(e);
-  return `${hi} ${org} inviterer deg til ${what}${when ? ` ${when.charAt(0).toLowerCase()}${when.slice(1)}` : ''} 🎉 Trykk på lenken og si om du kommer – det tar ti sekunder: ${url}`;
+  return `${hi} ${org} inviterer deg til ${what}${when ? ` ${lowerFirst(when)}` : ''} 🎉 Trykk på lenken og si om du kommer – det tar ti sekunder: ${url}`;
 }
 
 /** To the key person: «Hei Ola! Hvilke av disse dagene passer for «Badstu»? Kryss av her …» */

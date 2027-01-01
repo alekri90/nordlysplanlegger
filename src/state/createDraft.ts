@@ -68,6 +68,8 @@ export type CreateDraft = {
   maxParticipants: number | null;
   /** Everyone taking part can invite. Off: only the organizer and co-hosts. */
   guestsCanInvite: boolean;
+  /** «Med appen»: those who get the link need an account before they can say yes (lib/answerWay.ts). */
+  appRequired: boolean;
   /** Shown to participants; null = no price. */
   price: Price | null;
   /** "Gjenta arrangementet": off unless the user turns it on. */
@@ -235,6 +237,7 @@ const initial = (): CreateDraft => ({
   repeat: { ...DEFAULT_REPEAT, enabled: false },
   maxParticipants: null,
   guestsCanInvite: false,
+  appRequired: false,
   price: null,
   spontaneous: false,
   clearance: false,

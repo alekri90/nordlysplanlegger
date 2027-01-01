@@ -18,6 +18,7 @@ import { lengthOf } from '@/lib/eventLength';
 import { firstName } from '@/lib/eventText';
 import { getGuestName } from '@/lib/guestIdentity';
 import { haptics } from '@/lib/haptics';
+import { useNeedsAccount } from '@/lib/useNeedsAccount';
 import { givenName } from '@/lib/names';
 import { optionLabel } from '@/lib/planning';
 import { onEnter } from '@/lib/onEnter';
@@ -34,7 +35,10 @@ export default function Respond() {
   // `tilbake`: from a question card (see the invitation).
   const { token, tilbake } = useLocalSearchParams<{ token: string; tilbake?: string }>();
   const invite = useInvite(token);
+  const locked = useNeedsAccount(invite.data);
   if (!invite.data) return <Screen><PageSkeleton /></Screen>;
+  // «Med appen»: the invitation shows the way in.
+  if (locked) return <Redirect href={`/i/${invite.data.token}`} />;
   // An old link straight here: the invitation says that it's over.
   if (isOver({ ...invite.data.event, activityType: invite.data.activity?.activityType })) return <Redirect href={`/i/${invite.data.token}`} />;
   return <RespondForm invite={invite.data} fromCard={tilbake} />;

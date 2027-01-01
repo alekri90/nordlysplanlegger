@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 import { PlaceDetails } from '@/components/create/PlaceDetails';
+import { AnswerWayRow, AppRequiredSetting } from '@/components/event/AnswerWay';
 import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSetting';
 import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { usePhoneRequired } from '@/components/payments/PhonePrompt';
@@ -19,6 +20,7 @@ import { AvatarStack, BottomBar, Button, Card, Divider, Icon, Input, ListRow, Pa
 import { useCreateActivityPlan, useGroups, useInviteSuggestions, useSaveVenue } from '@/data/hooks';
 import { kitActivity, roleActivity } from '@/lib/activities';
 import type { Group, Person } from '@/data/types';
+import { APP_ONLY_HELPER_NOTE, appReasons, canAddWithoutAccount, OWNER_ADDS_NOTE } from '@/lib/answerWay';
 import { formatLong } from '@/lib/dates';
 import { clockSpan, sentLength } from '@/lib/eventLength';
 import { firstName, sentTimeHint } from '@/lib/eventText';
@@ -54,12 +56,15 @@ export default function CreateWho() {
   const plan = useCreateActivityPlan();
   const sendPlan = useSendPlan((made) => {
     dropSteps();
-    router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests) } });
+    router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests), ...(made.unlocked && { unlocked: '1' }) } });
   }, (id) => void leave(`/event/${id}`));
   // «Lagre og send senere»: from then on it is kept with us, and others can help. A helper can't send it.
   const keep = useKeepPlan();
   const kept = draft.shared;
   const helping = !!kept && !kept.mine;
+  // «Med appen»: a helper picks people with an account, and can't turn it off.
+  const locked = !canAddWithoutAccount(draft, !helping);
+  const setAppRequired = helping ? undefined : (appRequired: boolean) => draft.set({ appRequired });
   const saveVenue = useSaveVenue();
   const awaitingAuth = useRef<'send' | 'later' | null>(null);
   const type = roleActivity(draft.activityType);
@@ -101,7 +106,7 @@ export default function CreateWho() {
     addGroup(g);
   };
   const addGroup = (g: Group) => {
-    const others = g.members.filter((m) => m.id !== me?.id);
+    const others = g.members.filter((m) => m.id !== me?.id && !(locked && m.isGuest));
     draft.set({
       memberIds: [...new Set([...draft.memberIds, ...others.filter((m) => !m.isGuest).map((m) => m.id)])],
       guestIds: [...new Set([...draft.guestIds, ...others.filter((m) => m.isGuest).map((m) => m.id)])],
@@ -118,6 +123,7 @@ export default function CreateWho() {
 
   const toggle = (p: Person) => {
     if (p.isGuest) {
+      if (locked && !draft.guestIds.includes(p.id)) return toast(APP_ONLY_HELPER_NOTE);
       draft.set({ guestIds: draft.guestIds.includes(p.id) ? draft.guestIds.filter((x) => x !== p.id) : [...draft.guestIds, p.id] });
     } else {
       draft.set({ memberIds: draft.memberIds.includes(p.id) ? draft.memberIds.filter((x) => x !== p.id) : [...draft.memberIds, p.id] });
@@ -165,6 +171,7 @@ export default function CreateWho() {
         maxParticipants: draft.maxParticipants,
         price: draft.price,
         guestsCanInvite: draft.guestsCanInvite,
+        appRequired: draft.appRequired,
         venueCapacity: venue?.capacity ?? null,
         candidates: draft.roleCandidates,
         note: draft.roleNote.trim() || null,
@@ -252,6 +259,14 @@ export default function CreateWho() {
   const inPlan = kept?.people.filter((p) => !groupMembers.some((m) => m.id === p.id)) ?? [];
   const phoneNeed = asksPhone(draft);
   const selectedInGroup = groupMembers.filter((m) => selected.has(m.id)).length;
+  // Right where the others are let in to invite: the lock for who they can bring.
+  const appOnly =
+    draft.guestsCanInvite && (setAppRequired || draft.appRequired) ? (
+      <>
+        <Divider />
+        <AppRequiredSetting value={draft.appRequired} onChange={setAppRequired} />
+      </>
+    ) : null;
 
   return (
     <Screen>
@@ -283,16 +298,20 @@ export default function CreateWho() {
           ) : null}
 
           {/* On top: below everyone there is to pick, nobody would find it. */}
-          {asks ? (
+          {asks || !draft.existingEventId ? (
             <Card style={{ marginBottom: spacing.xl, paddingVertical: spacing.xs }}>
-              <ListRow
-                icon="bar-chart-2"
-                title="Avstemninger og spørsmål"
-                subtitle={guestQuestionsRow(draft)}
-                chevron
-                onPress={() => router.push('/create/ask')}
-                accessibilityHint="Se hva gjestene blir spurt om, legg til og ta bort"
-              />
+              {asks ? (
+                <ListRow
+                  icon="bar-chart-2"
+                  title="Avstemninger og spørsmål"
+                  subtitle={guestQuestionsRow(draft)}
+                  chevron
+                  onPress={() => router.push('/create/ask')}
+                  accessibilityHint="Se hva gjestene blir spurt om, legg til og ta bort"
+                />
+              ) : null}
+              {asks && !draft.existingEventId ? <Divider /> : null}
+              {draft.existingEventId ? null : <AnswerWayRow value={draft.appRequired} reasons={appReasons(draft)} onChange={setAppRequired} />}
             </Card>
           ) : null}
 
@@ -396,6 +415,7 @@ export default function CreateWho() {
                 onToggle={toggle}
                 onSelectAll={selectWholeGroup}
                 onClearAll={clearWholeGroup}
+                accountsOnly={locked}
                 title={selectedGroup ? 'Flere fra andre gjenger' : 'Gjengene dine'}
               />
             </View>
@@ -409,7 +429,8 @@ export default function CreateWho() {
               existingIds={[...groupMembers, ...inPlan, ...(helping ? [kept.organizer] : [])].map((m) => m.id)}
               existingLabel={selectedGroup ? 'I gjengen' : 'I utkastet'}
               guestNames={draft.guestNames}
-              onGuestNamesChange={(names) => draft.set({ guestNames: names })}
+              onGuestNamesChange={locked ? undefined : (names) => draft.set({ guestNames: names })}
+              note={locked ? APP_ONLY_HELPER_NOTE : draft.appRequired ? OWNER_ADDS_NOTE : undefined}
             />
           </View>
 
@@ -435,6 +456,7 @@ export default function CreateWho() {
                   {type || draft.trip || draft.festival ? (
                     <Card style={{ paddingVertical: spacing.xs }}>
                       <GuestsCanInviteSetting value={draft.guestsCanInvite} onChange={(guestsCanInvite) => draft.set({ guestsCanInvite })} />
+                      {appOnly}
                     </Card>
                   ) : !draft.existingEventId ? (
                     <Card style={{ paddingVertical: spacing.xs }}>
@@ -443,6 +465,7 @@ export default function CreateWho() {
                       <PriceSetting value={draft.price} onChange={(price) => draft.set({ price })} maxParticipants={draft.maxParticipants} />
                       <Divider />
                       <GuestsCanInviteSetting value={draft.guestsCanInvite} onChange={(guestsCanInvite) => draft.set({ guestsCanInvite })} />
+                      {appOnly}
                     </Card>
                   ) : null}
                   {canSaveGroup ? (

@@ -79,13 +79,16 @@ async function eventCard(token: string): Promise<Card | null> {
   if (!v?.event) return null;
   const activity = await rpc('get_invite_activity', { p_token: token }).catch(() => null);
   const theme: string | null = activity?.theme ?? null;
+  // «Med appen»: an account before a yes. Not with a link of one's own.
+  const strict = !!v.event.app_required && !v.personal;
+  const ease = strict ? 'Lag en bruker i appen og bli med.' : 'Du trenger ikke appen.';
   if (activity?.activity_type === 'trip') {
     const org = v.organizer?.name ?? 'Noen';
     return {
       title: v.event.selected_date ? `${org} inviterer deg til ${v.event.title}` : `Bli med å planlegge ${v.event.title}`,
       description: v.event.selected_date
-        ? `${sentence(day(v.event.selected_date))} Trykk og si om dere er med hele turen eller noen dager. Du trenger ikke appen.`
-        : `${org} inviterer deg. Si hvem dere er, når dere kan og hva dere har lyst på. Du trenger ikke appen.`,
+        ? `${sentence(day(v.event.selected_date))} ${strict ? '' : 'Trykk og si om dere er med hele turen eller noen dager. '}${ease}`
+        : `${org} inviterer deg. ${strict ? '' : 'Si hvem dere er, når dere kan og hva dere har lyst på. '}${ease}`,
       image: moved(v.event.cover_image_url) || FALLBACK_IMAGE,
     };
   }
@@ -97,13 +100,13 @@ async function eventCard(token: string): Promise<Card | null> {
       const open = !signup.booked_at && new Date(signup.deadline) > new Date();
       return {
         title: `${v.organizer?.name ?? 'Noen'} inviterer deg til ${v.event.title}`,
-        description: `${sentence(days.map(day).join(' og '))} ${kroner(signup.price_ore)} per person. ${signup.booked_at ? 'Billettene er bestilt. Trykk og se planen.' : `Trykk, svar og betal${open ? ` innen ${sentence(day(osloDate(signup.deadline)))}` : '.'} Du trenger ikke appen.`}`,
+        description: `${sentence(days.map(day).join(' og '))} ${kroner(signup.price_ore)} per person. ${signup.booked_at ? 'Billettene er bestilt. Trykk og se planen.' : `Trykk, svar og betal${open ? ` innen ${sentence(day(osloDate(signup.deadline)))}` : '.'} ${ease}`}`,
         image: moved(v.event.cover_image_url) || FALLBACK_IMAGE,
       };
     }
     return {
       title: `${v.organizer?.name ?? 'Noen'} inviterer deg til ${v.event.title}`,
-      description: `${v.event.end_date && v.event.end_date > v.event.selected_date ? `${day(v.event.selected_date)} til ${sentence(day(v.event.end_date))}` : sentence(day(v.event.selected_date))} Trykk og si hvilke dager du kan. Du trenger ikke appen.`,
+      description: `${v.event.end_date && v.event.end_date > v.event.selected_date ? `${day(v.event.selected_date)} til ${sentence(day(v.event.end_date))}` : sentence(day(v.event.selected_date))} ${strict ? '' : 'Trykk og si hvilke dager du kan. '}${ease}`,
       image: moved(v.event.cover_image_url) || FALLBACK_IMAGE,
     };
   }
@@ -113,7 +116,7 @@ async function eventCard(token: string): Promise<Card | null> {
       theme ? `Tema: ${theme}.` : null,
       v.event.status === 'polling' ? null : v.event.selected_date ? sentence(day(v.event.selected_date)) : null,
       answeredLine((v.respondents ?? []).length),
-      v.event.status === 'polling' ? 'Trykk og marker dagene du ikke kan – du trenger ikke appen.' : 'Trykk og si om du kommer – du trenger ikke appen.',
+      strict ? ease : v.event.status === 'polling' ? 'Trykk og marker dagene du ikke kan – du trenger ikke appen.' : 'Trykk og si om du kommer – du trenger ikke appen.',
     ]
       .filter(Boolean)
       .join(' '),

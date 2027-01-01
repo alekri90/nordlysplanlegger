@@ -81,6 +81,16 @@ describe('the card a link preview gets', () => {
     assert.match(await fest({ ...out, booked_at: '2099-01-15T10:00:00Z' }), /Billettene er bestilt\. Trykk og se planen\."/);
   });
 
+  it('«Med appen»: says so before they tap, on every kind of plan, but not on a link of their own', async () => {
+    const strict = (extra: Record<string, unknown> = {}, type: string | null = null, top: Record<string, unknown> = {}) => card({ ...invite({ app_required: true, ...extra }), ...top }, 'abcdefgh1234', 'i', 'get_invite', { get_invite_activity: { activity_type: type } });
+    assert.match(await strict(), /content="17\. jan\. 4 har svart\. Lag en bruker i appen og bli med\."/);
+    assert.match(await strict({ status: 'polling' }), /content="4 har svart\. Lag en bruker i appen og bli med\."/);
+    assert.match(await strict({}, 'trip'), /content="17\. jan\. Lag en bruker i appen og bli med\."/);
+    assert.match(await strict({ selected_date: null }, 'trip'), /content="Emma inviterer deg\. Lag en bruker i appen og bli med\."/);
+    assert.match(await strict({}, 'festival'), /content="17\. jan\. Lag en bruker i appen og bli med\."/);
+    assert.match(await strict({}, null, { personal: true }), /du trenger ikke appen\."/);
+  });
+
   it('leaves the size out for an uploaded picture', async () => {
     const html = await card(invite({ cover_image_url: 'https://example.test/storage/v1/object/public/covers/x.jpg' }));
     assert.doesNotMatch(html, /og:image:width/);

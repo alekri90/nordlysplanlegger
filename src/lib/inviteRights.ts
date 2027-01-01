@@ -48,12 +48,14 @@ export function inviteRightView(e: PlannerEvent, meId?: string | null, now: stri
   if (!meId || e.organizer.id === meId) return null;
   const mine = e.members.find((m) => m.userId === meId);
   if (!mine) return null;
+  // «Bare med appen»: known before they ask somebody along.
+  const users = e.appRequired ? 'Alle må ha bruker i appen.' : null;
   if (mine.isCohost) {
-    return { kind: 'cohost', title: 'Du er medarrangør', body: 'Du kan invitere og endre planen.' };
+    return { kind: 'cohost', title: 'Du er medarrangør', body: ['Du kan invitere og endre planen.', users].filter(Boolean).join(' ') };
   }
   if (mine.role === 'organizer' || mine.status !== 'attending' || !e.guestsCanInvite) return null;
   const seats = guestSeatsLine(e);
-  const body = [`${firstName(e.organizer.name)} har åpnet for at alle som kommer kan invitere.`, seats].filter(Boolean).join(' ');
+  const body = [`${firstName(e.organizer.name)} har åpnet for at alle som kommer kan invitere.`, users, seats].filter(Boolean).join(' ');
   return { kind: 'guest', title: 'Du kan invitere flere', body };
 }
 

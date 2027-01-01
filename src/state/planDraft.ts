@@ -153,3 +153,20 @@ export function useKeepPlan() {
     throw new Error('Utkastet kunne ikke lagres. Prøv igjen.');
   }, [save]);
 }
+
+/** «Bare med appen» on a kept plan, turned where the helpers are chosen. Only the organizer's word counts (the server keeps it). */
+export function useKeepAppRequired() {
+  const { mutateAsync: save } = useSavePlanDraft();
+  return useCallback(
+    async (id: string, appRequired: boolean) => {
+      for (let tries = 0; tries < 4; tries++) {
+        const d = await repo.getPlanDraft(id);
+        if (!d) break;
+        const { title, coverImageUrl } = d.draft as Partial<CreateDraft>;
+        if (await save({ id, rev: d.rev, title: title ?? '', coverImageUrl: coverImageUrl ?? '', draft: { ...d.draft, appRequired } })) return;
+      }
+      throw new Error('Utkastet kunne ikke lagres. Prøv igjen.');
+    },
+    [save],
+  );
+}

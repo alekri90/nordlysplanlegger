@@ -36,7 +36,7 @@ export function ShareSheet({ visible, onClose, event }: Props) {
   const view = useFestival({ eventId: event.id }, visible && festival).data;
   const message = view?.signup ? signupShareText(event.title, view.signup, view.days.map((d) => d.day), url) : eventInviteMessage(event, url);
   return (
-    <Sheet visible={visible} onClose={onClose} title="Del invitasjonen" subtitle={festival ? `De registrerer seg${view?.signup ? ', svarer og betaler' : ' og svarer'} rett i nettleseren, også uten appen.` : 'Gjestene svarer rett i nettleseren – ingen app eller konto.'}>
+    <Sheet visible={visible} onClose={onClose} title="Del invitasjonen" subtitle={event.appRequired ? 'De som får lenken, lager bruker i appen før de kan si ja.' : festival ? `De registrerer seg${view?.signup ? ', svarer og betaler' : ' og svarer'} rett i nettleseren, også uten appen.` : 'Gjestene svarer rett i nettleseren – ingen app eller konto.'}>
       {token === null ? (
         <View style={{ height: 160, justifyContent: 'center' }} accessibilityLabel="Henter lenken" accessibilityRole="progressbar">
           <ActivityIndicator color={colors.primary} />

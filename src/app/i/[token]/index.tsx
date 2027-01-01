@@ -11,6 +11,7 @@ import { Missing } from '@/components/Missing';
 import { useFrame } from '@/components/shell/frame';
 import { AppLogo, BRAND } from '@/components/brand/AppLogo';
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton';
+import { AppGate } from '@/components/event/AppGate';
 import { AttendeesSheet } from '@/components/event/AttendeesSheet';
 import { CalendarConflict } from '@/components/event/CalendarConflict';
 import { confirmDecline } from '@/components/event/confirmDecline';
@@ -41,6 +42,7 @@ import { isOn, lengthOf } from '@/lib/eventLength';
 import { countdown, firstName, inviteSubtitle, optionsSummary, timePart } from '@/lib/eventText';
 import { getGuestName, getGuestSecret } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
+import { useNeedsAccount } from '@/lib/useNeedsAccount';
 import { activityType, blockOn, isNewerType, kitActivity, roleActivity } from '@/lib/activities';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
@@ -136,7 +138,9 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
   const signupView = festivalQ.data?.signup ? festivalQ.data : null;
   // Where the vorspiel is stands with the festival.
   const inPlan = prePollIds(festivalQ.data);
-  const ownPolls = polls.data?.filter((p) => !inPlan.has(p.id));
+  // «Med appen»: no yes here before they have an account, and nothing to vote on either.
+  const locked = useNeedsAccount(invite);
+  const ownPolls = locked ? [] : polls.data?.filter((p) => !inPlan.has(p.id));
 
   const [secret, setSecret] = useState<string | null>(null);
 
@@ -362,6 +366,8 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
                 {/* Too late to answer from midnight, but a party that ends at three is not over yet. */}
                 {isOn(e) ? 'Arrangementet pågår nå' : 'Arrangementet er over'}
               </Text>
+            ) : locked && !closed && !(isDated && wait.gate) ? (
+              <AppGate invite={invite} pending={rsvp.isPending} onDecline={() => confirmDecline(firstName(invite.organizer.name), false, () => void sendRsvp(false))} />
             ) : signupView ? (
               <SignupCard v={signupView} kitRef={{ token: invite.token }} onOpen={() => app.first(() => enterFestival(() => openSignup({ token: invite.token }, fromCard)))} />
             ) : isPoll && responded && !declined ? (
@@ -506,7 +512,7 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
           {/* Someone who got a link from a friend: what this is, in one line. */}
           {!me ? (
             <Text variant="caption" align="center" style={{ color: 'rgba(255,255,255,0.65)', marginTop: spacing.xxl }}>
-              Sendt med Samle gjengen. {BRAND.tagline} {festival ? 'Du registrerer deg med e-post, og trenger ikke app for å svare.' : 'Du trenger ikke app eller konto for å svare.'}
+              Sendt med Samle gjengen. {BRAND.tagline} {locked ? 'Den er gratis å bruke.' : festival ? 'Du registrerer deg med e-post, og trenger ikke app for å svare.' : 'Du trenger ikke app eller konto for å svare.'}
             </Text>
           ) : null}
         </Animated.View>

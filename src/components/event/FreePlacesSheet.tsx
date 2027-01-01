@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { AppRequiredSwitch } from '@/components/event/AnswerWay';
 import { Avatar, Button, Chip, Divider, Icon, Input, ListRow, PressableScale, Sheet, Text, Toggle, useToast } from '@/components/ui';
 import { useAnnounceFreePlaces } from '@/data/hooks';
 import type { EventMember, PlannerEvent } from '@/data/types';
@@ -83,6 +84,7 @@ function Content({ event: e, meId, noPush, guestsCanInvite, onGuestsCanInvite, o
             subtitle="Deltakerne kan invitere venner når dette er på"
             trailing={<Toggle value={guestsCanInvite} onValueChange={onGuestsCanInvite} accessibilityLabel={GUESTS_CAN_INVITE_LABEL} />}
           />
+          {guestsCanInvite ? <AppRequiredSwitch event={e} isOwner={e.organizer.id === meId} /> : null}
         </View>
       ) : null}
     </View>

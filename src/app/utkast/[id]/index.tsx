@@ -61,7 +61,7 @@ function DraftView({ d, refetch, sending, setSending }: { d: PlanDraft; refetch:
   const merges = useRef(0);
   const qc = useQueryClient();
   const meId = useMe()?.id ?? null;
-  const send = useSendPlan((made) => router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests) } }), (eventId) => router.replace(`/event/${eventId}`));
+  const send = useSendPlan((made) => router.replace({ pathname: '/create/sent', params: { id: made.eventId, token: made.inviteToken, guests: JSON.stringify(made.guests), ...(made.unlocked && { unlocked: '1' }) } }), (eventId) => router.replace(`/event/${eventId}`));
 
   const plan = useMemo(() => ({ ...blankDraft(), ...(d.draft as Partial<CreateDraft>) }), [d.draft]);
   const seen = invitePreview(plan, d.organizer.name);

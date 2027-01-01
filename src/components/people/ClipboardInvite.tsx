@@ -7,6 +7,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Button, Card, Icon, PressableScale, Text, useToast } from '@/components/ui';
 import { useInvite } from '@/data/hooks';
+import { needsAccount } from '@/lib/answerWay';
 import { parseInviteLink } from '@/lib/config';
 import { eventWhenLong, firstName } from '@/lib/eventText';
 import { setGuestName, setGuestSecret } from '@/lib/guestIdentity';
@@ -102,6 +103,8 @@ function FoundInvite({ token, name, onClose }: { token: string; name: string | n
   const v = invite.data;
   const organizer = v ? firstName(v.organizer.name) : null;
   const when = v ? eventWhenLong(v.event) : null;
+  // «Med appen»: nothing is answered yet. The account first, and then right on to the answer.
+  const strict = !!v && needsAccount({ appRequired: v.event.appRequired, signedIn: false, personal: v.personal, status: v.myResponse?.status });
 
   return (
     <Animated.View entering={FadeInDown.duration(400)}>
@@ -121,9 +124,9 @@ function FoundInvite({ token, name, onClose }: { token: string; name: string | n
           </PressableScale>
         </View>
         <Text variant="subhead" color="textSecondary">
-          {organizer ? `Lag en profil, så følger svaret ditt med, og du og ${organizer} blir venner.` : 'Lag en profil, så følger svaret ditt med.'}
+          {strict ? `Lag en bruker, så svarer du ${organizer} etterpå.` : organizer ? `Lag en profil, så følger svaret ditt med, og du og ${organizer} blir venner.` : 'Lag en profil, så følger svaret ditt med.'}
         </Text>
-        <Button title="Lag profil og fortsett" variant="ink" onPress={() => router.push({ pathname: '/signup', params: { token, ...(name ? { name } : {}) } })} />
+        <Button title={strict ? 'Lag bruker og svar' : 'Lag profil og fortsett'} variant="ink" onPress={() => router.push(strict ? { pathname: '/i/[token]/registrer', params: { token } } : { pathname: '/signup', params: { token, ...(name ? { name } : {}) } })} />
         <PressableScale onPress={() => router.push({ pathname: '/i/[token]', params: { token } })} style={{ alignSelf: 'center', padding: spacing.xs }} accessibilityLabel="Bare åpne invitasjonen">
           <Text variant="footnote" color="textSecondary" style={{ textDecorationLine: 'underline' }}>
             Bare åpne invitasjonen

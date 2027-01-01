@@ -72,6 +72,7 @@ export default function CreateClear() {
           description: draft.details.trim() || null,
           maxParticipants: draft.maxParticipants,
           guestsCanInvite: draft.guestsCanInvite,
+          appRequired: draft.appRequired,
           price: draft.price,
         },
       });

@@ -4441,7 +4441,7 @@ console.log('\nLimits on links and lookups, and what clients can call');
       ...all('activity_venues', 'INSERT', 'UPDATE', 'DELETE'), ...all('event_locations', 'INSERT', 'UPDATE', 'DELETE'),
       ...all('profile_phones', 'INSERT', 'UPDATE', 'DELETE'), ...all('push_tokens', 'INSERT', 'UPDATE', 'DELETE'),
       ...all('event_date_options', 'INSERT'), ...all('event_images', 'INSERT'), ...all('events', 'DELETE'),
-      'events UPDATE': 'activity_type answer_deadline cancelled_at cover_image_url date_mode deadline_action deadline_handled_at deadline_reminded_at description duration_minutes guests_can_invite max_participants min_participants period_label price_mode price_ore price_paid_to role_places signup_until start_time status time_hint title venue_capacity',
+      'events UPDATE': 'activity_type answer_deadline app_required cancelled_at cover_image_url date_mode deadline_action deadline_handled_at deadline_reminded_at description duration_minutes guests_can_invite max_participants min_participants period_label price_mode price_ore price_paid_to role_places signup_until start_time status time_hint title venue_capacity',
       'event_members UPDATE': 'pays_share responded_at status',
       'groups UPDATE': 'description emoji image_url name visibility',
       'profiles UPDATE': 'avatar_url bio discoverability display_name onboarded_at username',
@@ -9347,6 +9347,237 @@ console.log('\nUtkast: planen lagres, flere lager den, og den sendes når arrang
       assert.deepEqual([await can('anon', `public.${f}`), await can('authenticated', `public.${f}`)], [false, true], f);
     for (const f of ['plan_draft_role(plan_drafts)', 'plan_draft_event(plan_drafts)', 'plan_draft_sending(plan_drafts)', 'plan_draft_added(jsonb, jsonb)']) assert.equal(await can('authenticated', `public.${f}`), false, f);
     for (const role of ['anon', 'authenticated']) for (const a of ['select', 'insert', 'update', 'delete']) assert.equal((await q(`select has_table_privilege($1, 'public.plan_drafts', $2) s`, [role, a]))[0].s, false);
+  });
+}
+
+console.log('\nMed appen: lenken krever bruker før et ja');
+{
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const p = {};
+  for (const [k, name] of [['emma', 'Emma Lenke'], ['jonas', 'Jonas Lenke'], ['nora', 'Nora Lenke']]) p[k] = await newUser(`lenke-${k}@example.com`, { display_name: name, username: `lenke${k}` });
+  await as(p.emma); await q('select send_friend_request($1)', [p.jonas]); await as(p.jonas); await q('select send_friend_request($1)', [p.emma]);
+  const NO = /Du må lage en bruker før du kan bli med/;
+  const open = async (ev) => (await q(`select token from event_invites where event_id = $1 and guest_profile_id is null and revoked_at is null limit 1`, [ev]))[0].token;
+  const strict = (ev, on = true) => asUser(p.emma, `update events set app_required = $2 where id = $1`, [ev, on]);
+  const make = async ({ on = true, ...over } = {}) => {
+    const [{ r }] = await asUser(p.emma, `select create_event($1) r`, [{ title: 'Julebord', category: 'party', date_mode: 'fixed', fixed_date: '2088-06-20', guest_names: ['Tiril'], ...over }]);
+    if (on) await strict(r.event_id);
+    return { ev: r.event_id, tiril: r.guests[0].token, link: await open(r.event_id) };
+  };
+  const yes = async (link, name, secret = null, attending = true) => (await asAnon(`select respond_rsvp($1, $2, $3, $4) r`, [link, attending, name, secret]))[0].r;
+  const days = async (link, name, secret = null, no = []) => (await asAnon(`select submit_guest_response($1, $2, $3, $4) r`, [link, name, no, secret]))[0].r;
+  const status = async (id) => (await q(`select status::text s from event_members where id = $1`, [id]))[0]?.s;
+  const mine = async (ev, u) => (await q(`select status::text s from event_members where event_id = $1 and user_id = $2`, [ev, u]))[0]?.s;
+  const invite = async (link, secret = null) => (await asAnon(`select get_invite($1, $2) i`, [link, secret]))[0].i;
+
+  await check('off until somebody chooses it, and the invitation says which it is', async () => {
+    const { ev, link } = await make({ on: false });
+    assert.equal((await invite(link)).event.app_required, false);
+    assert.equal(await status((await yes(link, 'Filip')).member_id), 'attending');
+    assert.equal((await asUser(p.jonas, `update events set app_required = true where id = $1 returning id`, [ev])).length, 0, 'only who arranges it');
+    await strict(ev);
+    assert.equal((await invite(link)).event.app_required, true);
+  });
+
+  await check('the shared link: no yes without an account, and nothing is left behind by trying', async () => {
+    const { ev, link } = await make();
+    const count = async () => (await q(`select (select count(*) from guest_profiles)::int g, (select count(*) from event_members where event_id = $1)::int m, (select count(*) from guest_responses where event_id = $1)::int r`, [ev]))[0];
+    const before = await count();
+    await assert.rejects(yes(link, 'Filip'), NO);
+    assert.deepEqual(await count(), before);
+    await q(`update events set max_participants = 1 where id = $1`, [ev]);
+    await assert.rejects(yes(link, 'Filip'), NO, 'nor a place in the line');
+  });
+
+  await check('«Kan ikke» never needs anything, and a yes after it does', async () => {
+    const { link } = await make();
+    const no = await yes(link, '', null, false);
+    assert.equal(await status(no.member_id), 'declined');
+    await assert.rejects(yes(link, 'Filip', no.guest_secret), NO);
+    assert.equal(await status(no.member_id), 'declined');
+  });
+
+  await check('which days: the same, and who answered before it was turned on can still change them', async () => {
+    const { ev, link } = await make({ on: false, date_mode: 'poll', fixed_date: null, option_dates: ['2088-06-20', '2088-06-21'] });
+    const [o] = await q(`select id from event_date_options where event_id = $1 order by date`, [ev]);
+    const filip = await days(link, 'Filip');
+    await strict(ev);
+    await assert.rejects(days(link, 'Selma'), NO);
+    await days(link, 'Filip', filip.guest_secret, [o.id]);
+    assert.equal((await q(`select count(*)::int n from event_availability where event_member_id = $1`, [filip.member_id]))[0].n, 1);
+    // The day is set: who could come is on, also without an account.
+    await days(link, 'Filip', filip.guest_secret, []);
+    await asUser(p.emma, `select lock_event_date($1, $2)`, [ev, o.id]);
+    assert.equal(await status(filip.member_id), 'attending');
+  });
+
+  await check('in before it was turned on: still in, also from the line', async () => {
+    const { ev, link } = await make({ on: false });
+    const filip = await yes(link, 'Filip');
+    await strict(ev);
+    await yes(link, 'Filip', filip.guest_secret);
+    assert.equal(await status(filip.member_id), 'attending');
+    await db.exec(`select set_config('planlegger.capacity_bulk', 'on', false)`);
+    await q(`update event_members set status = 'waitlisted' where id = $1`, [filip.member_id]);
+    await db.exec(`select set_config('planlegger.capacity_bulk', '', false)`);
+    await as(null);
+    await q(`update event_members set status = 'attending' where id = $1`, [filip.member_id]);
+    assert.equal(await status(filip.member_id), 'attending', 'nobody is signed in when a place comes free');
+  });
+
+  await check('added by name: their own link is the way in without the app', async () => {
+    const { ev, tiril } = await make();
+    assert.equal(await status((await yes(tiril, null)).member_id), 'attending');
+    const [{ g }] = await asUser(p.emma, `select add_event_guests($1, '{}', $2) g`, [ev, ['Oskar']]);
+    // On a phone that somebody else has answered from before.
+    const other = await make({ on: false });
+    const was = await yes(other.link, 'Selma');
+    assert.equal(await status((await yes(g[0].token, null, was.guest_secret)).member_id), 'attending');
+    // The same person added to another plan, answered on the same phone.
+    const [{ g: again }] = await asUser(p.emma, `select add_event_guests($1, $2) g`, [(await make()).ev, [g[0].guest_id]]);
+    assert.equal(await status((await yes(again[0].token, null)).member_id), 'attending');
+  });
+
+  await check('the organizer can set anybody to «Kommer», and a companion comes on their own link', async () => {
+    const { ev, link } = await make();
+    const no = await yes(link, 'Filip', null, false);
+    await asUser(p.emma, `select set_member_answer($1, 'attending')`, [no.member_id]);
+    assert.equal(await status(no.member_id), 'attending');
+    await asUser(p.emma, `select set_activity_details($1, 'summer_party', $2)`, [ev, { fields: {}, blocks: ['plus_one'] }]);
+    await asUser(p.jonas, `select respond_rsvp($1, true)`, [link]);
+    await asUser(p.jonas, `select kit_set_party(p_event_id => $1, p_adults => 2, p_children => 0, p_names => $2)`, [ev, ['Thea']]);
+    const [{ t }] = await asUser(p.jonas, `select kit_invite_company(p_name => 'Thea', p_event_id => $1) t`, [ev]);
+    const thea = (await yes(t, null, null, false)).member_id;
+    assert.equal(await status(thea), 'declined');
+    assert.equal(await status((await yes(t, null)).member_id), 'attending');
+  });
+
+  await check('the lock: co-hosts and guests who may invite bring people with an account or the link, never a name', async () => {
+    const LOCK = /Her må alle ha en bruker/;
+    const { ev, link, tiril } = await make({ member_user_ids: [p.jonas] });
+    await asUser(p.jonas, `select respond_rsvp($1, true)`, [link]);
+    const add = (u, names = ['Selma'], ids = []) => asUser(u, `select add_event_guests($1, $2, $3) g`, [ev, ids, names]);
+    const guests = async () => (await q(`select count(*)::int n from event_members where event_id = $1 and guest_id is not null`, [ev]))[0].n;
+    const before = await guests();
+    const tries = async (who) => {
+      await assert.rejects(add(p.jonas), LOCK, who);
+      await assert.rejects(add(p.jonas, [], [(await q(`select guest_id g from event_members where event_id = $1 and guest_id is not null limit 1`, [(await make()).ev]))[0].g]), LOCK, `${who}: from a gang`);
+      assert.deepEqual((await add(p.jonas, []))[0].g, [], 'nobody to add is no mistake');
+      const [{ t }] = await asUser(p.jonas, `select my_invite_link($1) t`, [ev]);
+      assert.equal((await invite(t)).event.app_required, true, `${who}: the link they share asks for an account`);
+      await assert.rejects(yes(t, 'Selma'), NO);
+      assert.equal((await asUser(p.jonas, `update events set app_required = false where id = $1 returning id`, [ev])).length, 0, `${who}: cannot turn it off`);
+    };
+    await asUser(p.emma, `update events set guests_can_invite = true where id = $1`, [ev]);
+    await tries('a guest who may invite');
+    await as(p.emma);
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [ev, p.jonas]);
+    await tries('a co-host');
+    const no = await yes(link, 'Filip', null, false);
+    await assert.rejects(asUser(p.jonas, `select set_member_answer($1, 'attending')`, [no.member_id]), LOCK);
+    assert.equal(await guests(), before + 1, 'only the «Kan ikke»');
+    // «Del lenken på nytt»: their own if they had one, otherwise the shared one.
+    const again = async (u, name) => (await add(u, [], [(await q(`select guest_id g from event_members where event_id = $1 and display_name = $2`, [ev, name]))[0].g]))[0].g[0].token;
+    assert.equal(await again(p.jonas, 'Tiril'), tiril);
+    await q(`update event_members set display_name = 'Filip' where id = $1`, [no.member_id]);
+    const shared = await again(p.jonas, 'Filip');
+    assert.equal(shared, (await asUser(p.jonas, `select my_invite_link($1) t`, [ev]))[0].t);
+    await assert.rejects(yes(shared, 'Filip', no.guest_secret), NO);
+    await add(p.emma);
+    assert.equal(await guests(), before + 2, 'who arranges it can');
+    await strict(ev, false);
+    await add(p.jonas);
+    assert.equal(await guests(), before + 3, 'off: as before');
+  });
+
+  await check('with an account it goes as before', async () => {
+    const { ev, link } = await make();
+    await asUser(p.nora, `select respond_rsvp($1, true)`, [link]);
+    assert.equal(await mine(ev, p.nora), 'attending');
+  });
+
+  await check('a holiday: to be in on the planning, and to come along', async () => {
+    const weeks = (await q(`select (date_trunc('week', current_date + 60 * i))::date::text d from generate_series(1, 2) i`)).map((r) => r.d);
+    const [{ r: a }] = await asUser(p.emma, `select create_trip($1, $2) r`, [{ title: 'Kreta', category: 'hangout' }, { when_open: true, where_open: true, what_open: true, weeks }]);
+    await strict(a.event_id);
+    const link = await open(a.event_id);
+    await assert.rejects(asAnon(`select trip_answer($1, $2, $3, $4, $5::jsonb) r`, [null, link, 'Filip', null, { adults: 1, children: 0, no_weeks: [] }]), NO);
+    const [{ r: b }] = await asUser(p.emma, `select create_trip($1, $2) r`, [{ title: 'Kreta', category: 'hangout' }, { when_open: false, where_open: false, what_open: false, start_date: '2088-07-01', end_date: '2088-07-08', place: 'Kreta', kind: 'charter' }]);
+    await strict(b.event_id);
+    const join = async (input) => asAnon(`select trip_join($1, $2, $3, $4, $5::jsonb) r`, [null, await open(b.event_id), 'Filip', null, input]);
+    await assert.rejects(join({ going: 'all', adults: 1, children: 0 }), NO);
+    await join({ going: 'no' });
+  });
+
+  await check('a new account from the shared link: the plan waits for the answer, and they are friends with who arranges it', async () => {
+    const { ev, link } = await make();
+    const ny = await newUser('lenke-ny@example.com', { display_name: 'Maja Lenke', username: 'lenkeny' });
+    const claim = async (u, t) => (await asUser(u, `select claim_guest_invite($1) r`, [t]))[0].r;
+    assert.deepEqual(await claim(ny, link), { events: 1, groups: 0, friends: 1 });
+    assert.equal(await mine(ev, ny), 'opened');
+    assert.deepEqual((await asUser(ny, 'select my_questions() r'))[0].r.events.find((e) => e.event_id === ev)?.needs, ['rsvp']);
+    assert.equal((await q(`select count(*)::int n from friendships where status = 'accepted' and least(requester_id, addressee_id) = least($1::uuid, $2::uuid) and greatest(requester_id, addressee_id) = greatest($1::uuid, $2::uuid)`, [ny, p.emma]))[0].n, 1);
+    assert.equal((await claim(ny, link)).friends, 0, 'once');
+    await asUser(ny, `select respond_rsvp($1, true)`, [link]);
+    await claim(ny, link);
+    assert.equal(await mine(ev, ny), 'attending', 'the answer stays');
+    // Who arranges it, and a plan that is off.
+    assert.equal((await claim(p.emma, link)).events, 0);
+    await q(`update events set status = 'cancelled' where id = $1`, [ev]);
+    assert.equal((await claim(p.nora, link)).events, 0);
+  });
+
+  await check('«Enkel» as it was: signing up from the shared link puts nobody on the plan', async () => {
+    const { ev, link } = await make({ on: false });
+    assert.deepEqual((await asUser(p.nora, `select claim_guest_invite($1) r`, [link]))[0].r, { events: 0, groups: 0 });
+    assert.equal(await mine(ev, p.nora), undefined);
+  });
+
+  await check('said yes as a guest, then an account: the yes comes along, and they are friends', async () => {
+    const { ev, link } = await make({ on: false });
+    const was = await yes(link, 'Ida');
+    await strict(ev);
+    const ida = await newUser('lenke-ida@example.com', { display_name: 'Ida Lenke', username: 'lenkeida' });
+    assert.equal((await asUser(ida, `select claim_guest_identity($1) r`, [was.guest_secret]))[0].r.friends, 1);
+    await asUser(ida, `select claim_guest_invite($1) r`, [link]);
+    assert.equal(await mine(ev, ida), 'attending');
+  });
+
+  await check('a repeating plan takes the choice along, both of them', async () => {
+    const { ev } = await make({ fixed_date: '2030-09-05' });
+    const [{ id: series }] = await asUser(p.emma, `select create_event_series($1, $2) id`, [ev, { unit: 'month', count: 1, date_mode: 'fixed' }]);
+    const of = async () => (await q(`select app_required a, guests_can_invite g from event_series where id = $1`, [series]))[0];
+    assert.deepEqual(await of(), { a: true, g: false });
+    const [{ r: next }] = await asUser(p.emma, `select create_event($1) r`, [{ title: 'Julebord', category: 'party', date_mode: 'fixed', fixed_date: '2030-10-05' }]);
+    await q(`update events set series_id = $1, series_period_start = '2030-10-01' where id = $2`, [series, next.event_id]);
+    assert.equal((await q(`select app_required a from events where id = $1`, [next.event_id]))[0].a, true);
+    await strict(next.event_id, false);
+    assert.deepEqual(await of(), { a: false, g: false });
+    await asUser(p.emma, `update events set guests_can_invite = true where id = $1`, [next.event_id]);
+    assert.deepEqual(await of(), { a: false, g: true });
+  });
+
+  await check('a plan kept for later: a helper can change the rest, but not turn it off, and an app from before keeps it', async () => {
+    const save = async (u, input) => (await asUser(u, 'select save_plan_draft($1) r', [{ title: 'Julebord', cover_image_url: 'https://x.test/a.jpg', ...input }]))[0].r;
+    const of = async (id) => (await q('select draft from plan_drafts where id = $1', [id]))[0].draft;
+    const { id } = await save(p.emma, { draft: { appRequired: true, details: 'a' } });
+    await asUser(p.emma, 'select set_plan_editors($1, $2)', [id, [p.jonas]]);
+    const rev = async () => (await q('select rev from plan_drafts where id = $1', [id]))[0].rev;
+    await save(p.jonas, { id, rev: await rev(), draft: { appRequired: false, details: 'b' } });
+    assert.deepEqual([(await of(id)).appRequired, (await of(id)).details], [true, 'b']);
+    await save(p.emma, { id, rev: await rev(), draft: { details: 'c' } });
+    assert.equal((await of(id)).appRequired, true, 'sent back without it');
+    await save(p.emma, { id, rev: await rev(), draft: { appRequired: false, details: 'c' } });
+    assert.equal((await of(id)).appRequired, false);
+    await save(p.jonas, { id, rev: await rev(), draft: { appRequired: true, details: 'd' } });
+    assert.equal((await of(id)).appRequired, false);
+  });
+
+  await check('what is only for the database stays there', async () => {
+    const can = async (role, f) => (await q('select has_function_privilege($1, $2, $3) s', [role, f, 'execute']))[0].s;
+    for (const f of ['befriend_organizer(uuid, uuid)', 'befriend_inviters(uuid, uuid)', 'event_members_app_required()']) assert.deepEqual([await can('anon', `public.${f}`), await can('authenticated', `public.${f}`)], [false, false], f);
+    assert.deepEqual([await can('anon', 'public.claim_guest_invite(text)'), await can('authenticated', 'public.claim_guest_invite(text)')], [false, true]);
   });
 }
 

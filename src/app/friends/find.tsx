@@ -7,9 +7,10 @@ import { FriendButton } from '@/components/people/FriendButton';
 import { PersonRow } from '@/components/people/PersonRow';
 import { ShareProfileSheet } from '@/components/people/ShareProfileSheet';
 import { Card, EventListSkeleton, Header, Icon, Input, PressableScale, Screen, ScreenScroll, SectionHeader, Text } from '@/components/ui';
-import { usePeopleYouMayKnow, useSearchPeople } from '@/data/hooks';
+import { usePeopleYouMayKnow, usePersonByPhone, useSearchPeople } from '@/data/hooks';
 import type { PersonResult } from '@/data/types';
 import { firstName } from '@/lib/eventText';
+import { normalizePhone } from '@/lib/phone';
 import { profilePath } from '@/lib/username';
 import { spacing, useColors } from '@/theme';
 
@@ -20,13 +21,16 @@ function detail(p: PersonResult) {
   return parts.join(' · ') || null;
 }
 
-/** Search by name or @username. Before typing: discreet, relevant suggestions from your own history. */
+/** Search by name, @username or a whole mobile number. Before typing: discreet, relevant suggestions from your own history. */
 export default function FindFriends() {
   const colors = useColors();
   const [query, setQuery] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
   const [fromContacts, setFromContacts] = useState<string[]>([]);
-  const search = useSearchPeople(query);
+  const phone = normalizePhone(query);
+  const byName = useSearchPeople(phone ? '' : query);
+  const byPhone = usePersonByPhone(phone);
+  const search = phone ? byPhone : byName;
   const pymk = usePeopleYouMayKnow();
   const searching = query.trim().replace(/^@/, '').length >= 2;
   const suggestions = (pymk.data ?? []).filter((p) => !fromContacts.includes(p.id));
@@ -45,12 +49,17 @@ export default function FindFriends() {
     <Screen>
       <Header title="Finn venner" />
       <ScreenScroll bottomInset={spacing.huge}>
-        <Input icon="search" placeholder="Navn eller @brukernavn" value={query} onChangeText={setQuery} clearable autoFocus autoCapitalize="none" autoCorrect={false} />
+        <Input icon="search" placeholder="Navn, @brukernavn eller mobilnummer" value={query} onChangeText={setQuery} clearable autoFocus autoCapitalize="none" autoCorrect={false} />
 
         {searching ? (
           <View style={{ marginTop: spacing.lg }}>
             {search.isLoading && !search.data ? <EventListSkeleton count={2} /> : null}
             {(search.data ?? []).map((p) => row(p, detail(p)))}
+            {search.isError && !search.data ? (
+              <Text variant="subhead" color="textSecondary" style={{ paddingVertical: spacing.xl }} align="center">
+                {search.error instanceof Error ? search.error.message : 'Fikk ikke søkt nå. Prøv igjen.'}
+              </Text>
+            ) : null}
             {search.data && !search.data.length ? (
               <Text variant="subhead" color="textSecondary" style={{ paddingVertical: spacing.xl }} align="center">
                 Ingen treff på «{query.trim()}». Noen kan ha valgt å ikke være søkbare.

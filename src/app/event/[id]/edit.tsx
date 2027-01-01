@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Missing } from '@/components/Missing';
 import { CoverPicker } from '@/components/create/CoverPicker';
 import { ActivitySetting } from '@/components/event/ChangeActivity';
+import { AppRequiredSetting } from '@/components/event/AnswerWay';
 import { GuestsCanInviteSetting } from '@/components/event/GuestsCanInviteSetting';
 import { PlacesSetting } from '@/components/event/PlacesSetting';
 import { MinimumSetting } from '@/components/event/PlanningSettings';
@@ -55,6 +56,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
     if (maxParticipants != null && maxParticipants > most) setMaxParticipants(most);
   };
   const [guestsCanInvite, setGuestsCanInvite] = useState(!!e.guestsCanInvite);
+  const [appRequired, setAppRequired] = useState(!!e.appRequired);
   const [minParticipants, setMinParticipants] = useState<number | null>(e.minParticipants ?? null);
   const [price, setPrice] = useState<Price | null>(e.price ?? null);
   const priceChanged = price?.mode !== e.price?.mode || price?.amountOre !== e.price?.amountOre || (price?.paidTo ?? null) !== (e.price?.paidTo ?? null);
@@ -85,6 +87,16 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
   const askScope = inSeries && (coverChanged || basicsChanged);
   const forSeries = askScope && scope === 'series';
 
+  // Right under who may invite. Only the owner can turn it; a co-host sees that it is on.
+  const isOwner = e.organizer.id === me?.id;
+  const appOnly =
+    isOwner || e.appRequired ? (
+      <>
+        <Divider />
+        <AppRequiredSetting value={appRequired} onChange={isOwner ? setAppRequired : undefined} />
+      </>
+    ) : null;
+
   const save = async () => {
     try {
       await update.mutateAsync({
@@ -98,6 +110,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
         ...(maxParticipants !== (e.maxParticipants ?? null) && { maxParticipants }),
         ...(venueCapacity !== (e.venueCapacity ?? null) && { venueCapacity }),
         ...(guestsCanInvite !== !!e.guestsCanInvite && { guestsCanInvite }),
+        ...(appRequired !== !!e.appRequired && { appRequired }),
         ...(minParticipants !== (e.minParticipants ?? null) && { minParticipants }),
         ...(priceChanged && { price }),
       });
@@ -179,6 +192,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
             <Section title="Folk">
               <Card style={{ paddingVertical: spacing.xs }}>
                 <GuestsCanInviteSetting value={guestsCanInvite} onChange={setGuestsCanInvite} />
+                {appOnly}
               </Card>
               <Text variant="footnote" color="textSecondary" style={{ marginLeft: spacing.xs }}>
                 Sted, dager og frist endrer du på selve ferien.
@@ -206,6 +220,7 @@ function EditForm({ event: e }: { event: PlannerEvent }) {
                 </>
               )}
               <GuestsCanInviteSetting value={guestsCanInvite} onChange={setGuestsCanInvite} />
+              {appOnly}
               {showMinimum ? (
                 <>
                   <Divider />

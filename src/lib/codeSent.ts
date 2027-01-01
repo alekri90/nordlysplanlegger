@@ -18,10 +18,10 @@ const store = () => {
   }
 };
 
-/** `token`: the invitation a link sign-up came from, so a code for one invitation doesn't open another one. */
-export function rememberCodeSent(screen: Screen, email: string, token?: string) {
+/** `token`: the invitation a link sign-up came from, so a code for one invitation doesn't open another one. `phone`: saved once they are in. */
+export function rememberCodeSent(screen: Screen, email: string, token?: string, phone?: string) {
   try {
-    store()?.setItem(KEY, JSON.stringify({ screen, email, token: token ?? null, at: Date.now() }));
+    store()?.setItem(KEY, JSON.stringify({ screen, email, token: token ?? null, phone: phone?.trim() || null, at: Date.now() }));
   } catch {}
 }
 
@@ -34,12 +34,17 @@ export function forgetCodeSent() {
 // The page was opened somewhere else than on these screens: signing in starts from the beginning.
 if (Platform.OS === 'web' && typeof window !== 'undefined' && !/^\/(auth-otp|signup|i\/[^/]+\/registrer)\b/.test(window.location?.pathname ?? '')) forgetCodeSent();
 
-/** The e-mail a code was sent to from this screen, just now. */
-export function codeSentTo(screen: Screen, token?: string): string | null {
+function sent(screen: Screen, token?: string) {
   try {
-    const saved = JSON.parse(store()?.getItem(KEY) ?? 'null') as { screen: Screen; email: string; token?: string | null; at: number } | null;
-    return saved?.screen === screen && (saved.token ?? null) === (token ?? null) && typeof saved.email === 'string' && Date.now() - saved.at < MINUTES * 60_000 ? saved.email : null;
+    const saved = JSON.parse(store()?.getItem(KEY) ?? 'null') as { screen: Screen; email: string; token?: string | null; phone?: string | null; at: number } | null;
+    return saved?.screen === screen && (saved.token ?? null) === (token ?? null) && typeof saved.email === 'string' && Date.now() - saved.at < MINUTES * 60_000 ? saved : null;
   } catch {
     return null;
   }
 }
+
+/** The e-mail a code was sent to from this screen, just now. */
+export const codeSentTo = (screen: Screen, token?: string): string | null => sent(screen, token)?.email ?? null;
+
+/** The mobile number that was typed along with it. */
+export const codeSentPhone = (screen: Screen, token?: string): string => sent(screen, token)?.phone ?? '';

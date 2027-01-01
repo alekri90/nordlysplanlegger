@@ -281,6 +281,8 @@ export interface PlannerEvent {
   placesTaken?: number | null;
   /** Everyone taking part can invite, not only the organizer and co-hosts. */
   guestsCanInvite?: boolean;
+  /** «Med appen»: by the link one needs an account before a yes, and only the owner adds people without one (lib/answerWay.ts). */
+  appRequired?: boolean;
   /** Shown to participants; payment happens outside the app. */
   price?: Price | null;
   /** With a price: places in use by people who pay a share / who don't. */
@@ -838,7 +840,7 @@ export interface InviteView {
   event: Pick<
     PlannerEvent,
     'id' | 'title' | 'category' | 'coverImageUrl' | 'status' | 'dateMode' | 'periodLabel' | 'timeHint' | 'startTime' | 'durationMinutes' | 'selectedDate' | 'location' | 'description' | 'options'
-    | 'answerDeadline' | 'signupUntil' | 'minParticipants' | 'minReached' | 'endDate'
+    | 'answerDeadline' | 'signupUntil' | 'minParticipants' | 'minReached' | 'endDate' | 'appRequired'
   >;
   organizer: Person;
   /** Opened through a personal link (a guest seat made for this person). */
@@ -904,6 +906,7 @@ export interface CreateEventInput {
 export type ClearanceDraft = Omit<CreateEventInput, 'dateMode' | 'optionDates' | 'fixedDate' | 'periodLabel' | 'spontaneous'> & {
   maxParticipants?: number | null;
   guestsCanInvite?: boolean;
+  appRequired?: boolean;
   price?: Price | null;
 };
 
@@ -1062,6 +1065,7 @@ export interface EventPatch {
   /** null removes the limit. */
   maxParticipants?: number | null;
   guestsCanInvite?: boolean;
+  appRequired?: boolean;
   /** null removes the price. */
   price?: Price | null;
   activityType?: string | null;

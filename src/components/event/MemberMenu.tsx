@@ -16,6 +16,7 @@ import { isTrip } from '@/lib/trip';
 import { profilePath } from '@/lib/username';
 import { motion, radius, shadows, spacing, useColors } from '@/theme';
 
+import { AppRequiredSwitch } from './AnswerWay';
 import { CompanyRow, type Company } from './CompanyRow';
 
 type Answer = 'attending' | 'declined' | 'invited';
@@ -201,10 +202,11 @@ export function MemberMenu({ event: e, member, anchor, isOwner, told, company, o
             <ListRow
               icon="star"
               title={m.isCohost ? 'Fjern som medarrangør' : 'Gjør til medarrangør'}
-              subtitle={m.isCohost ? undefined : 'Kan redigere og invitere, som deg'}
+              subtitle={m.isCohost ? undefined : e.appRequired ? 'Kan redigere, og invitere dem som har bruker' : 'Kan redigere og invitere, som deg'}
               onPress={toggleCohost}
             />
           ) : null}
+          {canCohost && m.isCohost ? <AppRequiredSwitch event={e} isOwner /> : null}
           {e.price ? (
             <ListRow
               icon="tag"

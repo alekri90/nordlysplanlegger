@@ -24,7 +24,7 @@ import { closePlanDraft, forgetKeptCopy } from '@/state/planDraft';
 import { countPlanStep } from '@/state/planSteps';
 import { forgetSentDraft } from '@/state/savedDraft';
 
-type Made = { eventId: string; inviteToken: string; guests: GuestInvite[] };
+type Made = { eventId: string; inviteToken: string; guests: GuestInvite[]; /** «Bare med appen» was chosen, but isn't on yet: the link waits on the sent page. */ unlocked?: boolean };
 
 /** Paid to me: those who owe need somewhere to Vipps. (A festival asks when «Blir du med?» is sent out.) */
 export const asksPhone = (draft: CreateDraft) => priceToOrganizer(draft.price);
@@ -57,6 +57,15 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
     } catch {
       toast({ message: 'Arrangementet er sendt, men medarrangørene kom ikke med. Legg dem til på arrangementet.', tone: 'error' });
     }
+  };
+
+  // «Med appen» goes on right after. Until then the link would take a yes from anybody, so the sent page holds it back if this fails.
+  const lockLink = async (draft: CreateDraft, result: Made) => {
+    if (!draft.appRequired) return;
+    const on = () => repo.updateEvent(result.eventId, { appRequired: true });
+    await on().catch(on).catch(() => {
+      result.unlocked = true;
+    });
   };
 
   // «Ferie»: the plan and what is decided about it, in one go.
@@ -94,6 +103,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
           guestsCanInvite: draft.guestsCanInvite,
         },
       });
+      await lockLink(draft, result);
       await helpers(result);
       haptics.success();
       countPlanStep('sent');
@@ -132,6 +142,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
         },
         festival: { startDate: f.startDate, endDate: f.endDate, place: draft.placeName.trim() || null, plan: f.plan, choices: festivalChoices(f), guestsCanInvite: draft.guestsCanInvite },
       });
+      await lockLink(draft, result);
       await helpers(result);
       haptics.success();
       countPlanStep('sent');
@@ -174,6 +185,7 @@ export function useSendPlan(onSent: (result: Made) => void, onSentBefore: (event
         placePoll: draft.placeOptions?.map((p) => p.trim()).filter(Boolean) ?? null,
       });
       // From here the plan is out: what fails is said, and never leads back to sending it once more.
+      await lockLink(draft, result);
       // Those who helped come first: a vote is only sent to those who are on the plan.
       await helpers(result);
       let missing = !!result.incomplete;

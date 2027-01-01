@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { backToCards } from '@/components/questions/ask';
@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, Header, PageSkeleton, Screen } from '@/componen
 import { useInvite, useTrip } from '@/data/hooks';
 import { getGuestName } from '@/lib/guestIdentity';
 import { givenName } from '@/lib/names';
+import { useNeedsAccount } from '@/lib/useNeedsAccount';
 import { useMe } from '@/state/session';
 
 /** The questions about a holiday, from the invitation. Works without an account. */
@@ -15,6 +16,7 @@ export default function AnswerTrip() {
   const { token, tilbake } = useLocalSearchParams<{ token: string; tilbake?: string }>();
   const me = useMe();
   const invite = useInvite(token);
+  const locked = useNeedsAccount(invite.data);
   const trip = useTrip({ token });
   // Undefined until this phone has been asked who it belongs to.
   const [known, setKnown] = useState<string | null | undefined>(undefined);
@@ -23,6 +25,8 @@ export default function AnswerTrip() {
   }, []);
   const leave = () => (router.canGoBack() ? router.back() : router.replace({ pathname: '/i/[token]', params: { token } }));
 
+  // «Med appen»: the invitation shows the way in.
+  if (locked) return <Redirect href={{ pathname: '/i/[token]', params: { token } }} />;
   if (invite.isLoading || trip.isLoading || known === undefined) {
     return (
       <Screen>

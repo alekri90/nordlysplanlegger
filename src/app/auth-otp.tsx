@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { TextInput } from 'react-native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 
-import { EmailHint, NoCode } from '@/components/people/EmailHint';
+import { CodeSent, EmailHint, NoCode } from '@/components/people/EmailHint';
 import { BottomBar, Button, Header, Input, PageTitle, Screen, ScreenScroll, useToast } from '@/components/ui';
 import { repo } from '@/data';
 import { isNoNetwork, NO_NETWORK } from '@/lib/network';
 import { codeSentTo, forgetCodeSent, rememberCodeSent } from '@/lib/codeSent';
 import { goOnPlanning } from '@/state/savedDraft';
 import { useIsSignedIn } from '@/state/session';
+import { spacing } from '@/theme';
 
 /** Supabase sends 6- or 8-digit codes depending on project settings; accept both. */
 const OTP_MIN = 6;
@@ -127,7 +128,8 @@ export default function AuthOtp() {
           </Animated.View>
         ) : (
           <Animated.View key="code" entering={FadeInRight.duration(220)}>
-            <PageTitle title="Skriv inn koden" subtitle={`Vi sendte en kode til ${normalized}`} />
+            <PageTitle title="Skriv inn koden" />
+            <CodeSent to={normalized} style={{ marginBottom: spacing.xl }} />
             <Input
               ref={codeRef}
               size="lg"

@@ -5,7 +5,8 @@ import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Missing } from '@/components/Missing';
-import { EmailHint, NoCode } from '@/components/people/EmailHint';
+import { CodeSent, EmailHint, NoCode } from '@/components/people/EmailHint';
+import { PhoneField, phoneFits } from '@/components/people/PhoneField';
 import { openInApp } from '@/components/event/useAppFirst';
 import { Steps } from '@/components/signup/Steps';
 import { BottomBar, Button, Header, Input, PressableScale, Screen, ScreenScroll, Text, useToast } from '@/components/ui';
@@ -13,7 +14,8 @@ import { repo } from '@/data';
 import { queryClient, useFestival, useInvite, useSubmitRsvp } from '@/data/hooks';
 import type { FestivalView, InviteView } from '@/data/types';
 import { confirmDecline } from '@/components/event/confirmDecline';
-import { codeSentTo, forgetCodeSent, rememberCodeSent } from '@/lib/codeSent';
+import { needsAccount } from '@/lib/answerWay';
+import { codeSentPhone, codeSentTo, forgetCodeSent, rememberCodeSent } from '@/lib/codeSent';
 import { daysText } from '@/lib/festival';
 import { firstName } from '@/lib/eventText';
 import { whereAmI } from '@/lib/getApp';
@@ -23,6 +25,7 @@ import { isNoNetwork, NO_NETWORK } from '@/lib/network';
 import { onEnter } from '@/lib/onEnter';
 import { kitActivity } from '@/lib/activities';
 import { setWentOnAsGuest, usernameWithSuffix } from '@/lib/registerFirst';
+import { keepRegisteredPhone } from '@/lib/registerPhone';
 import { usernameFromName } from '@/lib/username';
 import { useIsSignedIn, useMe } from '@/state/session';
 import { spacing } from '@/theme';
@@ -31,7 +34,7 @@ const OTP_MIN = 6;
 const OTP_MAX = 8;
 
 /**
- * «Registrer deg, så svarer du»: a festival through a link, for somebody without an account. Name and e-mail, then the
+ * «Registrer deg, så svarer du»: a festival, or any plan «Med appen», through a link, for somebody without an account. Name, e-mail and mobile, then the
  * code from the e-mail: the account is made and signed in, the seat is claimed or joined, and then on to the answer.
  */
 export default function Register() {
@@ -40,8 +43,8 @@ export default function Register() {
   const festival = !!kitActivity(invite.data?.activity?.activityType)?.kit.festival;
   const festivalQ = useFestival({ token }, festival);
   if (!invite.data) return <Missing query={invite} title="Invitasjonen finnes ikke lenger" body="Spør den som inviterte deg om en ny lenke." />;
-  // Not a festival, or already answered: the invitation is the page to be on.
-  if (!festival) return <Redirect href={{ pathname: '/i/[token]', params: { token } }} />;
+  // Nothing to register for, or already answered: the invitation is the page to be on.
+  if (!festival && !invite.data.event.appRequired) return <Redirect href={{ pathname: '/i/[token]', params: { token } }} />;
   return <RegisterForm invite={invite.data} view={festivalQ.data ?? null} refresh={() => invite.refetch()} tilbake={tilbake} />;
 }
 
@@ -53,10 +56,13 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
   const personal = invite.personal;
   const rsvp = useSubmitRsvp(token);
   const organizer = firstName(invite.organizer.name);
+  // «Med appen»: no way round it here.
+  const strict = needsAccount({ appRequired: invite.event.appRequired, signedIn: false, personal, status: invite.myResponse?.status });
   const when = view?.signup?.days.length && view.days ? daysText(view.signup.days, view.days.map((d) => d.day)) : null;
 
   const [name, setName] = useState(() => givenName(invite.myResponse) ?? '');
   const [email, setEmail] = useState('');
+  const [mobile, setMobile] = useState(() => codeSentPhone('link', token));
   // The browser may have loaded the page again while the code was on its way: then we are still waiting for it.
   const [waitingFor] = useState(() => codeSentTo('link', token));
   const [stage, setStage] = useState<'form' | 'code'>(waitingFor ? 'code' : 'form');
@@ -69,7 +75,7 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
   const [busy, setBusy] = useState(false);
 
   const emailValid = /^\S+@\S+\.\S+$/.test(email.trim());
-  const canSend = name.trim().length > 0 && emailValid;
+  const canSend = name.trim().length > 0 && emailValid && phoneFits(mobile);
   const phone = whereAmI() === 'ios-web' || whereAmI() === 'android-web';
 
   // Already signed in (and not in the middle of this): the answer is where it belongs.
@@ -93,7 +99,7 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
           if (!taken || attempt === 2) throw e;
         }
       }
-      rememberCodeSent('link', mail, token);
+      rememberCodeSent('link', mail, token, mobile);
       setAddress(mail);
       setCode('');
       setCodeError(null);
@@ -156,6 +162,7 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
       return;
     }
     setBusy(false);
+    await keepRegisteredPhone(mobile);
     await finish();
   };
 
@@ -213,10 +220,10 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
           <Animated.View entering={FadeIn.duration(260)} style={{ gap: spacing.lg, marginTop: spacing.xl }}>
             <View>
               <Text variant="title1" accessibilityRole="header">
-                Registrer deg, så svarer du
+                {strict ? 'Lag bruker, så svarer du' : 'Registrer deg, så svarer du'}
               </Text>
               <Text variant="body" color="textSecondary" style={{ marginTop: spacing.sm }}>
-                Da er du med, og får beskjed om det som skjer.
+                {strict ? `Du får en kode på e-post. Etterpå svarer du ${organizer}.` : 'Da er du med, og får beskjed om det som skjer.'}
               </Text>
             </View>
             <View style={{ gap: spacing.xs }}>
@@ -231,13 +238,16 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
                 Ingen passord, bare en kode på e-post. Har du profil fra før, bruker du samme adresse.
               </Text>
             </View>
+            <PhoneField value={mobile} onChange={setMobile} />
             {phone ? <Button title="Jeg har appen" variant="secondary" icon="smartphone" onPress={() => openInApp(token)} accessibilityHint="Åpner invitasjonen i appen" /> : null}
             <View style={{ alignItems: 'center', gap: spacing.sm }}>
-              <PressableScale onPress={() => void goOn()} disabled={busy} accessibilityRole="button" accessibilityLabel="Fortsett uten profil" style={{ minHeight: 44, justifyContent: 'center', padding: spacing.sm }}>
-                <Text variant="callout" color="textSecondary" style={{ textDecorationLine: 'underline' }}>
-                  Fortsett uten profil
-                </Text>
-              </PressableScale>
+              {strict ? null : (
+                <PressableScale onPress={() => void goOn()} disabled={busy} accessibilityRole="button" accessibilityLabel="Fortsett uten profil" style={{ minHeight: 44, justifyContent: 'center', padding: spacing.sm }}>
+                  <Text variant="callout" color="textSecondary" style={{ textDecorationLine: 'underline' }}>
+                    Fortsett uten profil
+                  </Text>
+                </PressableScale>
+              )}
               <PressableScale onPress={decline} disabled={busy} accessibilityRole="button" accessibilityLabel="Kan ikke komme" style={{ minHeight: 44, justifyContent: 'center', padding: spacing.sm }}>
                 <Text variant="callout" color="textSecondary">
                   Kan ikke komme
@@ -250,9 +260,7 @@ function RegisterForm({ invite, view, refresh, tilbake }: { invite: InviteView; 
             <Text variant="title1" accessibilityRole="header">
               Skriv inn koden
             </Text>
-            <Text variant="body" color="textSecondary" style={{ marginTop: spacing.sm, marginBottom: spacing.lg }}>
-              Vi sendte en kode til {address}
-            </Text>
+            <CodeSent to={address} style={{ marginTop: spacing.sm, marginBottom: spacing.lg }} />
             <Input
               size="lg"
               value={code}
