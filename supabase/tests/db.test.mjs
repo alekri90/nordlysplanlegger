@@ -4568,6 +4568,110 @@ console.log('\nLimits on links and lookups, and what clients can call');
     assert.equal((await rowOf(other.ev, other.jonas.guest_id)).id, r.member_id);
   });
 
+  // Invited with their account, then answered as a guest from the shared link, and signs in after that.
+  const twice = async (over = {}) => {
+    const p = await make(over);
+    const secret = (await rsvp(p.open, true, 'Gjesten')).guest_secret;
+    const guest = (await q(`select * from event_members where event_id = $1 and guest_id is not null and display_name = 'Gjesten'`, [p.ev]))[0].id;
+    const rows = async () => q(`select id, status, user_id from event_members where event_id = $1 and (user_id = $2 or id = $3)`, [p.ev, markus, guest]);
+    const told = async () => (await q(`select count(*)::int n from notifications where event_id = $1`, [p.ev]))[0].n;
+    return { ...p, secret, guest, rows, told, join: () => asU(markus, `select claim_guest_identity($1)`, [secret]) };
+  };
+
+  await check('a yes given as a guest comes along to the account that was invited, and nobody is told twice', async () => {
+    const t = await twice();
+    const before = await t.told();
+    const mine = (await rowOf(t.ev, markus)).id;
+    await q(`update event_members set pays_share = false, invited_by = $2 where id = $1`, [mine, org]);
+    const [{ id: item }] = await q(`insert into event_bring_items (event_id, label, claimed_by, given_at, given_by) values ($1, 'Kake', $2, '2029-12-01', $3) returning id`, [t.ev, mine, org]);
+    await t.join();
+    const me = await rowOf(t.ev, markus);
+    assert.deepEqual([me.id, me.status, me.pays_share, me.invited_by, me.guest_id], [t.guest, 'attending', false, org, null]);
+    assert.ok(me.responded_at);
+    assert.equal((await t.rows()).length, 1, 'one of them');
+    assert.equal(await t.told(), before);
+    const [i] = await q(`select claimed_by, given_by, given_at from event_bring_items where id = $1`, [item]);
+    assert.deepEqual([i.claimed_by, i.given_by, !!i.given_at], [t.guest, org, true], 'what the organizer gave them is still given');
+    await answer(t.ev, markus, 'declined');
+    assert.equal((await rowOf(t.ev, markus)).status, 'declined', 'and they can change it');
+  });
+
+  await check('the days a guest could, and a no: they come along too', async () => {
+    const p = await make({ date_mode: 'poll', option_dates: ['2030-01-09', '2030-01-10'], fixed_date: null });
+    const days = (await q(`select id from event_date_options where event_id = $1 order by date`, [p.ev])).map((d) => d.id);
+    const { guest_secret } = (await asU(null, `select submit_guest_response($1, 'Gjesten', $2) r`, [p.open, [days[1]]]))[0].r;
+    const could = async (u) => q(`select a.* from event_availability a join event_members m on m.id = a.event_member_id where m.event_id = $1 and m.user_id is not distinct from $2 and m.role = 'guest'`, [p.ev, u]);
+    const had = (await could(null)).length;
+    assert.ok(had > 0);
+    await asU(markus, `select claim_guest_identity($1)`, [guest_secret]);
+    assert.equal((await rowOf(p.ev, markus)).status, 'responded');
+    assert.equal((await could(markus)).length, had);
+    const no = await make();
+    const { guest_secret: s2 } = await rsvp(no.open, false, 'Gjesten');
+    await asU(markus, `select claim_guest_identity($1)`, [s2]);
+    assert.equal((await rowOf(no.ev, markus)).status, 'declined');
+  });
+
+  await check('a full plan: the place they had is theirs, and nobody waiting gets it', async () => {
+    const t = await twice();
+    await q(`update events set max_participants = event_places_taken(id) where id = $1`, [t.ev]);
+    await phones(sofie);
+    await answer(t.ev, sofie, 'attending');
+    const states = async () => (await q(`select status::text s, count(*)::int n from event_members where event_id = $1 and status::text in ('attending', 'waitlisted') group by 1 order by 1`, [t.ev])).map((r) => [r.s, r.n]);
+    const before = await states();
+    assert.ok(before.some(([s]) => s === 'waitlisted'));
+    await t.join();
+    assert.deepEqual(await states(), before);
+    assert.equal((await rowOf(t.ev, markus)).status, 'attending');
+    await q(`delete from push_tokens where user_id = $1`, [sofie]);
+  });
+
+  await check('tickets booked: signing in still works, with the ticket', async () => {
+    const t = await twice();
+    await q(`insert into event_cinema_bookings (event_id, pay_name, pay_phone) values ($1, 'Ingrid', '91234567')`, [t.ev]);
+    await q(`insert into event_tickets (member_id, event_id, accepted_at, amount_ore) values ($1, $2, now(), 16500)`, [t.guest, t.ev]);
+    await t.join();
+    const me = await rowOf(t.ev, markus);
+    assert.equal(me.status, 'attending');
+    assert.equal((await q(`select amount_ore from event_tickets where member_id = $1`, [me.id]))[0].amount_ore, 16500);
+  });
+
+  await check('both had answered: the account\'s own stays, and what the guest paid, owes and votes comes along', async () => {
+    const t = await twice();
+    await answer(t.ev, sofie, 'attending');
+    await answer(t.ev, markus, 'attending');
+    const [mine, hers] = [(await rowOf(t.ev, markus)).id, (await rowOf(t.ev, sofie)).id];
+    await q(`insert into event_expenses (event_id, paid_by, label, amount_ore) values ($1, $2, 'Pizza', 30000)`, [t.ev, t.guest]);
+    await q(`insert into event_settlements (event_id, from_member, to_member, amount_ore) values ($1, $2, $4, 1000), ($1, $3, $4, 500), ($1, $2, $3, 700)`, [t.ev, t.guest, mine, hers]);
+    await q(`insert into event_payments (event_id, from_member, to_member, amount_ore) values ($1, $4, $2, 900), ($1, $3, $2, 800)`, [t.ev, t.guest, mine, hers]);
+    await q(`insert into event_rides (event_id, driver_id, seats) values ($1, $2, 3)`, [t.ev, t.guest]);
+    await q(`insert into event_diets (member_id, event_id, diet) values ($1, $2, 'Nøtter')`, [t.guest, t.ev]);
+    await t.join();
+    assert.equal((await t.rows()).length, 1);
+    assert.equal((await rowOf(t.ev, markus)).id, mine);
+    assert.deepEqual(await q(`select paid_by, amount_ore from event_expenses where event_id = $1`, [t.ev]), [{ paid_by: mine, amount_ore: 30000 }]);
+    assert.deepEqual(await q(`select from_member f, to_member t, amount_ore a from event_settlements where event_id = $1`, [t.ev]), [{ f: mine, t: hers, a: 1500 }]);
+    assert.deepEqual(await q(`select from_member f, to_member t, amount_ore a from event_payments where event_id = $1`, [t.ev]), [{ f: hers, t: mine, a: 900 }]);
+    assert.equal((await q(`select driver_id from event_rides where event_id = $1`, [t.ev]))[0].driver_id, mine);
+    assert.equal((await q(`select 1 from event_diets where member_id = $1`, [mine])).length, 1);
+    // A no of their own stays a no, and they bring nothing.
+    const n = await twice();
+    await answer(n.ev, markus, 'declined');
+    await q(`insert into event_bring_items (event_id, label, claimed_by) values ($1, 'Kake', $2)`, [n.ev, n.guest]);
+    await n.join();
+    assert.equal((await rowOf(n.ev, markus)).status, 'declined');
+    assert.equal((await q(`select claimed_by from event_bring_items where event_id = $1`, [n.ev]))[0].claimed_by, null);
+  });
+
+  await check('a co-organizer who answered as a guest is still one, with the answer', async () => {
+    const t = await twice();
+    await as(org);
+    await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [t.ev, markus]);
+    await t.join();
+    const me = await rowOf(t.ev, markus);
+    assert.deepEqual([me.status, me.is_cohost, (await t.rows()).length], ['attending', true, 1]);
+  });
+
   await check('a guest taken out of the plan who opens the link again: one seat, however often they answer', async () => {
     const one = await make({ title: 'Tatt ut', guest_names: ['Siri'] });
     await q(`update event_members set is_cohost = true where event_id = $1 and user_id = $2`, [one.ev, markus]);
