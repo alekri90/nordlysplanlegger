@@ -22,6 +22,10 @@ export const APP_ONLY_HELPER_NOTE = 'Her må alle ha bruker i appen. Velg dem so
 /** To the owner, where names can be added all the same. */
 export const OWNER_ADDS_NOTE = 'Bare du kan legge til noen uten bruker her. De svarer på sin egen lenke, og trenger ikke appen.';
 
+/** Under the choice where the link is shared: what those who get it meet. */
+export const shareWayLine = (appRequired: boolean) =>
+  appRequired ? 'De lager bruker i appen før de kan si ja. Gjelder også dem som har fått lenken før.' : 'De skriver navnet sitt og svarer rett på lenken. Ingen app.';
+
 /** Only the owner can add somebody by name, or from a gang, who has no account. */
 export const canAddWithoutAccount = (e: { appRequired?: boolean | null }, isOwner: boolean) => !e.appRequired || isOwner;
 

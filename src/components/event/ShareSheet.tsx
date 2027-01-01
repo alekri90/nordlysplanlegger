@@ -1,6 +1,7 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { ActivityIndicator, View } from 'react-native';
 
+import { AnswerWayTabs, useAppRequired } from '@/components/event/AnswerWay';
 import { Icon, PressableScale, Sheet, Text, useToast } from '@/components/ui';
 import { repo } from '@/data';
 import { useFestival, useInviteLink } from '@/data/hooks';
@@ -9,6 +10,7 @@ import { inviteUrl } from '@/lib/config';
 import { inviteTokenOf } from '@/lib/inviteChannel';
 import { signupShareText } from '@/lib/festivalSignup';
 import { eventInviteMessage, LINK_ONLY_CHANNELS, SHARE_CHANNELS, shareTo, type ShareChannel } from '@/lib/share';
+import { useMe } from '@/state/session';
 import { spacing, useColors } from '@/theme';
 
 const BRAND_ICON: Partial<Record<ShareChannel, React.ComponentProps<typeof FontAwesome>['name']>> = {
@@ -34,15 +36,22 @@ export function ShareSheet({ visible, onClose, event }: Props) {
   // A festival: they register first. Once the sign-up is out, the text says what it costs and when to pay.
   const festival = event.activityType === 'festival';
   const view = useFestival({ eventId: event.id }, visible && festival).data;
-  const message = view?.signup ? signupShareText(event.title, view.signup, view.days.map((d) => d.day), url) : eventInviteMessage(event, url);
+  const isOwner = useMe()?.id === event.organizer.id;
+  const way = useAppRequired(event);
+  const message = view?.signup ? signupShareText(event.title, view.signup, view.days.map((d) => d.day), url) : eventInviteMessage({ ...event, appRequired: way.on }, url);
+  const meets = way.on ? 'De som får lenken, lager bruker i appen før de kan si ja.' : festival ? `De registrerer seg${view?.signup ? ', svarer og betaler' : ' og svarer'} rett i nettleseren, også uten appen.` : 'Gjestene svarer rett i nettleseren – ingen app eller konto.';
   return (
-    <Sheet visible={visible} onClose={onClose} title="Del invitasjonen" subtitle={event.appRequired ? 'De som får lenken, lager bruker i appen før de kan si ja.' : festival ? `De registrerer seg${view?.signup ? ', svarer og betaler' : ' og svarer'} rett i nettleseren, også uten appen.` : 'Gjestene svarer rett i nettleseren – ingen app eller konto.'}>
+    <Sheet visible={visible} onClose={onClose} title="Del invitasjonen" subtitle={isOwner ? 'Hvordan skal de som får lenken, svare?' : meets}>
+      {isOwner ? <AnswerWayTabs value={way.on} onChange={way.change} /> : null}
       {token === null ? (
         <View style={{ height: 160, justifyContent: 'center' }} accessibilityLabel="Henter lenken" accessibilityRole="progressbar">
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : (
-        <ShareGrid url={url} title={event.title} message={message} onDone={onClose} />
+        // Not before the choice is saved: whoever opens the link right away meets what was chosen.
+        <View style={way.saving ? { opacity: 0.4 } : null} pointerEvents={way.saving ? 'none' : 'auto'} accessibilityState={{ busy: way.saving }}>
+          <ShareGrid url={url} title={event.title} message={message} onDone={onClose} />
+        </View>
       )}
     </Sheet>
   );
