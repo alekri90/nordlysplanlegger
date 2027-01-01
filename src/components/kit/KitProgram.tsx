@@ -4,7 +4,7 @@ import { Button, Card, Text, useToast } from '@/components/ui';
 import type { ActivityDetailsData, PlannerEvent, ProgramItem } from '@/data/types';
 import { useSetActivityDetails } from '@/data/hooks';
 import { activityType, partSpec, sortProgram } from '@/lib/activities';
-import { isKidsPoint, kidsTime, kidsTimePassed } from '@/lib/countdown';
+import { isKidsPoint, kidsTime, kidsTimePassed, newYearCountdown } from '@/lib/countdown';
 import { today } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
@@ -63,9 +63,10 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
   // Children are coming and the evening has nothing for them yet: one tap adds their own countdown
   // (while there's still time for it).
   const offerKids = canEdit && newYear && kidsComing > 0 && !items.some(isKidsPoint) && !details?.kidsOffered && !kidsTimePassed(date, items);
-  if (!items.length && !offerKids && !newYear) return null;
+  // Without a program the card is there for whoever can write one, and for the countdown on the evening itself.
+  if (!items.length && !offerKids && !(newYear && (canEdit || newYearCountdown(date, items, new Date())))) return null;
 
-  const saveDetails = async (next: ActivityDetailsData, message: string) => {
+  const saveDetails = async (next: (now: ActivityDetailsData) => ActivityDetailsData, message: string) => {
     try {
       haptics.light();
       await save.mutateAsync({ eventId: event!.id, type: typeId!, details: next });
@@ -74,11 +75,10 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
       toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
     }
   };
-  const base = details ?? event?.activityDetails ?? {};
   const addKids = () => {
     const time = kidsTime(items);
     const point: ProgramItem = { time, title: 'Barnas nyttår', text: 'Nedtelling og barnerakett for de minste.', kids: true };
-    return saveDetails({ ...base, program: sortProgram([...items, point]) }, `Barnas nyttår kl. ${time} er lagt til`);
+    return saveDetails((now) => ({ ...now, program: sortProgram([...(now.program ?? []), point]) }), `Barnas nyttår kl. ${time} er lagt til`);
   };
 
   return (
@@ -100,7 +100,7 @@ export function KitProgram({ program, date, event, typeId, details, kidsComing =
               size="sm"
               fullWidth={false}
               disabled={save.isPending}
-              onPress={() => saveDetails({ ...base, kidsOffered: true }, 'Greit')}
+              onPress={() => saveDetails((now) => ({ ...now, kidsOffered: true }), 'Greit')}
             />
             <View style={{ flex: 1 }} />
             <Button title="Legg til" variant="ink" size="sm" icon="plus" fullWidth={false} loading={save.isPending} onPress={addKids} />

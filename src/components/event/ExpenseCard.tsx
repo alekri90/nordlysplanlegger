@@ -171,7 +171,7 @@ export function ExpenseCard({ kitRef, split, startOpen = false, listed = false, 
     if (!split || splitBy === data.splitBy) return;
     try {
       haptics.light();
-      await setDetails.mutateAsync({ eventId: split.event.id, type: split.typeId, details: { ...(split.event.activityDetails ?? {}), splitBy } });
+      await setDetails.mutateAsync({ eventId: split.event.id, type: split.typeId, details: (now) => ({ ...now, splitBy }) });
       toast({ message: SPLIT_TOAST[splitBy], tone: 'success', icon: 'check' });
     } catch {
       toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });

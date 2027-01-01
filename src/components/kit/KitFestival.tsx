@@ -172,7 +172,7 @@ function ProgramCard({ plan, start, event, details, run }: { plan: FestivalPlan;
   const { festivals } = useFestivalCatalog();
   // Announced since the plan was made: only the organizer can put it in.
   const news = event ? newerPlan(plan, event.title, festivals) : null;
-  const store = (festival: FestivalPlan, done: string) => run(() => save.mutateAsync({ eventId: event!.id, type: 'festival', details: { ...(details ?? {}), festival } }), done);
+  const store = (festival: FestivalPlan, done: string) => run(() => save.mutateAsync({ eventId: event!.id, type: 'festival', details: (now) => ({ ...now, festival }) }), done);
   return (
     <Card style={{ gap: spacing.md }}>
       <Heading icon="music" title="Dagsplan" action={event ? { label: 'Endre', hint: 'Endre dagsplanen og prisene', onPress: () => setOpen(true) } : undefined} />

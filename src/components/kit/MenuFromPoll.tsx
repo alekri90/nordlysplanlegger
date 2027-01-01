@@ -85,7 +85,7 @@ function MenuCard({ poll, winner, items: plain, type, event, kit, done }: CardPr
   // The dish is its own thing («Pavlova»): no heading «Til pavlova» over one line.
   const single = items.length <= 1 && !own.length;
 
-  const mark = () => save.mutateAsync({ eventId: event.id, type: type.id, details: { ...(event.activityDetails ?? kit.details ?? {}), menuDone: [...done, poll.id] } });
+  const mark = () => save.mutateAsync({ eventId: event.id, type: type.id, details: (now) => ({ ...now, menuDone: [...(now.menuDone ?? []), poll.id] }) });
 
   const toggle = (label: string) => {
     haptics.light();

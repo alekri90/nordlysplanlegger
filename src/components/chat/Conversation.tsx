@@ -37,7 +37,7 @@ export function Conversation({ chat }: { chat: ChatRef }) {
   const send = useSendChat(chat);
   const set = useSetChat(chat);
   const draft = useChatOutbox((s) => s.drafts[key]) ?? '';
-  const waiting = useChatOutbox((s) => s.waiting[key]) ?? NOTHING;
+  const outbox = useChatOutbox((s) => s.waiting[key]) ?? NOTHING;
   const { setDraft, done } = useChatOutbox.getState();
   const page = useRef<FlatList>(null);
   const [opened, setOpened] = useState<ChatMessage | null>(null);
@@ -47,9 +47,13 @@ export function Conversation({ chat }: { chat: ChatRef }) {
   const focused = useIsFocused();
 
   const saved = useMemo(() => list.data?.pages.flat() ?? [], [list.data]);
-  const rows = useMemo(() => {
+  // One that came through although we never heard back is sent, whatever the phone believed.
+  const waiting = useMemo(() => {
     const there = new Set(saved.map((m) => m.id));
-    const mine = waiting.filter((w) => !there.has(w.id)).map<ChatMessage>((w) => ({ id: w.id, kind: 'chat', body: w.body, createdAt: w.createdAt, author: me, deleted: false, reactions: [] }));
+    return outbox.filter((w) => !there.has(w.id));
+  }, [saved, outbox]);
+  const rows = useMemo(() => {
+    const mine = waiting.map<ChatMessage>((w) => ({ id: w.id, kind: 'chat', body: w.body, createdAt: w.createdAt, author: me, deleted: false, reactions: [] }));
     return chatRows([...mine.reverse(), ...saved]);
   }, [saved, waiting, me]);
 
@@ -123,7 +127,7 @@ export function Conversation({ chat }: { chat: ChatRef }) {
                 <MessageRow
                   row={item}
                   mine={!!me && item.author?.id === me.id}
-                  sending={unsent && !saved.some((m) => m.id === item.id) ? { problem: unsent.problem } : undefined}
+                  sending={unsent ? { problem: unsent.problem } : undefined}
                   onOpen={() => (unsent ? (unsent.problem ? setRetry(unsent) : undefined) : setOpened(item))}
                   onPerson={setPerson}
                 />

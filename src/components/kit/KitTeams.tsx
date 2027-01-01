@@ -50,11 +50,10 @@ export function KitTeams({ kit, event, typeId, details, gamesOn }: Props) {
     ? comingHouseholds(kit).flatMap((h) => partyOf(kit, h.members[0].memberId)!.along.map((name, i, all) => ({ name: name ?? `${COMPANY_OF}${h.members[0].name}${all.length > 1 ? ` (${i + 1})` : ''}`, household: h.id })))
     : [];
   const coming: TeamPerson[] = [...(kit.party?.people ?? []).filter((p) => p.attending).map((p) => ({ id: p.memberId, name: p.name, household: p.household })), ...along];
-  const base = details ?? event?.activityDetails ?? {};
   const store = async (next: QuizTeam[] | undefined, message: string) => {
     if (!event) return;
     try {
-      await save.mutateAsync({ eventId: event.id, type: typeId, details: { ...base, teams: next } });
+      await save.mutateAsync({ eventId: event.id, type: typeId, details: (now) => ({ ...now, teams: next }) });
       haptics.success();
       toast({ message, tone: 'success', icon: 'check' });
     } catch {

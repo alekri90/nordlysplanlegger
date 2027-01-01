@@ -1,10 +1,10 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { chatKey, newMessageId } from '@/lib/chat';
 import { useChatOutbox } from '@/state/chatOutbox';
-import { useIsSignedIn } from '@/state/session';
+import { useIsSignedIn, useSession } from '@/state/session';
 
 import { repo } from './index';
 import { keys } from './hooks';
@@ -68,10 +68,16 @@ export function useSendChat(ref: ChatRef) {
     mutationFn: async ({ id, body }: { id: string; body: string }) => {
       await repo.sendChatMessage(ref, id, body);
       await refresh(qc, ref);
-      done(chat, id);
+      // It is sent, also when the list couldn't be read again: then it stands here until it can.
+      const there = qc.getQueryData<InfiniteData<ChatMessage[]>>(lines(ref))?.pages.some((p) => p.some((m) => m.id === id));
+      if (there) done(chat, id);
     },
-    onMutate: ({ id, body }) => put(chat, { id, body, createdAt: new Date().toISOString(), problem: null }),
-    onError: (e, { id, body }) => put(chat, { id, body, createdAt: new Date().toISOString(), problem: e instanceof Error ? e.message.replace(/\.$/, '') : 'Ble ikke sendt' }),
+    onMutate: ({ id, body }) => {
+      put(chat, { id, body, createdAt: new Date().toISOString(), problem: null });
+      return { me: useSession.getState().profile?.id };
+    },
+    // Not when somebody else uses the phone by now: it would stand there as theirs.
+    onError: (e, { id, body }, sent) => sent?.me === useSession.getState().profile?.id && put(chat, { id, body, createdAt: new Date().toISOString(), problem: e instanceof Error ? e.message.replace(/\.$/, '') : 'Ble ikke sendt' }),
   });
 }
 export const chatInput = (body: string) => ({ id: newMessageId(), body: body.trim() });

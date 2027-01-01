@@ -154,7 +154,7 @@ export const blankFestival = (): FestivalDraft => ({ presetId: null, startDate: 
 /** The same plan once more has the same parts, and a programme to change. Not a holiday or a festival: those have next year's own. */
 function sameParts(e: PlannerEvent): Partial<CreateDraft> {
   const type = kitActivity(e.activityType);
-  if (!type || !canHaveParts(type) || type.kit.holiday || !e.activityDetails?.blocks) return {};
+  if (!type || !canHaveParts(type) || type.kit.holiday || !(e.activityDetails?.blocks || e.activityDetails?.own?.length)) return {};
   const { fields, program } = e.activityDetails;
   return { activityType: type.id, activityDetails: fields ?? {}, blocks: partsOf(type, e.activityDetails), partsChosen: true, program: program ?? [], ownParts: ownParts(e.activityDetails) };
 }
@@ -505,7 +505,8 @@ export const useCreateDraft = create<CreateDraft & Actions>((set, get) => ({
       set(start);
       setTitle(idea.title);
     }
-    if (!idea.kit) return;
+    // Once more with the parts it had: they come with the plan.
+    if (!idea.kit || (idea.again && get().partsChosen)) return;
     chooseActivity(idea.kit);
     // A day they came with stays, unless this is something with a day of its own.
     if (start.datePreset && !idea.again && !kitActivity(idea.kit)?.kit.holiday) set({ dateMode: start.dateMode, fixedDate: start.fixedDate, datePreset: true, timeHint: start.timeHint, startTime: start.startTime });

@@ -12,7 +12,7 @@ import { useSaveEventDetails, useUpdateEvent } from '@/data/hooks';
 import type { ActivityDetailsData, PlannerEvent } from '@/data/types';
 import {
   activityType, canHaveParts, cleanFields, isNewerType, kitActivity, kitLines, MAX_OWN_PARTS, ownParts, partEmpty, partHelp, partSpec, partsFor, partsOf, sortProgram,
-  type ActivityType, type BlockId, type Tone,
+  type ActivityType, type BlockId, type OwnPart, type Tone,
 } from '@/lib/activities';
 import { CATEGORIES } from '@/lib/categories';
 import { cinemaTitle } from '@/lib/cinema';
@@ -52,6 +52,9 @@ function emptyInfo(event: PlannerEvent): string | null {
 /** What the activity's own fields are called. A holiday's own title is the plan's name, so there they are the practical bits. */
 export const infoTitle = (type: ActivityType): string => (type.kind !== 'kit' ? '' : type.kit.blocks ? 'Praktisk' : type.kit.detailsTitle);
 
+/** What the plan has at the moment it is saved. */
+type Now = { blocks: BlockId[]; own: OwnPart[]; fields: Record<string, string> };
+
 /**
  * The parts of a plan that is out: «Legg til» at the bottom of the page, and the sheet where one is filled in, changed or taken
  * away. `open` opens it, from a box on the page or from behind the gear.
@@ -86,9 +89,9 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
     setNext(() => go);
     close();
   };
-  const store = async (patch: Partial<Pick<ActivityDetailsData, 'fields' | 'blocks' | 'program' | 'own'>>, message: string) => {
+  const store = async (change: (now: Now) => Pick<ActivityDetailsData, 'fields' | 'blocks' | 'program' | 'own'>, message: string) => {
     try {
-      await save.mutateAsync(patch);
+      await save.mutateAsync((x) => change({ blocks: partsOf(activityType(x.activityType), x.activityDetails), own: ownParts(x.activityDetails), fields: x.activityDetails?.fields ?? {} }));
       haptics.success();
       // From the list of everything one goes back to it, so several can be added in a row.
       if (view === 'all' || (view && fromAll)) show('all');
@@ -105,7 +108,7 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
 
   const add = async (id: BlockId) => {
     if (!NOTHING_TO_SET.includes(id)) return show({ part: id }, view === 'all');
-    const saved = await store({ blocks: [...blocks.filter((b) => b !== id), id] }, `${partSpec(type, id).short} er med`);
+    const saved = await store((now) => ({ blocks: [...now.blocks.filter((b) => b !== id), id] }), `${partSpec(type, id).short} er med`);
     if (!saved || !onAdded || (id !== 'bring' && id !== 'split')) return;
     if (view) then(() => onAdded(id));
     else onAdded(id);
@@ -119,7 +122,7 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
         return toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
       }
     }
-    await store({ blocks: blocks.filter((b) => b !== id) }, `${partSpec(type, id).short} er tatt bort. Legger du det til igjen, er alt der.`);
+    await store((now) => ({ blocks: now.blocks.filter((b) => b !== id) }), `${partSpec(type, id).short} er tatt bort. Legger du det til igjen, er alt der.`);
   };
 
   const offered = changeable ? partsFor(type).filter((p) => !blocks.includes(p.id) || empty(p.id)) : [];
@@ -223,7 +226,7 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
               }
             }
             const saved = await store(
-              { ...(part && !blocks.includes(part) ? { blocks: [...blocks, part] } : {}), ...(program ? { program } : {}), ...(fields ? { fields: cleanFields({ ...(e.activityDetails?.fields ?? {}), ...fields }) } : {}) },
+              (now) => ({ ...(part && !now.blocks.includes(part) ? { blocks: [...now.blocks, part] } : {}), ...(program ? { program } : {}), ...(fields ? { fields: cleanFields({ ...now.fields, ...fields }) } : {}) }),
               part && !blocks.includes(part) ? `${partSpec(type, part).short} er med` : 'Lagret',
             );
             // A cinema trip is called after its film («Kino – …»).
@@ -235,8 +238,8 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
           key={shown.n}
           initial={mine}
           busy={busy}
-          onSave={(p) => void store({ own: mine ? own.map((x) => (x.id === p.id ? p : x)) : [...own, p] }, mine ? 'Lagret' : `${p.title} er med`)}
-          onRemove={mine ? () => void store({ own: own.filter((x) => x.id !== mine.id) }, `${mine.title} er tatt bort`) : undefined}
+          onSave={(p) => void store((now) => ({ own: now.own.some((x) => x.id === p.id) ? now.own.map((x) => (x.id === p.id ? p : x)) : [...now.own, p] }), mine ? 'Lagret' : `${p.title} er med`)}
+          onRemove={mine ? () => void store((now) => ({ own: now.own.filter((x) => x.id !== mine.id) }), `${mine.title} er tatt bort`) : undefined}
         />
       )}
     </Sheet>

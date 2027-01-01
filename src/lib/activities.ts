@@ -986,10 +986,16 @@ export function nextHoliday(holiday: { month: number; day: number }, today: stri
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
+/** Point by point: a plan that was kept with us comes back with the words in another order. */
+const sameProgram = (a: ProgramItem[], b: ProgramItem[]) => {
+  const plain = (list: ProgramItem[]) => JSON.stringify(list.map((p) => [p.time, p.title, p.text ?? '', p.owner ?? '', !!p.kids]));
+  return plain(a) === plain(b);
+};
+
 /** The program a type starts with, moved to when the party starts, until somebody has changed it. A holiday has its own times. */
 export function fitProgram(type: KitActivityType, program: ProgramItem[], startTime: string | null | undefined, /** The ready-made plan's. */ ready?: ProgramItem[]): ProgramItem[] {
   const own = ready ?? type.kit.program;
-  if (!own?.length || type.kit.holiday || !startTime || JSON.stringify(program) !== JSON.stringify(own)) return program;
+  if (!own?.length || type.kit.holiday || !startTime || !sameProgram(program, own)) return program;
   const later = minutes(startTime) - minutes(own[0].time);
   const at = (time: string) => (minutes(time) + later + 24 * 60) % (24 * 60);
   return own.map((p) => ({ ...p, time: `${String(Math.floor(at(p.time) / 60)).padStart(2, '0')}:${String(at(p.time) % 60).padStart(2, '0')}` }));

@@ -9672,6 +9672,16 @@ console.log('\nMed appen: lenken krever bruker før et ja');
     assert.deepEqual([(await of(id)).appRequired, (await of(id)).details], [true, 'b']);
     await save(p.emma, { id, rev: await rev(), draft: { details: 'c' } });
     assert.equal((await of(id)).appRequired, true, 'sent back without it');
+    // The same for the parts, as long as it is the same activity.
+    const parts = { activityType: 'dinner', partsChosen: true, ownParts: [{ id: 'a', title: 'Antrekk' }], ready: 'dinner' };
+    await save(p.emma, { id, rev: await rev(), draft: { ...parts, details: 'b' } });
+    await save(p.jonas, { id, rev: await rev(), draft: { activityType: 'dinner', details: 'b2' } });
+    assert.deepEqual({ ...(await of(id)) }, { ...(await of(id)), ...parts, details: 'b2' });
+    await save(p.jonas, { id, rev: await rev(), draft: { activityType: 'dinner', partsChosen: false, ownParts: [], ready: null, details: 'b2' } });
+    assert.deepEqual([(await of(id)).partsChosen, (await of(id)).ownParts, (await of(id)).ready], [false, [], null], 'taken away by an app that knows of them');
+    await save(p.emma, { id, rev: await rev(), draft: { ...parts, details: 'b' } });
+    await save(p.jonas, { id, rev: await rev(), draft: { activityType: 'padel', details: 'b' } });
+    assert.equal((await of(id)).ownParts, undefined, 'another activity has parts of its own');
     await save(p.emma, { id, rev: await rev(), draft: { appRequired: false, details: 'c' } });
     assert.equal((await of(id)).appRequired, false);
     await save(p.jonas, { id, rev: await rev(), draft: { appRequired: true, details: 'd' } });

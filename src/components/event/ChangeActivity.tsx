@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Card, Divider, ListRow, Sheet, Text, useToast } from '@/components/ui';
-import { useChangeActivity, useUpdateEvent } from '@/data/hooks';
+import { useChangeActivity, useSaveEventDetails, useUpdateEvent } from '@/data/hooks';
 import type { CategoryId, PlannerEvent } from '@/data/types';
-import { activityType, CHANGEABLE_TYPES, canChangeActivity, firstBring, type KitActivityType } from '@/lib/activities';
+import { activityType, CHANGEABLE_TYPES, canChangeActivity, firstBring, ownParts, type KitActivityType } from '@/lib/activities';
 import { CATEGORIES, defaultCoverFor, suggestCategory } from '@/lib/categories';
 import { haptics } from '@/lib/haptics';
 import { spacing } from '@/theme';
@@ -18,13 +18,17 @@ export function useActivityChange(e: PlannerEvent) {
   const toast = useToast();
   const change = useChangeActivity();
   const update = useUpdateEvent(e.id);
+  const parts = useSaveEventDetails(e.id);
   const run = async (type: KitActivityType | null): Promise<{ category: CategoryId; cover: string } | null> => {
     if ((e.activityType ?? null) === (type?.id ?? null)) return null;
     const category = type ? type.category : suggestCategory(e.title);
     // Only a picture that came with the old type follows the new one.
     const cover = e.coverImageUrl === defaultCoverFor(e.title, e.category, e.activityType) ? defaultCoverFor(e.title, category, type?.id) : e.coverImageUrl;
     try {
-      await change.mutateAsync({ eventId: e.id, type: type?.id ?? null, details: type ? {} : null, category, bring: firstBring(type) });
+      // The boxes of their own are not the activity's: they stay.
+      const own = ownParts(e.activityDetails);
+      await change.mutateAsync({ eventId: e.id, type: type?.id ?? null, details: type ? (own.length ? { own } : {}) : null, category, bring: firstBring(type) });
+      if (!type && own.length) await parts.mutateAsync(() => ({ own }));
       if (cover !== e.coverImageUrl) await update.mutateAsync({ coverImageUrl: cover });
       haptics.success();
       toast({ message: type ? `Nå er det ${type.name}` : 'Ingen spesiell aktivitet', tone: 'success', icon: 'check' });
@@ -34,7 +38,7 @@ export function useActivityChange(e: PlannerEvent) {
       return null;
     }
   };
-  return { run, pending: change.isPending || update.isPending };
+  return { run, pending: change.isPending || update.isPending || parts.isPending };
 }
 
 /** «Aktivitet» on the edit page: what the event is now, and the list to pick another from. */

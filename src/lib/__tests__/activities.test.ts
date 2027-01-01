@@ -52,6 +52,10 @@ describe('activity types', () => {
     // A holiday has its own times.
     const eve = kitActivity('new_year')!;
     assert.deepEqual(fitProgram(eve, eve.kit.program!, '12:00'), eve.kit.program);
+    // Back from a draft that was kept with us: the same words in another order.
+    const back = program.map((p) => Object.fromEntries(Object.entries(p).reverse()) as typeof p);
+    assert.deepEqual(times('12:00', back), times('12:00'));
+    assert.notDeepEqual(times('12:00', back), back.map((p) => p.time));
   });
 
   it('«badstu» and «sauna» suggest Badstu first, then Aufguss', () => {

@@ -835,15 +835,22 @@ export function useSetActivityTheme(eventId: string) {
 export function useSetActivityDetails() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ eventId, type, details, bring }: { eventId: string; type: string; details: ActivityDetailsData; bring?: string[] | null }) => repo.setActivityDetails(eventId, type, details, bring),
+    mutationFn: async ({ eventId, type, details, bring }: { eventId: string; type: string; details: ActivityDetailsData | ((now: ActivityDetailsData) => ActivityDetailsData); bring?: string[] | null }) =>
+      repo.setActivityDetails(eventId, type, typeof details === 'function' ? details((await repo.getEvent(eventId)).activityDetails ?? {}) : details, bring),
     onSuccess: () => invalidateAll(qc),
   });
 }
 
-/** The parts of a plan that exists (see save_event_details). */
+/**
+ * The parts of a plan that exists (see save_event_details). Changed from what is there now, not from what this phone last saw:
+ * a co-organizer may have added something since.
+ */
 export function useSaveEventDetails(eventId: string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (patch: Pick<ActivityDetailsData, 'fields' | 'blocks' | 'program' | 'own'>) => repo.saveEventDetails(eventId, patch), onSuccess: () => invalidateAll(qc) });
+  return useMutation({
+    mutationFn: async (change: (now: PlannerEvent) => Pick<ActivityDetailsData, 'fields' | 'blocks' | 'program' | 'own'>) => repo.saveEventDetails(eventId, change(await repo.getEvent(eventId))),
+    onSuccess: () => invalidateAll(qc),
+  });
 }
 
 /** «Endre aktivitet» on an event (see change_activity). */
