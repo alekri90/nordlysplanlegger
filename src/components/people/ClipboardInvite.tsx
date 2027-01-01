@@ -11,13 +11,16 @@ import { needsAccount } from '@/lib/answerWay';
 import { parseInviteLink } from '@/lib/config';
 import { eventWhenLong, firstName } from '@/lib/eventText';
 import { setGuestName, setGuestSecret } from '@/lib/guestIdentity';
+import { useSession } from '@/state/session';
 import { spacing } from '@/theme';
 
-const CHECKED = 'invite.clipboardChecked';
+/** Closed, or they have an account now. */
+const DONE = 'invite.clipboardChecked';
+const setDone = () => void AsyncStorage.setItem(DONE, '1').catch(() => {});
 
 /**
  * «Hent appen» on the invitation page copies the invitation (and the guest's answer key) before
- * the App Store opens. The first time the app starts, this offers to pick it up again, so the
+ * the App Store opens. Until they have an account, or close it, this offers to pick it up again, so the
  * guest lands on their invitation instead of an empty app. iPhone only (the App Store way in).
  *
  * Nothing is read until they tap: the system «Lim inn» button reads without a permission prompt.
@@ -27,11 +30,13 @@ export function ClipboardInvite() {
   const [found, setFound] = useState<{ kind: 'i' | 'g'; token: string; name: string | null } | null>(null);
   const toast = useToast();
 
+  // (Heard at once: this screen is gone a moment after.)
+  useEffect(() => useSession.subscribe((s) => (s.status === 'signedIn' ? setDone() : undefined)), []);
+
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
     (async () => {
-      if (await AsyncStorage.getItem(CHECKED)) return;
-      await AsyncStorage.setItem(CHECKED, '1');
+      if (await AsyncStorage.getItem(DONE)) return;
       // Asking whether there is something does not show the paste prompt; reading does.
       if ((await Clipboard.hasStringAsync()) || (await Clipboard.hasUrlAsync())) setAsk(true);
     })().catch(() => {});
@@ -56,7 +61,13 @@ export function ClipboardInvite() {
     setFound({ ...link, name });
   };
 
-  if (found) return <FoundInvite token={found.token} name={found.name} onClose={() => setFound(null)} />;
+  const close = () => {
+    setDone();
+    setAsk(false);
+    setFound(null);
+  };
+
+  if (found) return <FoundInvite token={found.token} name={found.name} onClose={close} />;
   if (!ask) return null;
 
   return (
@@ -70,7 +81,7 @@ export function ClipboardInvite() {
               Trykk Lim inn, så åpner vi den og tar med svaret ditt.
             </Text>
           </View>
-          <PressableScale onPress={() => setAsk(false)} hitSlop={12} accessibilityLabel="Lukk">
+          <PressableScale onPress={close} hitSlop={12} accessibilityLabel="Lukk">
             <Icon name="x" size={18} color="textTertiary" />
           </PressableScale>
         </View>

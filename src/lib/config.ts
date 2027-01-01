@@ -41,7 +41,7 @@ export const FEATURES = {
 export const APP_STORE_URL: string | null = 'https://apps.apple.com/app/id6819851126';
 export const PLAY_STORE_URL: string | null = null;
 
-/** The hosts whose links the app opens (same list as app.config.ts). */
+/** Our own addresses. The last one is gone, but an old invitation can still be pasted (app.config.ts has the ones that open the app). */
 const LINK_HOSTS = ['samlegjengen.no', 'www.samlegjengen.no', 'nordlysplanlegger.vercel.app'];
 
 /**

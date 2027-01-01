@@ -18,7 +18,7 @@ import { PhonePrompt } from '@/components/payments/PhonePrompt';
 import { WebShell } from '@/components/shell/WebShell';
 import { ToastProvider } from '@/components/ui';
 import { queryClient } from '@/data/hooks';
-import { useNewestVersion } from '@/lib/appUpdate';
+import { useNewestFirst, useNewestVersion } from '@/lib/appUpdate';
 import { configMissing } from '@/lib/config';
 import { usePendingGroupJoin } from '@/lib/pendingJoin';
 import { useCalendarSync } from '@/lib/calendarSync';
@@ -38,6 +38,7 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ AlbertSans_400Regular, AlbertSans_500Medium, AlbertSans_600SemiBold, AlbertSans_700Bold, AlbertSans_800ExtraBold });
 
   const appearanceReady = useAppearance((s) => s.ready);
+  const newest = useNewestFirst();
 
   // A release build without a server connection says so, instead of showing demo data that is not saved.
   if (configMissing) return <ConfigMissing />;
@@ -48,7 +49,7 @@ export default function RootLayout() {
         <SafeAreaProvider>
           <KeyboardProvider>
             <QueryClientProvider client={queryClient}>
-              <ToastProvider>{(fontsLoaded || fontError) && appearanceReady ? <ScreenFrame><AppStack /></ScreenFrame> : null}</ToastProvider>
+              <ToastProvider>{(fontsLoaded || fontError) && appearanceReady && newest ? <ScreenFrame><AppStack /></ScreenFrame> : null}</ToastProvider>
             </QueryClientProvider>
           </KeyboardProvider>
         </SafeAreaProvider>

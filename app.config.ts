@@ -2,9 +2,9 @@ import type { ExpoConfig } from 'expo/config';
 
 // Public, non-secret configuration only. Secrets never go in the client.
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://samlegjengen.no';
-// Links open the app on the new address and on the old one, which links already shared in group chats
-// and older app versions use. Both are the same Vercel project, so both serve the association files.
-const LINK_HOSTS = [...new Set([new URL(WEB_URL).host, 'samlegjengen.no', 'nordlysplanlegger.vercel.app'])];
+// Links on this address open the app. Only addresses that answer: Android 11 and older open none of them in the app
+// when one can't be verified.
+const LINK_HOSTS = [...new Set([new URL(WEB_URL).host, 'samlegjengen.no'])];
 // The same as in public/.well-known/apple-app-site-association.
 const LINK_PATHS = ['/i/', '/g/', '/a/', '/r/', '/event/', '/@'];
 // Public identifier from `eas init`, not a secret. The env var can override it.
