@@ -32,7 +32,7 @@ const NOTHING_TO_SET: BlockId[] = ['plus_one', 'diet', 'rides', 'split', 'bring'
 
 type Options = {
   event: PlannerEvent;
-  /** The organizer, while the plan is still ahead. Everybody else only gets `others`. */
+  /** The organizer, and the sauna master on their evening, while the plan is still ahead. Everybody else only gets `others`. */
   canChange: boolean;
   others: (PlanTile | null | false | undefined)[];
   /** «Oppgaver» and «Utlegg» have a place of their own, which opens when they are added. */
@@ -74,6 +74,9 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
   const type = activityType(e.activityType);
   const details = e.activityDetails;
   const changeable = canChange && canHaveParts(type) && !isNewerType(e.activityType);
+  // The sauna master's evening: what is written shows, and there is nothing to turn on or off.
+  const written = type?.kind === 'role';
+  const ownLabel = written && !ownParts(details).length ? 'Godt å vite' : 'Lag din egen';
   const blocks = partsOf(type, details);
   const own = ownParts(details);
   const empty = (id: BlockId) => (id === 'signup' ? !!e.selectedDate && !e.signupUntil : partEmpty(type, details, id));
@@ -122,22 +125,24 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
         return toast({ message: 'Kunne ikke lagre. Prøv igjen.', tone: 'error' });
       }
     }
+    if (written) return void (await store(() => ({ program: [] }), `${partSpec(type, id).short} er tatt bort`));
     await store((now) => ({ blocks: now.blocks.filter((b) => b !== id) }), `${partSpec(type, id).short} er tatt bort. Legger du det til igjen, er alt der.`);
   };
 
   const offered = changeable ? partsFor(type).filter((p) => !blocks.includes(p.id) || empty(p.id)) : [];
+  const withNow = changeable ? partsFor(type).filter((p) => blocks.includes(p.id) && !empty(p.id)) : [];
   // Something the page has a way in for already («Utlegg» while nobody has laid out for anything).
   const ways = others.filter((o): o is PlanTile => !!o);
   const inSheet = (o: PlanTile): PlanTile => ({ ...o, onPress: () => then(o.onPress) });
   const tilesOf = (sheet: boolean): PlanTile[] => [
     // There it stands among those that are on already.
-    ...(sheet ? ways.filter((w) => !blocks.some((b) => b === w.key)).map(inSheet) : ways),
+    ...(sheet ? ways.filter((w) => !withNow.some((p) => p.id === w.key)).map(inSheet) : ways),
     ...(info ? [{ key: 'info', icon: CATEGORIES[e.category]?.icon ?? 'info', tone: 'Peach' as const, label: info, hint: 'Skriv det gjestene trenger å vite', onPress: () => show('info', sheet) }] : []),
     ...offered.map((p) => ({ key: p.id, icon: p.icon, tone: p.tone, label: p.short, hint: p.hint, onPress: () => void add(p.id) })),
-    ...(changeable && own.length < MAX_OWN_PARTS ? [{ key: 'own', icon: 'edit-3' as const, tone: 'Peach' as const, label: 'Lag din egen', hint: 'En boks med din egen overskrift, tekst og lenke', onPress: () => show({ own: null }, sheet) }] : []),
+    ...(changeable && own.length < MAX_OWN_PARTS ? [{ key: 'own', icon: 'edit-3' as const, tone: 'Peach' as const, label: ownLabel, hint: 'En boks med din egen overskrift, tekst og lenke', onPress: () => show({ own: null }, sheet) }] : []),
   ];
   const draw = (tiles: PlanTile[], all?: boolean) => (
-    <TileGrid>
+    <TileGrid columns={!all && tiles.length === 4 ? 2 : 3}>
       {tiles.map((t) => (
         <ToneTile key={t.key} icon={t.icon} tone={t.tone} label={t.label} hint={t.hint} plus onPress={t.onPress} />
       ))}
@@ -145,14 +150,20 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
     </TileGrid>
   );
 
-  const tiles = (style?: StyleProp<ViewStyle>) => {
+  /** `head`: for the one whose evening it is, everything they can put in stands on the page, and says so. */
+  const tiles = (style?: StyleProp<ViewStyle>, head?: { title: string; text: string }) => {
     const page = tilesOf(false);
     if (!changeable && page.length < 2) return <AddRow items={page.map((t) => ({ icon: t.icon, label: t.label, alone: t.hint, onPress: t.onPress }))} style={style} />;
     if (!page.length) return null;
     return (
       <View style={style}>
-        <SectionHeader title="Legg til" />
-        {page.length > 3 ? draw(page.slice(0, 2), true) : draw(page)}
+        <SectionHeader title={head?.title ?? 'Legg til'} />
+        {head ? (
+          <Text variant="footnote" color="textSecondary" style={{ marginBottom: spacing.md }}>
+            {head.text}
+          </Text>
+        ) : null}
+        {page.length > 3 && !head ? draw(page.slice(0, 2), true) : draw(page)}
       </View>
     );
   };
@@ -161,9 +172,8 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
   const busy = save.isPending || update.isPending;
   const part = typeof v === 'object' && 'part' in v ? v.part : null;
   const mine = typeof v === 'object' && 'own' in v ? (own.find((p) => p.id === v.own) ?? null) : null;
-  const title = v === 'all' ? 'Hva skal være med?' : v === 'info' ? (type ? infoTitle(type) : '') : part ? partSpec(type, part).label : (mine?.title ?? 'Lag din egen');
+  const title = v === 'all' ? 'Hva skal være med?' : v === 'info' ? (type ? infoTitle(type) : '') : part ? partSpec(type, part).label : (mine?.title ?? ownLabel);
   const text = v === 'all' ? undefined : part ? partHelp(type, part) : v === 'info' ? 'Alle som er med, ser endringen.' : mine ? undefined : 'Skriv det gjestene trenger å vite. Den får en egen boks på siden.';
-  const withNow = changeable ? partsFor(type).filter((p) => blocks.includes(p.id) && !empty(p.id)) : [];
   const line = (id: BlockId) => {
     if (id === 'signup') return e.signupUntil ? `Svar innen ${formatMedium(e.signupUntil).toLowerCase()}` : 'Fristen velger du når datoen er klar';
     if (id === 'program') return `${details?.program?.length ?? 0} ${details?.program?.length === 1 ? 'punkt' : 'punkter'}`;
@@ -226,7 +236,7 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
               }
             }
             const saved = await store(
-              (now) => ({ ...(part && !now.blocks.includes(part) ? { blocks: [...now.blocks, part] } : {}), ...(program ? { program } : {}), ...(fields ? { fields: cleanFields({ ...now.fields, ...fields }) } : {}) }),
+              (now) => ({ ...(part && !written && !now.blocks.includes(part) ? { blocks: [...now.blocks, part] } : {}), ...(program ? { program } : {}), ...(fields ? { fields: cleanFields({ ...now.fields, ...fields }) } : {}) }),
               part && !blocks.includes(part) ? `${partSpec(type, part).short} er med` : 'Lagret',
             );
             // A cinema trip is called after its film («Kino – …»).
@@ -237,6 +247,7 @@ export function usePlanParts({ event: e, canChange, others, onAdded, kept }: Opt
         <OwnPartForm
           key={shown.n}
           initial={mine}
+          suggested={written && !own.length ? 'Godt å vite' : undefined}
           busy={busy}
           onSave={(p) => void store((now) => ({ own: now.own.some((x) => x.id === p.id) ? now.own.map((x) => (x.id === p.id ? p : x)) : [...now.own, p] }), mine ? 'Lagret' : `${p.title} er med`)}
           onRemove={mine ? () => void store((now) => ({ own: now.own.filter((x) => x.id !== mine.id) }), `${mine.title} er tatt bort`) : undefined}

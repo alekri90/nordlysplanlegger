@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { Button, Divider, Icon, Input, PressableScale, Text, Toggle } from '@/components/ui';
 import type { ProgramItem } from '@/data/types';
-import { normalizeTime, sortProgram } from '@/lib/activities';
+import { normalizeTime, withPoint } from '@/lib/activities';
 import { haptics } from '@/lib/haptics';
 import { spacing, useColors } from '@/theme';
 
@@ -28,8 +28,7 @@ export function ProgramEditor({ value, onChange, onEditing }: Props) {
   };
 
   const save = (i: number, item: ProgramItem | null) => {
-    const next = item ? value.map((x, j) => (j === i ? item : x)) : value.filter((_, j) => j !== i);
-    onChange(sortProgram(next.filter((x) => x.title.trim())));
+    onChange(withPoint(value, i, item));
     setOpen(null);
   };
 

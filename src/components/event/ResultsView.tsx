@@ -35,6 +35,7 @@ import { EventMessages } from './EventMessages';
 import { useMemberActions } from './MemberMenu';
 import { DeadlineSetting, MinimumSetting } from './PlanningSettings';
 import { usePlanParts } from './PlanParts';
+import { RolePlan } from './RolePlan';
 import { RemindButton } from './RemindButton';
 import { ShareSheet } from './ShareSheet';
 
@@ -320,6 +321,7 @@ export function ResultsView({ event }: { event: PlannerEvent }) {
       {chatOn ? <ChatLine chat={{ eventId: event.id }} /> : null}
       <EventMessages eventId={event.id} isOrganizer writing={writing} onWriting={setWriting} tellThem={tellThem} />
       {kit && canHaveParts(kit) ? <ActivityKit event={event} type={kit} isOrganizer onPart={parts.open} /> : null}
+      {activity ? <RolePlan activity={activity.id} details={event.activityDetails} date={event.selectedDate} onPart={parts.open} /> : null}
     </View>
   );
   const pollList = (

@@ -121,8 +121,8 @@ function Lines({ lines, ...head }: Head & { lines: KitLine[] }) {
   );
 }
 
-/** «Lag din egen»: the organizer's heading, words and link. The link says where it goes. */
-function OwnBox({ part: p, action }: { part: OwnPart; action: Head['action'] }) {
+/** «Lag din egen»: a heading, a few words and a link. The link says where it goes. */
+export function OwnBox({ part: p, action }: { part: OwnPart; action: Head['action'] }) {
   const site = p.url?.replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0];
   return (
     <Card style={{ gap: spacing.md }}>

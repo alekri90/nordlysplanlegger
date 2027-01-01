@@ -61,6 +61,7 @@ import { CompanySheet } from '@/components/kit/CompanySheet';
 import { PlusOneSheet } from '@/components/kit/PlusOne';
 import { isDated, RemindButton, useSendReminder } from '@/components/event/RemindButton';
 import { ResultsView } from '@/components/event/ResultsView';
+import { RoleCoverSheet, RolePlan } from '@/components/event/RolePlan';
 import { SeriesPeopleEditor } from '@/components/event/SeriesPeopleEditor';
 import { ShareSheet } from '@/components/event/ShareSheet';
 import { ThemeSheet } from '@/components/event/ThemeSheet';
@@ -269,7 +270,6 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   }, [unseen, e.id]);
   const when = e.selectedDate ? (e.endDate && e.endDate > e.selectedDate ? formatRange(e.selectedDate, e.endDate) : formatLong(e.selectedDate)) : e.periodLabel ?? 'Dato ikke bestemt';
   const time = e.startTime || e.selectedDate ? timePart(e, false) : null;
-  const place = e.location ? `${e.location.name}${e.location.detailsPending ? ' (detaljer kommer)' : ''}` : null;
 
   const findDate = () => {
     // A holiday or a festival again is planned as one, not as a poll about days.
@@ -397,7 +397,10 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   // What the plan doesn't have yet is one row at the bottom instead of an empty box each.
   const messages = useEventMessages(isOrganizer && e.status !== 'cancelled' ? e.id : undefined).data;
   const [writing, setWriting] = useState(false);
-  const canTheme = !!themeSpec && (isOrganizer || roleHolder) && e.status !== 'cancelled' && !isPast;
+  const canTheme = !!themeSpec && (isOrganizer || !!e.activityRole?.mine) && e.status !== 'cancelled' && !isPast;
+  // The sauna master fills in their own evening, also when they have a place on it themselves.
+  const roleEdits = !isOrganizer && !!e.activityRole?.canEdit && !isPast;
+  const [coverOpen, setCoverOpen] = useState(false);
   const saveTheme = async (theme: string | null) => {
     try {
       await setTheme.mutateAsync(theme);
@@ -436,13 +439,15 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const rolePress = roleRequestId ? () => router.push({ pathname: '/rolle/[id]', params: { id: roleRequestId } }) : undefined;
   const going = e.status === 'draft' ? e.members.filter((m) => m.status === 'attending' || (trip && m.status === 'responded')) : seated ? coming.filter((m) => seated.has(m.id)) : coming;
   const free = e.maxParticipants ? Math.max(0, e.maxParticipants - (e.placesTaken ?? 0)) : null;
+  // The sauna master doesn't see who, only how many.
+  const comingCount = roleHolder ? (e.placesTaken ?? null) : going.length ? going.length + along : 0;
   const peopleLine =
     e.status === 'draft'
       ? going.length
         ? `${going.length} er med${trip ? ' på planleggingen' : ''}`
         : 'Ingen har svart'
       : [
-          seats && !isPast ? seats : going.length ? `${going.length + along} ${isPast ? 'var med' : 'kommer'}` : 'Ingen ja ennå',
+          seats && !isPast ? seats : comingCount ? `${comingCount} ${isPast ? 'var med' : 'kommer'}` : comingCount === null ? null : 'Ingen ja ennå',
           isPast || e.status === 'cancelled' ? null : full ? `fullt${waitlist.length ? `, ${waitlist.length} venter` : ''}` : free !== null ? `${free} ${free === 1 ? 'ledig plass' : 'ledige plasser'}` : null,
         ]
           .filter(Boolean)
@@ -463,8 +468,10 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
   const ownPolls = polls.data?.filter((p) => !inPlan.has(p.id)) ?? [];
   const parts = usePlanParts({
     event: e,
-    canChange: isOrganizer && e.status !== 'cancelled' && !roleHolder,
+    canChange: (isOrganizer || roleEdits) && e.status !== 'cancelled',
     others: [
+      roleEdits && { key: 'cover', icon: 'image', tone: 'Mint', label: 'Bilde', hint: 'Velg ditt eget bilde', onPress: () => setCoverOpen(true) },
+      roleEdits && canTheme && !e.activityTheme && { key: 'theme', icon: 'star', tone: 'Lilac', label: themeSpec!.label, hint: 'Skriv temaet for kvelden', onPress: () => setThemeOpen(true) },
       isOrganizer && !isPast && !!polls.data && !ownPolls.length && { key: 'vote', icon: 'bar-chart-2', tone: 'Lilac', label: 'Avstemning', hint: 'Lag en avstemning', onPress: () => router.push({ pathname: '/poll/new', params: { eventId: e.id } }) },
       money.canLayOut && !money.any && { key: 'split', icon: 'credit-card', tone: 'Rose', label: 'Utlegg', hint: 'Legg til utlegg', onPress: () => openTab('money') },
       isOrganizer && messages?.length === 0 && !writing && e.members.length > 1 && { key: 'message', icon: 'volume-2', tone: 'Peach', label: 'Beskjed', hint: 'Send en beskjed til alle', onPress: () => setWriting(true) },
@@ -536,16 +543,17 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
         {pill ? <RoleBadge pill={pill} onPress={rolePress} style={{ marginTop: spacing.md }} /> : null}
         <PressableScale
           onPress={() => setWhoOpen(true)}
+          disabled={roleHolder}
           scaleTo={0.97}
-          accessibilityRole="button"
-          accessibilityLabel={`${peopleLine}. Se hvem`}
+          accessibilityRole={roleHolder ? 'text' : 'button'}
+          accessibilityLabel={roleHolder ? peopleLine : `${peopleLine}. Se hvem`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg, alignSelf: 'flex-start' }}
         >
           {going.length ? <AvatarStack people={going.map((m) => m.person)} size={28} max={5} /> : null}
           <Text variant="subhead" style={{ color: 'rgba(255,255,255,0.92)' }}>
             {peopleLine}
           </Text>
-          <Icon name="chevron-right" size={16} tint="rgba(255,255,255,0.6)" />
+          {roleHolder ? null : <Icon name="chevron-right" size={16} tint="rgba(255,255,255,0.6)" />}
         </PressableScale>
       </Animated.View>
     </View>
@@ -623,6 +631,8 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
     />
   ) : kit && e.status !== 'cancelled' ? (
     <ActivityKit event={e} type={kit} isOrganizer={isOrganizer} onPart={parts.open} style={{ marginTop: spacing.xl }} />
+  ) : activity && e.status !== 'cancelled' ? (
+    <RolePlan activity={activity.id} details={e.activityDetails} date={e.selectedDate} onPart={parts.open} style={{ marginTop: spacing.xl }} />
   ) : isNewerType(e.activityType) && e.status !== 'cancelled' ? (
     <UpdateAppCard style={{ marginTop: spacing.xl }} />
   ) : null;
@@ -679,12 +689,16 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
     </View>
   ) : null;
   const holderPart = roleHolder ? (
-    <View style={{ marginTop: spacing.xl, gap: spacing.lg }}>
-      {e.description ? <LinkedText variant="body">{e.description}</LinkedText> : null}
-      <Card style={{ paddingVertical: spacing.xs }}>
-        <ListRow icon="calendar" title={when} subtitle={time ? time.replace(/^./, (c) => c.toUpperCase()) : undefined} />
-        {place ? <ListRow icon="map-pin" title={e.location!.name} subtitle={e.location!.detailsPending ? 'Ikke helt bestemt – detaljer kommer' : e.location!.address ?? undefined} /> : null}
-        <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} />
+    <View>
+      {e.description ? (
+        <Card style={{ marginTop: spacing.md }}>
+          <LinkedText variant="body">{e.description}</LinkedText>
+        </Card>
+      ) : null}
+      {kitPart}
+      {roleEdits ? parts.tiles({ marginTop: spacing.xl }, { title: 'Gjør kvelden til din', text: 'Alle som er med eller blir invitert, ser det du legger inn.' }) : null}
+      <Card style={{ marginTop: spacing.xl, paddingVertical: spacing.xs }}>
+        <ListRow icon="user" title={`Arrangert av ${firstName(e.organizer.name)}`} subtitle="Styrer dato, tid, sted, pris og gjester" />
         {e.activityRole?.token ? (
           <ListRow
             icon="edit-3"
@@ -1025,6 +1039,7 @@ function EventDetail({ event: e, isOrganizer, isOwner, meId, initialTab, toPhoto
       )}
 
       <PhotoViewer photos={e.photos} index={viewing} onClose={() => setViewing(null)} />
+      {roleEdits ? <RoleCoverSheet event={e} visible={coverOpen} onClose={() => setCoverOpen(false)} /> : null}
 
       {themeSpec ? (
         <ThemeSheet

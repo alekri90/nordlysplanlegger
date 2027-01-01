@@ -110,6 +110,7 @@ function nextWeekday(from: string, wd: number, minGap = 1): string {
 const iso = (offsetMinutes: number) => new Date(Date.now() - offsetMinutes * 60_000).toISOString();
 
 const AUFGUSS_ID = 'ev-aufguss';
+const MY_AUFGUSS_ID = 'ev-aufguss-mester';
 /** The demo nyttårsaften (its bring list and households live with the kit, its polls with the planning). */
 export const NEW_YEAR_ID = 'ev-nyttar';
 /** The demo sommerfest, my own: a program, a last day to sign up, and everybody may bring one. */
@@ -309,6 +310,8 @@ export function seedTrips(): DemoTrip[] {
 }
 /** The coming Tuesday (at least two days away). */
 const aufgussDay = (t: string) => nextWeekday(t, 1, 2);
+/** Maja's, where Emma is the sauna master. */
+const myAufgussDay = (t: string) => addDays(aufgussDay(t), 30);
 
 /** The sauna master's yes behind the demo Aufguss (kept apart from the events, like role_requests). */
 export function seedRoleRequests(): (RoleRequest & { organizerId: string })[] {
@@ -341,6 +344,34 @@ export function seedRoleRequests(): (RoleRequest & { organizerId: string })[] {
         },
       ],
       candidates: [{ id: 'rc-kari', userId: null, name: 'Kari Bakken', token: 'badstumester-demo', reply: null, answeredAt: iso(60 * 24 * 4) }],
+    },
+    {
+      id: 'rr-aufguss-mester',
+      organizerId: P.maja.id,
+      activityType: 'aufguss',
+      roleKey: 'sauna_master',
+      roleLabel: 'Badstumester',
+      title: 'Aufguss',
+      timeHint: 'exact',
+      startTime: '18:30',
+      placeName: 'Sørenga badstue',
+      note: null,
+      mode: 'each',
+      status: 'open',
+      createdAt: iso(60 * 24 * 3),
+      dates: [
+        {
+          id: 'rd-aufguss-mester',
+          date: myAufgussDay(today()),
+          eventId: MY_AUFGUSS_ID,
+          assignedCandidateId: 'rc-emma',
+          eventCancelled: false,
+          inviteNow: true,
+          theme: null,
+          answers: [{ candidateId: 'rc-emma', answer: true }],
+        },
+      ],
+      candidates: [{ id: 'rc-emma', userId: ME.id, name: ME.name, token: 'badstumester-emma-demo', reply: null, answeredAt: iso(60 * 24 * 2) }],
     },
   ];
 }
@@ -475,6 +506,39 @@ export function createSeed(): DemoState {
     rolePlaces: 1,
     venueCapacity: 8,
     activityTheme: 'Fullmåne',
+  };
+
+  const myAufguss: PlannerEvent = {
+    id: MY_AUFGUSS_ID,
+    title: `Aufguss med ${ME.name.split(' ')[0]}`,
+    category: 'sauna',
+    coverImageUrl: defaultCoverFor('Aufguss', 'sauna', 'aufguss'),
+    status: 'confirmed',
+    dateMode: 'fixed',
+    organizer: P.maja,
+    groupId: null,
+    periodLabel: monthName(monthKey(myAufgussDay(t))),
+    timeHint: 'exact',
+    startTime: '18:30',
+    selectedDate: myAufgussDay(t),
+    location: { name: 'Sørenga badstue', address: 'Sørengkaia, Oslo' },
+    options: [],
+    members: [
+      member(MY_AUFGUSS_ID, P.maja, 'attending', { organizer: true }),
+      member(MY_AUFGUSS_ID, P.nora, 'attending'),
+      member(MY_AUFGUSS_ID, P.thea, 'attending'),
+      member(MY_AUFGUSS_ID, P.ida, 'attending'),
+      member(MY_AUFGUSS_ID, P.hanna, 'invited'),
+    ],
+    inviteToken: 'mester-demo',
+    photos: [],
+    createdAt: iso(60 * 24 * 3),
+    lockedAt: iso(60 * 24 * 3),
+    maxParticipants: 8,
+    placesTaken: 4,
+    activityType: 'aufguss',
+    rolePlaces: 1,
+    venueCapacity: 9,
   };
 
   // --- Nyttårsaften: two families, the dinner decided (Taco won) ----------------
@@ -1041,7 +1105,7 @@ export function createSeed(): DemoState {
     signedIn: false,
     me: { ...ME },
     friendships: seedFriendships(),
-    events: [padel, aufguss, nyttar, summer, summerInvite, taco, badstu, poker, middag, pokerPast, familyPast, ferie, kreta, ...festival, mineToo],
+    events: [padel, aufguss, myAufguss, nyttar, summer, summerInvite, taco, badstu, poker, middag, pokerPast, familyPast, ferie, kreta, ...festival, mineToo],
     groups,
     notifications,
     guestName: null,

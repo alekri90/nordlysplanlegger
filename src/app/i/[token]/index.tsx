@@ -48,6 +48,7 @@ import { ChatInApp } from '@/components/chat/ChatInApp';
 import { ChatLine } from '@/components/chat/ChatLine';
 import { ActivityKit } from '@/components/event/ActivityKit';
 import { RoleBadge, rolePill } from '@/components/event/ActivityRoleCard';
+import { RolePlan } from '@/components/event/RolePlan';
 import { ONE_ADULT, ticketOptions, type TicketCounts } from '@/lib/cinema';
 import { readPlan, tableChoiceText } from '@/lib/festival';
 import { signupStep } from '@/lib/festivalSignup';
@@ -277,6 +278,7 @@ function InvitationView({ invite, toTasks, fromCard }: { invite: InviteView; /**
     <>
       {me && member && !isOrganizer && e.status !== 'cancelled' ? <ChatLine chat={{ eventId: e.id }} /> : null}
       {kit ? <ActivityKit type={kit} event={null} token={invite.token} date={e.selectedDate} priceOre={pricing?.price?.mode === 'per_person' ? pricing.price.amountOre : null} /> : null}
+      {activity ? <RolePlan activity={activity.id} details={kitData.data?.details} date={e.selectedDate} /> : null}
       {me ? <EventMessages eventId={e.id} isOrganizer={false} /> : null}
       {ownPolls?.map((p) => <PollCard key={p.id} poll={p} pollRef={{ token: invite.token }} fold />)}
       {member && responded ? <PayPhoneCard kitRef={{ token: invite.token }} onlyOwing={festival && !signupStep(signupView?.signup, over)?.back.ore} payee={firstName(invite.organizer.name)} guest={me ? null : invite.myResponse?.name} /> : null}

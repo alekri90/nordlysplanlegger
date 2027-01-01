@@ -15,7 +15,7 @@ import { conflictsFor, type BusyItem, type ConflictWhen } from '@/lib/calendarCo
 import { useMe } from '@/state/session';
 import { roleActivity } from '@/lib/activities';
 import { groupByWeek } from '@/lib/clearance';
-import { formatLong, monthKey, today } from '@/lib/dates';
+import { formatLong, formatMedium, monthKey, today } from '@/lib/dates';
 import { timeHintLabel } from '@/lib/eventText';
 import { haptics } from '@/lib/haptics';
 import { setAll } from '@/lib/roleRequest';
@@ -121,12 +121,16 @@ function Answering({ v }: { v: RoleRequestView }) {
       : can
         ? `Du kan ${can} ${can === 1 ? 'dato' : 'datoer'}. ${org} velger hvem som blir ${roleLabel}. Åpne lenken igjen for å se det.`
         : '';
+    // In the app the evening is theirs to fill in right away.
+    const first = me ? v.dates.find((d) => d.mine && d.eventId && !d.cancelled && d.date >= t) : undefined;
     return (
       <Screen>
         <EmptyState
           icon="check-circle"
           title="Takk!"
-          body={`${org} har fått svaret ditt. ${outcome || (can ? `Du kan ${can} ${can === 1 ? 'dato' : 'datoer'}.` : 'Du kan ingen av datoene.')} Du kan endre svaret med den samme lenken.`}
+          action={first ? `Åpne ${formatMedium(first.date).toLowerCase()}` : undefined}
+          onAction={first ? () => router.push(`/event/${first.eventId}`) : undefined}
+          body={`${org} har fått svaret ditt. ${outcome || (can ? `Du kan ${can} ${can === 1 ? 'dato' : 'datoer'}.` : 'Du kan ingen av datoene.')} Du kan endre svaret med den samme lenken.${first ? ' På siden for kvelden kan du legge inn bilde, tema og program.' : ''}`}
         />
       </Screen>
     );

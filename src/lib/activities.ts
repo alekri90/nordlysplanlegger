@@ -872,6 +872,8 @@ export function partsOf(type: ActivityType | null, details: ActivityDetails | nu
   if (details?.blocks) return details.blocks as BlockId[];
   const kit = type?.kind === 'kit' ? type.kit : null;
   if (type?.kind === 'kit' && type.kit.blocks) return defaultBlocks(type);
+  // An evening with a sauna master has a program once one is written.
+  if (type?.kind === 'role') return ['bring', 'split', ...(details?.program?.length ? ['program' as const] : [])];
   // Kino settles the tickets in its own card; «Utlegg» there would count them twice.
   return ['bring', ...(kit?.cinema ? [] : ['split' as const]), ...(kit?.diet ? ['diet' as const] : []), ...(kit?.rides ? ['rides' as const] : [])];
 }
@@ -879,8 +881,8 @@ export function partsOf(type: ActivityType | null, details: ActivityDetails | nu
 /** Whether a part shows. */
 export const blockOn = (type: ActivityType | null, details: ActivityDetails | null | undefined, id: BlockId): boolean => partsOf(type, details).includes(id);
 
-/** Can parts be added and taken away? Not where the plan is something else altogether: tickets, tables, a holiday, a sauna master. */
-export const canHaveParts = (type: ActivityType | null): boolean => !type || (type.kind === 'kit' && !type.kit.cinema && !type.kit.festival && !type.kit.trip);
+/** Can parts be added and taken away? Not where the plan is something else altogether: tickets, tables, a holiday. */
+export const canHaveParts = (type: ActivityType | null): boolean => !type || type.kind === 'role' || (!type.kit.cinema && !type.kit.festival && !type.kit.trip);
 
 /** A part as it is called on this type: «Dagsprogram» on nyttårsaften, «Program» on a sommerfest. */
 export const partSpec = (type: ActivityType | null, id: BlockId): BlockSpec => (type?.kind === 'kit' ? type.kit.blocks?.find((b) => b.id === id) : undefined) ?? part(id, false);
@@ -889,6 +891,8 @@ export const partLabel = (type: ActivityType | null, id: BlockId): string => par
 /** Those that can be added to the plan. Christmas and New Year's Eve are for families who are counted in their own way: only what they have. */
 export function partsFor(type: ActivityType | null): BlockSpec[] {
   if (!canHaveParts(type)) return [];
+  // The sauna master's evening: what happens, and boxes of their own. Nothing is turned on or off (save_event_details refuses it).
+  if (type?.kind === 'role') return [partSpec(type, 'program')];
   const own = type?.kind === 'kit' && type.kit.party ? type.kit.blocks : null;
   return own ? own.filter((b) => b.id !== 'polls') : PART_ORDER.map((id) => partSpec(type, id));
 }
@@ -1015,6 +1019,10 @@ export function menuQuestion(type: KitActivityType | null, question: string): bo
   const poll = type?.kit.polls?.find((p) => p.question === question);
   return poll ? !!poll.menus : isFoodQuestion(question);
 }
+
+/** The program with one point changed, taken away (null), or added (one past the last). */
+export const withPoint = (items: ProgramItem[], i: number, item: ProgramItem | null): ProgramItem[] =>
+  sortProgram((!item ? items.filter((_, j) => j !== i) : i < items.length ? items.map((x, j) => (j === i ? item : x)) : [...items, item]).filter((x) => x.title.trim()));
 
 /** Program points in time order; after midnight belongs at the end of the evening (00:30 after 23:45), untimed last. */
 export function sortProgram(items: ProgramItem[]): ProgramItem[] {

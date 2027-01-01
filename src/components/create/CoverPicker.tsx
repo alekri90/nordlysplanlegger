@@ -20,8 +20,8 @@ type Props = {
   category: CategoryId;
   /** An activity type with its own photos (Aufguss) puts them first. */
   activity?: string | null;
-  /** Picking a theme also picks its first photo. */
-  onCategory: (category: CategoryId) => void;
+  /** Picking a theme also picks its first photo. Left out, only the photos can be changed. */
+  onCategory?: (category: CategoryId) => void;
   value: string;
   onChange: (url: string) => void;
 };
@@ -44,17 +44,19 @@ export function CoverPicker({ title, category, activity, onCategory, value, onCh
 
   return (
     <View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={HAS_MOUSE}
-        keyboardShouldPersistTaps="handled"
-        style={{ marginHorizontal: -gutter, marginBottom: spacing.md }}
-        contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: gutter }}
-      >
-        {THEMES.map((c) => (
-          <Chip key={c.id} label={c.label} icon={c.icon} selected={c.id === category} onPress={() => onCategory(c.id)} />
-        ))}
-      </ScrollView>
+      {onCategory ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={HAS_MOUSE}
+          keyboardShouldPersistTaps="handled"
+          style={{ marginHorizontal: -gutter, marginBottom: spacing.md }}
+          contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: gutter }}
+        >
+          {THEMES.map((c) => (
+            <Chip key={c.id} label={c.label} icon={c.icon} selected={c.id === category} onPress={() => onCategory(c.id)} />
+          ))}
+        </ScrollView>
+      ) : null}
 
       <Animated.View key={category} entering={FadeInDown.duration(300)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
         {grid.map((url, i) => {

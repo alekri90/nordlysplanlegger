@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { ACTIVITY_TYPES, activityType, blockOn, canChangeActivity, canHaveParts, cleanFields, countsHeads, dietOn, fitProgram, holidayItems, kitActivity, kitFields, matchActivities, ownPart, ownParts, partEmpty, partHelp, PARTS, partsFor, partsOf, partsToSave, tasksOn, webLink, type ActivityDetails, type ActivityTypeId, type BlockId, type OwnPart } from '../activities.ts';
+import { ACTIVITY_TYPES, activityType, blockOn, canChangeActivity, canHaveParts, cleanFields, countsHeads, dietOn, fitProgram, holidayItems, kitActivity, kitFields, matchActivities, ownPart, ownParts, partEmpty, partHelp, PARTS, partsFor, partsOf, partsToSave, tasksOn, webLink, type ActivityDetails, type ActivityTypeId, type BlockId, type OwnPart, withPoint } from '../activities.ts';
 import { draftBlocks, draftProgram } from '../draftParts.ts';
 import { firstReadyPlans, READY_GROUPS, READY_PLANS, readyCover, readyLine, readyParts, readyPartNames, readyPlansFor } from '../readyPlans.ts';
 
@@ -49,7 +49,7 @@ describe('parts of a plan', () => {
 
   it('any simple plan can get parts; tickets, tables and holidays cannot', () => {
     for (const ok of [null, 'dinner', 'poker', 'summer_party', 'christmas_eve', 'own_plan']) assert.ok(canHaveParts(activityType(ok)), String(ok));
-    for (const no of ['cinema', 'festival', 'trip', 'aufguss']) {
+    for (const no of ['cinema', 'festival', 'trip']) {
       assert.ok(!canHaveParts(activityType(no)), no);
       assert.deepEqual(partsFor(activityType(no)), [], no);
     }
@@ -59,6 +59,25 @@ describe('parts of a plan', () => {
     // Christmas counts families in its own way: «Ta med én» is not for it.
     assert.ok(!partsFor(activityType('christmas_eve')).some((b) => b.id === 'plus_one' || b.id === 'signup'));
     assert.equal(partsFor(activityType('new_year')).find((b) => b.id === 'program')?.label, 'Dagsprogram');
+  });
+
+  it('an evening with a sauna master takes a program and boxes, and shows the program once it is written', () => {
+    const aufguss = activityType('aufguss');
+    assert.ok(canHaveParts(aufguss));
+    assert.deepEqual(partsFor(aufguss).map((b) => b.id), ['program']);
+    assert.deepEqual(partsOf(aufguss, null), ['bring', 'split']);
+    assert.ok(!blockOn(aufguss, { program: [] }, 'program'));
+    assert.ok(blockOn(aufguss, { program: [{ time: '19:00', title: 'Runde 1' }] }, 'program'));
+    assert.equal(countsHeads(aufguss, { program: [{ time: '19:00', title: 'Runde 1' }] }), false);
+  });
+
+  it('a point is added to the program, changed and taken away, in time order', () => {
+    const one = withPoint([], 0, { time: '19:00', title: 'Runde 1' });
+    assert.deepEqual(one, [{ time: '19:00', title: 'Runde 1' }]);
+    const two = withPoint(one, 1, { time: '18:30', title: 'Velkommen' });
+    assert.deepEqual(two.map((p) => p.title), ['Velkommen', 'Runde 1']);
+    assert.deepEqual(withPoint(two, 0, { time: '20:00', title: 'Kaffe' }).map((p) => p.title), ['Runde 1', 'Kaffe']);
+    assert.deepEqual(withPoint(two, 0, null).map((p) => p.title), ['Runde 1']);
   });
 
   it('a plan with chosen parts is no longer turned into something else', () => {

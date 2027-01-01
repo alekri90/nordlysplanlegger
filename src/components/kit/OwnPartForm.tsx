@@ -11,15 +11,17 @@ const COLOUR: Record<Tone, string> = { Peach: 'Fersken', Mint: 'Mint', Sky: 'Lys
 type Props = {
   /** One that is there already, to change or take away. */
   initial: OwnPart | null;
+  /** The heading a new one starts with. */
+  suggested?: string;
   onSave: (part: OwnPart) => void | Promise<void>;
   onRemove?: () => void;
   busy?: boolean;
 };
 
 /** «Lag din egen»: a heading, a few words and maybe a link. It gets a box of its own on the plan. */
-export function OwnPartForm({ initial, onSave, onRemove, busy }: Props) {
+export function OwnPartForm({ initial, suggested, onSave, onRemove, busy }: Props) {
   const colors = useColors();
-  const [title, setTitle] = useState(initial?.title ?? '');
+  const [title, setTitle] = useState(initial?.title ?? suggested ?? '');
   const [text, setText] = useState(initial?.text ?? '');
   const [url, setUrl] = useState(initial?.url ?? '');
   const [tone, setTone] = useState<Tone>(initial?.tone ?? 'Peach');

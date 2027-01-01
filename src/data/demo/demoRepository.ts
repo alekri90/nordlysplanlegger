@@ -225,6 +225,8 @@ function presentEvent(e: PlannerEvent): PlannerEvent {
   c.signupUntil = hasPart(e, 'signup') ? (e.signupUntil ?? null) : null;
   c.comingTotal = e.activityType === 'cinema' ? cinema.total(e) : e.activityType === 'festival' ? festival.total(e) : null;
   c.activityRole = e.activityType ? demoActivityRole(e, e.organizer.id === meId() || !!e.members.find((m) => m.userId === meId())?.isCohost) : null;
+  // The sauna master sees the evening, not who comes.
+  if (!isMemberOf(e) && demoIsRoleHolder(e)) c.members = [];
   return c;
 }
 
@@ -250,6 +252,15 @@ function demoIsRoleHolder(e: PlannerEvent) {
     (r) => r.status === 'open' && r.dates.some((d) => d.eventId === e.id && r.candidates.some((c) => c.id === d.assignedCandidateId && !!c.userId && c.userId === meId())),
   );
 }
+
+/** Like role_holder_can_edit(). Every request in the demo has one plan per date. */
+const demoRoleCanEdit = (e: PlannerEvent) => demoIsRoleHolder(e) && !!e.selectedDate && e.status !== 'cancelled' && e.status !== 'completed';
+
+/** Like role_plan_notify(): the organizer hears that something is new. */
+const demoRoleNews = (e: PlannerEvent) => {
+  const name = roleRequests.flatMap((r) => r.candidates).find((c) => c.userId === meId())?.name.split(' ')[0] ?? '';
+  notify(e.organizer.id, { type: 'event_updated', title: `${e.title} ${e.selectedDate!.slice(8, 10)}.${e.selectedDate!.slice(5, 7)} er oppdatert`, body: `${name} har endret opplegget for kvelden.`, url: `/event/${e.id}` });
+};
 
 /** Give or take the role on a date; the title follows («Aufguss» ⇄ «Aufguss med Ola»). */
 function demoSetAssigned(r: DemoRoleRequest, d: import('../types').RoleRequestDate, candidateId: string | null) {
@@ -279,6 +290,7 @@ function demoActivityRole(e: PlannerEvent, organizer: boolean): import('../types
     name: chosen?.name ?? null,
     hold: r.dates.filter((d) => d.eventId === e.id).every((d) => !d.inviteNow) && !ds.some((d) => d.status === 'confirmed') && !demoHasGuests(e),
     mine: !!mine,
+    canEdit: demoRoleCanEdit(e),
     token: mine?.token ?? null,
     dates: ds,
   };
@@ -1807,6 +1819,14 @@ export const demoRepository: Repository = {
     e.activityTheme = theme?.trim() || null;
   },
 
+  async setRoleCover(eventId, uri) {
+    await wait(150);
+    const e = findEvent(eventId);
+    if (!demoRoleCanEdit(e)) throw new Error('not_allowed');
+    e.coverImageUrl = uri;
+    demoRoleNews(e);
+  },
+
   async setActivityDetails(eventId, type, details, bring) {
     await wait(150);
     const e = findEvent(eventId);
@@ -1823,10 +1843,13 @@ export const demoRepository: Repository = {
   async saveEventDetails(eventId, patch) {
     await wait(150);
     const e = findEvent(eventId);
-    if (e.organizer.id !== meId()) throw new Error('not_allowed');
+    const organizer = e.organizer.id === meId();
+    if (!organizer && (!demoRoleCanEdit(e) || patch.blocks || patch.fields)) throw new Error('not_allowed');
+    if (e.activityType === 'aufguss' && patch.blocks) throw new Error('type_locked');
     const next = { ...(e.activityDetails ?? {}), ...patch };
     e.activityDetails = e.activityType || next.blocks ? next : { ...next, blocks: ['bring', 'split'] };
     e.activityType ??= 'own_plan';
+    if (!organizer) demoRoleNews(e);
   },
 
   async changeActivity(eventId, type, details, category, bring) {

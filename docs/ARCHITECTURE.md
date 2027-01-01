@@ -185,6 +185,11 @@ og en rapport tar med en kopi av meldingen. Alle chatter samles i fanen Chat (`s
 **Deler på en plan** («Bygg opplegget», «Legg til»): reglene for hvilke som finnes, er på og er tomme, står i `src/lib/activities.ts`
 (`PARTS`, `partsFor`, `partsOf`, `partEmpty`) og i `event_part_on()` i databasen. `supabase/tests/partCases.json` kjøres mot begge.
 
+**Badstumesteren styrer kvelden sin** (Aufguss): den som har fått rollen på dagen planen ble satt til, kan legge inn bilde, tema,
+program og egne bokser. Regelen står i `role_holder_can_edit` i databasen og kommer til appen som `activityRole.canEdit`.
+`save_event_details` tar bare `program` og `own` fra badstumesteren, og `set_role_cover` bare bildet. Dato, tid, sted, pris, beskrivelse
+og gjester er arrangørens, som får ett varsel til det er lest. En badstumester uten konto har bare temaet, på `/r/[token]`.
+
 **QR:** «Min QR» viser profillenken som QR-kode. Skanning med kamera åpner `/@brukernavn`
 (appen via universal/app links, ellers web). Ingen egen QR-tabell trengs.
 

@@ -1624,6 +1624,147 @@ console.log('\nAufguss: invite later, the sauna master sees the event, themes');
   });
 }
 
+console.log('\nAufguss: the sauna master fills in the evening');
+{
+  const org = await newUser('kveld-org@example.com', { display_name: 'Emma Kveld', username: 'emmakveld' });
+  const ida = await newUser('kveld-ida@example.com', { display_name: 'Ida Mester', username: 'idakveld' });
+  const erik = await newUser('kveld-erik@example.com', { display_name: 'Erik Mester', username: 'erikkveld' });
+  const nora = await newUser('kveld-nora@example.com', { display_name: 'Nora Gjest', username: 'norakveld' });
+  const ute = await newUser('kveld-ute@example.com', { display_name: 'Oskar Ute', username: 'oskarkveld' });
+  for (const u of [ida, erik, nora]) {
+    await as(org); await q(`select send_friend_request($1)`, [u]);
+    await as(u); await q(`select send_friend_request($1)`, [org]);
+  }
+  const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const asAnon = async (sql, args) => { await as(null); await db.exec('set role anon'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
+  const plan = async (d, patch = '') => {
+    const [{ r }] = await asUser(org, `select create_event($1) r`, [{ title: 'Aufguss', category: 'sauna', date_mode: 'fixed', fixed_date: d, time_hint: 'evening', member_user_ids: [nora] }]);
+    await q(`update events set activity_type = 'aufguss', role_places = 1${patch} where id = $1`, [r.event_id]);
+    return r.event_id;
+  };
+  const ask = async (mode, dates, people) => (await asUser(org, `select create_role_request($1) r`, [{
+    activity_type: 'aufguss', role_key: 'sauna_master', role_label: 'badstumester', title: 'Aufguss', time_hint: 'evening', mode, dates, candidates: people.map((user_id) => ({ user_id, name: '' })),
+  }]))[0].r;
+  const ids = async (req) => (await q(`select id from role_request_dates where request_id = $1 order by date`, [req.id])).map((x) => x.id);
+  const cand = async (req, u) => (await q(`select id, token from role_request_candidates where request_id = $1 and user_id = $2`, [req.id, u]))[0];
+  const yes = async (req, u, dates) => asAnon(`select answer_role_request($1, $2)`, [(await cand(req, u)).token, Object.fromEntries(dates.map((d) => [d, true]))]);
+  const save = (u, ev, patch) => asUser(u, `select save_event_details($1, $2)`, [ev, patch]);
+  const cover = (u, ev, url = 'https://example.com/a.jpg') => asUser(u, `select set_role_cover($1, $2)`, [ev, url]);
+  const of = async (ev) => (await q(`select activity_details d, cover_image_url c, title from events where id = $1`, [ev]))[0];
+  const canEdit = async (u, ev) => (await asUser(u, `select activity_role(e) a from events e where id = $1`, [ev]))[0]?.a?.can_edit;
+  const news = async (ev) => (await q(`select title, body, data ->> 'url' url from notifications where user_id = $1 and event_id = $2 and data ->> 'kind' = 'role_plan'`, [org, ev]));
+  const program = [{ time: '19:00', title: 'Første runde', text: 'Bjørk og eukalyptus' }];
+  const own = [{ id: 'a', title: 'Godt å vite', text: 'Ta med to håndklær', url: null, tone: 'Peach' }];
+
+  const ev = await plan('2031-02-04');
+  const req = await ask('each', [{ date: '2031-02-04', event_id: ev }], [ida, erik]);
+  const [day] = await ids(req);
+
+  await check('asked, or said they can, is not enough: only the one who got the role', async () => {
+    for (const u of [ida, erik]) await assert.rejects(save(u, ev, { program }), /not_allowed/);
+    await yes(req, ida, [day]);
+    await yes(req, erik, [day]);
+    for (const u of [ida, erik]) { await assert.rejects(save(u, ev, { program }), /not_allowed/); await assert.rejects(cover(u, ev), /not_allowed/); }
+    await asUser(org, `select assign_role($1, $2)`, [day, (await cand(req, ida)).id]);
+    assert.equal(await canEdit(ida, ev), true);
+    assert.equal(await canEdit(org, ev), false, 'the organizer has it as organizer');
+    assert.equal(await canEdit(nora, ev), false);
+    for (const u of [erik, nora, ute]) { await assert.rejects(save(u, ev, { program }), /not_allowed/); await assert.rejects(cover(u, ev), /not_allowed/); }
+    await assert.rejects(asAnon(`select save_event_details($1, $2)`, [ev, { program }]), /permission denied/);
+    await assert.rejects(asAnon(`select set_role_cover($1, 'https://example.com/a.jpg')`, [ev]), /permission denied/);
+    await assert.rejects(asUser(ida, `select role_holder_can_edit($1)`, [ev]), /permission denied/);
+    await assert.rejects(asUser(ida, `select role_plan_notify($1)`, [ev]), /permission denied/);
+  });
+
+  await check('a program, a box and a picture; the organizer hears it once until they have looked', async () => {
+    await save(ida, ev, { program });
+    await save(ida, ev, { own });
+    await cover(ida, ev);
+    const now = await of(ev);
+    assert.deepEqual([now.d, now.c], [{ program, own }, 'https://example.com/a.jpg']);
+    const told = await news(ev);
+    assert.deepEqual(told, [{ title: 'Aufguss med Ida 04.02 er oppdatert', body: 'Ida har endret opplegget for kvelden.', url: `/event/${ev}` }]);
+    await q(`update notifications set read_at = now() where user_id = $1`, [org]);
+    await save(ida, ev, { own });
+    await cover(ida, ev);
+    assert.equal((await news(ev)).length, 1, 'nothing new, nothing said');
+    await save(ida, ev, { program: [...program, { time: '20:00', title: 'Andre runde' }] });
+    assert.equal((await news(ev)).length, 2);
+    await save(org, ev, { program });
+    assert.equal((await news(ev)).length, 2, 'not about what they did themselves');
+  });
+
+  await check('those who are invited see it, with or without the app', async () => {
+    const [{ token }] = await q(`select token from event_invites where event_id = $1 and guest_profile_id is null`, [ev]);
+    const [{ k }] = await asAnon(`select get_event_kit(null, $1) k`, [token]);
+    assert.deepEqual(k.details, { program, own });
+    assert.deepEqual((await asUser(nora, `select activity_details d from events where id = $1`, [ev]))[0].d, { program, own });
+  });
+
+  await check('the rest stays with the organizer', async () => {
+    for (const patch of [{ fields: { x: 'y' } }, { blocks: ['program'] }, { program, fields: {} }, { splitBy: 'family' }]) await assert.rejects(save(ida, ev, patch), /not_allowed/, JSON.stringify(patch));
+    await assert.rejects(save(ida, ev, { own: [{ id: 'a', title: 'T', text: '', url: 'javascript:alert(1)', tone: 'Mint' }] }), /bad_details/);
+    for (const url of [null, '', 'http://example.com/a.jpg', 'javascript:alert(1)', 'https://example.com/a b.jpg', 'file:///a.jpg', `https://example.com/${'x'.repeat(1000)}`]) await assert.rejects(cover(ida, ev, url), /bad_picture/, String(url));
+    const before = await of(ev);
+    await asUser(ida, `update events set title = 'Min', cover_image_url = 'https://example.com/b.jpg' where id = $1`, [ev]);
+    assert.deepEqual(await of(ev), before, 'the plan itself can not be written to');
+    await assert.rejects(asUser(ida, `select set_activity_details($1, 'aufguss', '{}')`, [ev]), /not_/);
+    await assert.rejects(asUser(org, `select set_role_cover($1, 'https://example.com/b.jpg')`, [ev]), /not_allowed/, 'the organizer has the settings');
+  });
+
+  await check('somebody with a place of their own, who is also the sauna master, can still fill it in', async () => {
+    await q(`insert into event_members (event_id, user_id, role, status) values ($1, $2, 'guest', 'attending')`, [ev, ida]);
+    await save(ida, ev, { program });
+    assert.equal(await canEdit(ida, ev), true);
+    await q(`delete from event_members where event_id = $1 and user_id = $2`, [ev, ida]);
+  });
+
+  await check('can not come after all: what is written stays, and only the organizer changes it', async () => {
+    await asAnon(`select answer_role_request($1, $2)`, [(await cand(req, ida)).token, { [day]: false }]);
+    await assert.rejects(save(ida, ev, { program: [] }), /not_allowed/);
+    await assert.rejects(cover(ida, ev, 'https://example.com/c.jpg'), /not_allowed/);
+    assert.deepEqual((await of(ev)).d, { program, own });
+    await save(org, ev, { program: [] });
+    await asUser(org, `select assign_role($1, $2)`, [day, (await cand(req, erik)).id]);
+    await save(erik, ev, { program });
+  });
+
+  await check('over, called off, or the request stopped: nothing more to fill in', async () => {
+    for (const status of ['completed', 'cancelled']) {
+      await q(`update events set status = $2 where id = $1`, [ev, status]);
+      await assert.rejects(save(erik, ev, { program: [] }), /not_allowed/, status);
+      await assert.rejects(cover(erik, ev, 'https://example.com/d.jpg'), /not_allowed/, status);
+    }
+    await q(`update events set status = 'confirmed' where id = $1`, [ev]);
+    await save(erik, ev, { own });
+    await q(`update role_requests set status = 'cancelled' where id = $1`, [req.id]);
+    await assert.rejects(save(erik, ev, { own: [] }), /not_allowed/);
+  });
+
+  await check('several dates to choose from: only the sauna master of the day it became', async () => {
+    const poll = await plan('2031-03-04');
+    const both = await ask('poll', [{ date: '2031-03-04', event_id: poll }, { date: '2031-03-11', event_id: poll }], [ida, erik]);
+    const [first, second] = await ids(both);
+    for (const u of [ida, erik]) await yes(both, u, [first, second]);
+    await asUser(org, `select assign_role($1, $2)`, [first, (await cand(both, ida)).id]);
+    await asUser(org, `select assign_role($1, $2)`, [second, (await cand(both, erik)).id]);
+    assert.deepEqual([await canEdit(ida, poll), await canEdit(erik, poll)], [true, false]);
+    await save(ida, poll, { program });
+    await assert.rejects(save(erik, poll, { program: [] }), /not_allowed/);
+    await q(`update events set selected_date = null, status = 'polling' where id = $1`, [poll]);
+    for (const u of [ida, erik]) await assert.rejects(save(u, poll, { program: [] }), /not_allowed/, 'no day yet');
+  });
+
+  await check('the picture goes with the account, and the plan gets the one of its theme', async () => {
+    const last = await plan('2031-04-04');
+    const one = await ask('each', [{ date: '2031-04-04', event_id: last }], [ida]);
+    await yes(one, ida, await ids(one));
+    await cover(ida, last, `https://x.supabase.co/storage/v1/object/public/covers/${ida}/1.jpg`);
+    await asUser(ida, `select delete_my_account()`);
+    assert.equal((await of(last)).c, (await q(`select default_cover('sauna') c`))[0].c);
+  });
+}
+
 console.log('\nActivity kits: details, diets, bring list, rides, poker');
 {
   const asUser = async (u, sql, args) => { await as(u); await db.exec('set role authenticated'); try { return await q(sql, args); } finally { await db.exec('reset role'); } };
@@ -9770,12 +9911,19 @@ console.log('\nModuler: deler som legges til og tas bort på alle slags planer')
     assert.equal((await q(`select has_function_privilege('anon', 'public.save_event_details(uuid, jsonb)', 'execute') s`))[0].s, false);
   });
 
-  await check('tickets, tables, holidays away and a sauna master are left as they are', async () => {
-    for (const t of ['cinema', 'festival', 'trip', 'aufguss']) {
+  await check('tickets, tables and holidays away are left as they are; an evening with a sauna master takes a program and boxes, but no parts', async () => {
+    for (const t of ['cinema', 'festival', 'trip']) {
       const ev = await make(t, { fields: {} });
       for (const patch of [{ blocks: ['program'] }, { own: [] }, { program: [] }]) await assert.rejects(save(p.vert, ev, patch), /type_locked/, t);
       await save(p.vert, ev, { fields: { x: 'y' } });
     }
+    const ev = await make('aufguss', { splitBy: 'person' });
+    await assert.rejects(save(p.vert, ev, { blocks: ['program'] }), /type_locked/);
+    await save(p.vert, ev, { program: [{ time: '19:00', title: 'Runde 1' }] });
+    await save(p.vert, ev, { own: [{ id: 'a', title: 'Godt å vite', text: 'Ta med håndkle', url: null, tone: 'Peach' }] });
+    const { t, d } = await of(ev);
+    assert.deepEqual([t, d.program.length, d.own.length, d.splitBy, d.blocks], ['aufguss', 1, 1, 'person', undefined]);
+    assert.equal((await q(`select counts_heads(e) h from events e where id = $1`, [ev]))[0].h, false, 'places are counted as before');
   });
 
   await check('a link must open a web page, and nothing is endless', async () => {

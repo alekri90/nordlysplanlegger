@@ -585,6 +585,8 @@ export interface EventActivityRole {
   hold: boolean;
   /** I have the role (the sauna master looking at their own event). */
   mine: boolean;
+  /** The evening is mine to fill in: picture, theme, program and boxes (role_holder_can_edit). */
+  canEdit: boolean;
   /** My answer page, when I have the role. */
   token: string | null;
   dates: { date: ISODate; status: RoleDateStatus; name: string | null }[];

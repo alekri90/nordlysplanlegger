@@ -832,6 +832,11 @@ export function useSetActivityTheme(eventId: string) {
   return useMutation({ mutationFn: (theme: string | null) => repo.setActivityTheme(eventId, theme), onSuccess: () => invalidateAll(qc) });
 }
 
+export function useSetRoleCover(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (uri: string) => repo.setRoleCover(eventId, uri), onSuccess: () => invalidateAll(qc) });
+}
+
 export function useSetActivityDetails() {
   const qc = useQueryClient();
   return useMutation({

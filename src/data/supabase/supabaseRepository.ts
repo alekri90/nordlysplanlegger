@@ -218,6 +218,8 @@ type ActivityRoleRow = {
   name: string | null;
   hold?: boolean | null;
   mine?: boolean | null;
+  // Missing before the sauna master plan migration.
+  can_edit?: boolean | null;
   token?: string | null;
   dates: { date: string; status: RoleDateStatus; name: string | null }[] | null;
 };
@@ -231,6 +233,7 @@ const toActivityRole = (r: ActivityRoleRow | null | undefined): EventActivityRol
         name: r.name || null,
         hold: !!r.hold,
         mine: !!r.mine,
+        canEdit: !!r.can_edit,
         token: r.token ?? null,
         dates: (r.dates ?? []).map((d) => ({ date: d.date, status: d.status, name: d.name || null })),
       }
@@ -1390,6 +1393,12 @@ export const supabaseRepository: Repository = {
 
   async setActivityTheme(eventId, theme) {
     const { error } = await getSupabase().rpc('set_activity_theme', { p_event_id: eventId, p_theme: theme?.trim() || null });
+    fail(error);
+  },
+
+  async setRoleCover(eventId, uri) {
+    const url = isLocalUri(uri) ? await uploadImage('covers', await requireUserId(), uri) : uri;
+    const { error } = await getSupabase().rpc('set_role_cover', { p_event_id: eventId, p_url: url });
     fail(error);
   },
 
